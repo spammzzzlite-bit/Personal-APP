@@ -14,13 +14,20 @@ const FIRST = 76
 const SPACING = 134
 const GROUND = 34
 const GRAVITY = 2100
-const LIMIT = 17
+const LIMIT = 23
 /** Coins in each stack when nobody is touching them. */
-const HOME = [5, 9, 3, 12, 7, 4, 10, 6, 8, 3, 11, 5, 7]
+const HOME = [8, 14, 6, 18, 10, 5, 15, 9, 12, 5, 17, 8, 11]
+/** Coins hanging in the air above the piles: position, tilt and spin. They join in on hover. */
+const AIR = [
+  [64, 330, 1.15, -0.35], [150, 452, 0.62, 0.4], [262, 372, 1.38, 0.2], [318, 500, 0.95, -0.55],
+  [398, 440, 0.5, 0.3], [586, 392, 1.2, -0.3], [668, 494, 0.8, 0.5], [742, 300, 1.3, 0.15],
+  [822, 452, 0.55, -0.4], [1010, 420, 1.1, 0.35], [1118, 330, 0.7, -0.25], [1236, 480, 1.25, 0.3],
+  [1330, 380, 0.6, 0.45], [1560, 430, 1.15, -0.3],
+] as const
 /** Which coins are red, so the stacks do not look cloned. */
 const RED_EVERY = 5
 
-type State = 'stacked' | 'hopping' | 'falling' | 'lying'
+type State = 'floating' | 'stacked' | 'hopping' | 'falling' | 'lying'
 
 interface Coin {
   i: number
@@ -87,7 +94,15 @@ function build() {
     }
     return { coins: stack, incoming: 0, lean: 0, vlean: 0, falling: 0, waiting: false }
   })
-  return { coins, columns, clock: 0, sweep: 0, px: 0, py: 0, seen: false }
+  AIR.forEach(([x, y, tip, spin], n) => {
+    coins.push({
+      i: coins.length, state: 'floating', column: -1, level: n, x, y,
+      vx: 0, vy: 0, tip, vtip: 0, spin, vspin: 0, depth: 0, bounces: 0,
+      from: { x: 0, y: 0, tip: 0, spin: 0, depth: 0 }, t: 0, dirty: true,
+    })
+  })
+  const air: boolean[] = AIR.map(() => true)
+  return { air, coins, columns, clock: 0, sweep: 0, px: 0, py: 0, seen: false }
 }
 
 /** Side wall, reeding and face of a coin at any tilt, as flat shapes. */
@@ -123,7 +138,7 @@ function draw(node: SVGGElement, coin: Coin) {
 export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
   const world = useRef<ReturnType<typeof build>>(null)
   world.current ??= build()
-  const count = useMemo(() => HOME.reduce((a, b) => a + b, 0), [])
+  const count = useMemo(() => HOME.reduce((a, b) => a + b, 0) + AIR.length, [])
   const root = useRef<SVGGElement>(null)
   const nodes = useRef<(SVGGElement | null)[]>([])
   const last = useRef('')
@@ -141,6 +156,10 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
     const right = w / scale
 
     const land = (coin: Coin) => {
+      if (coin.column < 0) {
+        coin.state = 'floating'
+        return
+      }
       const column = columns[coin.column]
       column.incoming--
       coin.level = column.coins.length
@@ -155,6 +174,7 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
 
     const hop = (coin: Coin, c: number) => {
       if (coin.state === 'stacked') columns[coin.column].coins.pop()
+      if (coin.state === 'floating') sim.air[coin.level] = false
       coin.from = { x: coin.x, y: coin.y, tip: coin.tip, spin: coin.spin, depth: coin.depth }
       coin.state = 'hopping'
       coin.column = c
@@ -167,6 +187,24 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
       if (reduced) {
         coin.x = columnX(c) + jitter(coin.i)
         coin.y = levelY(coin.level)
+        land(coin)
+      }
+    }
+
+    /** Sends a coin back up to an empty place in the air. */
+    const lift = (coin: Coin, place: number) => {
+      if (coin.state === 'stacked') columns[coin.column].coins.pop()
+      coin.from = { x: coin.x, y: coin.y, tip: coin.tip, spin: coin.spin, depth: coin.depth }
+      coin.state = 'hopping'
+      coin.column = -1
+      coin.level = place
+      coin.t = 0
+      sim.air[place] = true
+      const node = nodes.current[coin.i]
+      node?.parentNode?.appendChild(node)
+      if (reduced) {
+        const [x, y, tip, spin] = AIR[place]
+        Object.assign(coin, { x, y, tip, spin, depth: 0, dirty: true })
         land(coin)
       }
     }
@@ -205,7 +243,8 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
       let cost = Infinity
       const x = columnX(c)
       for (const coin of coins) {
-        if (coin.state !== 'lying') continue
+        const floating = coin.state === 'floating' && active && coin.x < right
+        if (coin.state !== 'lying' && !floating) continue
         const d = Math.abs(coin.x - x)
         if (d < cost) [best, cost] = [coin, d]
       }
@@ -221,7 +260,7 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
     let scripted = false
     if (active && !p) {
       // With the keyboard, build the second stack up to a fixed height.
-      p = { x: columnX(1) * scale, y: floor - (GROUND + T * 13.4) * scale }
+      p = { x: columnX(1) * scale, y: floor - (GROUND + T * 19.4) * scale }
       scripted = true
     }
 
@@ -273,6 +312,18 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
           sim.clock = 0
           const source = nearest(c, (other, i) => other.coins.length > HOME[i])
           if (source) hop(source, c)
+        } else {
+          // Piles are right again: whatever is left over goes back up into the air.
+          const place = sim.air.indexOf(false)
+          if (place >= 0) {
+            const spare =
+              coins.find((k) => k.state === 'lying') ??
+              columns.find((k, i) => !k.falling && !k.incoming && k.coins.length > HOME[i])?.coins.at(-1)
+            if (spare) {
+              sim.clock = 0
+              lift(spare, place)
+            }
+          }
         }
       }
     }
@@ -303,14 +354,16 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
 
     for (const coin of coins) {
       if (coin.state === 'hopping') {
-        const tx = columnX(coin.column) + jitter(coin.i)
-        const ty = levelY(coin.level)
+        const rising = coin.column < 0
+        const spot = AIR[coin.level]
+        const tx = rising ? spot[0] : columnX(coin.column) + jitter(coin.i)
+        const ty = rising ? spot[1] : levelY(coin.level)
         const { from } = coin
         const time = 0.3 + Math.abs(tx - from.x) / 2600
         coin.t = Math.min(1, coin.t + dt / time)
         const t = coin.t
         const e = t * t * (3 - 2 * t)
-        const apex = Math.max(from.y, ty) + 46
+        const apex = Math.max(from.y, ty) + (rising ? 12 : 46)
         coin.x = from.x + (tx - from.x) * e
         // Up from the start, down onto the target, meeting at the apex.
         const split = 0.45
@@ -320,8 +373,9 @@ export function Coins({ read, pointer, active, reduced }: IllustrationProps) {
             : apex + (ty - apex) * ((t - split) / (1 - split)) ** 2
         const turns = Math.sign(tx - from.x || 1) * Math.PI
         const settled = TILT + Math.round((from.tip - TILT) / Math.PI) * Math.PI
-        coin.tip = from.tip + (settled + turns - from.tip) * e
-        coin.spin = from.spin * (1 - e)
+        const endTip = rising ? spot[2] + Math.round((from.tip - spot[2]) / Math.PI) * Math.PI : settled + turns
+        coin.tip = from.tip + (endTip - from.tip) * e
+        coin.spin = from.spin + ((rising ? spot[3] : 0) - from.spin) * e
         coin.depth = from.depth * (1 - e)
         coin.dirty = true
         if (t === 1) land(coin)

@@ -1,7 +1,7 @@
 import type { PanelDef } from './panels'
 import { clamp, lerp, progress } from './motion'
 
-export const HEADER = 48
+export const HEADER = 72
 export const PAD = 20
 /** Line height of panel names, in em. */
 export const NAME_LINE = 0.92
@@ -69,7 +69,7 @@ export function pose(l: Layout, w: number, narrowPanel: boolean, nameEm: number)
   const wide = progress(w, l.rest, l.wide)
   const stripSize = narrowPanel ? Math.min(strip * 0.68, (l.H * 0.5) / nameEm) : l.size.squeezed
   const size = w < l.rest ? lerp(stripSize, l.size.rest, upright) : lerp(l.size.rest, l.size.wide, wide)
-  const top = HEADER + 16
+  const top = HEADER + 14
   // Turned 90 degrees about its top-left corner, a name reads downwards like a book spine.
   const turned = 1 - upright
   const name = {
@@ -80,5 +80,11 @@ export function pose(l: Layout, w: number, narrowPanel: boolean, nameEm: number)
   }
   const full = l.H - top - l.size.wide * NAME_LINE - 14
   const short = l.H - HEADER - PAD - l.size.squeezed * l.em - 22
-  return { name, wide, artHeight: lerp(short, full, upright) }
+  return {
+    name,
+    wide,
+    upright,
+    artHeight: lerp(short, full, upright),
+    nameBottom: lerp(l.H - short, name.y + size * NAME_LINE, upright),
+  }
 }

@@ -13,6 +13,12 @@ export interface PanelFrame {
   floor: number
   /** 0 when squeezed or resting, 1 once widened. */
   wide: number
+  /** 0 when squeezed to a strip with its name on its side, 1 from resting width up. */
+  upright: number
+  /** Font size of the name right now. */
+  nameSize: number
+  /** Where the name ends and clear space begins. Scenes may run behind it, up to y = 0. */
+  nameBottom: number
 }
 
 export interface IllustrationProps {
@@ -24,4 +30,6 @@ export interface IllustrationProps {
   active: boolean
   /** Jump to end states instead of animating. */
   reduced: boolean
+  /** Marks a column of the panel, from `top` down, as light: text is drawn dark across it. */
+  lighten: (from: number, to: number, top: number) => void
 }

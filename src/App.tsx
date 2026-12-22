@@ -212,7 +212,12 @@ export function App() {
           ref={back}
           type="button"
           className="back"
-          style={{ color: current.text, opacity: backOpacity }}
+          style={{
+            color: current.text,
+            // Tinted glass, so the label stays readable over light parts of the artwork.
+            backgroundColor: `color-mix(in srgb, ${current.color} 84%, transparent)`,
+            opacity: backOpacity,
+          }}
           onClick={close}
         >
           Back <kbd>Esc</kbd>

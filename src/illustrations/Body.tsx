@@ -47,11 +47,15 @@ export function Body({ read, pointer, active, reduced }: IllustrationProps) {
   const last = useRef('')
 
   useFrame((dt) => {
-    const { w, h, floor, wide } = read()
+    const { w, h, floor, wide, upright, nameSize, nameBottom } = read()
     // Fully covered by an open panel: nothing to draw, and nothing to divide by.
     if (w < 1) return
-    const scale = Math.min((h * 0.965) / 800, (w * 0.94) / 372)
-    const top = floor - h * 0.02 - 800 * scale
+    // A strip shows the whole figure. With room, it becomes a poster: head over the foot of
+    // the name, cropped at the thigh by the bottom of the screen.
+    const whole = Math.min((h * 0.965) / 800, (w * 0.94) / 372)
+    const headTop = nameBottom - nameSize * 0.2
+    const scale = lerp(whole, (floor - headTop) / 545, upright)
+    const top = lerp(floor - h * 0.02 - 800 * whole, headTop, upright)
     const frontX = w / 2 - (GAP / 2) * scale * wide
     // At rest the back view waits fully outside the panel; widening brings it in.
     const apart = GAP * lerp(1.35, 1, wide)
@@ -68,7 +72,7 @@ export function Body({ read, pointer, active, reduced }: IllustrationProps) {
     if (active && !p) {
       sweep.current = reduced ? 1 : Math.min(1, sweep.current + dt / 1.5)
       const s = sweep.current
-      const y = s < 0.8 ? lerp(120, 660, s / 0.8) : lerp(660, 185, (s - 0.8) / 0.2)
+      const y = s < 0.8 ? lerp(120, 520, s / 0.8) : lerp(520, 185, (s - 0.8) / 0.2)
       p = { x: origins[0] + 34 * scale, y: top + y * scale }
     } else sweep.current = 0
 

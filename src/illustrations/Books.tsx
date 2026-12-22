@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 import { lerp, Spring, useFrame } from '../motion'
 import type { IllustrationProps } from './types'
 
@@ -8,6 +8,7 @@ const RED = '#E5482F'
 const YELLOW = '#F2B51D'
 const GREEN = '#0F8A62'
 const NAVY = '#14268A'
+const BOARDS = '#0B1550'
 const SKY = '#8FA2F2'
 
 /** Subject marks, drawn in a 40-unit square around 0,0. */
@@ -48,7 +49,7 @@ const b = (t: number, l: number, fill: string, trim: string, style: Style, mark:
 
 type Group = { kind: 'row'; books: Book[] } | { kind: 'pile'; books: Book[] } | { kind: 'lean'; books: Book[]; angle: number }
 
-/** The shelf, left to right. It is wider than any panel; widening the panel shows more of it. */
+/** The library, in groups. Rows are wider than any panel; widening the panel shows more of them. */
 const shelf: Group[] = [
   {
     kind: 'row',
@@ -97,70 +98,97 @@ interface Placed extends Book {
   x: number
   y: number
   angle: number
-  flat: boolean
+  /** Index of the pile it lies in, or -1 when it stands. */
+  pile: number
   /** Horizontal span on the shelf, used for hit testing. */
   from: number
   to: number
 }
 
 const PAD = 20
-const placed: Placed[] = (() => {
+/** Clear height of a shelf, in book units. */
+const CLEAR = 474
+const BOARD = 0.026
+
+function arrange(groups: Group[]): Placed[] {
   const out: Placed[] = []
   let x = PAD
-  for (const group of shelf) {
+  groups.forEach((group, g) => {
     if (group.kind === 'row') {
       for (const book of group.books) {
-        out.push({ ...book, x, y: 0, angle: 0, flat: false, from: x, to: x + book.t })
+        out.push({ ...book, x, y: 0, angle: 0, pile: -1, from: x, to: x + book.t })
         x += book.t + 3
       }
     } else if (group.kind === 'lean') {
       for (const book of group.books) {
         const r = (-group.angle * Math.PI) / 180
-        const run = book.l * Math.sin(r)
-        const foot = x + run + 2
-        out.push({ ...book, x: foot, y: 0, angle: group.angle, flat: false, from: x, to: foot + book.t * Math.cos(r) })
-        x = foot + book.t * Math.cos(r) + 14
+        const foot = x + book.l * Math.sin(r) + 2
+        const end = foot + book.t * Math.cos(r)
+        out.push({ ...book, x: foot, y: 0, angle: group.angle, pile: -1, from: x, to: end })
+        x = end + 14
       }
     } else {
       const width = Math.max(...group.books.map((k) => k.l))
       let y = 0
       group.books.forEach((book, i) => {
-        const inset = ((width - book.l) * [0.5, 0.2, 0.75, 0.4][i % 4]) | 0
-        out.push({ ...book, x: x + inset, y, angle: 0, flat: true, from: x + inset, to: x + inset + book.l })
+        const left = x + (((width - book.l) * [0.5, 0.2, 0.75, 0.4][i % 4]) | 0)
+        out.push({ ...book, x: left, y, angle: 0, pile: g, from: left, to: left + book.l })
         y += book.t + 2
       })
       x += width + 14
     }
-  }
+  })
   return out
-})()
+}
 
-function hit(x: number, y: number): number {
-  for (let i = 0; i < placed.length; i++) {
-    const k = placed[i]
-    if (x < k.from - 1.5 || x > k.to + 1.5) continue
-    if (!k.flat) return i
-    const pile = placed.map((q, j) => ({ q, j })).filter(({ q }) => q.flat)
-    const over = pile.find(({ q }) => y >= q.y && y < q.y + q.t + 2)
-    return over ? over.j : pile[pile.length - 1].j
-  }
-  return -1
+/** The same library in a different order, so the two rows do not look alike. */
+const [first, lean, pile, long] = shelf
+const half = (from: number, to: number): Group => ({ kind: 'row', books: long.books.slice(from, to) })
+const rows: Placed[][] = [
+  arrange([half(6, 11), pile, half(11, 15), first, lean, half(0, 6), pile, first, half(3, 15), lean]),
+  arrange([first, lean, pile, long, first, half(4, 12), pile, long]),
+]
+
+function hit(books: Placed[], x: number, y: number): number {
+  const over = books.findIndex((k) => x >= k.from - 1.5 && x <= k.to + 1.5)
+  if (over < 0 || books[over].pile < 0) return over
+  const { pile } = books[over]
+  let found = -1
+  books.forEach((k, i) => {
+    if (k.pile === pile && (found < 0 || y >= k.y)) found = i
+  })
+  return found
 }
 
 export function Books({ read, pointer, active, reduced }: IllustrationProps) {
-  const root = useRef<SVGGElement>(null)
-  const nodes = useRef<(SVGGElement | null)[]>([])
-  const out = useRef(placed.map(() => new Spring(0, 210, 19)))
+  const id = useId()
+  const shelves = useRef<(SVGGElement | null)[]>([])
+  const clips = useRef<(SVGRectElement | null)[]>([])
+  const boards = useRef<(SVGRectElement | null)[]>([])
+  const nodes = useRef<(SVGGElement | null)[][]>(rows.map(() => []))
+  const out = useRef(rows.map((books) => books.map(() => new Spring(0, 210, 19))))
   const sweep = useRef(0)
   const last = useRef('')
 
   useFrame((dt) => {
-    const { w, h, floor } = read()
-    const scale = h / 560
-    const pose = `${h.toFixed(2)}`
+    const { w, floor, nameSize, nameBottom, upright } = read()
+    if (w < 1) return
+    // The name stands on the top board; the two rows share the wall below it.
+    const thick = Math.max(6, floor * BOARD * lerp(0.5, 1, upright))
+    const top = nameBottom - nameSize * 0.09 * upright
+    const wall = floor - top
+    const bases = [top + wall * 0.45, floor]
+    const scales = [(bases[0] - top - thick) / CLEAR, (floor - bases[0] - thick) / CLEAR]
+
+    const pose = `${top.toFixed(2)},${floor}`
     if (pose !== last.current) {
       last.current = pose
-      root.current?.setAttribute('transform', `translate(0 ${floor}) scale(${scale})`)
+      bases.forEach((base, r) => {
+        shelves.current[r]?.setAttribute('transform', `translate(0 ${base}) scale(${scales[r]})`)
+        clips.current[r]?.setAttribute('height', String(base))
+        boards.current[r]?.setAttribute('y', String(r === 0 ? top : bases[0]))
+        boards.current[r]?.setAttribute('height', String(thick))
+      })
     }
 
     // With the keyboard, the books slide out one after another, then one stays out.
@@ -168,48 +196,78 @@ export function Books({ read, pointer, active, reduced }: IllustrationProps) {
     if (active && !p) {
       sweep.current = reduced ? 1 : Math.min(1, sweep.current + dt / 1.9)
       const s = sweep.current
-      p = { x: s < 1 ? lerp(PAD, w - 30, s) : (PAD + 170) * scale, y: floor - 60 * scale }
+      p = { x: s < 1 ? lerp(PAD, w - 30, s) : (PAD + 170) * scales[1], y: floor - 60 * scales[1] }
     } else sweep.current = 0
 
-    const over = p ? hit(p.x / scale, (floor - p.y) / scale) : -1
-    placed.forEach((book, i) => {
-      const spring = out.current[i]
-      const near = Math.abs(i - over)
-      if (over < 0) spring.target = 0
-      else if (near === 0) spring.target = 1
-      else spring.target = near < 3 && !book.flat && !placed[over].flat ? [0, 0.26, 0.07][near] : 0
-      if (!spring.step(dt, reduced)) return
-      const o = spring.x
-      nodes.current[i]?.setAttribute(
-        'transform',
-        book.flat
-          ? `translate(${book.x - o * 58} ${-book.y})`
-          : `translate(${book.x} 0) rotate(${book.angle}) translate(0 ${-o * 88})`,
-      )
+    rows.forEach((books, r) => {
+      const inRow = p && (r === 0 ? p.y < bases[0] : p.y >= bases[0])
+      const over = p && inRow ? hit(books, p.x / scales[r], (bases[r] - p.y) / scales[r]) : -1
+      books.forEach((book, i) => {
+        const spring = out.current[r][i]
+        const near = Math.abs(i - over)
+        if (over < 0) spring.target = 0
+        else if (near === 0) spring.target = 1
+        else spring.target = near < 3 && book.pile < 0 && books[over].pile < 0 ? [0, 0.26, 0.07][near] : 0
+        if (!spring.step(dt, reduced)) return
+        const o = spring.x
+        nodes.current[r][i]?.setAttribute(
+          'transform',
+          book.pile >= 0
+            ? `translate(${book.x - o * 58} ${-book.y})`
+            : `translate(${book.x} 0) rotate(${book.angle}) translate(0 ${-o * 88})`,
+        )
+      })
     })
   })
 
   return (
-    <g ref={root}>
-      {placed.map((book, i) => (
-        <g
-          key={i}
-          ref={(el) => {
-            nodes.current[i] = el
-          }}
-          transform={`translate(${book.x} ${-book.y}) rotate(${book.angle})`}
-        >
-          {book.flat ? (
-            // Lying down: the top of the spine points right.
-            <g transform={`translate(0 ${-book.t}) rotate(90)`}>
-              <Spine book={book} />
+    <>
+      {rows.map((books, r) => (
+        <g key={r}>
+          <clipPath id={`${id}${r}`}>
+            <rect
+              ref={(el) => {
+                clips.current[r] = el
+              }}
+              width={9000}
+            />
+          </clipPath>
+          <rect
+            ref={(el) => {
+              boards.current[r] = el
+            }}
+            width={9000}
+            fill={BOARDS}
+          />
+          <g clipPath={`url(#${id}${r})`}>
+            <g
+              ref={(el) => {
+                shelves.current[r] = el
+              }}
+            >
+              {books.map((book, i) => (
+                <g
+                  key={i}
+                  ref={(el) => {
+                    nodes.current[r][i] = el
+                  }}
+                  transform={`translate(${book.x} ${-book.y}) rotate(${book.angle})`}
+                >
+                  {book.pile >= 0 ? (
+                    // Lying down: the top of the spine points right.
+                    <g transform={`translate(0 ${-book.t}) rotate(90)`}>
+                      <Spine book={book} />
+                    </g>
+                  ) : (
+                    <Spine book={book} />
+                  )}
+                </g>
+              ))}
             </g>
-          ) : (
-            <Spine book={book} />
-          )}
+          </g>
         </g>
       ))}
-    </g>
+    </>
   )
 }
 
@@ -311,7 +369,7 @@ function Spine({ book }: { book: Placed }) {
     <>
       <path d={`M0 0V${-l + 5}Q0 ${-l} 5 ${-l}H${t - 5}Q${t} ${-l} ${t} ${-l + 5}V0Z`} fill={fill} />
       {detail}
-      {!book.flat && <rect y={-1} width={t} height={120} fill={style === 'block' || style === 'cap' ? trim : fill} />}
+      {book.pile < 0 && <rect y={-1} width={t} height={120} fill={style === 'block' || style === 'cap' ? trim : fill} />}
     </>
   )
 }
