@@ -1,11 +1,12 @@
-import type { Dose, Meal, Weight, Workout } from './format'
+import type { Dose, Meal, Todo, Weight, Workout } from './format'
 import { daysBetween } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName } from '../health/muscles'
 import { weightText } from '../weight/trend'
+import { areaOf, endOf } from '../todos/words'
 import { courses, entries, goals, purchases, type CourseId, type Entry, type Span } from './sample'
 
-export type State = 'done' | 'now' | 'planned' | 'missed'
+export type State = 'done' | 'now' | 'planned'
 
 export interface Live extends Entry {
   state: State
@@ -16,6 +17,12 @@ export interface Live extends Entry {
   /** Moments: a weigh-in, or what you took around the same time. */
   weight?: Weight
   doses?: Dose[]
+  /** Something you want to do, or did. */
+  todo?: Todo
+  /** It has no time of its own, so where it stands in the day says nothing. */
+  loose?: boolean
+  /** This workout is what a gym to-do was for. */
+  kept?: boolean
 }
 /** Something that happened at a moment, and has a small drawing on the line instead of a stretch. */
 export const isMoment = (x: Live) => !!(x.meal || x.weight || x.doses)
@@ -60,33 +67,107 @@ function doseEntries(doses: Dose[], today: string): Live[] {
   return out.map((x) => (x.doses!.length > 1 ? { ...x, title: [...new Set(x.doses!.map((d) => d.name))].join(', ') } : x))
 }
 
+/**
+ * A gym to-do ticks itself: the first workout logged after you wrote it down, on its day, is the one
+ * you meant. A to-do without a time waits for the next workout. Nothing is saved for this, so
+ * changing or taking back the workout puts everything right by itself.
+ */
+export function keptBy(todos: Todo[], workouts: Workout[]): Map<string, string> {
+  const out = new Map<string, string>()
+  const used = new Set<string>()
+  const logs = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+  for (const t of [...todos].sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'))) {
+    if (t.kind !== 'gym' || t.done) continue
+    const found = logs.find((w) => !used.has(w.id) && w.created > t.created && (t.time ? w.date === t.date : w.date >= t.date))
+    if (!found) continue
+    used.add(found.id)
+    out.set(t.id, found.id)
+  }
+  return out
+}
+
+/** Things without a time stand in the calendar where the day is still free. */
+function settle(live: Live[], hour: number) {
+  const apart = 1.4
+  for (const x of live) {
+    if (!x.loose) continue
+    const taken = live.filter((y) => y !== x && y.day === x.day && !(y.loose && y.plan![0] < 0)).map((y) => ({ from: (y.plan ?? y.did)![0], to: Math.max(y.plan?.[1] ?? 0, y.did?.[1] ?? 0) }))
+    const first = x.day === 0 ? Math.max(hour + 0.4, 6) : 9
+    let at = first
+    while (at < 23.4 && taken.some((y) => at < y.to + 0.3 && at + apart > y.from)) at += 0.25
+    x.plan = at < 23.4 ? [at, at + 0.5] : [Math.min(first, 23.4), Math.min(first, 23.4) + 0.5]
+  }
+}
+function todoEntries(todos: Todo[], kept: Map<string, string>, hour: number, today: string): Live[] {
+  return [...todos].sort((a, b) => a.date.localeCompare(b.date) || a.created.localeCompare(b.created)).flatMap((t): Live[] => {
+    if (kept.has(t.id)) return []
+    // Without a time it stays with you until it is done, and then belongs to the day you did it.
+    const date = t.time ? t.date : t.done ? t.done.date : t.date > today ? t.date : today
+    const day = daysBetween(today, date)
+    const base = { id: t.id, day, area: areaOf(t.kind), title: t.text, short: t.text.split(/[ ,]/)[0], todo: t }
+    if (t.time) {
+      const plan: Span = [minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)]
+      if (t.done) return [{ ...base, plan, did: plan, state: 'done', done: plan }]
+      return [{ ...base, plan, did: null, state: day === 0 && hour >= plan[0] && hour < plan[1] ? 'now' : 'planned', done: null }]
+    }
+    if (t.done) {
+      const at = minutesOf(t.done.time) / 60
+      const did: Span = [Math.min(at, 23.5), Math.min(at, 23.5) + 0.5]
+      return [{ ...base, plan: null, did, state: 'done', done: did }]
+    }
+    return [{ ...base, plan: [-1, -0.5], did: null, state: 'planned', done: null, loose: true }]
+  })
+}
+
+/** Hours that something without an end stays in the light after its time. */
+const LINGERS = 2
+
 export interface Logs {
   workouts: Workout[]
   meals: Meal[]
   weights: Weight[]
   doses: Dose[]
+  todos: Todo[]
 }
-/** Everything the main page and the calendar show: what you logged, the samples and the hour. */
-export function derive(hour: number, { workouts, meals, weights, doses }: Logs, date: string) {
-  const samples: Live[] = entries.map((entry) => {
-    const { day, did, plan } = entry
-    if (day > 0) return { ...entry, state: 'planned', done: null }
-    if (day < 0) return { ...entry, state: did ? 'done' : 'missed', done: did }
-    if (did && hour >= did[1]) return { ...entry, state: 'done', done: did }
-    if (did && hour >= did[0]) return { ...entry, state: 'now', done: [did[0], hour] }
-    return { ...entry, state: !did && plan && hour > plan[1] ? 'missed' : 'planned', done: null }
+/** Everything the main page and the calendar show. College and Money still get their numbers from the samples. */
+export function derive(hour: number, { workouts, meals, weights, doses, todos }: Logs, date: string) {
+  const samples = entries.map((entry): Live => {
+    const { day, did } = entry
+    if (did && (day < 0 || (day === 0 && hour >= did[1]))) return { ...entry, state: 'done', done: did }
+    if (did && day === 0 && hour >= did[0]) return { ...entry, state: 'now', done: [did[0], hour] }
+    return { ...entry, state: 'planned', done: null }
   })
 
+  const kept = keptBy(todos, workouts)
+  const planOf = new Map([...kept].map(([id, workout]) => [workout, todos.find((t) => t.id === id)!]))
   const live: Live[] = [
-    ...samples, ...workouts.map((w) => workoutEntry(w, date)), ...meals.map((m) => mealEntry(m, date)),
+    ...todoEntries(todos, kept, hour, date),
+    ...workouts.map((w) => {
+      const t = planOf.get(w.id)
+      return { ...workoutEntry(w, date), kept: !!t, plan: t?.time ? ([minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)] as Span) : null }
+    }),
+    ...meals.map((m) => mealEntry(m, date)),
     ...weights.map((w): Live => ({ ...moment(w.id, w.date, w.time, date, `${weightText(w.value)} ${w.unit}`), weight: w })), ...doseEntries(doses, date),
   ]
+  settle(live, hour)
 
   const today = live.filter((x) => x.day === 0)
-  const planned = today.filter((x) => x.plan)
-  const current = today.find((x) => x.workout && x.state === 'now') ?? today.find((x) => x.state === 'now') ?? null
-  const upcoming = today.filter((x) => x.state === 'planned' && x.plan![0] >= hour)
-  const week = live.filter((x) => x.day <= 0 && x.day > -WEEK)
+  const open = today.filter((x) => x.todo && x.state !== 'done')
+  const timed = open.filter((x) => !x.loose).sort((a, b) => a.plan![0] - b.plan![0])
+  // What you said has an end is over then. Anything else steps back after a while, so that an old thing never stands in the way.
+  const past = timed.filter((x) => x.plan![0] <= hour)
+  const begun = past.filter((x) => hour < (x.todo!.minutes ? x.plan![1] : x.plan![0] + LINGERS)).at(-1)
+  const ahead = timed.filter((x) => x.plan![0] > hour)
+  const loose = open.filter((x) => x.loose)
+  const soon = ahead[0] && ahead[0].plan![0] - hour <= 1 ? ahead[0] : undefined
+  /** The one thing to do now, or else next. */
+  const focus = today.find((x) => x.workout && x.state === 'now') ?? begun ?? soon ?? loose[0] ?? ahead[0] ?? past.at(-1) ?? null
+  /** What has a time and comes after it. */
+  const then = ahead.find((x) => x !== focus) ?? null
+  const doneToday = today.filter((x) => (x.todo && x.state === 'done') || x.kept).length
+  const tomorrow = live.filter((x) => x.day === 1 && x.todo).sort((a, b) => a.plan![0] - b.plan![0])[0] ?? null
+
+  const week = samples.filter((x) => x.day <= 0 && x.day > -WEEK)
   const length = (span: Span | null) => (span ? span[1] - span[0] : 0)
 
   const studying = week.filter((x) => x.study)
@@ -111,10 +192,11 @@ export function derive(hour: number, { workouts, meals, weights, doses }: Logs, 
     hour,
     live,
     today,
-    current,
-    upcoming,
-    doneToday: planned.filter((x) => x.state === 'done').length,
-    plannedToday: planned.length,
+    focus,
+    then,
+    tomorrow,
+    doneToday,
+    plannedToday: doneToday + open.length,
     studyHours,
     studyShare: Math.min(1, studyHours / goals.studyHours),
     byCourse,

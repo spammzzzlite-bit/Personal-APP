@@ -1,7 +1,7 @@
 /**
- * SAMPLE DATA for College, Calendar and Money. Everything here is invented so the design can be
- * judged with something in it. Health is not in here: workouts are real and come from the saved
- * file (see store.ts). `derive` puts both in one list, which every page reads.
+ * SAMPLE DATA for College and Money. Everything here is invented so the design can be judged with
+ * something in it. It only feeds the numbers of those two: the main page's floor and the Calendar
+ * show what is real, from the saved file (see store.ts and derive.ts).
  */
 import type { Muscle } from '../health/muscles'
 import type { Workout } from './format'

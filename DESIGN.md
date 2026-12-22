@@ -17,8 +17,13 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 6. Bundle fonts and assets locally so the app works offline.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
+## The main page
+A room with a doorway in every wall, so all modules are in one picture and going into one is walking there. The floor is the
+day, and the light from the last door falls on what is now or next. It answers three questions at a glance: what now, what is done, and how
+each area is going. Anything that answers none of them doesn't belong there.
+
 ## Health module: signature interactions
-All of them are built; how they work is in `CLAUDE.md`. The sun of the main page is a different thing in each.
+All of them are built; how they work is in `CLAUDE.md`. The sun is a different thing in each.
 
 | Part | Interaction |
 |---|---|

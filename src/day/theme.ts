@@ -204,6 +204,9 @@ export function themeAt(hour: number): Record<string, string> {
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     'shade-side': hour < 13.5 ? '1' : '-1',
     line: css([p.dark[0], 0.02, 20]),
+    // On the main page the floor is darker further in, and light falls on it through the last door.
+    'floor-2': css(shade(p.calendar, -p.step * 0.8)), 'floor-3': css(shade(p.calendar, -p.step * 1.5)),
+    beam: String(Math.round((0.2 + p.sky[0] * 0.38) * 100) / 100),
   }
   out['peg-health'] = css(onGround(p.health, p.calendar))
   out['peg-college'] = css(onGround(p.college, p.calendar))

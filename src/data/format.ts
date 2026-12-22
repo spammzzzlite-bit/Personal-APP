@@ -151,6 +151,23 @@ export interface Piece {
   changed: string
 }
 
+/** Something you want to do. */
+export interface Todo {
+  id: string
+  /** The day it is for. Without a time it stays with you from this day on until it is done. */
+  date: string
+  time: string | null
+  /** How long it takes, if you said so. */
+  minutes?: number
+  text: string
+  /** An id from todos/words.ts: which area it belongs to and what is drawn on it. */
+  kind: string
+  /** When you ticked it. */
+  done: { date: string; time: string } | null
+  created: string
+  changed: string
+}
+
 /** A choice you made that isn't a log, by name. */
 export interface Setting {
   id: string
@@ -158,7 +175,7 @@ export interface Setting {
   changed: string
 }
 
-/** Everything Health saves, one list each. */
+/** Everything the app saves, one list each. In the file they stand under `health`, which was there first. */
 export interface Lists {
   workouts: Workout
   meals: Meal
@@ -169,10 +186,11 @@ export interface Lists {
   supplements: Supplement
   doses: Dose
   wall: Piece
+  todos: Todo
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -297,11 +315,19 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [x.kind !== 'postcard' || isShort(x.card), 'it has no card'],
     [isNumber(x.x, 0, 1) && isNumber(x.y, 0, 1) && isNumber(x.size, 0.1, 10) && isNumber(x.top, 0, 1e12), 'its place is not valid'],
   ]),
+  todos: rules('a to-do', (x) => [
+    [isText(x.text, 1, 200), 'it has no words'],
+    [isDate(x.date), 'its date is not valid'],
+    [x.time === null || isTime(x.time), 'its time is not valid'],
+    [x.minutes === undefined || (Number.isInteger(x.minutes) && isNumber(x.minutes, 1, 1440)), 'how long it takes is not valid'],
+    [isShort(x.kind), 'its kind is not valid'],
+    [x.done === null || (isObject(x.done) && isDate(x.done.date) && isTime(x.done.time)), 'when it was done is not valid'],
+  ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', targets: 'target',
-  supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', settings: 'setting',
+  supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */

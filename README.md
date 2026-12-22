@@ -1,7 +1,7 @@
 # Personal App
 
 A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Weight, Steps,
-Supplements and your Wall. College, Calendar and Money still show invented sample data, with your real days in between.
+Supplements and your Wall. So are your to-dos and the Calendar. College and Money still show invented sample data.
 
 ## Run it
 
@@ -25,8 +25,14 @@ numbers yourself and use your saved meals.
 
 ## Using it
 
-- Click a hill, or its name in the header, to enter a module. `Esc`, the browser's Back button or "Today" returns.
-- Left and right arrows move between modules, `Enter` opens one.
+- The main page is a room. Click yourself for the Gym, a niche beside you for the rest of Health, the walls behind the doorway for College
+  and Money, or the word Calendar on the floor. Scrolling walks you through the doors. `Esc`, the browser's Back button or "Today" returns.
+- Left and right arrows move between modules, up and down between the niches, `Enter` opens one.
+- **To-dos**: type anywhere on the main page or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Click
+  one when it is done, drag it to another time, or drag it out through the last door to delete it.
+- The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
+- Point at a niche to log without leaving the page: your weight, your steps, a meal from the shelf or a supplement.
+- **Calendar**: yesterday to a week ahead. Scroll for earlier days.
 - In Health, click the muscles you trained, adjust the time on the day line, and press `Enter`. `Ctrl+Z` undoes.
 - Switch between the six places of Health at the top, or with the up and down arrows.
 - In Food, type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
@@ -43,7 +49,7 @@ numbers yourself and use your saved meals.
   One is lit each day and hangs on the main page. Drag the lamp to pick another.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
 - `Ctrl+Z` takes back the last thing you did, in every place.
-- Colours and content follow the clock. Drag the sun, the moon or the marker on the day line to peek at another time.
+- Colours and content follow the clock. Drag the sun, the moon or the light on the floor to peek at another time.
 
 ## Your data
 
@@ -63,9 +69,11 @@ it is one file with your pictures inside.
 | `server/claude.ts` | Asks Claude Code to estimate a meal. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
-| `src/data/sample.ts` | All sample data. |
-| `src/data/derive.ts` | Every number on the main page, from the samples, what you logged, and the time. |
-| `src/health/` | The gym, and what the six places share: the scene, the strip of days, notes, celebrations, the main page. |
+| `src/data/sample.ts` | The sample data of College and Money. |
+| `src/data/derive.ts` | Every number on the main page and in the Calendar, from what you logged, your to-dos, and the time. |
+| `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
+| `src/todos/` | To-dos: reading what you typed, adding, ticking, moving, undoing. |
+| `src/health/` | The gym, and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the plate, the jars, the shelf, checking an estimate. |
 | `src/weight/` | Weight: the balloon, the trend line, the target. |
 | `src/steps/` | Steps: the mountain, the path, the walks and their postcards. |
@@ -73,13 +81,13 @@ it is one file with your pictures inside.
 | `src/wall/` | The wall: pictures, lines, the lamp. |
 | `src/data/copy.ts` | The sentences. |
 | `src/day/theme.ts` | The four palettes and the blending between them. |
-| `src/day/` | Sky, day line, calendar. |
+| `src/day/` | Day line, calendar. |
 | `src/areas/` | The opening views of College and Money. |
 | `src/art/` | The illustrations. |
 
 ## Add a module
 
-1. Add it to the list in `src/modules.ts` (name, menu position, hill) and to `depth` below it.
+1. Add it to the list in `src/modules.ts`.
 2. Give it a colour in each of the four palettes in `src/day/theme.ts`.
-3. Draw what stands on its hill in `src/art/`, and its opening view in `src/areas/`.
-4. Place both in `src/App.tsx`, next to the others.
+3. Give it a wall or a niche in `src/home/doors.ts`, and draw what stands there in `src/home/Room.tsx` or `Niches.tsx`.
+4. Draw its opening view in `src/areas/`, and place it in `src/App.tsx`, next to the others.

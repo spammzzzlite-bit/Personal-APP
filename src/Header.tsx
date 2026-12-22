@@ -8,8 +8,7 @@ export type Page = AreaId | 'home'
 const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
 
 /** Which parts of a page are still invented. */
-const real = 'Sample data, except Health'
-const samples: Record<Page, string | null> = { home: real, calendar: real, college: 'Sample data', money: 'Sample data', health: null }
+const samples: Record<Page, string | null> = { home: 'College and Money are samples', calendar: null, college: 'Sample data', money: 'Sample data', health: null }
 
 interface Props {
   page: Page
