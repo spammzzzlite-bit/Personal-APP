@@ -4,7 +4,7 @@ import { progress, useFrame } from '../motion'
 import { Envelope } from '../weight/Balloon'
 import { foodPlaces } from '../food/places'
 import { gymPlaces } from './places'
-import { Sides } from './Sides'
+import { Sides } from './SideBySide'
 import { placeIds, type At, type Place, type Stands } from './sides'
 
 const wave = (w: number, h: number, y: number[], bottom: number) => {
