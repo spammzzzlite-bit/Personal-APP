@@ -1,0 +1,55 @@
+# Design direction
+
+Personal app. Laptop only, runs and stores data locally. Single user.
+
+## The feel
+- Highly interactive and creative in every module, big or small.
+- Never a generic dashboard of identical cards with forms.
+- Logging something should feel good and take a few seconds.
+- Designed for trackpad, mouse and keyboard, not touch.
+
+## Rules
+1. Every action gets instant visible feedback.
+2. Animation never delays the next click.
+3. Show progress as something that changes (fills, glows, grows), not only as a number.
+4. One visual system across modules; each module may have one signature interaction.
+5. Respect the system's "reduce motion" setting.
+6. Bundle fonts and assets locally so the app works offline.
+7. Missed days are shown calmly. No guilt, no punishing streaks.
+
+## Health module: signature interactions (ideas to prototype)
+| Part | Interaction |
+|---|---|
+| Gym | Front/back muscle map. Click muscles to log them; they glow, then fade over days |
+| Macros | Protein, carbs and fats fill up as meals are added |
+| Weight | Trend line with target; a new entry animates into place; hover for details |
+| Steps | A path or bar that fills toward the target |
+| Supplements | One click per item, with a satisfying "taken" state |
+
+## References (borrow the idea, do not copy the look)
+| App | Borrow | Note |
+|---|---|---|
+| [Duolingo](https://www.duolingo.com) | Lively response to finishing something | Apple Design Award 2023 |
+| [Gentler Streak](https://gentler.app) | Kind, readable fitness progress | Apple Design Award 2024 |
+| Any Distance | Workout data turned into graphics | Apple Design Award 2023 |
+| [Flighty](https://flighty.com) | Dense information made clear at a glance | Apple Design Award 2023 |
+| Moonlitt | Exploring data by direct interaction | Apple Design Award 2026, Interaction |
+
+Most of these are phone apps. Adapt their motion and feedback to a laptop screen.
+
+## Toolbox (candidates only, stack not decided yet)
+These assume a React web app running locally. Check each licence and dependency before adding it.
+
+| Tool | Use |
+|---|---|
+| [Motion](https://motion.dev) | General animation and transitions |
+| [React Bits](https://reactbits.dev) | Animated text, cards, backgrounds |
+| [Magic UI](https://magicui.design) | Animated components |
+| [Aceternity UI](https://ui.aceternity.com) | Dramatic effects; use sparingly |
+| [shadcn/ui](https://ui.shadcn.com) | Solid base components |
+| [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) | Clickable muscle map |
+
+Pick a few. Do not mix every library.
+
+## How to check the design
+Run the app, take screenshots, click through each interaction, and fix what looks off before saying it is done.
