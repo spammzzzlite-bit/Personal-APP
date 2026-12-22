@@ -146,6 +146,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   (`stream-json` lines). Try the real one once at the end.
 - To see another time of day, give the browser a fixed clock (Playwright: `page.clock.setFixedTime`).
 - Run `npx tsc --noEmit` and `npm run build`.
+- **Two files must never differ only in capitals or ending** (`Sides.tsx` and `sides.ts`): Windows can't tell them apart and the
+  page stays white, while everything works on Linux. This must print nothing:
+  `git ls-files src server | sed -E 's/\.(tsx?|jsx?)$//' | tr A-Z a-z | sort | uniq -d`
 - For the rest of Health, check at least: log, edit, delete and undo in each place, a past day, dragging the balloon, yourself
   and a picture, reaching a target, the 3-day question on the main page, and going from each place to another.
 - For food, check at least: estimate, change a number, log, undo; the shelf; each kind of trouble; entering by hand offline.
