@@ -1,57 +1,83 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { animate, motion, motionValue, useReducedMotion, useTransform } from 'motion/react'
-import { Header } from './Header'
-import { Panel } from './Panel'
-import { computeLayout, edges } from './layout'
-import { panels } from './panels'
+import { animate, motionValue, useReducedMotion, useTransform } from 'motion/react'
+import { AreaLayer } from './areas/AreaLayer'
+import { HealthWorld, healthPlaces } from './areas/HealthWorld'
+import { CollegeWorld, collegePlaces } from './areas/CollegeWorld'
+import { MoneyWorld, moneyPlaces } from './areas/MoneyWorld'
+import { Figure } from './art/Figure'
+import { Books, booksWidth, spines } from './art/Books'
+import { Coins, coinsWidth, PITCH } from './art/Coins'
+import type { Group } from './art/figureShapes'
+import { derive } from './data/derive'
+import { aboutCourse, aboutMuscle, aboutSpending, describe, effects, headline, status } from './data/copy'
+import type { AreaId, CourseId } from './data/sample'
+import { Ground } from './day/Ground'
+import { touches } from './day/Row'
+import { Sky } from './day/Sky'
+import { useDay } from './day/useDay'
+import { Header, type Page } from './Header'
+import { axis, DAY, dropAt, ground, hill, hourX, stageFor, type Pose, type Stage } from './layout'
+import { depth, modules, nameOf } from './modules'
+import { clamp } from './motion'
 
-const HOVER_SPRING = { type: 'spring', stiffness: 170, damping: 21, mass: 1 } as const
-const OPEN_SPRING = { type: 'spring', stiffness: 130, damping: 21, mass: 1 } as const
+const SPRING = { type: 'spring', stiffness: 95, damping: 19.5, mass: 1, restDelta: 0.0005 } as const
+const fromHash = (): Page => modules.find((m) => `#${m.id}` === window.location.hash)?.id ?? 'home'
+const HILLS = modules.filter((m) => m.hill).map((m) => m.id)
 
-const fromHash = () => panels.find((p) => `#${p.id}` === window.location.hash)?.id ?? null
-
-/** Measures each name once, in em, with the real font loaded. */
-function measureNames(): Record<string, number> {
-  const probe = document.createElement('span')
-  probe.className = 'name'
-  probe.style.fontSize = '100px'
-  probe.style.visibility = 'hidden'
-  document.body.append(probe)
-  const em = Object.fromEntries(
-    panels.map((p) => {
-      probe.textContent = p.name
-      return [p.id, probe.getBoundingClientRect().width / 100]
-    }),
-  )
-  probe.remove()
-  return em
+function posesFor(area: AreaId, s: Stage): { home: Pose; world: Pose; drops: number[]; summit: number } {
+  const { cx, peak } = hill(s, area)
+  if (area === 'health') {
+    return { home: { x: cx, y: peak + 5, scale: (peak - 214) / 800 }, world: healthPlaces(s).figure, drops: [], summit: cx - 66 }
+  }
+  if (area === 'college') {
+    const scale = (peak - 226) / 396
+    const x = cx - (booksWidth * scale) / 2
+    const drops = spines.map((b) => dropAt(s, area, x + (b.x + b.t / 2) * scale) / scale)
+    return { home: { x, y: peak + 1, scale }, world: collegePlaces(s).books, drops, summit: x - 20 }
+  }
+  const scale = 0.42
+  const x = cx - (coinsWidth * scale) / 2
+  const drops = Array.from({ length: 7 }, (_, i) => dropAt(s, area, x + (46 + i * PITCH) * scale) / scale)
+  return { home: { x, y: peak - 3, scale }, world: moneyPlaces(s).coins, drops, summit: x }
 }
 
 export function App() {
-  const [em, setEm] = useState<Record<string, number> | null>(null)
-  const [screen, setScreen] = useState({ W: window.innerWidth, H: window.innerHeight })
-  const [active, setActive] = useState<string | null>(fromHash)
-  const [open, setOpen] = useState<string | null>(fromHash)
   const reduced = useReducedMotion() ?? false
-
-  const [springs] = useState(() => ({
-    edges: [...panels, null].map(() => motionValue(0)),
-    opened: motionValue(open ? 1 : 0),
-  }))
-  const input = useRef<{ mode: 'mouse' | 'keys'; x: number; y: number }>({ mode: 'keys', x: -1, y: -1 })
-  // Back fades in only once the panel has reached the corner it sits in.
-  const backOpacity = useTransform(springs.opened, [0.75, 1], [0, 1])
-  const back = useRef<HTMLButtonElement>(null)
-  /** True once this page added a history entry, so Back can simply pop it. */
+  const day = useDay(reduced)
+  const [ready, setReady] = useState(false)
+  const [stage, setStage] = useState(() => stageFor(window.innerWidth, window.innerHeight))
+  const [page, setPage] = useState<Page>(fromHash)
+  /** What the pointer or keyboard is on. */
+  const [area, setArea] = useState<AreaId | null>(null)
+  const [entry, setEntry] = useState<string | null>(null)
+  const [muscle, setMuscle] = useState<Group | null>(null)
+  const [course, setCourse] = useState<CourseId | null>(null)
+  const [coins, setCoins] = useState<number | null>(null)
+  /** Set briefly while one page turns into another. */
+  const [turning, setTurning] = useState<'in' | 'out' | null>(null)
   const pushed = useRef(false)
+  const title = useRef<HTMLHeadingElement>(null)
+
+  const [open] = useState(() => {
+    const start = (id: AreaId) => motionValue(page === id ? 1 : 0)
+    return {
+      health: start('health'), college: start('college'), calendar: start('calendar'), money: start('money'),
+      inside: motionValue(page === 'home' ? 0 : 1),
+    }
+  })
+  const none = useTransform(() => 0)
+  // A hill steps out of the way when one behind it opens.
+  const behindHealth = useTransform(() => open.college.get())
+  const behindMoney = useTransform(() => Math.max(open.college.get(), open.health.get()))
+  const sinks: Record<AreaId, typeof none> = { college: none, health: behindHealth, money: behindMoney, calendar: none }
 
   useEffect(() => {
     let live = true
     Promise.all([
-      document.fonts.load('800 100px "Bricolage Grotesque Variable"'),
+      document.fonts.load('700 50px "Bricolage Grotesque Variable"'),
       document.fonts.load('500 16px "Instrument Sans Variable"'),
-    ]).finally(() => live && setEm(measureNames()))
-    const onResize = () => setScreen({ W: window.innerWidth, H: window.innerHeight })
+    ]).finally(() => live && setReady(true))
+    const onResize = () => setStage(stageFor(window.innerWidth, window.innerHeight))
     window.addEventListener('resize', onResize)
     return () => {
       live = false
@@ -59,170 +85,253 @@ export function App() {
     }
   }, [])
 
-  const layout = useMemo(() => em && computeLayout(screen.W, screen.H, panels, em), [em, screen])
-
-  // One spring per panel edge. Everything else on the page is derived from these.
-  const settled = useRef<unknown>(null)
-  const wasOpen = useRef(open)
   useLayoutEffect(() => {
-    if (!layout) return
-    const jump = reduced || settled.current !== layout
-    settled.current = layout
-    const spring = open || wasOpen.current ? OPEN_SPRING : HOVER_SPRING
-    wasOpen.current = open
-    edges(layout, panels, active, open).forEach((x, i) => {
-      if (jump) springs.edges[i].jump(x)
-      else if (springs.edges[i].get() !== x || springs.edges[i].isAnimating()) animate(springs.edges[i], x, spring)
-    })
-    if (jump) springs.opened.jump(open ? 1 : 0)
-    else animate(springs.opened, open ? 1 : 0, { ...OPEN_SPRING, damping: 24 })
-  }, [layout, active, open, reduced, springs])
-
-  const focusPanel = (id: string) => document.querySelector<HTMLElement>(`[data-panel="${id}"]`)?.focus()
-
-  const show = useCallback((id: string) => {
-    if (fromHash() === id) return
-    window.history.pushState(null, '', `#${id}`)
-    pushed.current = true
-    setActive(id)
-    setOpen(id)
-  }, [])
-
-  const close = useCallback(() => {
-    if (pushed.current) window.history.back()
-    else {
-      window.history.replaceState(null, '', window.location.pathname)
-      setOpen(null)
+    const move = (value: typeof none, to: number) => {
+      if (reduced) value.jump(to)
+      else if (value.get() !== to || value.isAnimating()) animate(value, to, SPRING)
     }
-  }, [])
+    for (const m of modules) move(open[m.id], page === m.id ? 1 : 0)
+    move(open.inside, page === 'home' ? 0 : 1)
+  }, [page, reduced, open])
 
-  // The browser's own Back and Forward buttons work too.
+  const clear = () => {
+    setArea(null)
+    setEntry(null)
+    setMuscle(null)
+    setCourse(null)
+    setCoins(null)
+  }
+  const visit = useCallback((to: Page) => {
+    setPage(to)
+    setTurning(to === 'home' ? 'out' : 'in')
+  }, [])
+  useEffect(() => {
+    if (!turning) return
+    const timer = setTimeout(() => setTurning(null), 700)
+    return () => clearTimeout(timer)
+  }, [turning, page])
+  const go = useCallback((to: Page) => {
+    const now = fromHash()
+    if (now === to) return
+    clear()
+    if (to === 'home' && pushed.current) {
+      window.history.back()
+      return
+    }
+    // One step deep at most, so Back always returns to the main page.
+    if (now === 'home') {
+      window.history.pushState(null, '', `#${to}`)
+      pushed.current = true
+    } else window.history.replaceState(null, '', to === 'home' ? window.location.pathname : `#${to}`)
+    visit(to)
+  }, [visit])
   useEffect(() => {
     const onPop = () => {
-      const id = fromHash()
-      if (!id) pushed.current = false
-      if (id) setActive(id)
-      setOpen(id)
+      const to = fromHash()
+      pushed.current = to !== 'home'
+      clear()
+      visit(to)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [visit])
 
-  const previous = useRef<string | null>(null)
+  // Focus goes to the new page's headline, and back to the hill it came from.
+  const from = useRef<Page>(page)
   useEffect(() => {
-    if (!layout) return
-    if (open) back.current?.focus({ preventScroll: true })
-    else if (previous.current) focusPanel(previous.current)
-    previous.current = open
-  }, [open, layout])
+    if (from.current === page) return
+    if (page !== 'home') title.current?.focus({ preventScroll: true })
+    else {
+      const el = document.querySelector<HTMLElement>(from.current === 'calendar' ? '.ground-label' : `[data-area="${from.current}"] .hill-label`)
+      el?.focus({ preventScroll: true })
+      if (!keys.current) el?.blur()
+    }
+    from.current = page
+  }, [page])
 
+  const keys = useRef(false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      keys.current = true
       if (e.ctrlKey || e.metaKey || e.altKey) return
-      if (open) {
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          close()
-        }
+      if (e.key === 'Escape') {
+        if (page === 'home') (document.activeElement as HTMLElement | null)?.blur()
+        else go('home')
         return
       }
-      const at = panels.findIndex((p) => p.id === active)
-      const last = panels.length - 1
-      const next = {
-        ArrowRight: at < 0 ? 0 : Math.min(last, at + 1),
-        ArrowDown: at < 0 ? 0 : Math.min(last, at + 1),
-        ArrowLeft: at < 0 ? last : Math.max(0, at - 1),
-        ArrowUp: at < 0 ? last : Math.max(0, at - 1),
-        Home: 0,
-        End: last,
-      }[e.key]
-      if (next !== undefined) {
-        e.preventDefault()
-        input.current.mode = 'keys'
-        setActive(panels[next].id)
-        focusPanel(panels[next].id)
-      } else if (e.key === 'Enter' && active) {
-        // Enter opens the panel that is visibly widened, wherever focus happens to be.
-        e.preventDefault()
-        if (!e.repeat) show(active)
-      } else if (e.key === 'Escape') {
-        ;(document.activeElement as HTMLElement | null)?.blur()
-        setActive(null)
-      } else if (e.key === 'Tab') input.current.mode = 'keys'
+      const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+      if (!by) return
+      e.preventDefault()
+      const all: Page[] = page === 'home' ? modules.map((m) => m.id) : ['home', ...modules.map((m) => m.id)]
+      if (page === 'home') {
+        const at = area ? all.indexOf(area) : by > 0 ? -1 : all.length
+        const next = all[clamp(at + by, 0, all.length - 1)]
+        document.querySelector<HTMLElement>(next === 'calendar' ? '.ground-label' : `[data-area="${next}"] .hill-label`)?.focus()
+      } else go(all[clamp(all.indexOf(page) + by, 1, all.length - 1)])
     }
+    const onPointer = () => (keys.current = false)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [active, open, close, show])
+    window.addEventListener('pointerdown', onPointer)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onPointer)
+    }
+  }, [page, area, go])
 
-  const cursor = useCallback(() => (input.current.mode === 'mouse' ? input.current : null), [])
-  const onPoint = useCallback(
-    (id: string) => {
-      if (!fromHash() && input.current.mode === 'mouse') setActive(id)
+  /** Dragging the sun, the moon or the marker on the day winds the time. */
+  const { scrub } = day
+  const grab = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault()
+      const { x0, x1 } = axis(stage)
+      const to = (px: number) => scrub(clamp(DAY.from + ((px / stage.k - x0) / (x1 - x0)) * (DAY.to - DAY.from), DAY.from, DAY.to - 0.02))
+      const move = (ev: PointerEvent) => to(ev.clientX)
+      const end = () => {
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', end)
+        window.removeEventListener('pointercancel', end)
+        document.documentElement.classList.remove('winding')
+      }
+      document.documentElement.classList.add('winding')
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', end)
+      window.addEventListener('pointercancel', end)
     },
-    [],
+    [stage, scrub],
   )
-  const onFocus = useCallback((id: string) => {
-    if (input.current.mode === 'keys') setActive(id)
-  }, [])
 
-  if (!layout || !em) return null
-  const current = panels.find((p) => p.id === open)
+  const data = useMemo(() => derive(day.hour), [day.hour])
+  const heat = useMemo(
+    () => Object.fromEntries([...data.lastTrained].map(([g, { days }]) => [g, 1 - days / 6])) as Partial<Record<Group, number>>,
+    [data.workouts],
+  )
+  const poses = useMemo(() => Object.fromEntries(HILLS.map((id) => [id, posesFor(id, stage)])) as Record<AreaId, ReturnType<typeof posesFor>>, [stage])
+
+  if (!ready) return null
+
+  const picked = entry ? data.live.find((x) => x.id === entry) ?? null : null
+  const linked = page === 'home' && picked ? effects(picked) : []
+  const words = headline(page, data)
+  const detail = picked
+    ? describe(picked)
+    : muscle
+      ? aboutMuscle(muscle, data)
+      : course
+        ? aboutCourse(course, data)
+        : coins !== null
+          ? aboutSpending(coins, data)
+          : null
+  const surface = page === 'home' ? 'sky' : page
+  // Inside a module the day strip points out that module's entries.
+  const emphasis = page === 'home' ? area : page === 'calendar' ? null : page
+
+  // On the main page, a line runs from an entry to every area it counts in.
+  const links =
+    page !== 'home'
+      ? []
+      : data.today
+          .filter((x) => (picked ? x.id === picked.id : area && area !== 'calendar' && touches(x, area)))
+          .flatMap((x) =>
+            (picked ? linked.map((l) => l.area) : [area!]).map((to) => {
+              const span = (x.done ?? x.plan ?? x.did)!
+              const x1 = hourX(stage, (span[0] + span[1]) / 2)
+              const { cx, peak } = hill(stage, to)
+              const y1 = ground(stage).lineHome - 22
+              const y2 = peak + 94
+              const mid = (y1 + y2) / 2 + 12
+              return { key: `${x.id}-${to}`, d: `M${x1} ${y1}C${x1} ${mid} ${cx} ${mid} ${cx} ${y2}` }
+            }),
+          )
+
+  const landmark: Record<AreaId, React.ReactNode> = {
+    health: (
+      <g transform="translate(0 -800)">
+        <Figure view="front" heat={heat} picked={muscle} onPick={page === 'health' ? setMuscle : undefined} />
+      </g>
+    ),
+    college: (
+      <Books
+        picked={page === 'college' ? course : (linked.some((l) => l.area === 'college') && picked?.course) || null}
+        onPick={page === 'college' ? setCourse : undefined}
+        lifted={page === 'home' && area === 'college'}
+        drops={poses.college.drops}
+      />
+    ),
+    money: (
+      <Coins stacks={data.spending} picked={page === 'money' ? coins : null} onPick={page === 'money' ? setCoins : undefined} lifted={page === 'home' && area === 'money'} drops={poses.money.drops} />
+    ),
+    calendar: null,
+  }
+  const world: Record<AreaId, React.ReactNode> = {
+    health: <HealthWorld stage={stage} data={data} heat={heat} picked={muscle} onPick={setMuscle} />,
+    college: <CollegeWorld stage={stage} data={data} picked={course} onPick={setCourse} />,
+    money: <MoneyWorld stage={stage} data={data} picked={coins} />,
+    calendar: null,
+  }
 
   return (
-    <div
-      className="app"
-      onPointerMoveCapture={(e) => {
-        const i = input.current
-        // Browsers repeat the last position when the page moves under a still cursor.
-        if (e.clientX === i.x && e.clientY === i.y) return
-        i.mode = 'mouse'
-        i.x = e.clientX
-        i.y = e.clientY
-      }}
-    >
-      <main
-        onPointerLeave={() => {
-          if (!open && input.current.mode === 'mouse') setActive(null)
-        }}
-      >
-        {panels.map((panel, i) => (
-          <Panel
-            key={panel.id}
-            panel={panel}
-            index={i}
-            layout={layout}
-            em={em[panel.id]}
-            left={springs.edges[i]}
-            right={springs.edges[i + 1]}
-            opened={springs.opened}
-            cursor={cursor}
-            active={active === panel.id}
-            open={open === panel.id}
-            hidden={open !== null && open !== panel.id}
-            reduced={reduced}
-            onPoint={onPoint}
-            onFocus={onFocus}
-            onOpen={show}
-          />
-        ))}
+    <div className="stage" style={{ width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
+      <main>
+        <Sky stage={stage} hour={day.value} onGrab={grab} />
+        {depth.map((id) => {
+          const link = linked.find((l) => l.area === id)
+          return (
+            <AreaLayer
+              key={id}
+              area={id}
+              name={nameOf(id)}
+              stage={stage}
+              open={open[id]}
+              sink={sinks[id]}
+              inside={page === id}
+              onMain={page === 'home'}
+              climb={id === 'health' ? data.workoutShare : id === 'college' ? data.studyShare : undefined}
+              summit={poses[id].summit}
+              status={link ? link.text : status(id, data)}
+              linked={!!link}
+              focused={area === id || !!link}
+              dimmed={area !== null && area !== id}
+              onFocus={(on) => setArea((now) => (on ? id : now === id ? null : now))}
+              onOpen={() => go(id)}
+              landmark={landmark[id]}
+              poses={poses[id]}
+            >
+              {world[id]}
+            </AreaLayer>
+          )
+        })}
+        <Ground
+          stage={stage}
+          data={data}
+          hour={day.value}
+          inside={open.inside}
+          open={open.calendar}
+          page={page}
+          area={emphasis}
+          picked={entry}
+          linking={links.length > 0}
+          onFocus={(on) => setArea((now) => (on ? 'calendar' : now === 'calendar' ? null : now))}
+          onPick={setEntry}
+          onOpen={go}
+          onGrab={grab}
+          onNudge={(by) => scrub(clamp(day.value.get() + by, DAY.from, DAY.to - 0.02))}
+        />
+        <svg className="fill links" width={stage.w} height={stage.h} aria-hidden="true">
+          {links.map(({ key, d }) => (
+            <g key={key}>
+              <path pathLength={1} d={d} />
+              <path pathLength={1} d={d} />
+            </g>
+          ))}
+        </svg>
       </main>
-      <Header opened={springs.opened} hidden={open !== null} />
-      {current && (
-        <motion.button
-          ref={back}
-          type="button"
-          className="back"
-          style={{
-            color: current.text,
-            // Tinted glass, so the label stays readable over light parts of the artwork.
-            backgroundColor: `color-mix(in srgb, ${current.color} 84%, transparent)`,
-            opacity: backOpacity,
-          }}
-          onClick={close}
-        >
-          Back <kbd>Esc</kbd>
-        </motion.button>
-      )}
+      <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
+        <Header page={page} day={day} onGo={go} />
+        <div className="headline" key={page}>
+          <h1 ref={title} tabIndex={-1}>{words.title}</h1>
+          <p>{detail ?? words.note}</p>
+        </div>
+      </div>
     </div>
   )
 }

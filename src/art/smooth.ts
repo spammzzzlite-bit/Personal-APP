@@ -21,8 +21,3 @@ export function shape(points: Pt[], tension = 0.17): string {
   }
   return d + 'Z'
 }
-
-export function centre(points: Pt[]): [number, number] {
-  const sum = points.reduce((a, p) => [a[0] + p[0], a[1] + p[1]], [0, 0])
-  return [sum[0] / points.length, sum[1] / points.length]
-}

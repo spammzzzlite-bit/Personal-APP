@@ -1,0 +1,155 @@
+/**
+ * The app's colours are a function of the time. Four designed palettes sit at fixed hours and
+ * everything between them is blended in OKLCH, so the shift is gradual and never muddy.
+ */
+type Lch = readonly [l: number, c: number, h: number]
+
+interface Palette {
+  sky: Lch
+  haze: Lch
+  sun: Lch
+  paper: Lch
+  /** The two text colours; each surface takes whichever reads better on it. */
+  dark: Lch
+  light: Lch
+  health: Lch
+  college: Lch
+  calendar: Lch
+  money: Lch
+  /** Resting muscle, and muscle that has just been trained. */
+  flesh: Lch
+  fresh: Lch
+  /** A small warm accent. */
+  heat: Lch
+  /** How far each area's darker and lighter shades sit from its base. */
+  step: number
+}
+
+export type Period = 'morning' | 'afternoon' | 'evening' | 'night'
+export const PERIODS: { id: Period; name: string; hour: number }[] = [
+  { id: 'morning', name: 'Morning', hour: 8.5 },
+  { id: 'afternoon', name: 'Afternoon', hour: 14.75 },
+  { id: 'evening', name: 'Evening', hour: 18.75 },
+  { id: 'night', name: 'Night', hour: 22.5 },
+]
+
+const palettes: Record<Period, Palette> = {
+  // Fresh: pale, cool air and soft pigments.
+  morning: {
+    sky: [0.95, 0.026, 185], haze: [0.89, 0.04, 180], sun: [0.9, 0.12, 95],
+    paper: [0.985, 0.008, 150], dark: [0.22, 0.035, 200], light: [0.99, 0.005, 150],
+    health: [0.75, 0.125, 32], college: [0.74, 0.095, 262], calendar: [0.81, 0.095, 165], money: [0.88, 0.125, 94],
+    flesh: [0.51, 0.135, 27], fresh: [0.73, 0.15, 38], heat: [0.89, 0.12, 82], step: 0.085,
+  },
+  // Bright: full daylight, strongest colour.
+  afternoon: {
+    sky: [0.92, 0.055, 225], haze: [0.84, 0.075, 215], sun: [0.965, 0.085, 100],
+    paper: [0.985, 0.008, 95], dark: [0.2, 0.035, 230], light: [0.985, 0.006, 95],
+    health: [0.68, 0.19, 33], college: [0.472, 0.2, 264], calendar: [0.74, 0.15, 158], money: [0.86, 0.17, 88],
+    flesh: [0.48, 0.165, 28], fresh: [0.73, 0.175, 42], heat: [0.88, 0.145, 82], step: 0.09,
+  },
+  // Warm: low sun, everything leans towards amber.
+  evening: {
+    sky: [0.85, 0.085, 62], haze: [0.75, 0.11, 45], sun: [0.68, 0.2, 36],
+    paper: [0.95, 0.03, 75], dark: [0.2, 0.045, 15], light: [0.97, 0.022, 78],
+    health: [0.5, 0.165, 27], college: [0.41, 0.13, 288], calendar: [0.44, 0.075, 165], money: [0.77, 0.145, 72],
+    flesh: [0.43, 0.145, 25], fresh: [0.67, 0.175, 36], heat: [0.84, 0.14, 70], step: 0.075,
+  },
+  // Night: dim, low contrast at the edges, no bright areas.
+  night: {
+    sky: [0.2, 0.032, 268], haze: [0.255, 0.04, 268], sun: [0.88, 0.035, 95],
+    paper: [0.8, 0.02, 85], dark: [0.15, 0.025, 265], light: [0.93, 0.014, 90],
+    health: [0.41, 0.1, 24], college: [0.37, 0.095, 272], calendar: [0.32, 0.048, 172], money: [0.455, 0.098, 74],
+    flesh: [0.4, 0.11, 24], fresh: [0.61, 0.135, 32], heat: [0.79, 0.11, 72], step: 0.06,
+  },
+}
+
+/** Hours at which a palette is fully in force. Between two of them it blends. */
+const stops: [number, Period][] = [
+  [0, 'night'], [5, 'night'], [6.75, 'morning'], [10, 'morning'], [12, 'afternoon'], [16, 'afternoon'],
+  [17.75, 'evening'], [19.25, 'evening'], [21, 'night'], [24, 'night'],
+]
+
+function toRgb([l, c, h]: Lch): [number, number, number] {
+  const a = c * Math.cos((h * Math.PI) / 180)
+  const b = c * Math.sin((h * Math.PI) / 180)
+  const L = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const M = (l - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const S = (l - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const linear = [
+    4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+    -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+    -0.0041960863 * L - 0.7034186147 * M + 1.707614701 * S,
+  ]
+  return linear.map((v) => Math.min(1, Math.max(0, v))) as [number, number, number]
+}
+const luminance = (c: Lch) => {
+  const [r, g, b] = toRgb(c)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: Lch, b: Lch) => {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+const css = (c: Lch) =>
+  `rgb(${toRgb(c)
+    .map((v) => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))
+    .join(' ')})`
+
+const blend = (a: Lch, b: Lch, t: number): Lch => {
+  const turn = ((((b[2] - a[2]) % 360) + 540) % 360) - 180
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + turn * t]
+}
+const shade = ([l, c, h]: Lch, by: number): Lch => [Math.min(0.99, l + by), c * (by > 0 ? 0.8 : 0.95), h]
+
+function paletteAt(hour: number): Palette {
+  const h = ((hour % 24) + 24) % 24
+  const i = stops.findIndex(([at], k) => h >= at && h <= stops[k + 1][0])
+  const [from, a] = stops[i]
+  const [to, b] = stops[i + 1]
+  const raw = (h - from) / (to - from)
+  const t = raw * raw * (3 - 2 * raw)
+  const [p, q] = [palettes[a], palettes[b]]
+  return Object.fromEntries(
+    Object.keys(p).map((key) => {
+      const k = key as keyof Palette
+      return [k, k === 'step' ? p.step + (q.step - p.step) * t : blend(p[k] as Lch, q[k] as Lch, t)]
+    }),
+  ) as unknown as Palette
+}
+
+/** An area's colour, moved far enough from the ground to stand out on it. */
+const onGround = (area: Lch, ground: Lch): Lch => {
+  const l = ground[0] > 0.6 ? Math.min(area[0], ground[0] - 0.22) : Math.max(area[0], ground[0] + 0.28)
+  return [l, Math.max(area[1], 0.12), area[2]]
+}
+
+const AREAS = ['health', 'college', 'calendar', 'money'] as const
+
+/** Every colour in the app, as CSS custom properties. */
+export function themeAt(hour: number): Record<string, string> {
+  const p = paletteAt(hour)
+  const on = (surface: Lch) => (contrast(p.dark, surface) >= contrast(p.light, surface) ? p.dark : p.light)
+  const out: Record<string, string> = {
+    sky: css(p.sky), haze: css(p.haze), sun: css(p.sun), paper: css(p.paper),
+    'on-sky': css(on(p.sky)), 'on-paper': css(p.dark), dark: css(p.dark), light: css(p.light),
+    flesh: css(p.flesh), fresh: css(p.fresh), heat: css(p.heat),
+    line: css([p.dark[0], 0.02, 20]),
+  }
+  out['peg-health'] = css(onGround(p.health, p.calendar))
+  out['peg-college'] = css(onGround(p.college, p.calendar))
+  out['peg-money'] = css([Math.max(p.money[0], p.calendar[0] + (p.calendar[0] > 0.6 ? 0.1 : 0.36)), Math.max(0.11, p.money[1]), p.money[2]])
+  out['peg-calendar'] = css(p.paper)
+  for (const area of AREAS) {
+    const base = p[area]
+    const deep = shade(base, -p.step)
+    const soft = shade(base, p.step)
+    out[area] = css(base)
+    out[`${area}-deep`] = css(deep)
+    out[`${area}-soft`] = css(soft)
+    out[`on-${area}`] = css(on(base))
+    out[`on-${area}-deep`] = css(on(deep))
+    out[`on-${area}-soft`] = css(on(soft))
+  }
+  return out
+}

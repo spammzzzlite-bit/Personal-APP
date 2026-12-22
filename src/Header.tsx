@@ -1,51 +1,33 @@
-import { useEffect, useState } from 'react'
-import { motion, useTransform, type MotionValue } from 'motion/react'
-import { APP_NAME } from './panels'
-import { HEADER } from './layout'
+import { modules } from './modules'
+import { PERIODS } from './day/theme'
+import { clock } from './data/derive'
+import type { Day, Mode } from './day/useDay'
+import type { AreaId } from './data/sample'
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+export type Page = AreaId | 'home'
 
-/** Splits the time so seconds and AM/PM can sit smaller beside the hours and minutes. */
-function parts(now: Date) {
-  const all = clock.formatToParts(now)
-  const at = all.findIndex((p) => p.type === 'second')
-  const join = (list: typeof all) => list.map((p) => p.value).join('')
-  return {
-    main: join(all.slice(0, Math.max(0, at - 1))).trim(),
-    seconds: all[at]?.value ?? '',
-    period: all.find((p) => p.type === 'dayPeriod')?.value ?? '',
-  }
-}
+const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
+const times: { id: Exclude<Mode, 'custom'>; name: string }[] = [{ id: 'live', name: 'Now' }, ...PERIODS]
 
-export function Header({ opened, hidden }: { opened: MotionValue<number>; hidden: boolean }) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    let timer = 0
-    // Re-aim at the next whole second each time, so the clock never drifts or skips.
-    const tick = () => {
-      setNow(new Date())
-      timer = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 4)
-    }
-    tick()
-    return () => clearTimeout(timer)
-  }, [])
-  const y = useTransform(opened, (o) => -HEADER * Math.max(0, o) - (o > 0.99 ? 2 : 0))
-  const time = parts(now)
-
+export function Header({ page, day, onGo }: { page: Page; day: Day; onGo: (page: Page) => void }) {
   return (
-    <motion.header className="header" style={{ y, height: HEADER }} inert={hidden}>
-      <h1>{APP_NAME}</h1>
-      <p className="date">
-        <span>{now.toLocaleDateString(undefined, { weekday: 'long' })}</span>
-        <span>{now.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-      </p>
-      <p className="time" aria-label={now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}>
-        <span className="hours">{time.main}</span>
-        <span className="small-time">
-          <span>{time.period}</span>
-          <span>{time.seconds}</span>
-        </span>
-      </p>
-    </motion.header>
+    <header>
+      <nav aria-label="Pages">
+        {pages.map((p) => (
+          <button key={p.id} type="button" data-page={p.id} aria-current={p.id === page ? 'page' : undefined} onClick={() => onGo(p.id)}>
+            {p.name}
+          </button>
+        ))}
+      </nav>
+      <span className="sample">Sample data</span>
+      <div className="times" role="group" aria-label="Preview a time of day">
+        {times.map((t) => (
+          <button key={t.id} type="button" aria-pressed={day.mode === t.id} onClick={() => day.preview(t.id)}>
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <time className="clock">{clock(day.hour, true)}</time>
+    </header>
   )
 }

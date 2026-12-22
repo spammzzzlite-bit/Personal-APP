@@ -1,90 +1,100 @@
-import type { PanelDef } from './panels'
-import { clamp, lerp, progress } from './motion'
-
-export const HEADER = 72
-export const PAD = 20
-/** Line height of panel names, in em. */
-export const NAME_LINE = 0.92
-
-export interface Layout {
-  W: number
-  H: number
-  /** Width of the thin "New module" strip. */
-  narrow: number
-  /** An ordinary panel at rest, squeezed, and widened. */
-  rest: number
-  squeezed: number
-  wide: number
-  /** Font sizes of names in those three states. */
-  size: { rest: number; squeezed: number; wide: number }
-  /** Longest name, in em. */
-  em: number
-}
-
-export function computeLayout(W: number, H: number, panels: PanelDef[], em: Record<string, number>): Layout {
-  const regular = panels.filter((p) => !p.narrow)
-  const narrowCount = panels.length - regular.length
-  const narrow = clamp(W * 0.05, 56, 92)
-  const rest = (W - narrow * narrowCount) / regular.length
-  // Squeezed strips give way as modules are added, so the widened panel always keeps over half.
-  const others = regular.length - 1
-  const squeezed = Math.min(W * 0.088, (W * 0.42) / Math.max(1, others), rest)
-  const wide = W - narrow * narrowCount - squeezed * others
-  const longest = Math.max(...regular.map((p) => em[p.id]))
-  const all = Math.max(...panels.map((p) => em[p.id]))
-  return {
-    W, H, narrow, rest, squeezed, wide, em: longest,
-    size: {
-      rest: Math.min((rest - PAD * 2) / longest, H * 0.16),
-      squeezed: Math.min(squeezed * 0.86, (H * 0.5) / longest),
-      wide: Math.min(H * 0.2, (wide - PAD * 2) / all),
-    },
-  }
-}
-
-/** Left edge of every panel, plus the right edge of the last one. */
-export function edges(l: Layout, panels: PanelDef[], active: string | null, open: string | null): number[] {
-  if (open) {
-    const at = panels.findIndex((p) => p.id === open)
-    return [...panels.map((_, i) => (i <= at ? 0 : l.W)), l.W]
-  }
-  const widened = panels.find((p) => p.id === active)
-  const widths = panels.map((p) => {
-    if (!widened) return p.narrow ? l.narrow : l.rest
-    if (p === widened) return 0
-    return p.narrow ? l.narrow : l.squeezed
-  })
-  if (widened) widths[panels.indexOf(widened)] = l.W - widths.reduce((a, b) => a + b, 0)
-  let x = 0
-  return [0, ...widths.map((w) => (x += w))]
-}
+import { clamp } from './motion'
+import { modules } from './modules'
+import type { AreaId } from './data/sample'
 
 /**
- * Everything inside a panel follows from its current width, so names and artwork are always
- * exactly in step with the edges and closing is opening in reverse.
+ * The stage is drawn on a canvas at least 1536 x 778 units (a laptop browser window) and
+ * scaled as a whole to the real window, so nothing is ever cropped or squeezed.
  */
-export function pose(l: Layout, w: number, narrowPanel: boolean, nameEm: number) {
-  const strip = narrowPanel ? l.narrow : l.squeezed
-  const upright = progress(w, strip, l.rest)
-  const wide = progress(w, l.rest, l.wide)
-  const stripSize = narrowPanel ? Math.min(strip * 0.68, (l.H * 0.5) / nameEm) : l.size.squeezed
-  const size = w < l.rest ? lerp(stripSize, l.size.rest, upright) : lerp(l.size.rest, l.size.wide, wide)
-  const top = HEADER + 14
-  // Turned 90 degrees about its top-left corner, a name reads downwards like a book spine.
-  const turned = 1 - upright
-  const name = {
-    size,
-    angle: 90 * turned,
-    x: lerp(PAD - size * 0.05, strip / 2 + (size * NAME_LINE) / 2, turned),
-    y: lerp(top, HEADER + PAD, turned),
+const BASE = { w: 1536, h: 778 }
+
+export interface Stage {
+  /** Screen pixels per unit. */
+  k: number
+  w: number
+  h: number
+}
+export function stageFor(width: number, height: number): Stage {
+  const k = Math.min(width / BASE.w, height / BASE.h)
+  return { k, w: width / k, h: height / k }
+}
+
+export const MARGIN = 48
+export const HEAD = 72
+/** Every page: hours run along the same axis, so today's line never shifts sideways. */
+export const DAY = { from: 6, to: 24 }
+export const axis = (s: Stage) => ({ x0: 236, x1: s.w - 116 })
+export function hourX(s: Stage, hour: number) {
+  const { x0, x1 } = axis(s)
+  return x0 + ((clamp(hour, DAY.from, DAY.to) - DAY.from) / (DAY.to - DAY.from)) * (x1 - x0)
+}
+
+/** Top of the ground on the main page and inside a module, and the line of today on each. */
+export const ground = (s: Stage) => ({
+  home: s.h - 178,
+  inside: s.h - 108,
+  lineHome: s.h - 116,
+  lineInside: s.h - 61,
+})
+
+/** The seven rows of the calendar. Today is the fifth. */
+export const CALENDAR = { days: [-4, -3, -2, -1, 0, 1, 2], today: 4 }
+export function calendarRow(s: Stage, row: number) {
+  const top = 214
+  const height = (s.h - 34 - top) / CALENDAR.days.length
+  return { top: top + row * height, height, line: top + (row + 0.5) * height }
+}
+
+export interface Hill {
+  cx: number
+  peak: number
+  spread: number
+}
+export function hill(s: Stage, area: AreaId): Hill {
+  const { at, rise, spread } = modules.find((m) => m.id === area)!.hill!
+  // Taller windows give most of the extra height to the illustrations, not to empty sky.
+  return { cx: s.w * at, peak: ground(s).home - rise - (s.h - BASE.h) * 0.3, spread: s.w * spread }
+}
+
+/** Height of a hill's ridge at x. */
+export function ridge(s: Stage, area: AreaId, x: number): number {
+  const { cx, peak, spread } = hill(s, area)
+  const foot = ground(s).home + 60
+  const u = (x - cx) / spread
+  // Flat enough on top to stand on, long gentle feet.
+  return foot - (foot - peak) / (1 + Math.abs(u) ** 2.8 * 0.9)
+}
+export const groundRidge = (s: Stage, x: number, flat: number) =>
+  Math.sin((x / s.w) * Math.PI * 1.4 + 0.5) * -9 * (1 - flat)
+
+/** Where the ridge first shows: the start of the climb. */
+export function climbStart(s: Stage, area: AreaId): number {
+  const { cx } = hill(s, area)
+  for (let x = cx; x > 0; x -= 4) {
+    const y = ridge(s, area, x)
+    const hidden = y > ground(s).home - 8 || (area === 'college' && y > ridge(s, 'health', x) - 6)
+    if (hidden) return x + 4
   }
-  const full = l.H - top - l.size.wide * NAME_LINE - 14
-  const short = l.H - HEADER - PAD - l.size.squeezed * l.em - 22
+  return 24
+}
+
+export interface Pose {
+  x: number
+  y: number
+  scale: number
+}
+
+/** How far the ridge has fallen, at x, from the top of the hill. */
+export const dropAt = (s: Stage, area: AreaId, x: number) => ridge(s, area, x) - hill(s, area).peak
+
+/** The sun and the moon stand above the current hour, on a low arc behind the hills. */
+export function skyAt(s: Stage, hour: number) {
+  const shift = hill(s, 'college').peak - 424
+  const d = hour - 12.75
+  const late = hour < 6 ? hour + 24 : hour
   return {
-    name,
-    wide,
-    upright,
-    artHeight: lerp(short, full, upright),
-    nameBottom: lerp(l.H - short, name.y + size * NAME_LINE, upright),
+    x: hourX(s, hour),
+    sun: 262 + shift + 3.2 * d * d + 0.036 * d ** 4,
+    moon: 236 + shift * 0.6 + 7 * Math.max(0, 24 - late) ** 2 * 0.8,
   }
 }
