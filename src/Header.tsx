@@ -1,16 +1,14 @@
 import { clock } from './data/derive'
 import type { AreaId } from './data/sample'
 import type { Day } from './day/useDay'
+import { places, type Place } from './health/sides'
 import { modules } from './modules'
 
 export type Page = AreaId | 'home'
-/** The two sides of Health. */
-export type Place = 'gym' | 'food'
 const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
-const places: { id: Place; name: string }[] = [{ id: 'gym', name: 'Gym' }, { id: 'food', name: 'Food' }]
 
 /** Which parts of a page are still invented. */
-const real = 'Sample data, except workouts and meals'
+const real = 'Sample data, except Health'
 const samples: Record<Page, string | null> = { home: real, calendar: real, college: 'Sample data', money: 'Sample data', health: null }
 
 interface Props {

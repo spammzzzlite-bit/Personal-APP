@@ -1,0 +1,42 @@
+import { useState } from 'react'
+import type { Piece } from '../data/format'
+import { fromKey, dateKey } from '../data/dates'
+import { pictureUrl } from '../data/store'
+import { View } from '../steps/Postcard'
+import { walkOf } from '../steps/walks'
+import { hashOf } from './hash'
+import { boxOf, lettering } from './pieces'
+
+const papers = ['paper', 'food-straw', 'food-pink', 'food-water', 'food-cream']
+
+/** A piece as it hangs, at its full size: a photo in its border, a line on paper, or a postcard. */
+export function PieceArt({ piece }: { piece: Piece }) {
+  const [gone, setGone] = useState(false)
+  const { w, h } = boxOf(piece)
+  const k = piece.size
+  const size = { width: w, height: h, '--k': k } as React.CSSProperties
+  if (piece.kind === 'line') {
+    const { size: letters, lines } = lettering(piece.text)
+    return (
+      <div className="sheet" style={{ ...size, background: `var(--${papers[hashOf(piece.id) % papers.length]})`, fontSize: letters * k }}>
+        {lines.map((l, i) => <span key={i}>{l || ' '}</span>)}
+      </div>
+    )
+  }
+  if (piece.kind === 'postcard') {
+    const walk = walkOf(piece.card)
+    return (
+      <div className="photo card" style={size}>
+        <View id={piece.card!} />
+        <p><b>{piece.text}</b><span>{walk ? `${walk.where}, ` : ''}{fromKey(dateKey(new Date(piece.created))).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span></p>
+      </div>
+    )
+  }
+  return (
+    <div className="photo" style={size}>
+      {gone ? <span className="lost">This picture’s file isn’t there any more.</span> : <img src={pictureUrl(piece.picture!)} alt={piece.text || 'A picture of yours'} draggable={false} onError={() => setGone(true)} />}
+      {piece.text && <p>{piece.text}</p>}
+    </div>
+  )
+}
+export const Tack = () => <i className="tack" aria-hidden="true" />

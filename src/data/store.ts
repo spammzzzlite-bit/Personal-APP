@@ -1,16 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { lists, type Backup, type List, type Lists, type Meal, type Snapshot, type Usual, type Workout } from './format'
+import { emptyLists, lists, type Backup, type List, type Lists, type Meal, type Saved, type Snapshot, type Usual, type Workout } from './format'
 
 /**
  * The page's copy of your data. A change shows at once and is written to the file behind it.
  * If the app's window was closed, the change waits in the browser, even through a reload, and is
  * written when the app is back. The browser holds nothing else.
  */
-export interface Store {
+export type Store = Saved['health'] & {
   ready: boolean
-  workouts: Workout[]
-  meals: Meal[]
-  usuals: Usual[]
   backups: Backup[]
   file: string
   /** The file can't be used until a backup is restored. */
@@ -21,7 +18,7 @@ export interface Store {
   refused: string | null
 }
 
-let state: Store = { ready: false, workouts: [], meals: [], usuals: [], backups: [], file: '', problem: null, waiting: 0, refused: null }
+let state: Store = { ...emptyLists(), ready: false, backups: [], file: '', problem: null, waiting: 0, refused: null }
 const listeners = new Set<() => void>()
 const set = (next: Partial<Store>) => {
   state = { ...state, ...next }
@@ -118,6 +115,9 @@ function change(at: string, x: Item | null) {
   set({ ...withWaiting(state), refused: null })
   void send()
 }
+export const save = <L extends List>(list: L, x: Lists[L]) => change(`${list}/${x.id}`, x)
+export const remove = (list: List, id: string) => change(`${list}/${id}`, null)
+export const setChoice = (id: string, value: string) => save('settings', { id, value, changed: new Date().toISOString() })
 export const saveWorkout = (w: Workout) => change(`workouts/${w.id}`, w)
 export const removeWorkout = (id: string) => change(`workouts/${id}`, null)
 export const saveMeal = (m: Meal) => change(`meals/${m.id}`, m)
@@ -155,6 +155,16 @@ export async function restore(from: { name: string } | { file: unknown } | { emp
     return { error: tell(e) }
   }
 }
+
+/** Puts a picture beside the data file and gives its name. Throws a sentence that can be shown as it is. */
+export async function keepPicture(data: string): Promise<string> {
+  try {
+    return (await ask<{ picture: string }>('POST', '/pictures', { data })).picture
+  } catch (e) {
+    throw new Error(tell(e)!)
+  }
+}
+export const pictureUrl = (name: string) => `/api/pictures/${name}`
 
 void load()
 // Another tab may have changed the file.

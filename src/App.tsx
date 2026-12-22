@@ -13,21 +13,23 @@ import { Ground } from './day/Ground'
 import { touches } from './day/Row'
 import { Sky } from './day/Sky'
 import { useDay } from './day/useDay'
-import { Header, type Page, type Place } from './Header'
+import { Header, type Page } from './Header'
 import { BackupPanel } from './BackupPanel'
 import { addDays, daysBetween, dayText } from './data/dates'
-import type { Live } from './data/derive'
+import { isMoment, type Live } from './data/derive'
 import { FoodPanel } from './food/FoodPanel'
 import { FoodWorld } from './food/FoodWorld'
 import { HillJars } from './food/HillJars'
 import { MealDot } from './food/MealDot'
-import { foodPlaces } from './food/places'
 import { useFood } from './food/useFood'
 import { DraftBlock } from './health/DraftBlock'
-import { GymPanel } from './health/GymPanel'
+import { GymPanel, Said } from './health/GymPanel'
 import { HealthScene } from './health/HealthScene'
-import { HealthWorld } from './health/HealthWorld'
+import { HomeHealth, SkyLine } from './health/HomeHealth'
 import { GymWorld } from './health/GymWorld'
+import { Party } from './health/party'
+import { Sides } from './health/Sides'
+import { placeIds, standsFor, type At, type Moving, type Place } from './health/sides'
 import { gymPlaces } from './health/places'
 import { useGym } from './health/useGym'
 import { useLean } from './health/useLean'
@@ -35,15 +37,28 @@ import { on, tones as tonesOf, toneOf, trained } from './health/workouts'
 import { axis, DAY, dropAt, ground, hill, hourX, stageFor, type Pose, type Stage } from './layout'
 import { depth, modules, nameOf } from './modules'
 import { clamp } from './motion'
+import { StepsPanel } from './steps/StepsPanel'
+import { StepsScene } from './steps/StepsScene'
+import { StepsWorld } from './steps/StepsWorld'
+import { useSteps } from './steps/useSteps'
+import { SupplementsPanel } from './supplements/SupplementsPanel'
+import { Rays, SupplementsWorld } from './supplements/SupplementsWorld'
+import { useSupplements } from './supplements/useSupplements'
+import { useWall } from './wall/useWall'
+import { WallPanel } from './wall/WallPanel'
+import { Room, Shade, WallWorld } from './wall/WallWorld'
+import { useWeight } from './weight/useWeight'
+import { WeightPanel } from './weight/WeightPanel'
+import { WeightWorld } from './weight/WeightWorld'
 
 const SPRING = { type: 'spring', stiffness: 95, damping: 19.5, mass: 1, restDelta: 0.0005 } as const
-/** "#college", or "#health" for the gym and "#health/food". */
+/** "#college", or "#health" for the gym and "#health/food" and so on for the other places. */
 const fromHash = (): { page: Page; place: Place | null } => {
   const [id, side] = window.location.hash.slice(1).split('/')
   const page = modules.find((m) => m.id === id)?.id ?? 'home'
-  return { page, place: page !== 'health' ? null : side === 'food' ? 'food' : 'gym' }
+  return { page, place: page !== 'health' ? null : placeIds.find((p) => p === side) ?? 'gym' }
 }
-const hashOf = (page: Page, place: Place) => (page === 'health' && place === 'food' ? '#health/food' : `#${page}`)
+const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gym' ? `#health/${place}` : `#${page}`)
 const HILLS = modules.filter((m) => m.hill).map((m) => m.id)
 
 function posesFor(area: AreaId, s: Stage): { home: Pose; world: Pose; drops: number[]; summit: number } {
@@ -69,7 +84,7 @@ export function App() {
   const [ready, setReady] = useState(false)
   const [stage, setStage] = useState(() => stageFor(window.innerWidth, window.innerHeight))
   const [page, setPage] = useState<Page>(() => fromHash().page)
-  /** The side of Health you are in, or were last. */
+  /** The place in Health you are in, or were last. */
   const [place, setPlace] = useState<Place>(() => fromHash().place ?? 'gym')
   /** What the pointer or keyboard is on. */
   const [area, setArea] = useState<AreaId | null>(null)
@@ -79,12 +94,23 @@ export function App() {
   /** Set briefly while one page turns into another. */
   const [turning, setTurning] = useState<'in' | 'out' | null>(null)
   const [backups, setBackups] = useState(false)
+  /** Where something logged from the main page went, and until when it says so. */
+  const [logged, setLogged] = useState<{ place: Place; key: number; fresh: boolean } | null>(null)
   const gym = useGym()
   const food = useFood()
-  const [table] = useState(() => motionValue(place === 'food' ? 1 : 0))
-  const gaze = useLean(page === 'health', reduced, table)
-  const atTable = page === 'health' && place === 'food'
-  const inGym = page === 'health' && place === 'gym'
+  const weight = useWeight()
+  const steps = useSteps()
+  const supplements = useSupplements()
+  const wall = useWall()
+  /** Every place in Health, by name. */
+  const health = { gym, food, weight, steps, supplements, wall }
+  const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
+  const [moving] = useState<Moving>(() => ({ balloon: { x: motionValue(0), y: motionValue(0) }, walk: motionValue(0), lamp: motionValue(0) }))
+  const stands = useMemo(() => standsFor(stage, moving), [stage, moving])
+  const gaze = useLean(page === 'health', reduced, stage, at, stands)
+  const inside = page === 'health' ? place : null
+  const atTable = inside === 'food'
+  const inGym = inside === 'gym'
   const pushed = useRef(false)
   const keys = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
@@ -117,12 +143,14 @@ export function App() {
   }, [])
 
   useLayoutEffect(() => {
-    const to = place === 'food' ? 1 : 0
-    // Coming from another page, Health opens straight on that side.
     if (page !== 'health') return
-    if (reduced || open.health.get() < 0.05) table.jump(to)
-    else if (table.get() !== to || table.isAnimating()) animate(table, to, SPRING)
-  }, [page, place, reduced, open, table])
+    for (const id of placeIds) {
+      const to = id === place ? 1 : 0
+      // Coming from another page, Health opens straight on that place.
+      if (reduced || open.health.get() < 0.05) at[id].jump(to)
+      else if (at[id].get() !== to || at[id].isAnimating()) animate(at[id], to, SPRING)
+    }
+  }, [page, place, reduced, open, at])
   useLayoutEffect(() => {
     const move = (value: typeof none, to: number) => {
       if (reduced) value.jump(to)
@@ -132,17 +160,17 @@ export function App() {
     move(open.inside, page === 'home' ? 0 : 1)
   }, [page, reduced, open])
 
-  const { leave, look } = gym
-  const { leave: leaveFood, look: lookFood } = food
+  const latest = useRef(health)
+  latest.current = health
   const clear = useCallback(() => {
     setArea(null)
     setEntry(null)
     setCourse(null)
     setCoins(null)
     setBackups(false)
-    leave()
-    leaveFood()
-  }, [leave, leaveFood])
+    setLogged(null)
+    for (const id of placeIds) latest.current[id].leave()
+  }, [])
   const visit = useCallback((to: Page, side: Place | null) => {
     if (side) setPlace(side)
     setPage(to)
@@ -154,8 +182,8 @@ export function App() {
     return () => clearTimeout(timer)
   }, [turning, page])
   const go = useCallback((to: Page, side: Place = place) => {
-    const { page: now, place: at } = fromHash()
-    if (now === to && (to !== 'health' || at === side)) return
+    const { page: now, place: there } = fromHash()
+    if (now === to && (to !== 'health' || there === side)) return
     clear()
     if (now === to) {
       window.history.replaceState(null, '', hashOf(to, side))
@@ -199,15 +227,22 @@ export function App() {
     from.current = page
   }, [page, place])
 
+  const { problem } = gym.store
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       keys.current = true
       if (backups && e.key === 'Escape') return setBackups(false)
-      if (page === 'health' && (place === 'food' ? food : gym).key(e)) {
+      // With a file that can't be read there is nothing to write to.
+      if (page === 'health' && !problem && latest.current[place].key(e)) {
         if (e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
-      if ((e.target as HTMLElement).closest('[data-arrows]')) return
+      if (page === 'home' && logged && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && (e.target as HTMLElement).tagName !== 'INPUT') {
+        e.preventDefault()
+        latest.current[logged.place].undo()
+        return setLogged({ ...logged, key: Date.now(), fresh: true })
+      }
+      if ((e.target as HTMLElement).closest('[data-arrows]') || (e.target as HTMLElement).tagName === 'INPUT') return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === 'Escape') {
         if (page === 'home') (document.activeElement as HTMLElement | null)?.blur()
@@ -216,7 +251,7 @@ export function App() {
       }
       if (page === 'health' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault()
-        return go('health', place === 'food' ? 'gym' : 'food')
+        return go('health', placeIds[(placeIds.indexOf(place) + (e.key === 'ArrowDown' ? 1 : -1) + placeIds.length) % placeIds.length])
       }
       const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
       if (!by) return
@@ -235,7 +270,16 @@ export function App() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', onPointer)
     }
-  }, [page, place, area, go, gym, food, backups])
+  }, [page, place, area, go, backups, logged, problem])
+
+  // The words make room again; undo stays.
+  useEffect(() => {
+    if (!logged?.fresh) return
+    const timer = setTimeout(() => setLogged((now) => now && { ...now, fresh: false }), 9000)
+    return () => clearTimeout(timer)
+  }, [logged])
+  const onLog = useCallback((to: Place) => setLogged({ place: to, key: Date.now(), fresh: true }), [])
+  const toPlace = useCallback((to: Place) => go('health', to), [go])
 
   /** Dragging the sun, the moon or the marker on the day peeks at another time; letting go brings now back. */
   const { scrub, release } = day
@@ -249,12 +293,9 @@ export function App() {
     [day.value, scrub, release],
   )
   const closeBackups = useCallback(() => setBackups(false), [])
-  const { forget } = gym
-  const { forget: forgetFood } = food
   const restored = useCallback(() => {
-    forget()
-    forgetFood()
-  }, [forget, forgetFood])
+    for (const id of placeIds) latest.current[id].forget()
+  }, [])
   const grab = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault()
@@ -279,14 +320,15 @@ export function App() {
 
   const { workouts, today, draft } = gym
   const { meals } = food
-  const data = useMemo(() => derive(day.hour, workouts, meals, today), [day.hour, workouts, meals, today])
+  const { weights, doses } = gym.store
+  const data = useMemo(() => derive(day.hour, { workouts, meals, weights, doses }, today), [day.hour, workouts, meals, weights, doses, today])
   const tones = useMemo(() => {
     // On the hill the body is as it is today; in the gym it follows the day you look at.
     const cooled = tonesOf(inGym ? gym.last : trained(workouts, today))
     for (const m of (inGym && draft?.muscles) || []) cooled[m] = 'hot'
     return cooled
   }, [workouts, today, gym.last, draft?.muscles, inGym])
-  const steps = useMemo(
+  const lately = useMemo(
     () => Array.from({ length: 7 }, (_, i) => {
       const tone = on(workouts, addDays(today, i - 6)).length ? toneOf(6 - i) : null
       return tone && (tone === 'rest' ? 'var(--flesh)' : `var(--${tone})`)
@@ -295,16 +337,22 @@ export function App() {
   )
   const openEntry = useCallback(
     (to: AreaId, x?: Live) => {
-      if (x?.workout && inGym) return gym.edit(workouts.find((w) => w.id === x.id)!)
-      if (x?.meal && atTable) return food.edit(x.meal)
-      go(to, x?.meal ? 'food' : x?.workout ? 'gym' : undefined)
-      if (x?.workout) look(x.workout.date)
-      if (x?.meal) lookFood(x.meal)
+      const { gym, food, weight, supplements } = latest.current
+      if (!x || !(x.workout || isMoment(x))) return go(to)
+      const side: Place = x.workout ? 'gym' : x.meal ? 'food' : x.weight ? 'weight' : 'supplements'
+      // Where it belongs, a click changes it. From anywhere else it leads there.
+      if (inside !== side) go('health', side)
+      if (x.workout) return inside === side ? gym.edit(gym.workouts.find((w) => w.id === x.id)!) : gym.look(x.workout.date)
+      if (x.meal) return inside === side ? food.edit(x.meal) : food.look(x.meal)
+      if (x.weight) return inside === side ? weight.edit(x.weight) : weight.look(x.weight.date)
+      if (inside === side && x.doses!.length === 1) return supplements.editDose(x.doses![0])
+      supplements.look(x.doses![0].date)
     },
-    [inGym, atTable, gym, food, workouts, go, look, lookFood],
+    [inside, go],
   )
   const poses = useMemo(() => Object.fromEntries(HILLS.map((id) => [id, posesFor(id, stage)])) as Record<AreaId, ReturnType<typeof posesFor>>, [stage])
 
+  const standing = useMemo(() => placeIds.map((id) => ({ figure: stands[id].figure, at: at[id] })), [stands, at])
   const jars = useMemo(() => {
     const { x, scale } = poses.health.home
     return [0, 1, 2].map((i) => dropAt(stage, 'health', x + (302 + i * 132) * scale) / scale)
@@ -322,7 +370,7 @@ export function App() {
         : coins !== null
           ? aboutSpending(coins, data)
           : null
-  const surface = page === 'home' ? 'sky' : page
+  const surface = page === 'home' ? 'sky' : inside === 'wall' ? 'health-soft' : page
   // Inside a module the day strip points out that module's entries.
   const emphasis = page === 'home' ? area : page === 'calendar' ? null : page
 
@@ -369,10 +417,16 @@ export function App() {
   }
   const world: Record<AreaId, React.ReactNode> = {
     health: (
-      <HealthWorld
-        place={place} table={table}
-        gym={<GymWorld stage={stage} gym={gym} tones={tones} />}
-        food={<FoodWorld stage={stage} food={food} active={atTable} />}
+      <Sides
+        place={place} at={at} className="world" from={0.6} to={0.97}
+        of={{
+          gym: <GymWorld stage={stage} gym={gym} tones={tones} />,
+          food: <FoodWorld stage={stage} food={food} active={atTable} />,
+          weight: <WeightWorld stage={stage} weight={weight} balloon={moving.balloon} active={inside === 'weight'} />,
+          steps: <StepsWorld stage={stage} steps={steps} walk={moving.walk} active={inside === 'steps'} />,
+          supplements: <SupplementsWorld stage={stage} supplements={supplements} />,
+          wall: <WallWorld stage={stage} wall={wall} lamp={moving.lamp} active={inside === 'wall'} />,
+        }}
       />
     ),
     college: <CollegeWorld stage={stage} data={data} picked={course} onPick={setCourse} />,
@@ -380,11 +434,24 @@ export function App() {
     calendar: null,
   }
 
+  /** The day you are looking at in Health. */
+  const looking = inside && inside !== 'wall' ? health[inside].day : today
+  const panelProps = { title, onBackups: () => setBackups(true) }
+  const panels: Record<Place, React.ReactNode> = {
+    gym: <GymPanel gym={gym} {...panelProps} />,
+    food: <FoodPanel food={food} {...panelProps} />,
+    weight: <WeightPanel weight={weight} {...panelProps} />,
+    steps: <StepsPanel steps={steps} {...panelProps} />,
+    supplements: <SupplementsPanel supplements={supplements} {...panelProps} />,
+    wall: <WallPanel wall={wall} {...panelProps} />,
+  }
+
   return (
     <div className="stage" style={{ width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
       <FigureCuts />
       <main>
         <Sky stage={stage} hour={day.value} onGrab={grab} />
+        <SkyLine stage={stage} inside={open.inside} here={page === 'home'} go={toPlace} wall={wall} />
         {depth.map((id) => {
           const link = linked.find((l) => l.area === id)
           return (
@@ -398,8 +465,15 @@ export function App() {
               inside={page === id}
               onMain={page === 'home'}
               climb={id === 'college' ? data.studyShare : undefined}
-              steps={id === 'health' ? steps : undefined}
-              backdrop={id === 'health' ? <HealthScene stage={stage} burst={gym.burst?.key} /> : undefined}
+              steps={id === 'health' ? lately : undefined}
+              backdrop={id === 'health' ? (
+                <HealthScene
+                  stage={stage} place={place} at={at} stands={stands} burst={gym.burst?.key}
+                  under={{ wall: <Room stage={stage} lamp={moving.lamp} /> }}
+                  onSun={{ supplements: <Rays stage={stage} supplements={supplements} /> }}
+                  behind={{ steps: <StepsScene stage={stage} steps={steps} walk={moving.walk} />, wall: <Shade stage={stage} lamp={moving.lamp} /> }}
+                />
+              ) : undefined}
               summit={poses[id].summit}
               status={link ? link.text : status(id, data)}
               linked={!!link}
@@ -409,12 +483,13 @@ export function App() {
               onOpen={() => go(id)}
               landmark={landmark[id]}
               poses={poses[id]}
-              second={id === 'health' ? { pose: foodPlaces(stage).figure, at: table } : undefined}
+              stands={id === 'health' ? standing : undefined}
             >
               {world[id]}
             </AreaLayer>
           )
         })}
+        <HomeHealth stage={stage} inside={open.inside} here={page === 'home'} go={toPlace} figure={poses.health.home} weight={weight} steps={steps} supplements={supplements} onLog={onLog} />
         <Ground
           stage={stage}
           data={data}
@@ -428,10 +503,10 @@ export function App() {
           onFocus={(on) => setArea((now) => (on ? 'calendar' : now === 'calendar' ? null : now))}
           onPick={setEntry}
           onOpen={openEntry}
-          food={atTable}
+          place={inside ?? undefined}
           hide={atTable && food.draft?.kind === 'meal' ? food.draft.of?.id : undefined}
-          offset={inGym ? daysBetween(today, gym.day) : atTable ? daysBetween(today, food.day) : 0}
-          dayName={dayText(atTable ? food.day : gym.day, today)}
+          offset={daysBetween(today, looking)}
+          dayName={dayText(looking, today)}
           onGrab={grab}
           onNudge={nudge}
         >
@@ -446,6 +521,7 @@ export function App() {
             </g>
           ))}
         </svg>
+        <Party stage={stage} />
       </main>
       <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
         <Header page={page} place={place} day={day} onGo={go} backups={backups} onBackups={() => setBackups((b) => !b)} />
@@ -453,10 +529,14 @@ export function App() {
           {words ? (
             <>
               <h1 ref={title} tabIndex={-1}>{words.title}</h1>
-              <p>{detail ?? words.note}</p>
+              {page === 'home' && !detail && logged?.fresh && health[logged.place].said ? (
+                <Said store={gym.store} said={health[logged.place].said} undoable={health[logged.place].undoable} undo={() => { health[logged.place].undo(); onLog(logged.place) }} />
+              ) : (
+                <p>{detail ?? words.note}</p>
+              )}
             </>
           ) : (
-            place === 'food' ? <FoodPanel food={food} title={title} onBackups={() => setBackups(true)} /> : <GymPanel gym={gym} title={title} onBackups={() => setBackups(true)} />
+            panels[place]
           )}
         </div>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}

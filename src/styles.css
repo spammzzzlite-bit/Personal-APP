@@ -805,12 +805,14 @@ header .backups-open {
   position: absolute;
 }
 .disc {
-  --t: var(--table, 0);
+  top: 0;
+  left: 0;
   transform-style: preserve-3d;
+  /* HealthScene says where it is: --x, --y and --s, and how far it has turned into a plate. */
   transform: perspective(1500px)
-    translate(calc(var(--lean, 0) * (1 - var(--t)) * -9px + var(--to-x) * var(--t)), calc((1 - var(--rise)) * 300px + var(--to-y) * var(--t)))
-    scale(calc((0.45 + 0.55 * var(--rise)) * (1 + (var(--to) - 1) * var(--t))))
-    rotate3d(0.35, 1, 0, calc(var(--t) * 180deg));
+    translate(calc(var(--lean, 0) * var(--gym, 1) * -9px + var(--x)), calc((1 - var(--rise)) * 300px + var(--y)))
+    scale(calc((0.45 + 0.55 * var(--rise)) * var(--s)))
+    rotate3d(0.35, 1, 0, calc(var(--flip) * 180deg));
 }
 /* The other side of the sun. */
 .dinner {
@@ -1002,15 +1004,27 @@ header .backups-open {
 
 /* The top left of Health */
 .gym,
-.food {
+.food,
+.weight,
+.steps,
+.supplements,
+.wall {
   width: 460px;
   pointer-events: none;
 }
 .gym > *,
-.food > * {
+.food > *,
+.weight > *,
+.steps > *,
+.supplements > *,
+.wall > * {
   pointer-events: auto;
 }
-.gym h1 {
+.gym h1,
+.weight h1,
+.steps h1,
+.supplements h1,
+.wall h1 {
   font-size: 46px;
   line-height: 1.04;
   white-space: normal;
@@ -1071,15 +1085,13 @@ button.token {
 .acts .quiet {
   font-size: 17px;
 }
-.gym .said,
-.food .said {
+.headline .said {
   display: flex;
   gap: 12px;
   margin-top: 14px;
   font-size: 16px;
 }
-.gym .said span,
-.food .said span {
+.headline .said span {
   animation: arrive 0.3s;
 }
 .several {
@@ -1324,7 +1336,8 @@ button.token {
   color: var(--on-paper);
 }
 .food input,
-.food textarea {
+.food textarea,
+.box-line input {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -1335,7 +1348,8 @@ button.token {
   outline: none;
   user-select: text;
 }
-.food ::placeholder {
+.food ::placeholder,
+.box-line ::placeholder {
   color: inherit;
   opacity: 0.72;
 }

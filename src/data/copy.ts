@@ -2,6 +2,7 @@ import { ago, clock, dayDate, hoursText, type Live, type Snapshot } from './deri
 import { dayText } from './dates'
 import { durationText } from '../health/workouts'
 import { gramsOf, guessText, isGuess, sumText } from '../food/meals'
+import { doseText } from '../supplements/kinds'
 import { courses, goals, type AreaId, type CourseId } from './sample'
 
 /** Titles that carry on a sentence: "and push day". */
@@ -80,6 +81,8 @@ export function effects(x: Live): { area: AreaId; text: string }[] {
   else if (x.area === 'college') out.push({ area: 'college', text: `${x.title}, ${clock(span[0])} to ${clock(span[1])}` })
   if (x.workout) out.push({ area: 'health', text: `${x.title}, ${durationText(x.workout.minutes)}` })
   if (x.meal) out.push({ area: 'health', text: `${guessText(gramsOf(x.meal.foods).protein, isGuess(x.meal.foods, 'protein'))} g protein in this meal` })
+  if (x.weight) out.push({ area: 'health', text: `${x.title} weighed in` })
+  if (x.doses) out.push({ area: 'health', text: join(x.doses.map(doseText)) })
   if (x.coins) out.push({ area: 'money', text: `${x.title} ${x.state === 'done' ? 'cost' : 'may cost'} ${x.coins} coins` })
   else if (x.area === 'money') out.push({ area: 'money', text: `${x.title} at ${clock(span[0])}` })
   return out
@@ -92,6 +95,8 @@ export function describe(x: Live): string {
   const when = x.day === 0 ? '' : x.day === -1 ? 'Yesterday. ' : x.day === 1 ? 'Tomorrow. ' : ''
   if (x.workout) return `${x.title}. ${when}${span(x.did!)}, ${durationText(x.workout.minutes)}.`
   if (x.meal) return `${x.title}. ${when}${clock(x.did![0])}, ${sumText(x.meal.foods)}.`
+  if (x.weight) return `${x.title}. ${when}Weighed at ${clock(x.did![0])}.`
+  if (x.doses) return `${x.doses.map(doseText).join('. ')}. ${when}${clock(x.did![0])}.`
   const plan = x.plan ? `Planned ${span(x.plan)}` : 'Not planned'
   if (x.state === 'planned') return `${titleOf(x)}. ${when}${plan}.`
   if (x.state === 'missed') return `${titleOf(x)}. ${when}${plan}, didn’t happen.`

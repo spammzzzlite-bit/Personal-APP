@@ -38,6 +38,9 @@ interface Palette {
   protein: Lch
   carbs: Lch
   fat: Lch
+  /** Steps: the mountains of the last weeks, and the hill you walk up. */
+  range: Lch
+  knoll: Lch
   /** How far each area's darker and lighter shades sit from its base. */
   step: number
 }
@@ -55,6 +58,7 @@ const palettes: Record<Period, Palette> = {
     flesh: [0.5, 0.085, 340], skin: [0.68, 0.075, 350], ink: [0.25, 0.055, 335],
     c0: [0.93, 0.15, 98], c1: [0.83, 0.15, 66], c2: [0.73, 0.17, 18], c3: [0.64, 0.17, 352], c4: [0.57, 0.14, 325],
     jar: [0.36, 0.075, 350], protein: [0.78, 0.13, 24], carbs: [0.87, 0.13, 88], fat: [0.77, 0.13, 130],
+    range: [0.68, 0.125, 338], knoll: [0.55, 0.13, 318],
   },
   // Bright: full daylight, strongest colour.
   afternoon: {
@@ -66,6 +70,7 @@ const palettes: Record<Period, Palette> = {
     flesh: [0.43, 0.095, 345], skin: [0.62, 0.085, 352], ink: [0.21, 0.055, 340],
     c0: [0.91, 0.17, 95], c1: [0.79, 0.17, 62], c2: [0.69, 0.21, 15], c3: [0.58, 0.19, 350], c4: [0.5, 0.15, 325],
     jar: [0.3, 0.085, 352], protein: [0.77, 0.15, 24], carbs: [0.86, 0.155, 85], fat: [0.76, 0.16, 130],
+    range: [0.58, 0.18, 350], knoll: [0.45, 0.16, 325],
   },
   // Warm: low sun, everything leans towards amber.
   evening: {
@@ -77,6 +82,7 @@ const palettes: Record<Period, Palette> = {
     flesh: [0.4, 0.09, 335], skin: [0.6, 0.085, 350], ink: [0.19, 0.055, 335],
     c0: [0.9, 0.16, 90], c1: [0.78, 0.165, 58], c2: [0.67, 0.2, 14], c3: [0.56, 0.18, 348], c4: [0.48, 0.14, 322],
     jar: [0.27, 0.075, 0], protein: [0.76, 0.14, 26], carbs: [0.84, 0.14, 82], fat: [0.74, 0.13, 124],
+    range: [0.42, 0.14, 345], knoll: [0.33, 0.12, 322],
   },
   // Night: dim, low contrast at the edges, no bright areas.
   night: {
@@ -88,6 +94,7 @@ const palettes: Record<Period, Palette> = {
     flesh: [0.38, 0.07, 325], skin: [0.52, 0.06, 335], ink: [0.16, 0.035, 325],
     c0: [0.88, 0.15, 88], c1: [0.75, 0.165, 58], c2: [0.65, 0.185, 18], c3: [0.54, 0.16, 350], c4: [0.45, 0.12, 325],
     jar: [0.2, 0.05, 345], protein: [0.68, 0.125, 22], carbs: [0.77, 0.12, 82], fat: [0.65, 0.105, 128],
+    range: [0.32, 0.1, 335], knoll: [0.25, 0.075, 318],
   },
 }
 
@@ -191,7 +198,7 @@ export function themeAt(hour: number): Record<string, string> {
     heat: css(p.heat), flesh: css(p.flesh), skin: css(p.skin), ink: css(p.ink),
     'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2), 'health-glass': css(p.glass),
     'on-ridge2': css(on(p.ridge2)), 'on-glass': css(on(p.glass)),
-    jar: css(p.jar), protein: css(p.protein), carbs: css(p.carbs), fat: css(p.fat), ...foodAt(hour),
+    range: css(p.range), knoll: css(p.knoll), jar: css(p.jar), protein: css(p.protein), carbs: css(p.carbs), fat: css(p.fat), ...foodAt(hour),
     c0: css(p.c0), c1: css(p.c1), c2: css(p.c2), c3: css(p.c3), c4: css(p.c4),
     // The light comes from the sun's side of the sky: -1 is the left.
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),

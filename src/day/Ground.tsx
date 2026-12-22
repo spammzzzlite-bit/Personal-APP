@@ -2,9 +2,10 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import { axis, CALENDAR, calendarRow, DAY, ground, groundRidge, hourX, type Stage } from '../layout'
-import { clock, dayDate, type Live, type Snapshot } from '../data/derive'
+import { clock, dayDate, isMoment, type Live, type Snapshot } from '../data/derive'
 import { status } from '../data/copy'
 import type { AreaId } from '../data/sample'
+import type { Place } from '../health/sides'
 import { Row, type RowMode } from './Row'
 
 const HOURS = [6, 9, 12, 15, 18, 21, 24]
@@ -19,8 +20,8 @@ interface Props {
   open: MotionValue<number>
   page: AreaId | 'home'
   area: AreaId | null
-  /** You are in Food. */
-  food: boolean
+  /** The place in Health you are in. */
+  place?: Place
   /** The meal being changed, which is shown by what lies on the line. */
   hide?: string
   picked: string | null
@@ -115,7 +116,7 @@ export function Ground(props: Props) {
   )
   const mode: RowMode = page === 'home' ? 'home' : isOpen ? 'calendar' : 'inside'
   // Inside a module its own entries stand out; one of them leads on to the calendar.
-  const openEntry = (x: Live) => onOpen(x.workout || x.meal ? 'health' : x.area === page || (page === 'money' && x.coins) ? 'calendar' : x.area, x)
+  const openEntry = (x: Live) => onOpen(x.workout || isMoment(x) ? 'health' : x.area === page || (page === 'money' && x.coins) ? 'calendar' : x.area, x)
   const focus = {
     onPointerEnter: () => props.onFocus(true),
     onPointerLeave: () => props.onFocus(false),
@@ -170,7 +171,7 @@ export function Ground(props: Props) {
       <div ref={today} className="row today">
         <i ref={ahead} className="line ahead" style={{ left: x0, width: x1 - x0 }} />
         <i ref={past} className="line" style={{ left: x0 }} />
-        <Row {...rowProps} area={mode === 'calendar' ? null : props.area} food={props.food} entries={entries} />
+        <Row {...rowProps} area={mode === 'calendar' ? null : props.area} place={props.place} entries={entries} />
         {props.children}
         <div
           ref={knob}

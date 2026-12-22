@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { dateKey, dayText } from './data/dates'
-import type { Backup } from './data/format'
+import { countsOf, type Backup, type List } from './data/format'
 import { mealCount } from './data/copy'
 import { backUp, restore, useStore } from './data/store'
 
@@ -10,7 +10,13 @@ const when = (iso: string) => {
   return `${key === dateKey(new Date()) ? 'Today' : dayText(key)}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
 }
 const kinds: Record<Backup['kind'], string> = { manual: 'yours', daily: 'daily', 'before-restore': 'before a restore' }
-const count = (x: { workouts: number; meals: number }) => `${x.workouts} workout${x.workouts === 1 ? '' : 's'}, ${mealCount(x.meals)}`
+const many = (n: number, one: string, more = `${one}s`) => (n ? [`${n} ${n === 1 ? one : more}`] : [])
+/** "12 workouts, 30 meals, 9 weigh-ins": what there is, and nothing about what there isn't. */
+const count = (x: Record<List, number>) =>
+  [
+    ...many(x.workouts, 'workout'), ...(x.meals ? [mealCount(x.meals)] : []), ...many(x.weights, 'weigh-in'), ...many(x.steps, 'day of steps', 'days of steps'),
+    ...many(x.doses, 'supplement'), ...many(x.wall, 'piece on the wall', 'pieces on the wall'),
+  ].join(', ') || 'Nothing yet'
 
 /** Where your data is, and every copy of it. Each is one click away. */
 export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
@@ -66,8 +72,8 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
     >
       <div className="backups-now">
         <div>
-          <h2>{store.problem ? 'Your data can’t be read' : `${count({ workouts: store.workouts.length, meals: store.meals.length })} saved`}</h2>
-          <p>{store.problem ?? store.file}</p>
+          <h2>{store.problem ? 'Your data can’t be read' : 'Your data is saved'}</h2>
+          <p>{store.problem ?? <>{count(countsOf(store))}.<br />{store.file}</>}</p>
         </div>
         {!store.problem && (
           <button type="button" className="solid" disabled={busy} onClick={() => run(async () => setSaid({ text: (await backUp()) ?? 'Backed up.' }))}>
@@ -83,8 +89,8 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
         <ul>
           {store.backups.map((b) => (
             <li key={b.name}>
-              <span><b>{when(b.at)}</b> {count(b)}, {kinds[b.kind]}</span>
-              <button type="button" className="quiet" disabled={busy} onClick={() => bring({ name: b.name }, `Restored ${count(b)} from ${when(b.at).replace('Today', 'today')}.`)}>
+              <span><b>{when(b.at)}</b>, {kinds[b.kind]}<br />{count(b.counts)}</span>
+              <button type="button" className="quiet" disabled={busy} onClick={() => bring({ name: b.name }, `Restored from ${when(b.at).replace('Today', 'today')}.`)}>
                 Restore
               </button>
             </li>

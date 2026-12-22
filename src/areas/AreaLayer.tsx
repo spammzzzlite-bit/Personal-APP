@@ -32,8 +32,8 @@ interface Props {
   backdrop?: ReactNode
   /** Where the landmark stands on the hill, and in the world. */
   poses: { home: Pose; world: Pose }
-  /** A second place it can stand in the world, and how far it has moved there. */
-  second?: { pose: Pose; at: MotionValue<number> }
+  /** Every place it can stand in the world, and how far it is there. Together they add up to 1. */
+  stands?: { figure: () => Pose; at: MotionValue<number> }[]
   /** Everything else in the world. */
   children: ReactNode
 }
@@ -43,7 +43,7 @@ interface Props {
  * colour is the whole screen, while the same illustration grows into its place there.
  */
 export function AreaLayer(props: Props) {
-  const { area, stage, open, sink, inside, onMain, climb, summit, poses, second } = props
+  const { area, stage, open, sink, inside, onMain, climb, summit, poses, stands } = props
   const root = useRef<HTMLDivElement>(null)
   const land = useRef<SVGPathElement>(null)
   const trail = useRef<SVGGElement>(null)
@@ -74,8 +74,22 @@ export function AreaLayer(props: Props) {
   useFrame(() => {
     const o = open.get()
     const s = sink.get()
-    const t = second?.at.get() ?? 0
-    const key = [t.toFixed(4), o.toFixed(4), s.toFixed(4), stage.w, stage.h, mounted].join()
+    let there = poses.world
+    if (stands && o > 0) {
+      const to = { x: 0, y: 0, scale: 0 }
+      let all = 0
+      for (const { figure, at } of stands) {
+        const w = at.get()
+        if (Math.abs(w) < 0.0005) continue
+        const f = figure()
+        all += w
+        to.x += f.x * w
+        to.y += f.y * w
+        to.scale += f.scale * w
+      }
+      there = { x: to.x / all, y: to.y / all, scale: to.scale / all }
+    }
+    const key = [there.x.toFixed(2), there.y.toFixed(2), there.scale.toFixed(4), o.toFixed(4), s.toFixed(4), stage.w, stage.h, mounted].join()
     if (key === last.current) return
     last.current = key
 
@@ -83,9 +97,8 @@ export function AreaLayer(props: Props) {
     for (let x = -20; x <= stage.w + 20; x += 12) d += `L${x} ${lerp(ridge(stage, area, x), -70, o).toFixed(1)}`
     land.current!.setAttribute('d', `${d}V${stage.h + 40}Z`)
 
-    const place = (of: keyof Pose) => lerp(poses.home[of], second ? lerp(poses.world[of], second.pose[of], t) : poses.world[of], o)
+    const place = (of: keyof Pose) => lerp(poses.home[of], there[of], o)
     const p = { x: place('x'), y: place('y'), scale: place('scale') }
-    if (second) root.current!.style.setProperty('--table', t.toFixed(4))
     mark.current!.setAttribute('transform', `translate(${p.x} ${p.y}) scale(${p.scale})`)
     // On the hill the pieces follow the slope; in the world they stand level.
     mark.current!.style.setProperty('--slope', String(1 - clamp(o)))
