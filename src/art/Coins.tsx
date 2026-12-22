@@ -1,5 +1,3 @@
-import type { CSSProperties } from 'react'
-
 const R = 46
 const TILT = 13
 export const COIN = 19
@@ -14,13 +12,11 @@ interface Props {
   picked: number | null
   onPick?: (day: number | null) => void
   lifted?: boolean
-  /** How far each stack stands below the top of the hill. */
-  drops: number[]
 }
 export const coinsWidth = PITCH * 6 + R * 2
 
 /** Seven days of spending, one stack a day, one coin per coin. Stands on y = 0. */
-export function Coins({ stacks, picked, onPick, lifted, drops }: Props) {
+export function Coins({ stacks, picked, onPick, lifted }: Props) {
   return (
     <g onPointerLeave={onPick && (() => onPick(null))}>
       {stacks.map(({ day, items, total }, i) => {
@@ -29,8 +25,7 @@ export function Coins({ stacks, picked, onPick, lifted, drops }: Props) {
         return (
           <g
             key={day}
-            className="settle"
-            style={{ '--x': `${R + i * PITCH}px`, '--drop': `${drops[i]}px` } as CSSProperties}
+            transform={`translate(${R + i * PITCH} 0)`}
             onPointerEnter={onPick && (() => onPick(day))}
           >
             {onPick && <rect x={-PITCH / 2} y={-360} width={PITCH} height={360} fill="transparent" />}

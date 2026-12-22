@@ -78,7 +78,8 @@ button {
 .layer,
 .world,
 .scenery,
-.week {
+.week,
+.rows {
   position: absolute;
   inset: 0;
 }
@@ -90,7 +91,7 @@ button {
 .world,
 .scenery,
 .week,
-.links {
+.rows {
   pointer-events: none;
 }
 .layer button,
@@ -182,7 +183,7 @@ nav button:not([aria-current]):hover,
 /* The sentence at the top of every page */
 .headline {
   padding: 8px 48px 0;
-  animation: arrive 0.45s 0.12s backwards;
+  animation: arrive 0.45s 0.18s backwards;
 }
 h1 {
   font: 700 52px/1.08 'Bricolage Grotesque Variable', sans-serif;
@@ -308,29 +309,7 @@ header .backups-open {
   margin-top: 14px;
 }
 
-/* Hills */
-.hill-label {
-  position: absolute;
-  width: 340px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.hill-name {
-  font: 700 28px/1.1 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-  letter-spacing: -0.01em;
-}
-.hill-status {
-  margin-top: 4px;
-  font-size: 15.5px;
-  line-height: 1.3;
-}
-.hill-status[data-linked] {
-  font-weight: 700;
-  animation: arrive 0.22s;
-}
+/* You */
 .mark {
   transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
@@ -339,31 +318,10 @@ header .backups-open {
     r 0.3s,
     fill 0.3s;
 }
-.trail {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: opacity 0.2s;
-}
-.settle {
-  transform: translate(var(--x), calc(var(--drop) * var(--slope, 0)));
-}
 .slide {
   transition:
     transform 0.32s cubic-bezier(0.25, 1.25, 0.45, 1),
     opacity 0.2s;
-}
-.links path {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 7;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  animation: draw 0.35s cubic-bezier(0.3, 0.8, 0.4, 1) backwards;
-}
-.links path + path {
-  stroke: var(--paper);
-  stroke-width: 3;
 }
 .layer[data-inside] .mark {
   pointer-events: auto;
@@ -481,14 +439,6 @@ header .backups-open {
 }
 
 /* The day */
-.ground-label {
-  position: absolute;
-  left: 48px;
-  top: 30px;
-  width: 170px;
-  display: flex;
-  flex-direction: column;
-}
 .strip-label {
   position: absolute;
   left: 48px;
@@ -496,11 +446,14 @@ header .backups-open {
   display: flex;
   flex-direction: column;
 }
-.strip-label .hill-name {
-  font-size: 22px;
+.strip-label b {
+  font: 700 22px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
 }
-.strip-label .hill-status {
+.strip-label span {
   margin-top: 2px;
+  font-size: 15.5px;
+  line-height: 1.3;
 }
 .key {
   display: flex;
@@ -542,9 +495,6 @@ header .backups-open {
   line-height: 18px;
   transition: opacity 0.2s;
 }
-[data-linking] .hours {
-  opacity: 0;
-}
 .hours span {
   position: absolute;
   transform: translateX(-50%);
@@ -585,7 +535,7 @@ header .backups-open {
 .key .peg {
   border-radius: 5px;
 }
-[data-state='missed'] .socket {
+[data-loose] .socket {
   border-style: dashed;
 }
 .entry .socket,
@@ -681,6 +631,15 @@ header .backups-open {
 }
 
 /* Calendar */
+.rows .row {
+  transition: opacity 0.25s;
+}
+.rows .row[inert] {
+  opacity: 0;
+}
+[data-mode='calendar'] .flowers {
+  scale: 0.82;
+}
 .band {
   position: absolute;
   left: 0;
@@ -1290,19 +1249,9 @@ button.token {
 .ink.thin {
   stroke-width: calc(var(--w) * 0.62);
 }
-.hill-jars {
-  opacity: calc(var(--slope) * 4 - 3);
-  transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.hot .hill-jars:hover {
-  transform: scale(1.07);
-}
 .mouth {
   transform-box: fill-box;
   transform-origin: center;
-}
-.to-gym {
-  cursor: pointer;
 }
 
 /* Food: what you ate, in words */

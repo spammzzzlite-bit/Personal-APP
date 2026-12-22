@@ -7,8 +7,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## State of each part
 
 - **Health** is finished and real: Gym, Food, Weight, Steps, Supplements and Wall.
-- **College, Calendar and Money** still show invented samples, and the header says so. Everything real from Health already
-  appears on the main page, and what has a time also in the Calendar.
+- **Calendar** is real: your to-dos, and everything from Health that has a time.
+- **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
+  (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar.
 
 ## Saving
 
@@ -37,13 +38,13 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Muscle ids in `src/health/muscles.ts` and drawing ids in `src/food/kinds.ts` and `src/supplements/kinds.tsx` are permanent. Rename the label, never the id.
 - Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
 - The other lists: `weights`, `steps`, `targets` (weight and steps, `value: null` means taken away), `supplements` (the list),
-  `doses` (the logs), `wall` (pictures, lines, postcards), `settings` (such as the unit).
+  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit).
 - New parts of the app are new lists beside these: add them to `Lists` in `format.ts` and saving, backups and restore cover them. An older file without a list is fine. Raise `VERSION` only if old files need converting.
 
 ## The gym
 
 - Colour means days since a muscle was trained: gold today, then orange, pink, magenta, violet, and at rest after five days.
-  It counts calendar days. The body, the labels, the strip of days and the path on the hill all use it. White means picked.
+  It counts calendar days. The body, the labels and the strip of days all use it. White means picked.
 - Logging: pick muscles (or a quick pick), a block appears on the day line ending now, adjust it, Enter. A log can't start
   in the future.
 - Pointing at a past day shows the body as it was then. Clicking it opens that day to edit, delete or add.
@@ -122,9 +123,31 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## The main page
 
-- `HomeHealth.tsx`: the balloon in your hand, your supplements at your shoulder, the path at the foot of the hill, and today's
-  piece with one note on a line in the sky. **What isn't used isn't shown.**
-- Weighing in and taking a supplement work without leaving the page, with undo and Ctrl+Z.
+- It is **a room you look through** (`src/home/doors.ts` has the geometry, `Room.tsx` the walls). You stand in Health's wall. Through
+  its doorway is College, through College's is Money, and in the last wall is a round window with the sun or moon.
+- Each area is a layer that is always there. Going into one is walking up to it: `open` in `useWalk.ts` has one value per area,
+  0 on the main page and 1 inside, and everything between is a mix of the two. So the way back is the same way in reverse,
+  and it can turn round halfway. Gym: you turn round and the doorway becomes the mirror. Calendar: the floor tips up.
+- Scrolling walks through the doors: main page, College, Money. Slow scrolling counts too.
+- Five niches beside you (`Niches.tsx`): weight, food, steps, supplements, wall. Each shows one number of today, opens when pointed at,
+  and grows into its place in Health when clicked. **One that was never used is not shown.** Weighing in, steps, a meal from the shelf and
+  a supplement work there without leaving the page, with undo.
+- The floor is your day from left to right (`today.ts` places things, `Floor.tsx` draws them). Solid is done, dashed is to come, and what is
+  now or next stands large in the light. Nothing overlaps, also with 15 things.
+- One headline, one line under it, one line beside each area. No lists, no cards, nothing that only decorates.
+- When the data file can't be read, the page says so and offers a backup. Typing is off then.
+
+## To-dos (`src/todos/`)
+
+- A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.
+- Typing anywhere on the main page or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
+  It reaches up to a week ahead. Kinds are permanent ids; a kind the app doesn't know belongs to the Calendar.
+- Click is done, drag moves it, dragging it out through the last door (or `Delete`) deletes it. All of it can be undone.
+- Without a time it comes along to the next day until it is done. With a time it stays on its day. **Never "missed", "late" or a count of what
+  is left over.** Two hours after its time, one without an end steps out of the light.
+- A gym to-do is done when a workout is logged that day. This is worked out (`keptBy` in `derive.ts`) and never saved, so undoing the
+  workout opens it again.
+- The Calendar shows 9 days, from yesterday to a week ahead. The wheel and the arrow keys go back to earlier days.
 
 ## Drawing and motion
 
@@ -152,6 +175,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For the rest of Health, check at least: log, edit, delete and undo in each place, a past day, dragging the balloon, yourself
   and a picture, reaching a target, the 3-day question on the main page, and going from each place to another.
 - For food, check at least: estimate, change a number, log, undo; the shelf; each kind of trouble; entering by hand offline.
+- For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,
+  ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,
   undo the restore, the pictures being there after each of these, restoring a downloaded copy into an empty folder, and a
   damaged file being left alone.

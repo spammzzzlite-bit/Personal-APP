@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { hourX, type Stage } from '../layout'
 import { clock, isMoment, type Live } from '../data/derive'
-import { describe, titleOf } from '../data/copy'
+import { describe } from '../data/copy'
 import type { AreaId } from '../data/sample'
 import type { Place } from '../health/sides'
 import { Flowers } from '../art/Flowers'
@@ -14,9 +14,7 @@ const R = 13
 const SMALL = 10
 const halfOf = (x: Live) => (x.meal ? R : x.doses ? SMALL + (Math.min(3, x.doses.length) - 1) * 6 : SMALL)
 
-export const touches = (x: Live, area: AreaId) => x.area === area || (area === 'money' && !!x.coins)
-
-export type RowMode = 'home' | 'inside' | 'calendar'
+export type RowMode = 'inside' | 'calendar'
 interface Props {
   stage: Stage
   entries: Live[]
@@ -52,17 +50,17 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
     const to = Math.max(...(spans.length ? spans : [x.did!]).map((s) => s[1]))
     const moment = isMoment(x)
     const left = moment ? middle.get(x.id)! - halfOf(x) : hourX(stage, from)
-    // A label may cover the samples and plates after it, so only the next of its own kind or a workout limits it.
-    const next = list.slice(i + 1).find((y) => (moment ? own(y) || !own(x) : !isMoment(y) && (!x.workout || y.workout)))
+    // A label may cover the plates after it, so only the next of its own kind or something longer limits it.
+    const next = list.slice(i + 1).find((y) => (moment ? own(y) || !own(x) : !isMoment(y)))
     const room = (next ? hourX(stage, (next.plan ?? next.did)![0]) : stage.w - 40) - left - 10
-    const title = titleOf(x)
-    const text = mode === 'home' || title.length * 7.6 < room ? title : x.title.length * 7.6 < room ? x.title : x.short
-    const quiet = area !== null && !touches(x, area)
-    const end = left + (mode === 'home' ? Math.max(60, Math.min(room, text.length * 7.6)) : text.length * 7.6 + (mode === 'inside' ? 44 : 0))
+    const { title } = x
+    const text = title.length * 7.6 < room ? title : x.short
+    const quiet = area !== null && x.area !== area
+    const end = left + text.length * 7.6 + (mode === 'inside' ? 44 : 0)
     return { x, left, to, room, text, quiet, end }
   })
   const labelled = new Set<string>()
-  const first = (x: Live) => (own(x) ? 3 : isMoment(x) ? (x.meal ? 0 : -1) : x.workout ? 2 : 1)
+  const first = (x: Live) => (own(x) ? 3 : isMoment(x) ? (x.meal ? 0 : -1) : 2)
   for (const p of [...placed].sort((a, b) => first(b.x) - first(a.x))) {
     // A balloon or a capsule says enough by itself, unless you are where it belongs.
     if (first(p.x) < 0) continue
@@ -81,6 +79,7 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
             type="button"
             className="entry"
             data-state={x.state}
+            data-loose={x.loose || undefined}
             data-quiet={quiet || undefined}
             data-real={!!x.workout || isMoment(x) || undefined}
             data-meal={isMoment(x) || undefined}
@@ -106,7 +105,7 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
             {labelled.has(x.id) && (
               <span className="entry-label" key={mode} style={{ width: Math.max(room, 60) }}>
                 <b>{text}</b>
-                {mode !== 'calendar' && <span>{x.state === 'missed' ? 'Missed' : clock((x.done ?? x.plan ?? x.did)![0])}</span>}
+                {mode !== 'calendar' && <span>{x.loose ? 'any time' : clock((x.done ?? x.plan ?? x.did)![0])}</span>}
               </span>
             )}
           </button>

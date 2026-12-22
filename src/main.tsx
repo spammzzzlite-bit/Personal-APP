@@ -4,6 +4,7 @@ import '@fontsource-variable/bricolage-grotesque/standard.css'
 import '@fontsource-variable/instrument-sans/index.css'
 import './styles.css'
 import './health/places.css'
+import './home/home.css'
 import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { courses, type CourseId } from '../data/sample'
 
 export const courseColor: Record<CourseId, { fill: string; trim: string; text: string }> = {
@@ -45,12 +45,10 @@ interface Props {
   onPick?: (id: CourseId | null) => void
   /** Nudge the books up one after another. */
   lifted?: boolean
-  /** How far each book stands below the top of the hill. */
-  drops: number[]
 }
 
 /** This semester's four courses. Stands on y = 0, starting at x = 0. */
-export function Books({ picked, onPick, lifted, drops }: Props) {
+export function Books({ picked, onPick, lifted }: Props) {
   return (
     <g onPointerLeave={onPick && (() => onPick(null))}>
       {spines.map(({ id, x, t, l }, i) => {
@@ -58,7 +56,7 @@ export function Books({ picked, onPick, lifted, drops }: Props) {
         const c = courseColor[id]
         const up = picked === id ? -30 : lifted ? -16 : 0
         return (
-          <g key={id} className="settle" style={{ '--x': `${x}px`, '--drop': `${drops[i]}px` } as CSSProperties}>
+          <g key={id} transform={`translate(${x} 0)`}>
             <g
               className="slide"
               style={{ transform: `translateY(${up}px)`, transitionDelay: lifted ? `${i * 45}ms` : '0ms' }}
