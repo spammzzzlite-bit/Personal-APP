@@ -1,0 +1,896 @@
+/* The Calendar: a wall with windows where you are free */
+.calendar-world {
+  --ease: cubic-bezier(0.3, 1.1, 0.4, 1);
+}
+.calendar-world svg {
+  overflow: visible;
+}
+.day-layer {
+  position: absolute;
+  inset: 0;
+  animation: wall-in 0.32s backwards;
+}
+@keyframes wall-in {
+  from {
+    opacity: 0;
+  }
+}
+.wall-day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  transition:
+    transform 0.46s var(--ease),
+    opacity 0.26s 0.06s;
+}
+/* A day that goes fades where it is, and only then moves aside. */
+.wall-day[data-off] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.16s,
+    visibility 0s 0.16s,
+    transform 0s 0.18s;
+}
+/* Out of a week one day grows, and the others are gone at once. */
+[data-from='week'] :is(.wall-day, .day-title)[data-off] {
+  transition: none;
+}
+[data-from='week'] .day-links {
+  animation-delay: 0.3s;
+}
+/* The day you were on shrinks into its week; the others come up around it. */
+[data-view='week'] .day-layer:not([data-kept]) .wall-day,
+[data-view='week'] .day-layer:not([data-kept]) .day-title {
+  transition: opacity 0.3s 0.12s;
+}
+[data-view='week'] .day-layer:not([data-kept]) :is(path, .orb-small, .foot-line) {
+  transition: none;
+}
+.wall-day .fill > path,
+.wall-day clipPath path,
+.stand path {
+  transition:
+    d 0.46s var(--ease),
+    opacity 0.3s,
+    fill 0.3s;
+}
+.wall-day:not([data-big]) .thick,
+.wall-day:not([data-big]) .foot-line {
+  opacity: 0;
+}
+.foot-line {
+  fill: none;
+  transition: transform 0.46s var(--ease), opacity 0.2s !important;
+}
+.veil {
+  fill: var(--calendar);
+  opacity: 0.58;
+}
+.lit {
+  fill: var(--sun);
+  opacity: 0.92;
+  animation: lit 0.5s backwards;
+}
+@keyframes lit {
+  from {
+    opacity: 0;
+  }
+}
+.orb-small {
+  fill: var(--sun);
+  transition: transform 0.46s var(--ease);
+}
+.air {
+  position: absolute;
+  top: 0;
+  pointer-events: auto;
+  cursor: copy;
+  touch-action: none;
+}
+
+/* How long you are free */
+.gap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  translate: -50% -50%;
+  font: 700 20px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade 0.3s;
+}
+.gap b {
+  font-weight: inherit;
+}
+.gap[data-two] span {
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+/* Classes: the wall itself */
+.lesson {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  text-align: center;
+  white-space: nowrap;
+}
+.lesson b {
+  font: 650 18px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 90%;
+}
+.lesson span {
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+[data-big] .lesson {
+  padding-bottom: 14%;
+  justify-content: center;
+}
+.wall-day:not([data-big]) .lesson b {
+  font-family: 'Instrument Sans Variable', sans-serif;
+  font-stretch: 100%;
+}
+.lesson:hover b,
+.lesson[data-picked] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.lesson[data-over] {
+  justify-content: flex-start;
+  padding-top: 20px;
+}
+.wall-day:not([data-big]) .lesson[data-over] {
+  visibility: hidden;
+}
+.lesson[data-off] {
+  top: 12px;
+  z-index: 1;
+  color: var(--on-air-12);
+}
+.lesson[data-off] b {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.wall-day:not([data-big]) .lesson[data-off] {
+  top: 1px;
+}
+[data-today]:not([data-big]) .lesson {
+  color: var(--on-calendar-deep);
+}
+
+/* What stands in the windows */
+.block:hover {
+  z-index: 3;
+}
+.block {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transition: transform 0.46s var(--ease);
+}
+.stand-hit {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  touch-action: none;
+}
+.stand {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transition: transform 0.24s var(--ease);
+  transform-origin: 0 100%;
+}
+.stand path {
+  stroke-linejoin: round;
+}
+.mark {
+  transition: transform 0.46s var(--ease);
+}
+.stand-hit:hover .open {
+  stroke-dashoffset: 16;
+  stroke-width: 5;
+}
+.stand-hit:hover .lead {
+  stroke-width: 6;
+}
+.stand .open,
+.stand .lead {
+  transition:
+    d 0.46s var(--ease),
+    stroke-dashoffset 0.3s,
+    stroke-width 0.15s;
+}
+.stand-hit:focus-visible {
+  border-radius: 14px 14px 4px 4px;
+  outline-offset: 3px;
+}
+.glass[data-fresh] {
+  animation: pour 0.6s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+@keyframes pour {
+  from {
+    transform: scaleY(0);
+  }
+}
+.block[data-picked] .open,
+.block[data-picked] .lead,
+.task[data-picked] .open,
+.task[data-picked] .lead,
+.dot-task[data-picked] .open,
+.dot-task[data-picked] .lead {
+  stroke-width: 6;
+}
+.ghost {
+  pointer-events: none;
+}
+.ghost-time {
+  position: absolute;
+  font: 650 16px/18px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.wall-day:not([data-big]) .ghost-time {
+  font-size: 14px;
+}
+.block.ghost {
+  z-index: 3;
+  transition: none;
+}
+.block.ghost .stand path,
+.block.ghost .mark {
+  transition: none;
+}
+.block.ghost:not([data-sure]) {
+  opacity: 0.75;
+}
+[data-held='moving'] {
+  z-index: 6 !important;
+  opacity: 0.72;
+  pointer-events: none;
+  transition: none !important;
+}
+[data-held='moving'] .stand-hit,
+[data-held='moving'] button {
+  pointer-events: none;
+}
+[data-held='pulling'] {
+  opacity: 0.35;
+}
+.pull {
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.pull::after {
+  content: '';
+  position: absolute;
+  inset: 34% 5px;
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.block:hover .pull:hover::after {
+  opacity: 1;
+}
+.stand-name {
+  position: absolute;
+  top: 9px;
+  left: 0;
+  z-index: 3;
+  text-align: center;
+  line-height: 1.3;
+  transition: transform 0.46s var(--ease);
+}
+.stand-name b,
+.stand-name span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stand-name b {
+  font: 650 18px/1.25 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+}
+.stand-name span {
+  font-size: 14.5px;
+}
+.stand-name[data-faint] {
+  opacity: 0.8;
+}
+.stand-name[data-held] {
+  opacity: 0;
+}
+span.stand-name {
+  pointer-events: none;
+  transition: none;
+}
+button.stand-name:hover b,
+.stand-name[data-picked] b,
+.task-name:hover b,
+.task[data-picked] .task-name b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.wall-day:not([data-big]) .stand-name {
+  top: 2px;
+}
+.wall-day:not([data-big]) .stand-name b,
+.wall-day:not([data-big]) .stand-name span {
+  font: 650 14.5px/19px 'Instrument Sans Variable', sans-serif;
+}
+[data-today]:not([data-big]) .stand-name {
+  color: var(--on-calendar-deep);
+}
+.round {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  touch-action: none;
+}
+.rose {
+  display: block;
+  transition: transform 0.25s var(--ease);
+}
+.rose text {
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 700;
+}
+.petal {
+  transition: fill 0.5s;
+}
+button:hover > .rose,
+button:hover > span > .rose {
+  transform: scale(1.06);
+}
+
+/* The day's name, and the way to others */
+.day-title {
+  position: absolute;
+  top: 0;
+  left: 0;
+  text-align: left;
+  transition:
+    transform 0.46s var(--ease),
+    opacity 0.26s 0.06s;
+}
+.day-title b {
+  display: block;
+  font: 650 20px/1.25 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  white-space: nowrap;
+  transition: font-size 0.4s var(--ease);
+}
+.day-title[data-big] b {
+  font-size: 34px;
+  font-weight: 700;
+}
+.day-title span {
+  font-size: 14.5px;
+  line-height: 1.3;
+}
+.day-title[data-big] span {
+  font-size: 16px;
+}
+.day-title:not(:disabled):hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.day-title:disabled {
+  cursor: default;
+}
+.day-title[data-off] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    visibility 0s 0.12s,
+    transform 0s 0.15s;
+}
+.day-title[data-today] {
+  color: var(--on-calendar-deep);
+}
+.day-links {
+  position: absolute;
+  left: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 16px;
+  animation: fade 0.3s backwards;
+}
+.day-links p {
+  margin: 0 8px 8px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.day-links button {
+  padding: 5px 8px;
+  border-radius: 9px;
+}
+.day-links i {
+  font-style: normal;
+}
+.day-links button:hover,
+.grabbing [data-day]:hover {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.hours-of-day {
+  position: absolute;
+  left: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.hours-of-day span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.today-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: var(--calendar-deep);
+}
+
+/* Now */
+.now-mark {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 24px;
+  margin-left: -12px;
+  pointer-events: none;
+  outline: none;
+  animation: fade 0.4s 0.2s backwards;
+}
+.now-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0 10px;
+  background: var(--ink);
+}
+.now-mark i {
+  position: absolute;
+  bottom: -12px;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--sun);
+  pointer-events: auto;
+  cursor: ew-resize;
+  transition: transform 0.2s;
+}
+.now-mark i:hover,
+.now-mark:focus-visible i {
+  transform: scale(1.25);
+}
+
+/* Where the day starts and ends */
+.day-edge {
+  position: absolute;
+  width: 24px;
+  pointer-events: auto;
+  cursor: ew-resize;
+  outline: none;
+  touch-action: none;
+}
+.day-edge i {
+  position: absolute;
+  top: 50%;
+  left: 9px;
+  width: 6px;
+  height: 46px;
+  margin-top: -23px;
+  border-radius: 3px;
+  background: var(--on-calendar);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.day-edge span {
+  position: absolute;
+  top: -84px;
+  left: 50%;
+  z-index: 5;
+  padding: 3px 11px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--light);
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.day-edge:hover i,
+.day-edge:focus-visible i,
+.day-edge[data-pulled] i,
+.day-edge:hover span,
+.day-edge:focus-visible span,
+.day-edge[data-pulled] span {
+  opacity: 1;
+}
+
+/* The sill */
+.sill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  animation: fade 0.3s;
+}
+.ledge {
+  position: absolute;
+  top: 0;
+  right: -10px;
+  left: -10px;
+  height: 16px;
+  border: 4px solid var(--ink);
+  background: var(--calendar-soft);
+  pointer-events: auto;
+  cursor: copy;
+}
+.sill-air {
+  position: absolute;
+  top: -62px;
+  right: 0;
+  left: 236px;
+  height: 62px;
+  pointer-events: auto;
+  cursor: copy;
+}
+.sill-title {
+  position: absolute;
+  left: 48px;
+  line-height: 1.3;
+}
+.sill-title b {
+  display: block;
+  font: 650 19px/1.25 'Bricolage Grotesque Variable', sans-serif;
+}
+.sill-title span,
+.sill-words {
+  font-size: 14.5px;
+}
+.sill-words {
+  position: absolute;
+  top: -36px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.task {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: transform 0.35s var(--ease);
+}
+.task .stand-hit {
+  translate: -50% 0;
+}
+.task-rose {
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  translate: -50% 0;
+}
+.task-name {
+  position: absolute;
+  top: 23px;
+  left: calc(var(--room) / -2);
+  width: var(--room);
+  font-size: 15px;
+  line-height: 18px;
+  text-align: center;
+}
+.task-name b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 650;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.task-name span {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task[data-beside] .task-name {
+  top: -47px;
+  left: 38px;
+  text-align: left;
+}
+.task-more {
+  position: absolute;
+  top: -48px;
+  min-width: 44px;
+  height: 40px;
+  font: 650 19px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  translate: -50% 0;
+}
+.sum {
+  position: absolute;
+  top: -58px;
+  width: 106px;
+  height: 118px;
+  padding-top: 81px;
+  font-size: 15px;
+  line-height: 18px;
+  text-align: center;
+}
+.sum svg {
+  position: absolute;
+  top: 56px;
+  left: 53px;
+  transition: transform 0.24s var(--ease);
+}
+.sum:hover svg {
+  transform: scale(1.1);
+}
+.sum b,
+.sum span {
+  display: block;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.sum span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Beside the days of a week */
+.row-sides {
+  position: absolute;
+  top: 0;
+  left: 0;
+  animation: fade 0.3s 0.2s backwards;
+}
+.dot-task {
+  position: absolute;
+  top: -37px;
+  left: -4px;
+  width: 29px;
+  height: 40px;
+  touch-action: none;
+}
+.dot-task .stand {
+  bottom: 3px;
+  left: 4px;
+}
+.dot-rose {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  translate: -50% 0;
+}
+.dot-more {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  height: 30px;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.row-sums {
+  position: absolute;
+}
+.row-sums:hover svg {
+  transform: scale(1.06);
+}
+
+/* Exams and deadlines */
+.exams {
+  position: absolute;
+  top: 74px;
+  right: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 118px;
+  transition: opacity 0.2s;
+}
+.exams[data-away] {
+  opacity: 0;
+  pointer-events: none;
+}
+.exam {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  border-radius: 16px;
+  line-height: 1.3;
+}
+.exam > span {
+  max-width: 150px;
+}
+.exam b,
+.exam span span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exam b {
+  font: 650 18px/1.3 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+}
+.exam span span {
+  font-size: 14.5px;
+}
+.exam:hover b,
+.exam[data-picked] b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* The words at the top */
+.calendar-words {
+  width: var(--words);
+}
+.calendar-words h1 {
+  overflow: hidden;
+  padding-bottom: 4px;
+  margin-bottom: -4px;
+  font-size: 46px;
+  text-overflow: ellipsis;
+}
+.calendar-words > p {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.calendar-words button,
+.calendar-words input,
+.calendar-words form {
+  pointer-events: auto;
+}
+.calendar-words .quiet {
+  font-size: 17px;
+}
+.calendar-words .add-line input {
+  width: 100%;
+  font-size: 46px;
+}
+.calendar-words .add-line p {
+  display: block;
+  line-height: 1.4;
+}
+.calendar-words .add-line p .quiet {
+  margin: 0 5px 0 0;
+}
+.calendar-words .add-line p .act {
+  margin: 0 0 0 14px;
+}
+.calendar-words .add-line p .quiet:not(.act) + .act {
+  margin-left: 20px;
+}
+.clash {
+  font-weight: 650;
+}
+.calendar-words button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.calendar-words .hint {
+  display: block;
+}
+.calendar-words .token {
+  font-size: 18px;
+}
+.said-line {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+}
+.said-line .said {
+  min-width: 0;
+}
+.headline .calendar-words .said {
+  margin-top: 9px;
+  font-size: 18px;
+}
+
+/* The timetable */
+.school-day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  animation: fade 0.3s;
+}
+.school-name {
+  position: absolute;
+  font: 650 21px/28px 'Bricolage Grotesque Variable', sans-serif;
+}
+.school-class {
+  position: absolute;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+  text-align: center;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.school-class b {
+  font: 650 19px/1.25 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 92%;
+}
+.school-class span {
+  font-size: 14.5px;
+}
+.school-class:not(.ghost, [data-picked], [aria-pressed='true']):hover {
+  background: var(--calendar-deep);
+  color: var(--on-calendar-deep);
+}
+.school-class[data-picked],
+.school-class[aria-pressed='true'] {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.school-class[aria-pressed='false']:not(:hover) {
+  opacity: 0.62;
+}
+.school-class.ghost {
+  border: 3.5px dashed var(--on-calendar);
+}
+.terms {
+  position: absolute;
+  top: 84px;
+  right: 48px;
+  max-width: 620px;
+  font-size: 16px;
+  line-height: 1.55;
+  text-align: right;
+}
+.terms .quiet {
+  margin-left: 14px;
+  font-size: 16px;
+}
+.terms .token {
+  font-size: 17px;
+}
+.terms .token:hover,
+.terms .token:focus-visible {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}

@@ -77,9 +77,7 @@ button {
 .fill,
 .layer,
 .world,
-.scenery,
-.week,
-.rows {
+.scenery {
   position: absolute;
   inset: 0;
 }
@@ -89,9 +87,7 @@ button {
 }
 .layer,
 .world,
-.scenery,
-.week,
-.rows {
+.scenery {
   pointer-events: none;
 }
 .layer button,
@@ -563,9 +559,11 @@ header .backups-open {
   position: absolute;
   top: 43px;
   left: 0;
-  display: block;
+  display: flex;
+  gap: 7px;
   font-size: 14px;
   line-height: 17px;
+  white-space: nowrap;
   animation: fade 0.3s;
 }
 .entry-label b,
@@ -575,27 +573,6 @@ header .backups-open {
 }
 .entry-label span {
   font-weight: 500;
-}
-[data-mode='inside'] .entry-label {
-  display: flex;
-  gap: 7px;
-  white-space: nowrap;
-}
-[data-mode='calendar'] .entry-label {
-  top: 40px;
-  white-space: nowrap;
-}
-.flowers {
-  position: absolute;
-  bottom: 31px;
-  overflow: visible;
-  transform-origin: 50% 100%;
-  transform: scaleY(var(--grow, 1));
-  transition: transform 0.3s cubic-bezier(0.25, 1.6, 0.45, 1);
-}
-.entry:hover .flowers,
-.entry[data-picked] .flowers {
-  transform: scaleY(calc(var(--grow, 1) * 1.22)) translateY(-2px);
 }
 .knob {
   position: absolute;
@@ -628,44 +605,6 @@ header .backups-open {
 }
 .knob:hover i {
   transform: scale(1.25);
-}
-
-/* Calendar */
-.rows .row {
-  transition: opacity 0.25s;
-}
-.rows .row[inert] {
-  opacity: 0;
-}
-[data-mode='calendar'] .flowers {
-  scale: 0.82;
-}
-.band {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  background: var(--calendar-deep);
-}
-.row-day {
-  position: absolute;
-  left: 48px;
-  top: -21px;
-  width: 160px;
-  line-height: 1.25;
-}
-.row-day b {
-  display: block;
-  font: 650 19px/1.2 'Bricolage Grotesque Variable', sans-serif;
-}
-.row-day span {
-  font-size: 14.5px;
-}
-.grid {
-  position: absolute;
-  width: 1.5px;
-  background: currentColor;
-  opacity: 0.14;
 }
 
 /* Worlds */

@@ -4,7 +4,6 @@ import { clock, isMoment, type Live } from '../data/derive'
 import { describe } from '../data/copy'
 import type { AreaId } from '../data/sample'
 import type { Place } from '../health/sides'
-import { Flowers } from '../art/Flowers'
 import { Dish } from '../food/Dish'
 import { Pill } from '../supplements/kinds'
 import { Balloon } from '../weight/Balloon'
@@ -14,11 +13,9 @@ const R = 13
 const SMALL = 10
 const halfOf = (x: Live) => (x.meal ? R : x.doses ? SMALL + (Math.min(3, x.doses.length) - 1) * 6 : SMALL)
 
-export type RowMode = 'inside' | 'calendar'
 interface Props {
   stage: Stage
   entries: Live[]
-  mode: RowMode
   /** Entries of this area stand out, the others step back. */
   area: AreaId | null
   /** The place in Health you are in: what belongs there is named first, and workouts everywhere else. */
@@ -29,7 +26,7 @@ interface Props {
 }
 
 /** One day: hollow is what was planned, solid is what was done. */
-export const Row = memo(function Row({ stage, entries, mode, area, place, picked, onPick, onOpen }: Props) {
+export const Row = memo(function Row({ stage, entries, area, place, picked, onPick, onOpen }: Props) {
   const list = [...entries].sort((a, b) => (a.plan ?? a.did)![0] - (b.plan ?? b.did)![0])
   /** Whether it is what the place you are in is about. */
   const own = (x: Live) => (place === 'food' ? !!x.meal : place === 'weight' ? !!x.weight : place === 'supplements' ? !!x.doses : false)
@@ -56,7 +53,7 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
     const { title } = x
     const text = title.length * 7.6 < room ? title : x.short
     const quiet = area !== null && x.area !== area
-    const end = left + text.length * 7.6 + (mode === 'inside' ? 44 : 0)
+    const end = left + text.length * 7.6 + 44
     return { x, left, to, room, text, quiet, end }
   })
   const labelled = new Set<string>()
@@ -64,7 +61,7 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
   for (const p of [...placed].sort((a, b) => first(b.x) - first(a.x))) {
     // A balloon or a capsule says enough by itself, unless you are where it belongs.
     if (first(p.x) < 0) continue
-    if (mode === 'inside' && p.quiet) continue
+    if (p.quiet) continue
     if (taken.some(([a, b]) => p.left < b && p.end > a)) continue
     taken.push([p.left, p.end])
     labelled.add(p.x.id)
@@ -92,7 +89,6 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
             onBlur={() => onPick(null)}
             onClick={() => onOpen(x)}
           >
-            {mode === 'calendar' && x.done && !isMoment(x) && <Flowers area={x.area} {...box(x.done)} hours={x.done[1] - x.done[0]} />}
             {x.plan && <span className="socket" style={box(x.plan)} />}
             {x.meal && <svg className="ate" width={2 * R} height={2 * R} viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`} aria-hidden="true"><Dish foods={x.meal.foods} r={R - 1} plate /></svg>}
             {x.weight && <svg className="ate" width={2 * SMALL} height={2 * R} viewBox="-118 -112 236 340" aria-hidden="true"><Balloon line={16} /></svg>}
@@ -103,9 +99,9 @@ export const Row = memo(function Row({ stage, entries, mode, area, place, picked
             )}
             {x.done && !isMoment(x) && <span className="peg" style={{ ...box(x.done), background: `var(--peg-${x.area})` }} />}
             {labelled.has(x.id) && (
-              <span className="entry-label" key={mode} style={{ width: Math.max(room, 60) }}>
+              <span className="entry-label" style={{ width: Math.max(room, 60) }}>
                 <b>{text}</b>
-                {mode !== 'calendar' && <span>{x.loose ? 'any time' : clock((x.done ?? x.plan ?? x.did)![0])}</span>}
+                <span>{x.loose ? 'any time' : clock((x.done ?? x.plan ?? x.did)![0])}</span>
               </span>
             )}
           </button>

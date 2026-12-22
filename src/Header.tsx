@@ -1,4 +1,5 @@
 import { clock } from './data/derive'
+import { views, type View } from './calendar/useCalendar'
 import type { AreaId } from './data/sample'
 import type { Day } from './day/useDay'
 import { places, type Place } from './health/sides'
@@ -15,10 +16,12 @@ interface Props {
   place: Place
   day: Day
   onGo: (page: Page, place?: Place) => void
+  view: View
+  onView: (view: View) => void
   backups: boolean
   onBackups: () => void
 }
-export function Header({ page, place, day, onGo, backups, onBackups }: Props) {
+export function Header({ page, place, day, onGo, view, onView, backups, onBackups }: Props) {
   return (
     <header>
       <nav aria-label="Pages">
@@ -33,6 +36,13 @@ export function Header({ page, place, day, onGo, backups, onBackups }: Props) {
         <div className="places" role="group" aria-label="In Health">
           {places.map((p) => (
             <button key={p.id} type="button" aria-pressed={place === p.id} onClick={() => onGo('health', p.id)}>{p.name}</button>
+          ))}
+        </div>
+      )}
+      {page === 'calendar' && (
+        <div className="places" role="group" aria-label="In the Calendar">
+          {views.map((v) => (
+            <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => onView(v.id)}>{v.name}</button>
           ))}
         </div>
       )}

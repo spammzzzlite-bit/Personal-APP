@@ -14,7 +14,7 @@ export const mealCount = (n: number) => `${n} meal${n === 1 ? '' : 's'}`
 const cut = (text: string, most: number) => (text.length <= most ? text : `${text.slice(0, most - 1).trimEnd()}…`)
 
 /** The one sentence at the top of each page, and the line under it. */
-export function headline(page: Exclude<AreaId, 'health'> | 'home', s: Snapshot): { title: string; note: string } {
+export function headline(page: 'college' | 'money' | 'home', s: Snapshot): { title: string; note: string } {
   if (page === 'home') {
     const trained = s.today.filter((x) => x.workout && !x.kept && x.state === 'done').map((x) => lower(x.title))
     const ate = s.today.filter((x) => x.meal).length
@@ -40,15 +40,6 @@ export function headline(page: Exclude<AreaId, 'health'> | 'home', s: Snapshot):
     return {
       title: `${soonest.name} ${soonest.next} in ${soonest.inDays} days`,
       note: `${hoursText(s.studyHours)} of ${goals.studyHours} study hours in the last 7 days. Point at a book for its course.`,
-    }
-  }
-  if (page === 'calendar') {
-    const next = s.live.filter((x) => x.todo && x.state !== 'done' && x.day >= 0 && !(x.day === 0 && x.plan![1] < s.hour)).sort((a, b) => a.day - b.day || a.plan![0] - b.plan![0])
-    const [first] = next
-    const day = first && (first.day === 0 ? 'today' : first.day === 1 ? 'tomorrow' : dayDate(first.day).toLocaleDateString(undefined, { weekday: 'long' }))
-    return {
-      title: first ? `${cut(first.title, 40)} ${day}${first.loose ? '' : ` at ${clock(first.plan![0])}`}` : 'Nothing planned ahead',
-      note: 'Hollow is what you planned. Solid is what you did, and every hour of it grows a flower. Type to add something.',
     }
   }
   return {

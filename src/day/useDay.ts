@@ -20,10 +20,12 @@ export function useDay(reduced: boolean) {
   const running = useRef<AnimationPlaybackControls | null>(null)
 
   useLayoutEffect(() => {
+    let before: Record<string, string> = {}
     const paint = (h: number) => {
       const root = document.documentElement.style
       const theme = themeAt(h)
-      for (const name in theme) root.setProperty(`--${name}`, theme[name])
+      for (const name in theme) if (theme[name] !== before[name]) root.setProperty(`--${name}`, theme[name])
+      before = theme
     }
     paint(value.get())
     // While the light changes, colours follow it directly instead of easing after it.
