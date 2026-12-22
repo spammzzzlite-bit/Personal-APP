@@ -28,6 +28,11 @@ export function hourX(s: Stage, hour: number) {
   const { x0, x1 } = axis(s)
   return x0 + ((clamp(hour, DAY.from, DAY.to) - DAY.from) / (DAY.to - DAY.from)) * (x1 - x0)
 }
+/** The hour at x, the other way round. */
+export function hourAt(s: Stage, x: number) {
+  const { x0, x1 } = axis(s)
+  return clamp(DAY.from + ((x - x0) / (x1 - x0)) * (DAY.to - DAY.from), DAY.from, DAY.to)
+}
 
 /** Top of the ground on the main page and inside a module, and the line of today on each. */
 export const ground = (s: Stage) => ({

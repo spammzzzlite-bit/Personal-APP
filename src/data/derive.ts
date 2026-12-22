@@ -1,4 +1,4 @@
-import type { Workout } from './format'
+import type { Meal, Workout } from './format'
 import { daysBetween } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName } from '../health/muscles'
@@ -10,6 +10,8 @@ export interface Live extends Entry {
   state: State
   /** What has happened so far, cut off at the current time. */
   done: Span | null
+  /** Something you ate, on the line at that time. */
+  meal?: Meal
 }
 
 const WEEK = 7
@@ -29,8 +31,14 @@ function workoutEntry(w: Workout, today: string): Live {
   }
 }
 
-/** Everything the main page and the calendar show: your workouts, the samples and the hour. */
-export function derive(hour: number, workouts: Workout[], date: string) {
+function mealEntry(m: Meal, today: string): Live {
+  const at = minutesOf(m.time) / 60
+  const did: Span = [at, at]
+  return { id: m.id, day: daysBetween(today, m.date), area: 'health', title: m.name, short: m.name.split(/[ ,]/)[0], plan: null, did, meal: m, state: 'done', done: did }
+}
+
+/** Everything the main page and the calendar show: your workouts and meals, the samples and the hour. */
+export function derive(hour: number, workouts: Workout[], meals: Meal[], date: string) {
   const samples: Live[] = entries.map((entry) => {
     const { day, did, plan } = entry
     if (day > 0) return { ...entry, state: 'planned', done: null }
@@ -40,7 +48,7 @@ export function derive(hour: number, workouts: Workout[], date: string) {
     return { ...entry, state: !did && plan && hour > plan[1] ? 'missed' : 'planned', done: null }
   })
 
-  const live = [...samples, ...workouts.map((w) => workoutEntry(w, date))]
+  const live = [...samples, ...workouts.map((w) => workoutEntry(w, date)), ...meals.map((m) => mealEntry(m, date))]
 
   const today = live.filter((x) => x.day === 0)
   const planned = today.filter((x) => x.plan)

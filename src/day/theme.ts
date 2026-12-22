@@ -33,17 +33,16 @@ interface Palette {
   c2: Lch
   c3: Lch
   c4: Lch
+  /** The jars in Food, and the beads in them. */
+  jar: Lch
+  protein: Lch
+  carbs: Lch
+  fat: Lch
   /** How far each area's darker and lighter shades sit from its base. */
   step: number
 }
 
-export type Period = 'morning' | 'afternoon' | 'evening' | 'night'
-export const PERIODS: { id: Period; name: string; hour: number }[] = [
-  { id: 'morning', name: 'Morning', hour: 8.5 },
-  { id: 'afternoon', name: 'Afternoon', hour: 14.75 },
-  { id: 'evening', name: 'Evening', hour: 18.75 },
-  { id: 'night', name: 'Night', hour: 22.5 },
-]
+type Period = 'morning' | 'afternoon' | 'evening' | 'night'
 
 const palettes: Record<Period, Palette> = {
   // Fresh: pale, cool air and soft pigments.
@@ -55,6 +54,7 @@ const palettes: Record<Period, Palette> = {
     disc: [0.9, 0.09, 75], ridge: [0.7, 0.15, 8], ridge2: [0.62, 0.16, 356], glass: [0.93, 0.045, 195],
     flesh: [0.5, 0.085, 340], skin: [0.68, 0.075, 350], ink: [0.25, 0.055, 335],
     c0: [0.93, 0.15, 98], c1: [0.83, 0.15, 66], c2: [0.73, 0.17, 18], c3: [0.64, 0.17, 352], c4: [0.57, 0.14, 325],
+    jar: [0.36, 0.075, 350], protein: [0.78, 0.13, 24], carbs: [0.87, 0.13, 88], fat: [0.77, 0.13, 130],
   },
   // Bright: full daylight, strongest colour.
   afternoon: {
@@ -65,6 +65,7 @@ const palettes: Record<Period, Palette> = {
     disc: [0.82, 0.135, 55], ridge: [0.62, 0.21, 14], ridge2: [0.54, 0.195, 0], glass: [0.92, 0.055, 225],
     flesh: [0.43, 0.095, 345], skin: [0.62, 0.085, 352], ink: [0.21, 0.055, 340],
     c0: [0.91, 0.17, 95], c1: [0.79, 0.17, 62], c2: [0.69, 0.21, 15], c3: [0.58, 0.19, 350], c4: [0.5, 0.15, 325],
+    jar: [0.3, 0.085, 352], protein: [0.77, 0.15, 24], carbs: [0.86, 0.155, 85], fat: [0.76, 0.16, 130],
   },
   // Warm: low sun, everything leans towards amber.
   evening: {
@@ -75,6 +76,7 @@ const palettes: Record<Period, Palette> = {
     disc: [0.72, 0.17, 48], ridge: [0.42, 0.15, 5], ridge2: [0.35, 0.125, 345], glass: [0.8, 0.095, 50],
     flesh: [0.4, 0.09, 335], skin: [0.6, 0.085, 350], ink: [0.19, 0.055, 335],
     c0: [0.9, 0.16, 90], c1: [0.78, 0.165, 58], c2: [0.67, 0.2, 14], c3: [0.56, 0.18, 348], c4: [0.48, 0.14, 322],
+    jar: [0.27, 0.075, 0], protein: [0.76, 0.14, 26], carbs: [0.84, 0.14, 82], fat: [0.74, 0.13, 124],
   },
   // Night: dim, low contrast at the edges, no bright areas.
   night: {
@@ -85,7 +87,23 @@ const palettes: Record<Period, Palette> = {
     disc: [0.47, 0.135, 0], ridge: [0.31, 0.105, 345], ridge2: [0.27, 0.08, 335], glass: [0.36, 0.065, 268],
     flesh: [0.38, 0.07, 325], skin: [0.52, 0.06, 335], ink: [0.16, 0.035, 325],
     c0: [0.88, 0.15, 88], c1: [0.75, 0.165, 58], c2: [0.65, 0.185, 18], c3: [0.54, 0.16, 350], c4: [0.45, 0.12, 325],
+    jar: [0.2, 0.05, 345], protein: [0.68, 0.125, 22], carbs: [0.77, 0.12, 82], fat: [0.65, 0.105, 128],
   },
+}
+
+/** What food is drawn with, in full daylight. */
+const pigments = {
+  white: [0.985, 0.012, 95], cream: [0.94, 0.045, 88], straw: [0.88, 0.085, 84], gold: [0.82, 0.145, 80], amber: [0.73, 0.155, 62],
+  crust: [0.66, 0.115, 60], brown: [0.5, 0.105, 46], cocoa: [0.35, 0.06, 38], red: [0.61, 0.205, 27], orange: [0.74, 0.17, 54],
+  pink: [0.8, 0.105, 18], lime: [0.77, 0.15, 126], green: [0.6, 0.14, 136], berry: [0.47, 0.15, 350], water: [0.88, 0.045, 220],
+  crock: [0.62, 0.12, 275],
+} satisfies Record<string, Lch>
+/** How each time of day lights it. */
+const lights: Record<Period, { light: number; strength: number; warmth: number }> = {
+  morning: { light: 1.01, strength: 0.88, warmth: 0 },
+  afternoon: { light: 1, strength: 1, warmth: 0 },
+  evening: { light: 0.95, strength: 0.98, warmth: 0.02 },
+  night: { light: 0.77, strength: 0.8, warmth: 0 },
 }
 
 /** Hours at which a palette is fully in force. Between two of them it blends. */
@@ -126,13 +144,17 @@ const blend = (a: Lch, b: Lch, t: number): Lch => {
 }
 const shade = ([l, c, h]: Lch, by: number): Lch => [Math.min(0.99, l + by), c * (by > 0 ? 0.8 : 0.95), h]
 
-function paletteAt(hour: number): Palette {
+/** The two palettes around an hour, and how far it is from the first to the second. */
+function around(hour: number): [Period, Period, number] {
   const h = ((hour % 24) + 24) % 24
   const i = stops.findIndex(([at], k) => h >= at && h <= stops[k + 1][0])
   const [from, a] = stops[i]
   const [to, b] = stops[i + 1]
   const raw = (h - from) / (to - from)
-  const t = raw * raw * (3 - 2 * raw)
+  return [a, b, raw * raw * (3 - 2 * raw)]
+}
+function paletteAt(hour: number): Palette {
+  const [a, b, t] = around(hour)
   const [p, q] = [palettes[a], palettes[b]]
   return Object.fromEntries(
     Object.keys(p).map((key) => {
@@ -148,6 +170,15 @@ const onGround = (area: Lch, ground: Lch): Lch => {
   return [l, Math.max(area[1], 0.12), area[2]]
 }
 
+function foodAt(hour: number): Record<string, string> {
+  const [a, b, t] = around(hour)
+  const now = (key: 'light' | 'strength' | 'warmth') => lights[a][key] + (lights[b][key] - lights[a][key]) * t
+  const [light, strength, warmth] = [now('light'), now('strength'), now('warmth')]
+  return Object.fromEntries(
+    Object.entries(pigments).map(([name, [l, c, h]]) => [`food-${name}`, css([Math.min(0.99, l * light), c * strength + warmth * (c < 0.06 ? 1 : 0), h])]),
+  )
+}
+
 const AREAS = ['health', 'college', 'calendar', 'money'] as const
 
 /** Every colour in the app, as CSS custom properties. */
@@ -160,6 +191,7 @@ export function themeAt(hour: number): Record<string, string> {
     heat: css(p.heat), flesh: css(p.flesh), skin: css(p.skin), ink: css(p.ink),
     'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2), 'health-glass': css(p.glass),
     'on-ridge2': css(on(p.ridge2)), 'on-glass': css(on(p.glass)),
+    jar: css(p.jar), protein: css(p.protein), carbs: css(p.carbs), fat: css(p.fat), ...foodAt(hour),
     c0: css(p.c0), c1: css(p.c1), c2: css(p.c2), c3: css(p.c3), c4: css(p.c4),
     // The light comes from the sun's side of the sky: -1 is the left.
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),

@@ -18,12 +18,12 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
 ## Health module: signature interactions
-Gym is built; how it works is in `CLAUDE.md`. The rest are ideas to prototype.
+Gym and Macros are built; how they work is in `CLAUDE.md`. The rest are ideas to prototype.
 
 | Part | Interaction |
 |---|---|
 | Gym | Front/back muscle map. Click muscles to log them; they glow, then fade over days |
-| Macros | Protein, carbs and fats fill up as meals are added |
+| Macros | The sun is a plate. Meals land on it food by food and pour into three jars as beads |
 | Weight | Trend line with target; a new entry animates into place; hover for details |
 | Steps | A path or bar that fills toward the target |
 | Supplements | One click per item, with a satisfying "taken" state |

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { Backup, Snapshot, Workout } from './format'
+import { lists, type Backup, type List, type Lists, type Meal, type Snapshot, type Usual, type Workout } from './format'
 
 /**
  * The page's copy of your data. A change shows at once and is written to the file behind it.
@@ -9,6 +9,8 @@ import type { Backup, Snapshot, Workout } from './format'
 export interface Store {
   ready: boolean
   workouts: Workout[]
+  meals: Meal[]
+  usuals: Usual[]
   backups: Backup[]
   file: string
   /** The file can't be used until a backup is restored. */
@@ -19,7 +21,7 @@ export interface Store {
   refused: string | null
 }
 
-let state: Store = { ready: false, workouts: [], backups: [], file: '', problem: null, waiting: 0, refused: null }
+let state: Store = { ready: false, workouts: [], meals: [], usuals: [], backups: [], file: '', problem: null, waiting: 0, refused: null }
 const listeners = new Set<() => void>()
 const set = (next: Partial<Store>) => {
   state = { ...state, ...next }
@@ -46,30 +48,41 @@ async function ask<T = Snapshot>(method: string, path: string, body?: unknown): 
   return value
 }
 
-/** Changes on their way to the file: the workout as it should be, or null when deleted. */
-const waiting = new Map<string, Workout | null>()
+/** Changes on their way to the file, by "meals/id": the thing as it should be, or null when deleted. */
+type Item = Lists[List]
+const waiting = new Map<string, Item | null>()
 const KEY = 'waiting:'
 for (const key of Object.keys(localStorage)) {
-  if (key.startsWith(KEY)) waiting.set(key.slice(KEY.length), JSON.parse(localStorage.getItem(key)!))
+  if (!key.startsWith(KEY)) continue
+  const where = key.slice(KEY.length)
+  // Before there were meals, only the id of a workout was written.
+  const at = where.includes('/') ? where : `workouts/${where}`
+  waiting.set(at, JSON.parse(localStorage.getItem(key)!))
+  if (at === where) continue
+  localStorage.setItem(KEY + at, localStorage.getItem(key)!)
+  localStorage.removeItem(key)
 }
-const hold = (id: string, w: Workout | null) => {
-  waiting.set(id, w)
-  localStorage.setItem(KEY + id, JSON.stringify(w))
+const hold = (at: string, x: Item | null) => {
+  waiting.set(at, x)
+  localStorage.setItem(KEY + at, JSON.stringify(x))
 }
-const release = (id: string) => {
-  waiting.delete(id)
-  localStorage.removeItem(KEY + id)
+const release = (at: string) => {
+  waiting.delete(at)
+  localStorage.removeItem(KEY + at)
 }
-const apply = (workouts: Workout[]) => {
-  let next = workouts
-  for (const [id, w] of waiting) {
-    next = next.filter((x) => x.id !== id)
-    if (w) next = [...next, w]
+function apply<L extends List>(list: L, items: Lists[L][]): Lists[L][] {
+  let next = items
+  for (const [at, x] of waiting) {
+    if (!at.startsWith(`${list}/`)) continue
+    next = next.filter((y) => `${list}/${y.id}` !== at)
+    if (x) next = [...next, x as Lists[L]]
   }
   return next
 }
+const withWaiting = (from: { [L in List]: Lists[L][] }) =>
+  Object.fromEntries(lists.map((list) => [list, apply(list, from[list] as Lists[typeof list][])])) as { [L in List]: Lists[L][] }
 const take = (s: Snapshot) =>
-  set({ ready: true, workouts: apply(s.saved.health.workouts), backups: s.backups, file: s.file, problem: s.problem, waiting: waiting.size })
+  set({ ready: true, ...withWaiting(s.saved.health), backups: s.backups, file: s.file, problem: s.problem, waiting: waiting.size })
 
 let sending = false
 let retry = 0
@@ -79,15 +92,15 @@ async function send() {
   clearTimeout(retry)
   try {
     while (waiting.size) {
-      const [id, w] = waiting.entries().next().value!
+      const [at, x] = waiting.entries().next().value!
       try {
-        const got = await (w ? ask('PUT', `/health/workouts/${id}`, w) : ask('DELETE', `/health/workouts/${id}`))
+        const got = await (x ? ask('PUT', `/health/${at}`, x) : ask('DELETE', `/health/${at}`))
         // It may have been changed again while this was being written.
-        if (waiting.get(id) === w) release(id)
+        if (waiting.get(at) === x) release(at)
         take(got)
       } catch (e) {
         if (!(e instanceof Refused)) throw e
-        release(id)
+        release(at)
         set({ refused: e.message })
         take(await ask('GET', '/data'))
       }
@@ -100,13 +113,17 @@ async function send() {
   }
 }
 
-function change(id: string, workout: Workout | null) {
-  hold(id, workout)
-  set({ workouts: apply(state.workouts), refused: null })
+function change(at: string, x: Item | null) {
+  hold(at, x)
+  set({ ...withWaiting(state), refused: null })
   void send()
 }
-export const saveWorkout = (w: Workout) => change(w.id, w)
-export const removeWorkout = (id: string) => change(id, null)
+export const saveWorkout = (w: Workout) => change(`workouts/${w.id}`, w)
+export const removeWorkout = (id: string) => change(`workouts/${id}`, null)
+export const saveMeal = (m: Meal) => change(`meals/${m.id}`, m)
+export const removeMeal = (id: string) => change(`meals/${id}`, null)
+export const saveUsual = (u: Usual) => change(`usuals/${u.id}`, u)
+export const removeUsual = (id: string) => change(`usuals/${id}`, null)
 
 export async function load() {
   try {
@@ -130,7 +147,7 @@ export async function backUp(): Promise<string | null> {
 export async function restore(from: { name: string } | { file: unknown } | { empty: true }): Promise<{ error: string } | { error: null; undo: string | null }> {
   try {
     const got = await ask<Snapshot & { undo: string | null }>('POST', '/restore', from)
-    for (const id of [...waiting.keys()]) release(id)
+    for (const at of [...waiting.keys()]) release(at)
     set({ refused: null })
     take(got)
     return { error: null, undo: got.undo }

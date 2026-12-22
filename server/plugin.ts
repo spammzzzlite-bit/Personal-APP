@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
-import { backUp, deleteWorkout, download, putWorkout, read, Refusal, restore } from './files.ts'
+import type { List } from '../src/data/format.ts'
+import { estimate, readAsk } from './claude.ts'
+import { backUp, download, put, read, Refusal, remove, restore } from './files.ts'
 
 const MAX = 50_000_000
 
@@ -20,31 +22,42 @@ async function body(req: IncomingMessage): Promise<unknown> {
   let size = 0
   for await (const part of req) {
     size += (part as Buffer).length
-    if (size > MAX) throw new Refusal('That file is too big to be a backup.')
+    if (size > MAX) throw new Refusal('That file is too big.')
     parts.push(part as Buffer)
   }
   try {
     return JSON.parse(Buffer.concat(parts).toString('utf8') || '{}')
   } catch {
-    throw new Refusal('This is not a Personal App backup.')
+    throw new Refusal('That file can’t be read.')
   }
 }
 
 async function answer(req: IncomingMessage, res: ServerResponse) {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost')
   const route = `${req.method} ${pathname}`
-  const workout = pathname.match(/^\/health\/workouts\/([\w-]{1,64})$/)?.[1]
+  const [, list, id] = pathname.match(/^\/health\/(workouts|meals|usuals)\/([\w-]{1,64})$/) ?? []
   if (route === 'GET /data') return read()
   if (route === 'GET /download') {
     const { name, text } = await download()
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`)
     return text
   }
-  if (workout && req.method === 'PUT') return putWorkout(workout, await body(req))
-  if (workout && req.method === 'DELETE') return deleteWorkout(workout)
+  if (id && req.method === 'PUT') return put(list as List, id, await body(req))
+  if (id && req.method === 'DELETE') return remove(list as List, id)
   if (route === 'POST /backups') return backUp()
   if (route === 'POST /restore') return restore((await body(req)) as object)
   return null
+}
+
+/** An estimate comes back line by line, while Claude is still writing. It never touches the data file. */
+async function answerEstimate(req: IncomingMessage, res: ServerResponse) {
+  const ask = readAsk(await body(req))
+  if (!ask) throw new Refusal('There is no meal in that.')
+  res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-store')
+  const stop = estimate(ask, (told) => void res.write(`${JSON.stringify(told)}\n`), () => res.end())
+  // The page went away or changed its mind.
+  res.on('close', stop)
 }
 
 const handle: Connect.NextHandleFunction = async (req, res) => {
@@ -56,6 +69,7 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
   }
   if (!allowed(req)) return send(403, { error: 'Only this app can use your data.' })
   try {
+    if (req.method === 'POST' && req.url === '/estimate') return await answerEstimate(req, res)
     const value = await answer(req, res)
     if (value === null) send(404, { error: 'There is nothing here.' })
     else send(200, value)
@@ -66,7 +80,7 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
   }
 }
 
-/** Reads and writes your data for the page, inside the same program that serves it. */
+/** Reads and writes your data for the page, and passes meals to Claude, inside the same program that serves it. */
 export function localData(): Plugin {
   return {
     name: 'local-data',

@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react'
+import { dateKey, daysBetween } from '../data/dates'
+
+export const DAYS = 28
+
+/** The local date, turning over at midnight. */
+export function useToday() {
+  const [today, setToday] = useState(() => dateKey(new Date()))
+  useEffect(() => {
+    const timer = setInterval(() => setToday(dateKey(new Date())), 15_000)
+    return () => clearInterval(timer)
+  }, [])
+  return today
+}
+
+/** Which day you are on, along the row of days. */
+export function useDays(today: string, writing: string | undefined) {
+  /** The day you clicked, and the one you are pointing at. */
+  const [pinned, setPinned] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  /** How many days back the row ends. */
+  const [back, setBack] = useState(0)
+
+  // The row always includes the one you are on.
+  const fixed = writing ?? pinned
+  useEffect(() => {
+    if (!fixed) return
+    const ago = daysBetween(fixed, today)
+    setBack((b) => (ago < b ? ago : ago >= b + DAYS ? ago - DAYS / 2 : b))
+  }, [fixed, today])
+
+  /** The day everything on screen is seen from. */
+  const day = writing ?? hovered ?? pinned ?? today
+  return { day, pinned, setPinned, hovered, setHovered, back, setBack }
+}
+
+/** Whether the keyboard last moved with Tab, so Enter means the button it is on. */
+const tabbed = { now: false }
+window.addEventListener('keydown', (e) => e.key === 'Tab' && (tabbed.now = true), true)
+window.addEventListener('pointerdown', () => (tabbed.now = false), true)
+export const byTab = () => tabbed.now

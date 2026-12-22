@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { emptySaved, readSaved, workoutProblem, type Backup, type Saved, type Snapshot, type Workout } from '../src/data/format.ts'
+import { emptySaved, lists, nameOfOne, problemWith, readSaved, type Backup, type List, type Lists, type Saved, type Snapshot } from '../src/data/format.ts'
 
 /**
  * Everything is one readable file in your user folder. It is kept out of the app's own folder,
@@ -80,7 +80,7 @@ async function listBackups(): Promise<Backup[]> {
       try {
         const at = path.join(backups, name)
         const saved = readSaved(JSON.parse((await readText(at))!))
-        return { name, kind, at: (await fs.stat(at)).mtime.toISOString(), workouts: saved.health.workouts.length }
+        return { name, kind, at: (await fs.stat(at)).mtime.toISOString(), workouts: saved.health.workouts.length, meals: saved.health.meals.length }
       } catch {
         return null
       }
@@ -100,7 +100,7 @@ async function copyTo(name: string, saved: Saved) {
 /** The first time the file is opened on a day, a copy of it is put aside. */
 async function daily(saved: Saved) {
   const name = `daily-${day()}.json`
-  if (!saved.health.workouts.length || (await readText(path.join(backups, name))) !== null) return
+  if (lists.every((list) => !saved.health[list].length) || (await readText(path.join(backups, name))) !== null) return
   await copyTo(name, saved)
 }
 
@@ -118,25 +118,25 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
   return run
 }
 
-async function change(edit: (workouts: Workout[]) => Workout[]) {
+async function change<L extends List>(list: L, edit: (items: Lists[L][]) => Lists[L][]) {
   const { saved, problem } = await current()
   if (!saved) throw new Refusal(problem)
   await daily(saved)
-  await writeWhole(file, textOf({ ...saved, health: { ...saved.health, workouts: edit(saved.health.workouts) } }))
+  await writeWhole(file, textOf({ ...saved, health: { ...saved.health, [list]: edit(saved.health[list]) } }))
   return snapshot()
 }
 
 export const read = () => inTurn(snapshot)
 
-export const putWorkout = (id: string, body: unknown) =>
+export const put = <L extends List>(list: L, id: string, body: unknown) =>
   inTurn(() => {
-    const problem = workoutProblem(body) ?? ((body as Workout).id === id ? null : 'its id is not valid')
-    if (problem) throw new Refusal(`That workout wasn’t saved: ${problem}.`)
-    const workout = body as Workout
-    return change((all) => (all.some((w) => w.id === id) ? all.map((w) => (w.id === id ? workout : w)) : [...all, workout]))
+    const problem = problemWith[list](body) ?? ((body as Lists[L]).id === id ? null : 'its id is not valid')
+    if (problem) throw new Refusal(`That ${nameOfOne[list]} wasn’t saved: ${problem}.`)
+    const item = body as Lists[L]
+    return change(list, (all) => (all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? item : x)) : [...all, item]))
   })
 
-export const deleteWorkout = (id: string) => inTurn(() => change((all) => all.filter((w) => w.id !== id)))
+export const remove = (list: List, id: string) => inTurn(() => change(list, (all) => all.filter((x) => x.id !== id)))
 
 export const backUp = () =>
   inTurn(async () => {
