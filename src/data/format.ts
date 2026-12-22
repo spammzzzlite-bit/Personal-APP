@@ -2,7 +2,7 @@
  * The saved file, shared by the page and by the small server that writes it (server/).
  *
  * Rules that keep old data working:
- * - Dates and times are plain local ones ("2026-12-22", "17:15"). Nothing refers to a semester.
+ * - Dates and times are plain local ones ("2026-12-22", "17:15"). No log refers to a semester.
  * - A log carries everything about itself, muscles and foods included. It never looks them up elsewhere.
  * - Fields, muscles and drawings this version doesn't know are kept, never dropped.
  * - Pictures are files of their own beside this one (`pictures`). A piece on the wall only names its file.
@@ -164,6 +164,72 @@ export interface Todo {
   kind: string
   /** When you ticked it. */
   done: { date: string; time: string } | null
+  /** When it really happened, if that wasn't as planned. */
+  did?: { start: string; minutes: number }
+  /** 'exam', 'due' for a deadline, or 'plain' when you said it is neither. Without one its words decide. */
+  role?: string
+  /** The exam or deadline this is a study session for, or '' for none. Without one its words decide. */
+  for?: string
+  /** The daily task this is one day of. */
+  routine?: string
+  created: string
+  changed: string
+}
+
+/** Something you do every day, or on some days of every week. Each day you tick or change is a to-do of its own. */
+export interface Routine {
+  id: string
+  text: string
+  /** As in a to-do. */
+  kind: string
+  time: string | null
+  minutes?: number
+  /** Days of the week, 0 is Sunday. */
+  days: number[]
+  /** The first day, and the last once you stopped. */
+  from: string
+  until: string | null
+  /** Days it was taken away from. */
+  off: string[]
+  created: string
+  changed: string
+}
+
+/** A stretch of the timetable. Past ones stay, so past weeks stay as they were. */
+export interface Semester {
+  id: string
+  from: string
+  /** null while you don't know yet. */
+  until: string | null
+  created: string
+  changed: string
+}
+
+/** A class, once for all the weeks of its semester. */
+export interface Lesson {
+  id: string
+  semester: string
+  name: string
+  place?: string
+  /** Days of the week, 0 is Sunday. */
+  days: number[]
+  start: string
+  minutes: number
+  /** Set when it changed halfway: the old one ends, and a new one starts. */
+  from: string | null
+  until: string | null
+  /** Dates on which it doesn't take place. */
+  off: string[]
+  created: string
+  changed: string
+}
+
+/** Days without classes. */
+export interface Break {
+  id: string
+  text: string
+  from: string
+  until: string
   created: string
   changed: string
 }
@@ -187,10 +253,14 @@ export interface Lists {
   doses: Dose
   wall: Piece
   todos: Todo
+  routines: Routine
+  semesters: Semester
+  classes: Lesson
+  breaks: Break
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -290,6 +360,12 @@ const taken = (x: Record<string, unknown>): [boolean, string][] => [
   [isShort(x.drawing) && isShort(x.tint), 'its drawing is not valid'],
 ]
 
+const isDays = (x: unknown) => Array.isArray(x) && x.length > 0 && x.length <= 7 && new Set(x).size === x.length && x.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+const isDates = (x: unknown) => Array.isArray(x) && x.every(isDate)
+const isLong = (x: unknown) => Number.isInteger(x) && isNumber(x, 1, 1440)
+/** From one day to another, which may be open. */
+const isSpan = (from: unknown, until: unknown) => isDate(from) && (until === null || (isDate(until) && until >= from))
+
 /** What is wrong with something about to be saved, or null. */
 export const problemWith: Record<List, (x: unknown) => string | null> = {
   workouts: workoutProblem,
@@ -319,15 +395,44 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isText(x.text, 1, 200), 'it has no words'],
     [isDate(x.date), 'its date is not valid'],
     [x.time === null || isTime(x.time), 'its time is not valid'],
-    [x.minutes === undefined || (Number.isInteger(x.minutes) && isNumber(x.minutes, 1, 1440)), 'how long it takes is not valid'],
+    [x.minutes === undefined || isLong(x.minutes), 'how long it takes is not valid'],
     [isShort(x.kind), 'its kind is not valid'],
     [x.done === null || (isObject(x.done) && isDate(x.done.date) && isTime(x.done.time)), 'when it was done is not valid'],
+    [x.did === undefined || (isObject(x.did) && isTime(x.did.start) && isLong(x.did.minutes)), 'when it happened is not valid'],
+    [x.role === undefined || isShort(x.role), 'its role is not valid'],
+    [x.for === undefined || x.for === '' || isId(x.for), 'what it is for is not valid'],
+    [x.routine === undefined || isId(x.routine), 'its daily task is not valid'],
+  ]),
+  routines: rules('a daily task', (x) => [
+    [isText(x.text, 1, 200), 'it has no words'],
+    [isShort(x.kind), 'its kind is not valid'],
+    [x.time === null || isTime(x.time), 'its time is not valid'],
+    [x.minutes === undefined || isLong(x.minutes), 'how long it takes is not valid'],
+    [isDays(x.days), 'its days are not valid'],
+    [isSpan(x.from, x.until), 'its dates are not valid'],
+    [isDates(x.off), 'the days it is off are not valid'],
+  ]),
+  semesters: rules('a semester', (x) => [[isSpan(x.from, x.until), 'its dates are not valid']]),
+  classes: rules('a class', (x) => [
+    [isId(x.semester), 'it is in no semester'],
+    [isText(x.name, 1, 80), 'it has no name'],
+    [x.place === undefined || isText(x.place, 1, 60), 'its place is not valid'],
+    [isDays(x.days), 'its days are not valid'],
+    [isTime(x.start), 'its time is not valid'],
+    [isLong(x.minutes), 'how long it takes is not valid'],
+    [(x.from === null || isDate(x.from)) && (x.until === null || isDate(x.until)), 'its dates are not valid'],
+    [isDates(x.off), 'the days it is off are not valid'],
+  ]),
+  breaks: rules('a break', (x) => [
+    [isText(x.text, 1, 80), 'it has no name'],
+    [x.until !== null && isSpan(x.from, x.until), 'its dates are not valid'],
   ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', targets: 'target',
-  supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do', settings: 'setting',
+  supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
+  routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */

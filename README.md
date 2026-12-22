@@ -32,7 +32,16 @@ numbers yourself and use your saved meals.
   one when it is done, drag it to another time, or drag it out through the last door to delete it.
 - The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
 - Point at a niche to log without leaving the page: your weight, your steps, a meal from the shelf or a supplement.
-- **Calendar**: yesterday to a week ahead. Scroll for earlier days.
+- **Calendar**: the windows are your free time, the wall between them is your classes. Day, Week and Timetable are at the top. Swipe with two fingers,
+  or use the left and right arrows, for other days. Click a day in the week to open it.
+  - Type anywhere: `Study maths fri 4-6pm`, `Physics exam 14 jan 9am`, `Lab report due 6 jan`, `Revise 20 cards every day`. Or click a free gap, or drag across it.
+    `3/4` is 3 April.
+  - Click an arch when it's done. Click its name to change it, then type or click where it should go. You can also drag it.
+  - Click an exam to see the free gaps before it, and click a gap to study then.
+  - **Timetable**: type or paste one line per class, like `Physics mon wed 10-11:30 room 204`. A break is `Winter break 24 dec to 2 jan`. Click a class
+    in a day to cancel it once. "New semester" keeps the classes you click, and past weeks stay as they were.
+  - From 8 PM, "Plan tomorrow" shows what comes along and tomorrow's free time. In a week, "Same as last week" offers last week's study and gym again.
+  - Pull the outer edge of the windows if your day starts or ends at another hour.
 - In Health, click the muscles you trained, adjust the time on the day line, and press `Enter`. `Ctrl+Z` undoes.
 - Switch between the six places of Health at the top, or with the up and down arrows.
 - In Food, type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
@@ -72,7 +81,8 @@ it is one file with your pictures inside.
 | `src/data/sample.ts` | The sample data of College and Money. |
 | `src/data/derive.ts` | Every number on the main page and in the Calendar, from what you logged, your to-dos, and the time. |
 | `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
-| `src/todos/` | To-dos: reading what you typed, adding, ticking, moving, undoing. |
+| `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
+| `src/calendar/` | The Calendar: the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the plate, the jars, the shelf, checking an estimate. |
 | `src/weight/` | Weight: the balloon, the trend line, the target. |
@@ -81,7 +91,7 @@ it is one file with your pictures inside.
 | `src/wall/` | The wall: pictures, lines, the lamp. |
 | `src/data/copy.ts` | The sentences. |
 | `src/day/theme.ts` | The four palettes and the blending between them. |
-| `src/day/` | Day line, calendar. |
+| `src/day/` | The line of today inside every area, and the clock. |
 | `src/areas/` | The opening views of College and Money. |
 | `src/art/` | The illustrations. |
 

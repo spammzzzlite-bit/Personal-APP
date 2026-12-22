@@ -3,7 +3,8 @@ import { daysBetween } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName } from '../health/muscles'
 import { weightText } from '../weight/trend'
-import { areaOf, endOf } from '../todos/words'
+import { didOf, placeOf, planOf } from '../todos/when'
+import { areaOf, roleOf } from '../todos/words'
 import { courses, entries, goals, purchases, type CourseId, type Entry, type Span } from './sample'
 
 export type State = 'done' | 'now' | 'planned'
@@ -70,15 +71,17 @@ function doseEntries(doses: Dose[], today: string): Live[] {
 /**
  * A gym to-do ticks itself: the first workout logged after you wrote it down, on its day, is the one
  * you meant. A to-do without a time waits for the next workout. Nothing is saved for this, so
- * changing or taking back the workout puts everything right by itself.
+ * changing or taking back the workout puts everything right by itself. One you ticked yourself and then
+ * also logged is that workout too.
  */
 export function keptBy(todos: Todo[], workouts: Workout[]): Map<string, string> {
   const out = new Map<string, string>()
   const used = new Set<string>()
   const logs = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
-  for (const t of [...todos].sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'))) {
-    if (t.kind !== 'gym' || t.done) continue
-    const found = logs.find((w) => !used.has(w.id) && w.created > t.created && (t.time ? w.date === t.date : w.date >= t.date))
+  for (const t of [...todos].sort((a, b) => Number(!a.done) - Number(!b.done) || a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'))) {
+    if (t.kind !== 'gym' || (roleOf(t) ?? 'plain') !== 'plain') continue
+    const on = t.done ? (t.time ? t.date : t.done.date) : null
+    const found = logs.find((w) => !used.has(w.id) && (on ? w.date === on : w.created > t.created && (t.time || t.routine ? w.date === t.date : w.date >= t.date)))
     if (!found) continue
     used.add(found.id)
     out.set(t.id, found.id)
@@ -101,19 +104,17 @@ function settle(live: Live[], hour: number) {
 function todoEntries(todos: Todo[], kept: Map<string, string>, hour: number, today: string): Live[] {
   return [...todos].sort((a, b) => a.date.localeCompare(b.date) || a.created.localeCompare(b.created)).flatMap((t): Live[] => {
     if (kept.has(t.id)) return []
-    // Without a time it stays with you until it is done, and then belongs to the day you did it.
-    const date = t.time ? t.date : t.done ? t.done.date : t.date > today ? t.date : today
+    const { date, loose } = placeOf(t, today)
     const day = daysBetween(today, date)
     const base = { id: t.id, day, area: areaOf(t.kind), title: t.text, short: t.text.split(/[ ,]/)[0], todo: t }
-    if (t.time) {
-      const plan: Span = [minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)]
-      if (t.done) return [{ ...base, plan, did: plan, state: 'done', done: plan }]
+    if (!loose) {
+      const plan = planOf(t)!
+      if (t.done) return [{ ...base, plan, did: didOf(t), state: 'done', done: didOf(t) }]
       return [{ ...base, plan, did: null, state: day === 0 && hour >= plan[0] && hour < plan[1] ? 'now' : 'planned', done: null }]
     }
     if (t.done) {
-      const at = minutesOf(t.done.time) / 60
-      const did: Span = [Math.min(at, 23.5), Math.min(at, 23.5) + 0.5]
-      return [{ ...base, plan: null, did, state: 'done', done: did }]
+      const at = Math.min(minutesOf(t.done.time) / 60, 23.5)
+      return [{ ...base, plan: null, did: [at, at + 0.5], state: 'done', done: [at, at + 0.5] }]
     }
     return [{ ...base, plan: [-1, -0.5], did: null, state: 'planned', done: null, loose: true }]
   })
@@ -139,12 +140,12 @@ export function derive(hour: number, { workouts, meals, weights, doses, todos }:
   })
 
   const kept = keptBy(todos, workouts)
-  const planOf = new Map([...kept].map(([id, workout]) => [workout, todos.find((t) => t.id === id)!]))
+  const todoOf = new Map([...kept].map(([id, workout]) => [workout, todos.find((t) => t.id === id)!]))
   const live: Live[] = [
     ...todoEntries(todos, kept, hour, date),
     ...workouts.map((w) => {
-      const t = planOf.get(w.id)
-      return { ...workoutEntry(w, date), kept: !!t, plan: t?.time ? ([minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)] as Span) : null }
+      const t = todoOf.get(w.id)
+      return { ...workoutEntry(w, date), kept: !!t, plan: t ? planOf(t) : null }
     }),
     ...meals.map((m) => mealEntry(m, date)),
     ...weights.map((w): Live => ({ ...moment(w.id, w.date, w.time, date, `${weightText(w.value)} ${w.unit}`), weight: w })), ...doseEntries(doses, date),

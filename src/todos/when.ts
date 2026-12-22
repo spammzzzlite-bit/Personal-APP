@@ -1,0 +1,64 @@
+import type { Routine, Todo } from '../data/format'
+import { addDays, fromKey } from '../data/dates'
+import { minutesOf } from '../health/workouts'
+import { endOf, roleOf } from './words'
+import type { Span } from '../data/sample'
+
+/** Ordinary tasks. Unfinished, they come along to the next day even if they had a time. Study, the gym, appointments and exams stay where they were. */
+const ORDINARY = new Set(['money', 'shop', 'call', 'home', 'read', 'plain'])
+const comesAlong = (t: Todo) => {
+  const role = roleOf(t)
+  if (t.routine || role === 'exam') return false
+  return !t.time || role === 'due' || ORDINARY.has(t.kind)
+}
+
+/** The day a to-do is on, and whether it has an hour there. Worked out every time, never saved. */
+export function placeOf(t: Todo, today: string): { date: string; loose: boolean } {
+  const stays = { date: t.date, loose: !t.time }
+  if (!comesAlong(t)) return stays
+  // Done later than planned, it belongs to the day you did it.
+  if (t.done) return t.time ? (t.done.date > t.date ? { date: t.done.date, loose: true } : stays) : { date: t.done.date, loose: true }
+  return t.date < today ? { date: today, loose: true } : stays
+}
+
+export const planOf = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)] : null)
+/** When it really happened. Without anything else it was as planned. */
+export function didOf(t: Todo): Span | null {
+  if (!t.done) return null
+  if (!t.did) return planOf(t)
+  const from = minutesOf(t.did.start) / 60
+  return [from, Math.min(24, from + t.did.minutes / 60)]
+}
+
+/** One day of a daily task. The same day always has the same id, so it can't be ticked twice. */
+export const idOn = (r: Routine, date: string) => `${r.id}_${date}`
+export const isOn = (r: Routine, date: string) => date >= r.from && (!r.until || date <= r.until) && !r.off.includes(date) && r.days.includes(fromKey(date).getDay())
+/**
+ * The daily tasks of a day that aren't ticked or changed yet, as to-dos. Days further back than
+ * yesterday only keep what was done.
+ */
+export function routinesOn(routines: Routine[], todos: Todo[], date: string, today: string): Todo[] {
+  if (date < addDays(today, -1)) return []
+  const known = new Set(todos.filter((t) => t.routine).map((t) => t.id))
+  return routines.filter((r) => isOn(r, date) && !known.has(idOn(r, date))).map((r) => ({
+    id: idOn(r, date), date, time: r.time, ...(r.minutes ? { minutes: r.minutes } : {}), text: r.text, kind: r.kind, role: 'plain', done: null, routine: r.id, created: r.created, changed: r.changed,
+  }))
+}
+
+/** How much later than its end a tick still says when you really stopped. After that it was as planned. */
+const LATE = 45
+/** What a tick at this moment says about when a to-do happened, or nothing if that is just as planned. */
+export function happened(t: Todo, today: string, now: number): { start: string; minutes: number } | undefined {
+  if (!t.time || !t.minutes || t.date !== today) return
+  const [from, to] = [minutesOf(t.time), minutesOf(t.time) + t.minutes]
+  const five = (m: number) => Math.round(m / 5) * 5
+  const text = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+  if (now > to + LATE) return
+  // Ticked before it had really begun: it was done earlier, and has just ended.
+  if (now < from + Math.min(15, t.minutes / 3)) {
+    const start = Math.max(0, five(now - t.minutes))
+    return { start: text(start), minutes: t.minutes }
+  }
+  const end = Math.min(1440, five(now))
+  return Math.abs(end - to) < 5 ? undefined : { start: t.time, minutes: Math.max(5, end - from) }
+}

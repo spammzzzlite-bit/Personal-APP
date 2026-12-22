@@ -37,15 +37,6 @@ export const HOME_FLOOR = (s: Stage) => 204 + (s.h - BASE.h) * 0.2
 /** Top of the ground on the main page and inside a module, and the line of today inside one. */
 export const ground = (s: Stage) => ({ home: s.h - HOME_FLOOR(s), inside: s.h - 108, line: s.h - 61 })
 
-/** The calendar shows yesterday, today and the week ahead: as far as you can plan by naming a day. Scrolling shows other days. */
-export const CALENDAR = { rows: 9, first: -1, earliest: -60, latest: 21 }
-/** Where a row is, counted from the top one in view. */
-export function calendarRow(s: Stage, row: number) {
-  const top = 206
-  const height = (s.h - 30 - top) / CALENDAR.rows
-  return { top: top + row * height, height, line: top + (row + 0.5) * height }
-}
-
 export interface Pose {
   x: number
   y: number

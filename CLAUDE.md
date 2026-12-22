@@ -7,9 +7,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## State of each part
 
 - **Health** is finished and real: Gym, Food, Weight, Steps, Supplements and Wall.
-- **Calendar** is real: your to-dos, and everything from Health that has a time.
+- **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health.
 - **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
-  (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar.
+  (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar. The real timetable is not shown in College yet.
 
 ## Saving
 
@@ -38,7 +38,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Muscle ids in `src/health/muscles.ts` and drawing ids in `src/food/kinds.ts` and `src/supplements/kinds.tsx` are permanent. Rename the label, never the id.
 - Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
 - The other lists: `weights`, `steps`, `targets` (weight and steps, `value: null` means taken away), `supplements` (the list),
-  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit).
+  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit, and when the day starts and ends).
+- For the Calendar: `routines` (daily tasks), `semesters`, `classes`, `breaks` (days without classes). What they hold is in "The Calendar".
 - New parts of the app are new lists beside these: add them to `Lists` in `format.ts` and saving, backups and restore cover them. An older file without a list is fine. Raise `VERSION` only if old files need converting.
 
 ## The gym
@@ -140,14 +141,43 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## To-dos (`src/todos/`)
 
 - A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.
+  It can also have `did` (start and minutes, when that differed from the plan), `role` (`exam`, `due` or `plain`, only when the words don't say it
+  already), `for` (the exam a study session is for) and `routine` (the daily task it is one day of).
 - Typing anywhere on the main page or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
-  It reaches up to a week ahead. Kinds are permanent ids; a kind the app doesn't know belongs to the Calendar.
+  Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
+  `every` makes a daily task. Kinds are permanent ids; a kind the app doesn't know belongs to the Calendar.
 - Click is done, drag moves it, dragging it out through the last door (or `Delete`) deletes it. All of it can be undone.
-- Without a time it comes along to the next day until it is done. With a time it stays on its day. **Never "missed", "late" or a count of what
-  is left over.** Two hours after its time, one without an end steps out of the light.
+- **What isn't done** (`placeOf` in `when.ts`, worked out and never saved): a task goes on to the next day until it is done, without its hour if it
+  had one. Study, gym and walks stay on their day as an outline, and are offered again when planning tomorrow. Meetings, appointments, meals, exams and
+  deadlines stay on their day. **Never "missed", "late" or a count of what is left over.**
 - A gym to-do is done when a workout is logged that day. This is worked out (`keptBy` in `derive.ts`) and never saved, so undoing the
   workout opens it again.
-- The Calendar shows 9 days, from yesterday to a week ahead. The wheel and the arrow keys go back to earlier days.
+- A daily task (`Revise every day`) starts fresh each morning. Its days are worked out (`routinesOn`), and only a day that was ticked, moved or changed is
+  saved, as a to-do with the id `routine_date`. No streaks, and a day that wasn't ticked doesn't go on to the next.
+- `src/todos/useTodos.ts` is the one place that changes to-dos. The main page and the Calendar share it, and its undo.
+
+## The Calendar (`src/calendar/`)
+
+- **The day is a wall. Classes are the wall itself, and windows open where you are free.** So free time is open sky with its length in it, and the
+  timetable stays in the background. The sun or moon crosses today's windows as the clock. Don't turn it into a grid with boxes.
+- Planned is a dashed arch. Done is leaded glass, standing at the time it really happened; if that differs, the dashed outline of the plan stays.
+  A workout fills in the gym block of its day by itself.
+- Exams and deadlines are the only round windows, with the days left inside, larger as the day comes closer. Each study session for an exam is
+  one piece of its glass, coloured when done. Sessions count when they are made from the exam (`for`), or when the subject's name is in the words.
+- On the sill stands what has no hour, and right of it the small summary of meals, weight, steps and supplements, which opens that day in Health.
+- A week is seven of these walls, Monday to Sunday. Clicking a day grows it into the day view. Both use the same axis of hours, so only heights change.
+- Click an arch: done. Click a name: pick it up, then click another gap or type a new day or time. Drag it, also onto the name of a day, and pull its edges.
+  Dragging in open air draws how long. A workout is moved this way too, never into the future. All of it can be undone.
+- Clicking an exam lights up the free gaps before it; clicking one puts a session there. "Same as last week" shows last week's study and gym as
+  outlines to keep. "Plan tomorrow" is there from 8 PM.
+- **The timetable:** one line per class, typed or pasted. A class is `semester, name, place, days, start, minutes, from, until, off`. Changing or deleting one that
+  has already taken place ends it (`until`) and starts a new one, so past weeks stay as they were. `off` are single dates it doesn't take place.
+  A new semester takes over only the classes that are clicked. **No attendance, never ask whether a class was attended.**
+- `days.ts` works out what is on a day, `say.ts` has all the words, `shapes.ts` where everything stands, `useCalendar.ts` and `useTimetable.ts` what is
+  picked up and what a click does. `Wall.tsx` is one day. The views only draw.
+- One swipe or one step of a mouse wheel is one day (or week). What a trackpad adds after your fingers left is ignored (`useSwipe`).
+- A tick never changes the order of the tasks, so a second click can't hit another one.
+- Left out on purpose: reminders, a study timer, and letting Claude plan or read a timetable (only meals are ever sent).
 
 ## Drawing and motion
 
@@ -177,6 +207,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For food, check at least: estimate, change a number, log, undo; the shelf; each kind of trouble; entering by hand offline.
 - For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,
   ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
+- For the Calendar, check at least: adding by typing, by clicking a gap and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
+  session for it, a deadline; a daily task, ticked, moved for one day, stopped; a gym plan with a workout logged; a class added, pasted, changed, off for one day,
+  a break, a new semester with old weeks unchanged; planning tomorrow; same as last week; the next morning; past midnight while open; a swipe; a day with 20 things.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,
   undo the restore, the pictures being there after each of these, restoring a downloaded copy into an empty folder, and a
   damaged file being left alone.

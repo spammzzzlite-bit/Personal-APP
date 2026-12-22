@@ -22,6 +22,11 @@ A room with a doorway in every wall, so all modules are in one picture and going
 day, and the light from the last door falls on what is now or next. It answers three questions at a glance: what now, what is done, and how
 each area is going. Anything that answers none of them doesn't belong there.
 
+## The Calendar
+A wall with windows. Classes are the wall, free time is open sky with its length written in it, and the sun crosses it. What you plan is a dashed
+arch; doing it turns it into coloured glass. Exams are the only round windows, so they stand out without a warning colour. The week is seven of the
+same walls. Free time is the largest and brightest thing on the page, because that is what you look for.
+
 ## Health module: signature interactions
 All of them are built; how they work is in `CLAUDE.md`. The sun is a different thing in each.
 

@@ -46,6 +46,9 @@ import { useSteps } from './steps/useSteps'
 import { SupplementsPanel } from './supplements/SupplementsPanel'
 import { Rays, SupplementsWorld } from './supplements/SupplementsWorld'
 import { useSupplements } from './supplements/useSupplements'
+import { CalendarPanel } from './calendar/CalendarPanel'
+import { CalendarWorld } from './calendar/CalendarWorld'
+import { useCalendar } from './calendar/useCalendar'
 import { AddLine } from './todos/AddLine'
 import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
@@ -96,6 +99,7 @@ export function App() {
   const supplements = useSupplements()
   const wall = useWall()
   const todos = useTodos()
+  const calendar = useCalendar(todos, day.hour, page === 'calendar')
   /** Every place in Health, by name. */
   const health = { gym, food, weight, steps, supplements, wall }
   /** What can be undone from the main page. */
@@ -157,6 +161,8 @@ export function App() {
 
   const latest = useRef(undoes)
   latest.current = undoes
+  const planner = useRef(calendar)
+  planner.current = calendar
   const clear = useCallback(() => {
     setArea(null)
     setEntry(null)
@@ -237,13 +243,18 @@ export function App() {
         return
       }
       const plans = page === 'home' || page === 'calendar'
-      if (plans && logged && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLInputElement).value) {
+      if (page === 'calendar' && !problem && planner.current.key(e)) {
+        const inside = (e.target as HTMLElement).tagName === 'INPUT'
+        if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
+        return
+      }
+      if (page === 'home' && logged && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLInputElement).value) {
         e.preventDefault()
         latest.current[logged.place].undo()
         return setLogged({ ...logged, key: Date.now(), fresh: true })
       }
       if (plans && !problem && latest.current.todos.key(e)) {
-        if (e.key === 'Enter') setLogged({ place: 'todos', key: Date.now(), fresh: true })
+        if (e.key === 'Enter' && page === 'home') setLogged({ place: 'todos', key: Date.now(), fresh: true })
         // Otherwise the letter would be typed twice.
         if (e.key === 'Enter' || e.key === 'Escape' || (e.target as HTMLElement).tagName !== 'INPUT') e.preventDefault()
         return
@@ -296,6 +307,13 @@ export function App() {
     setEntry(null)
     onLog('todos')
   }, [onLog])
+  // In the Calendar whatever changes says so.
+  const { turn } = todos
+  const turned = useRef(turn)
+  useEffect(() => {
+    if (turned.current !== turn && page === 'calendar') onLog('todos')
+    turned.current = turn
+  }, [turn, page, onLog])
   /** What was just done is said first, even if things then move along under the pointer. */
   const loggedAt = logged?.fresh ? logged.key : 0
   const onPick = useCallback((id: string | null) => setEntry(id && Date.now() - loggedAt < 900 ? null : id), [loggedAt])
@@ -348,7 +366,7 @@ export function App() {
   const { workouts, today, draft } = gym
   const { meals } = food
   const { weights, doses } = gym.store
-  const data = useMemo(() => derive(day.hour, { workouts, meals, weights, doses, todos: todos.todos }, today), [day.hour, workouts, meals, weights, doses, todos.todos, today])
+  const data = useMemo(() => derive(day.hour, { workouts, meals, weights, doses, todos: todos.list }, today), [day.hour, workouts, meals, weights, doses, todos.list, today])
   const tones = useMemo(() => {
     // On the main page the body is as it is today; in the gym it follows the day you look at.
     const cooled = tonesOf(inGym ? gym.last : trained(workouts, today))
@@ -358,10 +376,6 @@ export function App() {
   const openEntry = useCallback(
     (to: AreaId, x?: Live) => {
       const { gym, food, weight, supplements } = latest.current
-      if (x?.todo && page === 'calendar') {
-        latest.current.todos.finish(x.todo)
-        return onPlan()
-      }
       if (!x || !(x.workout || isMoment(x))) return go(to)
       const side: Place = x.workout ? 'gym' : x.meal ? 'food' : x.weight ? 'weight' : 'supplements'
       // Where it belongs, a click changes it. From anywhere else it leads there.
@@ -372,7 +386,7 @@ export function App() {
       if (inside === side && x.doses!.length === 1) return supplements.editDose(x.doses![0])
       supplements.look(x.doses![0].date)
     },
-    [inside, page, go, onPlan],
+    [inside, go],
   )
   /** While you peek, what the light passes over stands up. Otherwise it is what is now or next. */
   const things = useMemo(() => {
@@ -393,7 +407,7 @@ export function App() {
   if (!ready || !gym.store.ready) return null
 
   const picked = entry ? data.live.find((x) => x.id === entry) ?? null : null
-  const words = page === 'health' ? null : headline(page, data)
+  const words = page === 'health' || page === 'calendar' ? null : headline(page, data)
   const detail = picked
     ? `${describe(picked)}${page === 'home' && picked.todo && picked.state !== 'done' ? ' Click when it’s done, or pull it to another time.' : ''}`
     : course
@@ -401,10 +415,16 @@ export function App() {
         : coins !== null
           ? aboutSpending(coins, data)
           : null
-  const plans = page === 'home' || page === 'calendar'
+  const plans = page === 'home'
   const surface = page === 'home' ? 'health' : inside === 'wall' ? 'health-soft' : page
   // Inside a module the day strip points out that module's entries.
   const emphasis = page === 'home' || page === 'calendar' ? null : page
+  /** From the Calendar to a day in Health. */
+  const toHealth = (to: Place, date: string, id?: string) => {
+    go('health', to)
+    if (to === 'food') food.look({ id: id ?? '', date })
+    else if (to !== 'wall') health[to].look(date)
+  }
 
   const worlds = {
     college: <CollegeWorld stage={stage} data={data} picked={course} onPick={setCourse} />,
@@ -497,12 +517,13 @@ export function App() {
           {inGym && draft && <DraftBlock stage={stage} gym={gym} />}
           {atTable && food.draft?.kind === 'meal' && <MealDot stage={stage} food={food} />}
         </Ground>
+        <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={toHealth} />
         <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
         <Party stage={stage} />
       </main>
       <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
-        <Header page={page} place={place} day={day} onGo={go} backups={backups} onBackups={() => setBackups((b) => !b)} />
-        <div className={words ? 'headline' : `headline ${place}`} key={page === 'health' ? place : page}>
+        <Header page={page} place={place} day={day} onGo={go} view={calendar.view} onView={calendar.show} backups={backups} onBackups={() => setBackups((b) => !b)} />
+        <div className={page === 'health' ? `headline ${place}` : 'headline'} key={page === 'health' ? place : page}>
           {words ? (
             <>
               {plans && problem ? (
@@ -521,6 +542,15 @@ export function App() {
                 </>
               )}
             </>
+          ) : page === 'calendar' ? (
+            problem ? (
+              <>
+                <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
+                <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
+              </>
+            ) : (
+              <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />
+            )
           ) : (
             panels[place]
           )}
