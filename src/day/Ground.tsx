@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import { axis, CALENDAR, calendarRow, DAY, ground, groundRidge, hourX, type Stage } from '../layout'
@@ -24,14 +24,20 @@ interface Props {
   linking: boolean
   onFocus: (on: boolean) => void
   onPick: (id: string | null) => void
-  onOpen: (area: AreaId) => void
+  /** Opens a page, and a workout if one was clicked. */
+  onOpen: (area: AreaId, entry?: Live) => void
+  /** The day shown along the ground, 0 for today. In Health you can look at others. */
+  offset: number
+  dayName: string
+  /** Lies on the line of the day. */
+  children?: ReactNode
   onGrab: (e: React.PointerEvent) => void
   onNudge: (by: number) => void
 }
 
 /** The calendar is the ground everything stands on. Today runs along it on every page. */
 export function Ground(props: Props) {
-  const { stage, data, hour, inside, open, page, picked, onPick, onOpen } = props
+  const { stage, data, hour, inside, open, page, picked, onPick, onOpen, offset } = props
   const land = useRef<SVGPathElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const today = useRef<HTMLDivElement>(null)
@@ -54,13 +60,13 @@ export function Ground(props: Props) {
     const i = inside.get()
     const c = open.get()
     const h = hour.get()
-    const key = [i.toFixed(4), c.toFixed(4), h.toFixed(3), stage.w, stage.h, mounted].join()
+    const key = [i.toFixed(4), c.toFixed(4), h.toFixed(3), stage.w, stage.h, mounted, offset].join()
     if (key === last.current) return
     last.current = key
 
     const top = lerp(lerp(g.home, g.inside, i), -80, c)
     let d = `M-20 ${stage.h + 40}`
-    for (let x = -20; x <= stage.w + 20; x += 24) d += `L${x} ${(top + groundRidge(stage, x, clamp(Math.max(i, c)))).toFixed(1)}`
+    for (let x = -20; x <= stage.w + 44; x += 24) d += `L${x} ${(top + groundRidge(stage, x, clamp(Math.max(i, c)))).toFixed(1)}`
     land.current!.setAttribute('d', `${d}V${stage.h + 40}Z`)
 
     const row = calendarRow(stage, CALENDAR.today)
@@ -81,10 +87,13 @@ export function Ground(props: Props) {
     const x = hourX(stage, h)
     // The marker takes the place of the hour label it stands on.
     for (const el of hours.current!.children as HTMLCollectionOf<HTMLElement>) {
-      el.style.opacity = String(c > 0.5 ? 1 : progress(Math.abs(el.offsetLeft - x), 24, 34))
+      el.style.opacity = String(c > 0.5 || offset ? 1 : progress(Math.abs(el.offsetLeft - x), 24, 34))
     }
-    past.current!.style.width = `${x - x0}px`
-    ahead.current!.style.clipPath = `inset(0 0 0 ${x - x0}px)`
+    // A day that is over is a solid line, with no marker on it.
+    const reach = offset ? x1 - x0 : x - x0
+    past.current!.style.width = `${reach}px`
+    ahead.current!.style.clipPath = `inset(0 0 0 ${reach}px)`
+    knob.current!.style.visibility = offset ? 'hidden' : 'visible'
     knob.current!.style.transform = `translateX(${x}px)`
 
     if (week.current) {
@@ -102,7 +111,7 @@ export function Ground(props: Props) {
   )
   const mode: RowMode = page === 'home' ? 'home' : isOpen ? 'calendar' : 'inside'
   // Inside a module its own entries stand out; one of them leads on to the calendar.
-  const openEntry = (x: Live) => onOpen(x.area === page || (page === 'money' && x.coins) ? 'calendar' : x.area)
+  const openEntry = (x: Live) => onOpen(x.workout ? 'health' : x.area === page || (page === 'money' && x.coins) ? 'calendar' : x.area, x)
   const focus = {
     onPointerEnter: () => props.onFocus(true),
     onPointerLeave: () => props.onFocus(false),
@@ -156,7 +165,8 @@ export function Ground(props: Props) {
       <div ref={today} className="row today">
         <i ref={ahead} className="line ahead" style={{ left: x0, width: x1 - x0 }} />
         <i ref={past} className="line" style={{ left: x0 }} />
-        <Row {...rowProps} area={mode === 'calendar' ? null : props.area} entries={data.today} />
+        <Row {...rowProps} area={mode === 'calendar' ? null : props.area} entries={offset ? data.live.filter((x) => x.day === offset) : data.today} />
+        {props.children}
         <div
           ref={knob}
           className="knob"
@@ -186,8 +196,8 @@ export function Ground(props: Props) {
         <span className="key" aria-hidden="true"><i className="socket" /> planned <i className="peg" /> did</span>
       </button>
       <button ref={small} type="button" className="strip-label" style={{ top: g.inside + 22 }} inert={mode !== 'inside'} onClick={() => onOpen('calendar')}>
-        <span className="hill-name">Today</span>
-        <span className="hill-status">{status('calendar', data)}</span>
+        <span className="hill-name">{offset ? props.dayName : 'Today'}</span>
+        <span className="hill-status">{offset ? 'Click for the calendar' : status('calendar', data)}</span>
       </button>
     </div>
   )

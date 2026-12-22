@@ -1,8 +1,8 @@
-import type { Group } from '../art/figureShapes'
-import {
-  courses, entries, goals, meals, purchases, stepCurve, supplements,
-  type CourseId, type Entry, type Span,
-} from './sample'
+import type { Workout } from './format'
+import { daysBetween } from './dates'
+import { minutesOf, musclesOf, nameFor } from '../health/workouts'
+import { muscleName } from '../health/muscles'
+import { courses, entries, goals, purchases, type CourseId, type Entry, type Span } from './sample'
 
 export type State = 'done' | 'now' | 'planned' | 'missed'
 
@@ -14,9 +14,24 @@ export interface Live extends Entry {
 
 const WEEK = 7
 
-/** Everything the app shows, worked out from the list of entries and the current hour. */
-export function derive(hour: number) {
-  const live: Live[] = entries.map((entry) => {
+/** A logged workout as an entry in the day, like any other. */
+function workoutEntry(w: Workout, today: string): Live {
+  const day = daysBetween(today, w.date)
+  const from = minutesOf(w.start) / 60
+  const did: Span = [from, from + w.minutes / 60]
+  const muscles = musclesOf(w)
+  const now = new Date()
+  // Real logs follow the real clock, not the time of day being previewed.
+  const running = day === 0 && now.getHours() + now.getMinutes() / 60 < did[1] - 0.01
+  return {
+    id: w.id, day, area: 'health', title: nameFor(muscles), short: muscles.length ? muscleName(muscles[0]) : 'Gym',
+    plan: null, did, workout: { ...w, muscles }, state: running ? 'now' : 'done', done: did,
+  }
+}
+
+/** Everything the main page and the calendar show: your workouts, the samples and the hour. */
+export function derive(hour: number, workouts: Workout[], date: string) {
+  const samples: Live[] = entries.map((entry) => {
     const { day, did, plan } = entry
     if (day > 0) return { ...entry, state: 'planned', done: null }
     if (day < 0) return { ...entry, state: did ? 'done' : 'missed', done: did }
@@ -25,21 +40,14 @@ export function derive(hour: number) {
     return { ...entry, state: !did && plan && hour > plan[1] ? 'missed' : 'planned', done: null }
   })
 
+  const live = [...samples, ...workouts.map((w) => workoutEntry(w, date))]
+
   const today = live.filter((x) => x.day === 0)
   const planned = today.filter((x) => x.plan)
-  const current = today.find((x) => x.state === 'now') ?? null
-  const upcoming = today.filter((x) => x.state === 'planned')
+  const current = today.find((x) => x.workout && x.state === 'now') ?? today.find((x) => x.state === 'now') ?? null
+  const upcoming = today.filter((x) => x.state === 'planned' && x.plan![0] >= hour)
   const week = live.filter((x) => x.day <= 0 && x.day > -WEEK)
   const length = (span: Span | null) => (span ? span[1] - span[0] : 0)
-
-  const workouts = week.filter((x) => x.workout && x.state === 'done')
-  const lastTrained = new Map<Group, { days: number; workout: string }>()
-  for (const w of workouts) {
-    for (const muscle of w.workout!.muscles) {
-      const days = -w.day
-      if (days < (lastTrained.get(muscle)?.days ?? Infinity)) lastTrained.set(muscle, { days, workout: w.workout!.name })
-    }
-  }
 
   const studying = week.filter((x) => x.study)
   const hoursBy = (test: (x: Live) => boolean) => studying.filter(test).reduce((sum, x) => sum + length(x.done), 0)
@@ -59,13 +67,6 @@ export function derive(hour: number) {
     return { day, items, total: items.reduce((sum, x) => sum + x.coins, 0) }
   })
 
-  const eaten = meals.filter((m) => hour >= m.at)
-  const sum = (key: 'protein' | 'carbs' | 'fat') => eaten.reduce((total, m) => total + m[key], 0)
-  const k = stepCurve.findIndex((_, i) => i === stepCurve.length - 1 || hour < stepCurve[i + 1][0])
-  const [h0, s0] = stepCurve[k]
-  const [h1, s1] = stepCurve[k + 1] ?? [h0 + 1, s0]
-  const steps = hour < 6 ? 0 : Math.round(s0 + ((s1 - s0) * (hour - h0)) / (h1 - h0))
-
   return {
     hour,
     live,
@@ -74,18 +75,12 @@ export function derive(hour: number) {
     upcoming,
     doneToday: planned.filter((x) => x.state === 'done').length,
     plannedToday: planned.length,
-    workouts: workouts.length,
-    workoutShare: Math.min(1, workouts.length / goals.workouts),
-    lastTrained,
     studyHours,
     studyShare: Math.min(1, studyHours / goals.studyHours),
     byCourse,
     studyDays,
     spending,
     spentWeek: spending.reduce((total, d) => total + d.total, 0),
-    macros: { protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') },
-    supplements: supplements.map((s) => ({ ...s, taken: hour >= s.at })),
-    steps,
   }
 }
 export type Snapshot = ReturnType<typeof derive>

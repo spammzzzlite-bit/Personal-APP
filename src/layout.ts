@@ -22,7 +22,7 @@ export function stageFor(width: number, height: number): Stage {
 export const MARGIN = 48
 export const HEAD = 72
 /** Every page: hours run along the same axis, so today's line never shifts sideways. */
-export const DAY = { from: 6, to: 24 }
+export const DAY = { from: 5, to: 24 }
 export const axis = (s: Stage) => ({ x0: 236, x1: s.w - 116 })
 export function hourX(s: Stage, hour: number) {
   const { x0, x1 } = axis(s)

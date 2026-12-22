@@ -16,11 +16,23 @@ interface Palette {
   college: Lch
   calendar: Lch
   money: Lch
-  /** Resting muscle, and muscle that has just been trained. */
-  flesh: Lch
-  fresh: Lch
   /** A small warm accent. */
   heat: Lch
+  /** Health's own scenery: the disc behind the body, two ridges, and the mirror. */
+  disc: Lch
+  ridge: Lch
+  ridge2: Lch
+  glass: Lch
+  /** The body: resting muscle, skin, and the ink around them. */
+  flesh: Lch
+  skin: Lch
+  ink: Lch
+  /** How a trained muscle cools: today, yesterday, and so on to four days ago. */
+  c0: Lch
+  c1: Lch
+  c2: Lch
+  c3: Lch
+  c4: Lch
   /** How far each area's darker and lighter shades sit from its base. */
   step: number
 }
@@ -39,28 +51,40 @@ const palettes: Record<Period, Palette> = {
     sky: [0.95, 0.026, 185], haze: [0.89, 0.04, 180], sun: [0.9, 0.12, 95],
     paper: [0.985, 0.008, 150], dark: [0.22, 0.035, 200], light: [0.99, 0.005, 150],
     health: [0.75, 0.125, 32], college: [0.74, 0.095, 262], calendar: [0.81, 0.095, 165], money: [0.88, 0.125, 94],
-    flesh: [0.51, 0.135, 27], fresh: [0.73, 0.15, 38], heat: [0.89, 0.12, 82], step: 0.085,
+    heat: [0.89, 0.12, 82], step: 0.085,
+    disc: [0.9, 0.09, 75], ridge: [0.7, 0.15, 8], ridge2: [0.62, 0.16, 356], glass: [0.93, 0.045, 195],
+    flesh: [0.5, 0.085, 340], skin: [0.68, 0.075, 350], ink: [0.25, 0.055, 335],
+    c0: [0.93, 0.15, 98], c1: [0.83, 0.15, 66], c2: [0.73, 0.17, 18], c3: [0.64, 0.17, 352], c4: [0.57, 0.14, 325],
   },
   // Bright: full daylight, strongest colour.
   afternoon: {
     sky: [0.92, 0.055, 225], haze: [0.84, 0.075, 215], sun: [0.965, 0.085, 100],
     paper: [0.985, 0.008, 95], dark: [0.2, 0.035, 230], light: [0.985, 0.006, 95],
     health: [0.68, 0.19, 33], college: [0.472, 0.2, 264], calendar: [0.74, 0.15, 158], money: [0.86, 0.17, 88],
-    flesh: [0.48, 0.165, 28], fresh: [0.73, 0.175, 42], heat: [0.88, 0.145, 82], step: 0.09,
+    heat: [0.88, 0.145, 82], step: 0.09,
+    disc: [0.82, 0.135, 55], ridge: [0.62, 0.21, 14], ridge2: [0.54, 0.195, 0], glass: [0.92, 0.055, 225],
+    flesh: [0.43, 0.095, 345], skin: [0.62, 0.085, 352], ink: [0.21, 0.055, 340],
+    c0: [0.91, 0.17, 95], c1: [0.79, 0.17, 62], c2: [0.69, 0.21, 15], c3: [0.58, 0.19, 350], c4: [0.5, 0.15, 325],
   },
   // Warm: low sun, everything leans towards amber.
   evening: {
     sky: [0.85, 0.085, 62], haze: [0.75, 0.11, 45], sun: [0.68, 0.2, 36],
     paper: [0.95, 0.03, 75], dark: [0.2, 0.045, 15], light: [0.97, 0.022, 78],
-    health: [0.5, 0.165, 27], college: [0.41, 0.13, 288], calendar: [0.44, 0.075, 165], money: [0.77, 0.145, 72],
-    flesh: [0.43, 0.145, 25], fresh: [0.67, 0.175, 36], heat: [0.84, 0.14, 70], step: 0.075,
+    health: [0.5, 0.17, 20], college: [0.41, 0.13, 288], calendar: [0.44, 0.075, 165], money: [0.77, 0.145, 72],
+    heat: [0.84, 0.14, 70], step: 0.075,
+    disc: [0.72, 0.17, 48], ridge: [0.42, 0.15, 5], ridge2: [0.35, 0.125, 345], glass: [0.8, 0.095, 50],
+    flesh: [0.4, 0.09, 335], skin: [0.6, 0.085, 350], ink: [0.19, 0.055, 335],
+    c0: [0.9, 0.16, 90], c1: [0.78, 0.165, 58], c2: [0.67, 0.2, 14], c3: [0.56, 0.18, 348], c4: [0.48, 0.14, 322],
   },
   // Night: dim, low contrast at the edges, no bright areas.
   night: {
     sky: [0.2, 0.032, 268], haze: [0.255, 0.04, 268], sun: [0.88, 0.035, 95],
     paper: [0.8, 0.02, 85], dark: [0.15, 0.025, 265], light: [0.93, 0.014, 90],
-    health: [0.41, 0.1, 24], college: [0.37, 0.095, 272], calendar: [0.32, 0.048, 172], money: [0.455, 0.098, 74],
-    flesh: [0.4, 0.11, 24], fresh: [0.61, 0.135, 32], heat: [0.79, 0.11, 72], step: 0.06,
+    health: [0.37, 0.115, 8], college: [0.37, 0.095, 272], calendar: [0.32, 0.048, 172], money: [0.455, 0.098, 74],
+    heat: [0.79, 0.11, 72], step: 0.06,
+    disc: [0.47, 0.135, 0], ridge: [0.31, 0.105, 345], ridge2: [0.27, 0.08, 335], glass: [0.36, 0.065, 268],
+    flesh: [0.38, 0.07, 325], skin: [0.52, 0.06, 335], ink: [0.16, 0.035, 325],
+    c0: [0.88, 0.15, 88], c1: [0.75, 0.165, 58], c2: [0.65, 0.185, 18], c3: [0.54, 0.16, 350], c4: [0.45, 0.12, 325],
   },
 }
 
@@ -133,7 +157,13 @@ export function themeAt(hour: number): Record<string, string> {
   const out: Record<string, string> = {
     sky: css(p.sky), haze: css(p.haze), sun: css(p.sun), paper: css(p.paper),
     'on-sky': css(on(p.sky)), 'on-paper': css(p.dark), dark: css(p.dark), light: css(p.light),
-    flesh: css(p.flesh), fresh: css(p.fresh), heat: css(p.heat),
+    heat: css(p.heat), flesh: css(p.flesh), skin: css(p.skin), ink: css(p.ink),
+    'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2), 'health-glass': css(p.glass),
+    'on-ridge2': css(on(p.ridge2)), 'on-glass': css(on(p.glass)),
+    c0: css(p.c0), c1: css(p.c1), c2: css(p.c2), c3: css(p.c3), c4: css(p.c4),
+    // The light comes from the sun's side of the sky: -1 is the left.
+    'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
+    'shade-side': hour < 13.5 ? '1' : '-1',
     line: css([p.dark[0], 0.02, 20]),
   }
   out['peg-health'] = css(onGround(p.health, p.calendar))

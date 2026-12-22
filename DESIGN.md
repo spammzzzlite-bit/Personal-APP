@@ -17,7 +17,9 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 6. Bundle fonts and assets locally so the app works offline.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
-## Health module: signature interactions (ideas to prototype)
+## Health module: signature interactions
+Gym is built; how it works is in `CLAUDE.md`. The rest are ideas to prototype.
+
 | Part | Interaction |
 |---|---|
 | Gym | Front/back muscle map. Click muscles to log them; they glow, then fade over days |
@@ -37,8 +39,8 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 
 Most of these are phone apps. Adapt their motion and feedback to a laptop screen.
 
-## Toolbox (candidates only, stack not decided yet)
-These assume a React web app running locally. Check each licence and dependency before adding it.
+## Toolbox (candidates only)
+The app uses React, Vite and Motion, and the muscle map is hand-drawn. Check each licence and dependency before adding more.
 
 | Tool | Use |
 |---|---|
@@ -47,7 +49,6 @@ These assume a React web app running locally. Check each licence and dependency 
 | [Magic UI](https://magicui.design) | Animated components |
 | [Aceternity UI](https://ui.aceternity.com) | Dramatic effects; use sparingly |
 | [shadcn/ui](https://ui.shadcn.com) | Solid base components |
-| [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter) | Clickable muscle map |
 
 Pick a few. Do not mix every library.
 

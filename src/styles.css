@@ -20,6 +20,8 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
+  /* A sideways swipe over the days must not leave the page. */
+  overscroll-behavior: none;
 }
 body {
   background: var(--sky);
@@ -68,12 +70,14 @@ button {
   position: absolute;
   top: 0;
   left: 0;
-  overflow: hidden;
+  /* clip, not hidden: focusing something low on the page must never scroll the stage. */
+  overflow: clip;
   transform-origin: 0 0;
 }
 .fill,
 .layer,
 .world,
+.scenery,
 .week {
   position: absolute;
   inset: 0;
@@ -84,6 +88,7 @@ button {
 }
 .layer,
 .world,
+.scenery,
 .week,
 .links {
   pointer-events: none;
@@ -151,6 +156,7 @@ nav button:not([aria-current]):hover,
   margin-left: auto;
   padding-right: 22px;
   font-size: 14.5px;
+  white-space: nowrap;
 }
 .times {
   position: relative;
@@ -190,6 +196,116 @@ h1:focus-visible {
   font-size: 18px;
 }
 
+/* Backups */
+header .backups-open {
+  height: 34px;
+  margin-right: 20px;
+  padding: 0 14px;
+  font-size: 14.5px;
+  box-shadow: 0 0 0 1.5px var(--pill);
+}
+.backups-open:hover,
+.backups-open[aria-expanded='true'] {
+  background: var(--pill);
+  color: var(--pill-text);
+}
+.solid {
+  height: 42px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--pill);
+  color: var(--pill-text);
+  font: 650 17px/42px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+  transition: transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.solid:hover {
+  transform: scale(1.04);
+}
+.solid:active {
+  transform: scale(0.97);
+}
+.solid:disabled {
+  opacity: 0.45;
+  transform: none;
+  cursor: default;
+}
+.quiet {
+  color: inherit;
+  font-size: 15.5px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.quiet:hover {
+  text-decoration-thickness: 3px;
+}
+.backups {
+  --pill: var(--on-paper);
+  --pill-text: var(--paper);
+  position: absolute;
+  top: 66px;
+  right: 48px;
+  width: 470px;
+  padding: 22px 24px 18px;
+  border: 4px solid var(--on-paper);
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--on-paper);
+  font-size: 15px;
+  pointer-events: auto;
+  transform-origin: 74% 0;
+  animation: unfold 0.28s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+.backups:focus-visible {
+  outline: none;
+}
+.backups-now {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.backups h2 {
+  font: 700 26px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+}
+.backups-now p {
+  margin-top: 5px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.backups-said {
+  display: flex;
+  gap: 12px;
+  min-height: 21px;
+  margin: 12px 0 6px;
+  font-weight: 650;
+}
+.backups ul {
+  max-height: 268px;
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.backups li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  border-radius: 8px;
+}
+.backups li:hover {
+  background: color-mix(in oklab, var(--on-paper) 9%, var(--paper));
+}
+.backups-more {
+  display: flex;
+  gap: 22px;
+  margin-top: 14px;
+}
+
 /* Hills */
 .hill-label {
   position: absolute;
@@ -215,6 +331,11 @@ h1:focus-visible {
 }
 .mark {
   transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.step {
+  transition:
+    r 0.3s,
+    fill 0.3s;
 }
 .trail {
   fill: none;
@@ -245,14 +366,116 @@ h1:focus-visible {
 .layer[data-inside] .mark {
   pointer-events: auto;
 }
-.muscle {
-  pointer-events: all;
-  stroke: transparent;
-  stroke-width: 5;
-  transition: fill 0.25s;
+/* The body. Every muscle is two tones: --c on the side of the light, --s in the shade. */
+.figure {
+  fill: var(--ink);
 }
-.muscle[data-picked] {
+.plate {
+  --c: var(--flesh);
+  --s: color-mix(in oklab, var(--flesh) 74%, var(--ink));
+}
+.c0 {
+  --c: var(--c0);
+  --s: color-mix(in oklab, var(--c0) 45%, var(--c1));
+}
+.c1 {
+  --c: var(--c1);
+  --s: color-mix(in oklab, var(--c1) 55%, var(--c2));
+}
+.c2 {
+  --c: var(--c2);
+  --s: color-mix(in oklab, var(--c2) 50%, var(--c3));
+}
+.c3 {
+  --c: var(--c3);
+  --s: color-mix(in oklab, var(--c3) 45%, var(--c4));
+}
+.c4 {
+  --c: var(--c4);
+  --s: color-mix(in oklab, var(--c4) 72%, var(--ink));
+}
+.hot {
+  --c: #fff;
+  --s: color-mix(in oklab, var(--c0) 60%, #fff);
+}
+.plate .base {
+  fill: var(--s);
+}
+.plate .lit {
+  fill: var(--c);
+  transform: translate(calc(var(--sun-side) * var(--side) * 6px), -4px);
+}
+.plain .base {
+  fill: var(--c);
+}
+.plate path {
+  transition: fill 0.4s;
+}
+.shifting .plate path,
+.shifting .board,
+.shifting .leaders circle {
+  transition: none;
+}
+.figure .skin {
+  fill: var(--skin);
+}
+.figure .skin-shade {
+  fill: color-mix(in oklab, var(--skin) 66%, var(--ink));
+}
+.figure .cheek {
+  transform: scaleX(var(--shade-side));
+}
+.figure .hand-line,
+.figure .hand,
+.lace,
+.sole,
+.mouth,
+.strands {
+  fill: none;
+  stroke-linecap: round;
+}
+.hand-line {
+  stroke: var(--ink);
+  stroke-width: 9.5;
+}
+.hand {
+  stroke: var(--skin);
+  stroke-width: 5;
+}
+.shoe {
   fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.sole {
+  stroke: var(--c2);
+  stroke-width: 5;
+}
+.lace {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+}
+.mouth {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+.nape {
+  fill: none;
+  stroke: color-mix(in oklab, var(--skin) 66%, var(--ink));
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.mouth.soft {
+  stroke-width: 1.8;
+  opacity: 0.45;
+}
+.strands {
+  stroke: color-mix(in oklab, var(--flesh) 60%, var(--ink));
+  stroke-width: 3;
+}
+.figure .hair-back {
+  fill: color-mix(in oklab, var(--flesh) 16%, var(--ink));
 }
 
 /* The day */
@@ -329,6 +552,10 @@ h1:focus-visible {
   position: absolute;
   top: -22px;
   height: 44px;
+}
+/* Your own workouts lie on top of the samples. */
+.entry[data-real] {
+  z-index: 1;
 }
 .entry:focus-visible {
   outline-offset: 0;
@@ -505,13 +732,6 @@ h1:focus-visible {
   display: block;
   font-weight: 650;
 }
-.scale-read {
-  font: 700 22px 'Bricolage Grotesque Variable', sans-serif;
-  text-anchor: middle;
-}
-.world svg .scale-read {
-  fill: var(--line);
-}
 .spine-title {
   font-family: 'Bricolage Grotesque Variable', sans-serif;
   font-weight: 700;
@@ -564,10 +784,6 @@ h1:focus-visible {
   margin-top: 4px;
   max-width: 420px;
 }
-.weight-read {
-  font-size: 14.5px;
-  font-weight: 650;
-}
 .jar-mark {
   font: 700 58px 'Bricolage Grotesque Variable', sans-serif;
   text-anchor: middle;
@@ -580,6 +796,490 @@ h1:focus-visible {
   fill: var(--light);
 }
 
+/* The gym: scenery */
+.disc,
+.disc i,
+.ridge {
+  position: absolute;
+}
+.disc {
+  transform: translate(calc(var(--lean, 0) * -9px), calc((1 - var(--rise)) * 300px)) scale(calc(0.45 + 0.55 * var(--rise)));
+}
+.disc i {
+  inset: 0;
+  border-radius: 50%;
+}
+.core {
+  background: var(--health-disc);
+}
+.ring {
+  border: 14px solid var(--c0);
+  opacity: 0;
+  animation: pulse 0.8s cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+.ridge {
+  left: 0;
+  overflow: visible;
+}
+.ridge.far {
+  transform: translate(calc(var(--lean, 0) * -18px), calc((1 - var(--rise)) * 150px));
+}
+.ridge.near {
+  transform: translate(calc(var(--lean, 0) * -32px), calc((1 - var(--rise)) * 90px));
+}
+.mirror {
+  transform: translateY(calc((1 - var(--rise)) * 130px));
+}
+.orb-back {
+  transform: translateX(calc(var(--lean, 0) * 16px));
+}
+.ground-back {
+  transform: translateX(calc(var(--lean, 0) * 22px));
+}
+.shine {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.6;
+  transform: translateX(calc(var(--lean, 0) * -12px));
+}
+.plate.live {
+  cursor: pointer;
+}
+.layer[data-inside] .plate.live {
+  pointer-events: auto;
+}
+.plate.live[data-near] .base {
+  stroke: var(--paper);
+  stroke-width: 7;
+  paint-order: stroke;
+}
+.plate.hot .lit {
+  animation: ignite 0.42s;
+}
+
+/* Labels */
+.leaders path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.leaders [data-near] path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.22s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+.leaders circle {
+  fill: var(--c, var(--flesh));
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform 0.2s cubic-bezier(0.2, 1.8, 0.4, 1),
+    fill 0.4s;
+}
+.leaders .there {
+  transform: scale(0);
+}
+.leaders [data-near] .there {
+  transform: none;
+  transition-delay: 0.1s;
+}
+.leaders [data-near] .here {
+  transform: scale(1.35);
+}
+.label {
+  position: absolute;
+  padding: 0 0 2px;
+  font-size: 14px;
+  line-height: 17px;
+}
+.label b,
+.label span {
+  display: block;
+  white-space: nowrap;
+}
+.label b {
+  font: 700 20px/24px 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+}
+.label[data-side='left'] {
+  text-align: right;
+}
+.label[data-side='left'] b {
+  margin-left: auto;
+}
+.label::before {
+  content: '';
+  position: absolute;
+  inset: -2px -10px;
+}
+.label b {
+  position: relative;
+  z-index: 0;
+  width: max-content;
+  transition: transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.label[data-near] b {
+  transform: scale(1.1);
+}
+.label[data-side='left'] b {
+  transform-origin: 100% 50%;
+}
+.label[data-side='right'] b {
+  transform-origin: 0 50%;
+}
+.label[data-on] b {
+  color: var(--ink);
+}
+.label[data-on] b::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px -7px;
+  border-radius: 7px;
+  background: #fff;
+}
+
+/* Quick picks */
+.picks {
+  position: absolute;
+  top: 84px;
+  right: 40px;
+  display: flex;
+}
+.pick {
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 16px;
+  text-align: center;
+}
+.pick svg {
+  overflow: visible;
+  transform-origin: 50% 100%;
+  transition: transform 0.3s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+.pick:hover svg,
+.pick[aria-pressed='true'] svg {
+  transform: scale(1.14);
+}
+.pick[aria-pressed='true'] span {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+/* The top left of the gym */
+.gym {
+  width: 460px;
+  pointer-events: none;
+}
+.gym > * {
+  pointer-events: auto;
+}
+.gym h1 {
+  font-size: 46px;
+  line-height: 1.04;
+  white-space: normal;
+  text-wrap: balance;
+}
+.when {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.token {
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: 650 20px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  outline: none;
+  cursor: text;
+}
+button.token {
+  cursor: pointer;
+}
+.token:hover,
+.token:focus-visible {
+  background: var(--pill);
+  color: var(--pill-text);
+}
+.token::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.token::-webkit-datetime-edit {
+  padding: 0;
+}
+.token.length {
+  width: 98px;
+}
+.date {
+  position: relative;
+}
+.date input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.acts {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 16px;
+}
+.acts .quiet {
+  font-size: 17px;
+}
+.gym .said {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  font-size: 16px;
+}
+.gym .said span {
+  animation: arrive 0.3s;
+}
+.several {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.several li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 0;
+  white-space: nowrap;
+}
+.several .quiet {
+  margin-left: 10px;
+  font-size: 15px;
+}
+.several li > span {
+  margin-right: auto;
+}
+
+/* The floor: one board per day */
+.days {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.day {
+  position: absolute;
+  height: 100%;
+  padding: 0 2px;
+}
+.board {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  color: var(--on-ridge2);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 34px;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-ridge2) 26%, transparent);
+  transition:
+    background-color 0.25s,
+    transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.board.wide {
+  font-size: 12px;
+  letter-spacing: -0.01em;
+}
+.day[data-done] .board {
+  background: color-mix(in oklab, var(--c, var(--flesh)) 100%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+.day.rest[data-done] .board,
+.day.c4[data-done] .board {
+  color: var(--light);
+}
+.day[data-later] .board {
+  opacity: 0.4;
+}
+.day:hover .board {
+  transform: translateY(-5px);
+}
+.day[data-here] .board {
+  transform: translateY(-7px);
+}
+.day[data-here] .board::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -7px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--on-ridge2);
+}
+.day[data-burst='a'] .board {
+  animation: land-a 0.5s 0.72s;
+}
+.day[data-burst='b'] .board {
+  animation: land-b 0.5s 0.72s;
+}
+.more {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.more i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.shift {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 100%;
+  color: var(--on-ridge2);
+}
+.shift.later svg {
+  transform: scaleX(-1);
+}
+.shift:hover svg {
+  scale: 1.25;
+}
+.sparks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The workout being written, on the line of its day */
+.draft {
+  position: absolute;
+  z-index: 2;
+  top: -17px;
+  height: 34px;
+  border: 3px solid var(--ink);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--on-calendar);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  animation: drop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.draft:active {
+  cursor: grabbing;
+}
+.draft:focus-visible {
+  border-radius: 9px;
+}
+.grip {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  left: -11px;
+  width: 20px;
+  cursor: ew-resize;
+}
+.grip.end {
+  left: auto;
+  right: -11px;
+}
+.grip::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+  transition: transform 0.15s;
+}
+.grip:hover::before {
+  transform: scale(1.5);
+}
+.draft-time {
+  position: absolute;
+  left: 50%;
+  top: -31px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 1;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 0;
+    border-width: 2px;
+    transform: scale(1.5);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-10px);
+  }
+}
+@keyframes ignite {
+  from {
+    fill: var(--c1);
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) scaleX(0.6);
+  }
+}
+@keyframes land-a {
+  35% {
+    transform: translateY(-16px) scale(1.25);
+  }
+}
+@keyframes land-b {
+  35% {
+    transform: translateY(-16px) scale(1.25);
+  }
+}
 @keyframes arrive {
   from {
     opacity: 0;

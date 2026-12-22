@@ -16,6 +16,8 @@ interface Props {
   onMain: boolean
   /** Share of this week's goal, drawn as the climb to the top. */
   climb?: number
+  /** The last seven days as steps to the top: the colour of each, or null for a day left open. */
+  steps?: (string | null)[]
   /** Where the climb ends, just beside the illustration. */
   summit: number
   status: string
@@ -26,6 +28,8 @@ interface Props {
   onFocus: (on: boolean) => void
   onOpen: () => void
   landmark: ReactNode
+  /** Scenery behind the landmark, inside the world. */
+  backdrop?: ReactNode
   /** Where the landmark stands on the hill, and in the world. */
   poses: { home: Pose; world: Pose }
   /** Everything else in the world. */
@@ -44,6 +48,7 @@ export function AreaLayer(props: Props) {
   const mark = useRef<SVGGElement>(null)
   const label = useRef<HTMLButtonElement>(null)
   const world = useRef<HTMLDivElement>(null)
+  const scenery = useRef<HTMLDivElement>(null)
   const last = useRef('')
   const [mounted, setMounted] = useState(inside)
   if (inside && !mounted) setMounted(true)
@@ -57,7 +62,11 @@ export function AreaLayer(props: Props) {
       return `${d}L${to} ${ridge(stage, area, to).toFixed(1)}`
     }
     const reach = start + (summit - start) * clamp(climb ?? 0, 0.02, 1)
-    return { top: ridge(stage, area, summit), all: line(start, summit), done: line(start, reach), at: [reach, ridge(stage, area, reach)] as const }
+    const step = (i: number) => {
+      const x = start + 26 + ((summit - start - 34) * i) / 6
+      return [x, ridge(stage, area, x)] as const
+    }
+    return { top: ridge(stage, area, summit), all: line(start, summit), done: line(start, reach), at: [reach, ridge(stage, area, reach)] as const, step }
   }, [stage, area, climb, summit])
 
   useFrame(() => {
@@ -86,6 +95,8 @@ export function AreaLayer(props: Props) {
     root.current!.style.transform = `translateY(${clamp(s) * (stage.h - peak + 420)}px)`
     root.current!.style.visibility = s > 0.995 ? 'hidden' : 'visible'
 
+    root.current!.style.setProperty('--rise', String(smooth(progress(o, 0.42, 1))))
+    if (scenery.current) scenery.current.style.opacity = String(progress(o, 0.42, 0.62))
     if (world.current) {
       const shown = smooth(progress(o, 0.76, 0.99))
       world.current.style.opacity = String(shown)
@@ -111,7 +122,23 @@ export function AreaLayer(props: Props) {
               <circle cx={climbPath.at[0]} cy={climbPath.at[1]} r={8} fill={`var(--${area}-soft)`} strokeWidth={5} />
             </>
           )}
+          {props.steps && (
+            <>
+              <path d={climbPath.all} strokeWidth={3} strokeDasharray="1 11" />
+              {props.steps.map((color, i) => {
+                const [x, y] = climbPath.step(i)
+                return <circle key={i} className="step" cx={x} cy={y} r={color ? 10 : 5} fill={color ?? `var(--${area})`} strokeWidth={color ? 4 : 3} />
+              })}
+            </>
+          )}
         </g>
+      </svg>
+      {mounted && props.backdrop && (
+        <div ref={scenery} className="scenery" style={{ opacity: 0 }}>
+          {props.backdrop}
+        </div>
+      )}
+      <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
         <g ref={mark} className={onMain ? 'hot' : undefined} {...hover}>
           <g className="mark" data-focused={(onMain && focused) || undefined}>
             {props.landmark}

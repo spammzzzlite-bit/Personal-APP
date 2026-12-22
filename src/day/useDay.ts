@@ -28,10 +28,21 @@ export function useDay(reduced: boolean) {
       for (const name in theme) root.setProperty(`--${name}`, theme[name])
     }
     paint(value.get())
-    return value.on('change', (h) => {
+    // While the light changes, colours follow it directly instead of easing after it.
+    let settled = 0
+    const { classList } = document.documentElement
+    const off = value.on('change', (h) => {
+      classList.add('shifting')
+      clearTimeout(settled)
+      settled = window.setTimeout(() => classList.remove('shifting'), 120)
       paint(h)
       setHour(step(h))
     })
+    return () => {
+      off()
+      clearTimeout(settled)
+      classList.remove('shifting')
+    }
   }, [value])
 
   const go = useCallback(

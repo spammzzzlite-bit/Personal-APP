@@ -9,7 +9,19 @@ export type Page = AreaId | 'home'
 const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
 const times: { id: Exclude<Mode, 'custom'>; name: string }[] = [{ id: 'live', name: 'Now' }, ...PERIODS]
 
-export function Header({ page, day, onGo }: { page: Page; day: Day; onGo: (page: Page) => void }) {
+/** Which parts of a page are still invented. */
+const samples: Record<Page, string | null> = {
+  home: 'Sample data, except workouts', calendar: 'Sample data, except workouts', college: 'Sample data', money: 'Sample data', health: null,
+}
+
+interface Props {
+  page: Page
+  day: Day
+  onGo: (page: Page) => void
+  backups: boolean
+  onBackups: () => void
+}
+export function Header({ page, day, onGo, backups, onBackups }: Props) {
   return (
     <header>
       <nav aria-label="Pages">
@@ -19,7 +31,8 @@ export function Header({ page, day, onGo }: { page: Page; day: Day; onGo: (page:
           </button>
         ))}
       </nav>
-      <span className="sample">Sample data</span>
+      <span className="sample">{samples[page]}</span>
+      <button type="button" className="backups-open" data-backups aria-expanded={backups} onClick={onBackups}>Backups</button>
       <div className="times" role="group" aria-label="Preview a time of day">
         {times.map((t) => (
           <button key={t.id} type="button" aria-pressed={day.mode === t.id} onClick={() => day.preview(t.id)}>

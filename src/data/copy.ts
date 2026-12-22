@@ -1,13 +1,18 @@
 import { ago, clock, dayDate, hoursText, type Live, type Snapshot } from './derive'
-import type { Group } from '../art/figureShapes'
+import { dayText } from './dates'
+import { durationText } from '../health/workouts'
 import { courses, goals, type AreaId, type CourseId } from './sample'
 
+/** Titles that carry on a sentence: "and push day". */
+const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
+const join = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`)
 export const titleOf = (x: Live) => (x.study ? `Study ${x.title}` : x.title)
 
 /** The one sentence at the top of each page, and the line under it. */
-export function headline(page: AreaId | 'home', s: Snapshot): { title: string; note: string } {
+export function headline(page: Exclude<AreaId, 'health'> | 'home', s: Snapshot): { title: string; note: string } {
   if (page === 'home') {
-    const tally = `${s.doneToday} of ${s.plannedToday} done today.`
+    const trained = s.today.filter((x) => x.workout && x.state === 'done').map((x) => lower(x.title))
+    const tally = `${s.doneToday} of ${s.plannedToday} done today${trained.length ? `, plus ${join(trained)}` : ''}.`
     const [next] = s.upcoming
     if (s.current) {
       return {
@@ -26,13 +31,6 @@ export function headline(page: AreaId | 'home', s: Snapshot): { title: string; n
     return {
       title: 'That’s today done',
       note: `${tally}${tomorrow ? ` Tomorrow starts with ${titleOf(tomorrow)} at ${clock(tomorrow.plan![0])}.` : ''}`,
-    }
-  }
-  if (page === 'health') {
-    const legs = s.lastTrained.get('quads')
-    return {
-      title: legs ? `Legs are due, last trained ${ago(legs.days)}` : 'Legs are due',
-      note: 'The brighter the muscle, the more recently you trained it. Point at one to see when.',
     }
   }
   if (page === 'college') {
@@ -58,7 +56,11 @@ export function headline(page: AreaId | 'home', s: Snapshot): { title: string; n
 
 /** Name and status written on each hill. */
 export function status(area: AreaId, s: Snapshot): string {
-  if (area === 'health') return `${s.workouts} of ${goals.workouts} workouts in 7 days`
+  if (area === 'health') {
+    const last = s.live.filter((x) => x.workout).sort((a, b) => a.day - b.day || a.did![0] - b.did![0]).at(-1)
+    if (!last) return 'Log your first workout'
+    return `${last.title}, ${last.day > -14 ? ago(-last.day) : dayText(last.workout!.date)}`
+  }
   if (area === 'college') return `${hoursText(s.studyHours)} of ${goals.studyHours} study hours in 7 days`
   if (area === 'money') return `${s.spentWeek} coins spent in 7 days`
   return `${s.doneToday} of ${s.plannedToday} done`
@@ -71,8 +73,7 @@ export function effects(x: Live): { area: AreaId; text: string }[] {
   const span = (x.state === 'done' ? x.did : x.plan ?? x.did)!
   if (x.study) out.push({ area: 'college', text: `${x.title} ${word} ${hoursText(span[1] - span[0])} h` })
   else if (x.area === 'college') out.push({ area: 'college', text: `${x.title}, ${clock(span[0])} to ${clock(span[1])}` })
-  if (x.workout) out.push({ area: 'health', text: `${x.title} ${word} 1 workout` })
-  else if (x.area === 'health') out.push({ area: 'health', text: `${x.title} ${word} ${Math.round((span[1] - span[0]) * 60)} active minutes` })
+  if (x.workout) out.push({ area: 'health', text: `${x.title}, ${durationText(x.workout.minutes)}` })
   if (x.coins) out.push({ area: 'money', text: `${x.title} ${x.state === 'done' ? 'cost' : 'may cost'} ${x.coins} coins` })
   else if (x.area === 'money') out.push({ area: 'money', text: `${x.title} at ${clock(span[0])}` })
   return out
@@ -83,6 +84,7 @@ const span = ([a, b]: readonly [number, number]) => `${clock(a)} to ${clock(b)}`
 /** One line about an entry: what was planned and what happened. */
 export function describe(x: Live): string {
   const when = x.day === 0 ? '' : x.day === -1 ? 'Yesterday. ' : x.day === 1 ? 'Tomorrow. ' : ''
+  if (x.workout) return `${x.title}. ${when}${span(x.did!)}, ${durationText(x.workout.minutes)}.`
   const plan = x.plan ? `Planned ${span(x.plan)}` : 'Not planned'
   if (x.state === 'planned') return `${titleOf(x)}. ${when}${plan}.`
   if (x.state === 'missed') return `${titleOf(x)}. ${when}${plan}, didn’t happen.`
@@ -92,16 +94,6 @@ export function describe(x: Live): string {
   return `${titleOf(x)}. ${when}${plan}, did ${span(x.did!)}${how}.`
 }
 
-const groupNames: Record<Group, string> = {
-  chest: 'Chest', shoulders: 'Shoulders', biceps: 'Biceps', triceps: 'Triceps', forearms: 'Forearms', core: 'Core',
-  back: 'Back', glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', calves: 'Calves',
-}
-export function aboutMuscle(group: Group, s: Snapshot): string {
-  const last = s.lastTrained.get(group)
-  return last
-    ? `${groupNames[group]}: last trained ${ago(last.days)}, on ${last.workout.toLowerCase()}.`
-    : `${groupNames[group]}: not trained in the last 7 days.`
-}
 export function aboutCourse(id: CourseId, s: Snapshot): string {
   const c = courses.find((x) => x.id === id)!
   return `${c.name}: ${hoursText(s.byCourse[id])} h studied in 7 days, ${Math.round(c.covered * 100)}% covered, ${c.files} files, ${c.next} in ${c.inDays} days.`
