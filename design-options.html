@@ -254,7 +254,7 @@ const chart={idea:"The app is a labelled diagram of you. Hover any part of the b
   <div class="part" data-p="steps" style="left:40px;top:640px;pointer-events:none"><b id="st">5,210 of 9,000 steps</b></div></div>`;
   this.paint(DATA.now);
   const root=$("#d2"),lead=n=>$(`[data-l="${n}"]`,root);const hot=n=>{root.classList.toggle("focus",!!n);$$(".part",root).forEach(e=>e.classList.toggle("hot",e.dataset.p==n));$$(".lead",root).forEach(e=>e.classList.toggle("hot",e.dataset.l==n));
-    $("#stomach").classList.toggle("show",n=="food");$$(".tube rect.f",root).forEach((r,i)=>{const v=n=="food"?r.dataset.b:r.dataset.a;r.setAttribute("y",89-v*84);r.setAttribute("height",v*84);$(`[data-v="${i}"]`,root).textContent=num(eaten(n=="food"?24:DATA.now,i))+" g"});$("#fh").textContent=n=="food"?"In your stomach, after dinner":"In your stomach";
+    $("#stomach").classList.toggle("show",n=="food");$$(".tube rect.f",root).forEach((r,i)=>{const v=n=="food"?r.dataset.b:r.dataset.a;r.setAttribute("y",89-v*84);r.setAttribute("height",v*84);$(`[data-v="${i}"]`,root).textContent=num(eaten(n=="food"?24:DATA.now,i))+" g"});$("#fh").textContent=n=="food"?"After tonight’s dinner":"In your stomach";
     const g=lead("gym"),l=L[6];if(n!="gym"){$("path",g).setAttribute("d",`M${l[1]} ${l[2]}L${l[3]} ${l[4]}`);$("circle",g).setAttribute("cx",l[1]);$("circle",g).setAttribute("cy",l[2])}};
   $$(".part",root).forEach(e=>{e.onmouseenter=()=>hot(e.dataset.p);e.onmouseleave=()=>hot()});
   const link={head:"college",hair:"college",hands:"todo",feet:"steps",ankles:"steps",neck:"supp"};
