@@ -1,18 +1,23 @@
 import { ago, clock, dayDate, hoursText, type Live, type Snapshot } from './derive'
 import { dayText } from './dates'
 import { durationText } from '../health/workouts'
+import { gramsOf, guessText, isGuess, sumText } from '../food/meals'
+import { doseText } from '../supplements/kinds'
 import { courses, goals, type AreaId, type CourseId } from './sample'
 
 /** Titles that carry on a sentence: "and push day". */
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const join = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`)
+export const mealCount = (n: number) => `${n} meal${n === 1 ? '' : 's'}`
 export const titleOf = (x: Live) => (x.study ? `Study ${x.title}` : x.title)
 
 /** The one sentence at the top of each page, and the line under it. */
 export function headline(page: Exclude<AreaId, 'health'> | 'home', s: Snapshot): { title: string; note: string } {
   if (page === 'home') {
     const trained = s.today.filter((x) => x.workout && x.state === 'done').map((x) => lower(x.title))
-    const tally = `${s.doneToday} of ${s.plannedToday} done today${trained.length ? `, plus ${join(trained)}` : ''}.`
+    const ate = s.today.filter((x) => x.meal).length
+    const extra = [...trained, ...(ate ? [mealCount(ate)] : [])]
+    const tally = `${s.doneToday} of ${s.plannedToday} done today${extra.length ? `, plus ${join(extra)}` : ''}.`
     const [next] = s.upcoming
     if (s.current) {
       return {
@@ -58,8 +63,9 @@ export function headline(page: Exclude<AreaId, 'health'> | 'home', s: Snapshot):
 export function status(area: AreaId, s: Snapshot): string {
   if (area === 'health') {
     const last = s.live.filter((x) => x.workout).sort((a, b) => a.day - b.day || a.did![0] - b.did![0]).at(-1)
-    if (!last) return 'Log your first workout'
-    return `${last.title}, ${last.day > -14 ? ago(-last.day) : dayText(last.workout!.date)}`
+    const ate = s.today.filter((x) => x.meal).length
+    const trained = last ? `${last.title}, ${last.day > -14 ? ago(-last.day) : dayText(last.workout!.date)}` : 'Log your first workout'
+    return ate ? `${trained}. ${mealCount(ate)} today` : trained
   }
   if (area === 'college') return `${hoursText(s.studyHours)} of ${goals.studyHours} study hours in 7 days`
   if (area === 'money') return `${s.spentWeek} coins spent in 7 days`
@@ -74,6 +80,9 @@ export function effects(x: Live): { area: AreaId; text: string }[] {
   if (x.study) out.push({ area: 'college', text: `${x.title} ${word} ${hoursText(span[1] - span[0])} h` })
   else if (x.area === 'college') out.push({ area: 'college', text: `${x.title}, ${clock(span[0])} to ${clock(span[1])}` })
   if (x.workout) out.push({ area: 'health', text: `${x.title}, ${durationText(x.workout.minutes)}` })
+  if (x.meal) out.push({ area: 'health', text: `${guessText(gramsOf(x.meal.foods).protein, isGuess(x.meal.foods, 'protein'))} g protein in this meal` })
+  if (x.weight) out.push({ area: 'health', text: `${x.title} weighed in` })
+  if (x.doses) out.push({ area: 'health', text: join(x.doses.map(doseText)) })
   if (x.coins) out.push({ area: 'money', text: `${x.title} ${x.state === 'done' ? 'cost' : 'may cost'} ${x.coins} coins` })
   else if (x.area === 'money') out.push({ area: 'money', text: `${x.title} at ${clock(span[0])}` })
   return out
@@ -85,6 +94,9 @@ const span = ([a, b]: readonly [number, number]) => `${clock(a)} to ${clock(b)}`
 export function describe(x: Live): string {
   const when = x.day === 0 ? '' : x.day === -1 ? 'Yesterday. ' : x.day === 1 ? 'Tomorrow. ' : ''
   if (x.workout) return `${x.title}. ${when}${span(x.did!)}, ${durationText(x.workout.minutes)}.`
+  if (x.meal) return `${x.title}. ${when}${clock(x.did![0])}, ${sumText(x.meal.foods)}.`
+  if (x.weight) return `${x.title}. ${when}Weighed at ${clock(x.did![0])}.`
+  if (x.doses) return `${x.doses.map(doseText).join('. ')}. ${when}${clock(x.did![0])}.`
   const plan = x.plan ? `Planned ${span(x.plan)}` : 'Not planned'
   if (x.state === 'planned') return `${titleOf(x)}. ${when}${plan}.`
   if (x.state === 'missed') return `${titleOf(x)}. ${when}${plan}, didn’t happen.`

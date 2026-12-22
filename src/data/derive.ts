@@ -1,7 +1,8 @@
-import type { Workout } from './format'
+import type { Dose, Meal, Weight, Workout } from './format'
 import { daysBetween } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName } from '../health/muscles'
+import { weightText } from '../weight/trend'
 import { courses, entries, goals, purchases, type CourseId, type Entry, type Span } from './sample'
 
 export type State = 'done' | 'now' | 'planned' | 'missed'
@@ -10,7 +11,14 @@ export interface Live extends Entry {
   state: State
   /** What has happened so far, cut off at the current time. */
   done: Span | null
+  /** Something you ate, on the line at that time. */
+  meal?: Meal
+  /** Moments: a weigh-in, or what you took around the same time. */
+  weight?: Weight
+  doses?: Dose[]
 }
+/** Something that happened at a moment, and has a small drawing on the line instead of a stretch. */
+export const isMoment = (x: Live) => !!(x.meal || x.weight || x.doses)
 
 const WEEK = 7
 
@@ -29,8 +37,37 @@ function workoutEntry(w: Workout, today: string): Live {
   }
 }
 
-/** Everything the main page and the calendar show: your workouts, the samples and the hour. */
-export function derive(hour: number, workouts: Workout[], date: string) {
+function mealEntry(m: Meal, today: string): Live {
+  const at = minutesOf(m.time) / 60
+  const did: Span = [at, at]
+  return { id: m.id, day: daysBetween(today, m.date), area: 'health', title: m.name, short: m.name.split(/[ ,]/)[0], plan: null, did, meal: m, state: 'done', done: did }
+}
+
+const moment = (id: string, on: string, time: string, today: string, title: string): Live => {
+  const at = minutesOf(time) / 60
+  return { id, day: daysBetween(today, on), area: 'health', title, short: title.split(/[ ,]/)[0], plan: null, did: [at, at], state: 'done', done: [at, at] }
+}
+/** Minutes within which things you took belong together. */
+const TOGETHER = 25
+function doseEntries(doses: Dose[], today: string): Live[] {
+  const out: Live[] = []
+  const list = [...doses].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.created.localeCompare(b.created))
+  for (const d of list) {
+    const last = out.at(-1)?.doses
+    if (last && last[0].date === d.date && minutesOf(d.time) - minutesOf(last[0].time) <= TOGETHER) last.push(d)
+    else out.push({ ...moment(d.id, d.date, d.time, today, d.name), doses: [d] })
+  }
+  return out.map((x) => (x.doses!.length > 1 ? { ...x, title: [...new Set(x.doses!.map((d) => d.name))].join(', ') } : x))
+}
+
+export interface Logs {
+  workouts: Workout[]
+  meals: Meal[]
+  weights: Weight[]
+  doses: Dose[]
+}
+/** Everything the main page and the calendar show: what you logged, the samples and the hour. */
+export function derive(hour: number, { workouts, meals, weights, doses }: Logs, date: string) {
   const samples: Live[] = entries.map((entry) => {
     const { day, did, plan } = entry
     if (day > 0) return { ...entry, state: 'planned', done: null }
@@ -40,7 +77,10 @@ export function derive(hour: number, workouts: Workout[], date: string) {
     return { ...entry, state: !did && plan && hour > plan[1] ? 'missed' : 'planned', done: null }
   })
 
-  const live = [...samples, ...workouts.map((w) => workoutEntry(w, date))]
+  const live: Live[] = [
+    ...samples, ...workouts.map((w) => workoutEntry(w, date)), ...meals.map((m) => mealEntry(m, date)),
+    ...weights.map((w): Live => ({ ...moment(w.id, w.date, w.time, date, `${weightText(w.value)} ${w.unit}`), weight: w })), ...doseEntries(doses, date),
+  ]
 
   const today = live.filter((x) => x.day === 0)
   const planned = today.filter((x) => x.plan)

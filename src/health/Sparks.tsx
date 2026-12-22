@@ -4,7 +4,8 @@ import type { Stage } from '../layout'
 import { addDays, daysBetween } from '../data/dates'
 import { dayBox } from './Days'
 import { gymPlaces, labelSpots } from './places'
-import { DAYS, type Gym } from './useGym'
+import { DAYS } from './useDays'
+import type { Gym } from './useGym'
 
 interface Spark {
   x: number; y: number; vx: number; vy: number; size: number; wait: number; color: number

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { dayText } from '../data/dates'
 import type { Workout } from '../data/format'
+import type { Store } from '../data/store'
 import type { Gym } from './useGym'
 import { agoText, clockText, durationText, lastOf, musclesOf, nameFor, on, parseDuration } from './workouts'
 import { daysBetween } from '../data/dates'
@@ -16,17 +17,7 @@ export function GymPanel({ gym, title, onBackups }: { gym: Gym; title: Ref<HTMLH
   // Buttons only for a day that stays put when the pointer moves to them.
   const steady = !hovered || hovered === (pinned ?? today)
 
-  if (store.problem) {
-    return (
-      <>
-        <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-        <p>{store.problem} Nothing has been changed or overwritten.</p>
-        <div className="acts">
-          <button type="button" className="solid" onClick={onBackups}>Restore a backup</button>
-        </div>
-      </>
-    )
-  }
+  if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
   if (draft) return <Composer gym={gym} title={title} />
 
   const last = lastOf(workouts, today)
@@ -59,7 +50,7 @@ export function GymPanel({ gym, title, onBackups }: { gym: Gym; title: Ref<HTMLH
       ) : (
         done.length === 1 && steady && <div className="acts"><Acts gym={gym} workout={done[0]} /></div>
       )}
-      {steady && <Said gym={gym} />}
+      {steady && <Said store={store} said={gym.said} undoable={gym.undoable} undo={gym.undo} />}
     </>
   )
 }
@@ -71,16 +62,25 @@ const Acts = ({ gym, workout }: { gym: Gym; workout: Workout }) => (
   </>
 )
 
+export const Unreadable = ({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) => (
+  <>
+    <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
+    <p>{store.problem} Nothing has been changed or overwritten.</p>
+    <div className="acts">
+      <button type="button" className="solid" onClick={onBackups}>Restore a backup</button>
+    </div>
+  </>
+)
+
 /** What just happened, and the way back. */
-function Said({ gym }: { gym: Gym }) {
-  const { store, said, undoable } = gym
+export function Said({ store, said, undoable, undo }: { store: Store; said: string | null; undoable: number; undo: () => void }) {
   const text = store.waiting
     ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.'
     : store.refused ?? said
   return (
     <p className="said" role="status">
       {text && <span key={text}>{text}</span>}
-      {!store.waiting && text && undoable > 0 && <button type="button" className="quiet" onClick={gym.undo}>Undo</button>}
+      {!store.waiting && text && undoable > 0 && <button type="button" className="quiet" onClick={undo}>Undo</button>}
     </p>
   )
 }

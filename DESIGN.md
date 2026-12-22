@@ -18,15 +18,16 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
 ## Health module: signature interactions
-Gym is built; how it works is in `CLAUDE.md`. The rest are ideas to prototype.
+All of them are built; how they work is in `CLAUDE.md`. The sun of the main page is a different thing in each.
 
 | Part | Interaction |
 |---|---|
 | Gym | Front/back muscle map. Click muscles to log them; they glow, then fade over days |
-| Macros | Protein, carbs and fats fill up as meals are added |
-| Weight | Trend line with target; a new entry animates into place; hover for details |
-| Steps | A path or bar that fills toward the target |
-| Supplements | One click per item, with a satisfying "taken" state |
+| Macros | The sun is a plate. Meals land on it food by food and pour into three jars as beads |
+| Weight | The sun is a hot-air balloon with you in it. It flies as high as the number, and its path is the trend line |
+| Steps | You walk up a mountain to a flag, leaving footprints. The days before are the mountains behind |
+| Supplements | They float around you. A tap sends one to you, and its share of the sun's rays lights up |
+| Wall | The sun is a lamp on a rail, shining on today's picture or line. Pictures swing when you drag them |
 
 ## References (borrow the idea, do not copy the look)
 | App | Borrow | Note |

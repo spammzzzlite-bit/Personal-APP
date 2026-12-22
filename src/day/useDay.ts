@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motionValue, type AnimationPlaybackControls } from 'motion/react'
-import { PERIODS, themeAt, type Period } from './theme'
+import { themeAt } from './theme'
 
 const real = () => {
   const d = new Date()
@@ -9,16 +9,14 @@ const real = () => {
 /** Content only needs five-minute steps while time is being wound forwards or back. */
 const step = (h: number) => Math.round(h * 12) / 12
 
-export type Mode = 'live' | 'custom' | Period
-
 /**
- * The hour the whole app is showing. Normally the real one; a preview winds it to another time
- * of day, and colour, sun and content all follow.
+ * The hour the whole app is showing: the real one. While you drag the sun it is another, and
+ * colour, sun and content all follow; let go and it glides back.
  */
 export function useDay(reduced: boolean) {
   const [value] = useState(() => motionValue(real()))
   const [hour, setHour] = useState(() => real())
-  const [mode, setMode] = useState<Mode>('live')
+  const [peeking, setPeeking] = useState(false)
   const running = useRef<AnimationPlaybackControls | null>(null)
 
   useLayoutEffect(() => {
@@ -63,7 +61,7 @@ export function useDay(reduced: boolean) {
   )
 
   useEffect(() => {
-    if (mode !== 'live') return
+    if (peeking) return
     let timer = 0
     const tick = () => {
       const now = real()
@@ -76,26 +74,21 @@ export function useDay(reduced: boolean) {
     }
     tick()
     return () => clearTimeout(timer)
-  }, [mode, go, value])
+  }, [peeking, go, value])
 
-  const preview = useCallback(
-    (to: Period | 'live') => {
-      setMode(to)
-      if (to !== 'live') go(PERIODS.find((p) => p.id === to)!.hour)
-    },
-    [go],
-  )
   /** Follows the hand directly while the time marker is dragged. */
   const scrub = useCallback(
     (to: number) => {
       running.current?.stop()
-      setMode('custom')
+      setPeeking(true)
       value.set(to)
       setHour(step(to))
     },
     [value],
   )
 
-  return { value, hour, mode, preview, scrub }
+  const release = useCallback(() => setPeeking(false), [])
+
+  return { value, hour, scrub, release }
 }
 export type Day = ReturnType<typeof useDay>

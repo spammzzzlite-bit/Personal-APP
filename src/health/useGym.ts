@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { Workout } from '../data/format'
-import { dateKey, daysBetween } from '../data/dates'
 import { removeWorkout, saveWorkout, useStore } from '../data/store'
 import { isMuscle, type Muscle } from './muscles'
+import { byTab, useDays, useToday } from './useDays'
+import { useUndo } from './useUndo'
 import { freshTimes, latestStart, minutesOf, musclesOf, nameFor, timeOf, trained } from './workouts'
 
 export interface Draft {
@@ -16,82 +17,37 @@ export interface Draft {
 
 const inThePast = (d: Draft): Draft => ({ ...d, start: timeOf(Math.min(minutesOf(d.start), latestStart(d.date, new Date()))) })
 
-/** The local date, turning over at midnight. */
-function useToday() {
-  const [today, setToday] = useState(() => dateKey(new Date()))
-  useEffect(() => {
-    const timer = setInterval(() => setToday(dateKey(new Date())), 15_000)
-    return () => clearInterval(timer)
-  }, [])
-  return today
-}
-
-export const DAYS = 28
-
 /** Everything the gym remembers while you use it. What it saves lives in data/store.ts. */
 export function useGym() {
   const store = useStore()
   const { workouts } = store
   const today = useToday()
   const [draft, setDraft] = useState<Draft | null>(null)
-  /** The day you clicked, and the one you are pointing at. */
-  const [pinned, setPinned] = useState<string | null>(null)
-  const [hovered, setHovered] = useState<string | null>(null)
+  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date)
   const [near, setNear] = useState<Muscle | null>(null)
-  /** How many days back the row of days ends. */
-  const [back, setBack] = useState(0)
-  const [said, setSaid] = useState<string | null>(null)
+  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
   /** The latest workout logged here, for the sparks. */
   const [burst, setBurst] = useState<{ key: number; workout: Workout } | null>(null)
-  const undos = useRef<{ said: string; run: () => void }[]>([])
-  const [undoable, setUndoable] = useState(0)
 
-  /** The day everything on screen is seen from. */
-  const day = draft?.date ?? hovered ?? pinned ?? today
   const editing = draft?.of?.id
   const last = useMemo(() => trained(editing ? workouts.filter((w) => w.id !== editing) : workouts, day), [workouts, day, editing])
 
-  const tabbed = useRef(false)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Tab' && (tabbed.current = true)
-    const onPointer = () => (tabbed.current = false)
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('pointerdown', onPointer, true)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('pointerdown', onPointer, true)
-    }
-  }, [])
-
-  const did = useCallback((words: string, undone: string, run: () => void) => {
-    undos.current.push({ said: undone, run })
-    setUndoable(undos.current.length)
-    setSaid(words)
-  }, [])
-
   const undo = useCallback(() => {
-    const last = undos.current.pop()
-    if (!last) return
-    setUndoable(undos.current.length)
     setDraft(null)
-    last.run()
-    setSaid(last.said)
-  }, [])
-  /** After a restore the old steps no longer fit what is there. */
+    takeBack()
+  }, [takeBack])
   const forget = useCallback(() => {
-    undos.current = []
-    setUndoable(0)
-    setSaid(null)
+    forgetSteps()
     setDraft(null)
     setPinned(null)
-  }, [])
+  }, [forgetSteps, setPinned])
 
   const begin = useCallback(
     (list: Muscle[]) => {
       setDraft({ of: null, muscles: list, ...freshTimes(workouts, pinned) })
       setSaid(null)
     },
-    [workouts, pinned],
+    [workouts, pinned, setSaid],
   )
   const toggle = useCallback(
     (m: Muscle) => {
@@ -170,14 +126,6 @@ export function useGym() {
   /** Arriving from a workout on another page. */
   const look = useCallback((date: string) => setPinned(date === today ? null : date), [today])
 
-  // The row of days always includes the one you are on.
-  const fixed = draft?.date ?? pinned
-  useEffect(() => {
-    if (!fixed) return
-    const ago = daysBetween(fixed, today)
-    setBack((b) => (ago < b ? ago : ago >= b + DAYS ? ago - DAYS / 2 : b))
-  }, [fixed, today])
-
   /** Keys that belong to the gym. True when it used one. */
   const key = useCallback(
     (e: KeyboardEvent): boolean => {
@@ -194,7 +142,7 @@ export function useGym() {
         return true
       }
       // Enter logs, unless you walked to a button with Tab and mean that one.
-      if (e.key === 'Enter' && draft && !target.closest('[role="dialog"]') && (typing || !tabbed.current || target.tagName !== 'BUTTON')) {
+      if (e.key === 'Enter' && draft && !target.closest('[role="dialog"]') && (typing || !byTab() || target.tagName !== 'BUTTON')) {
         // Leaving the field also reads a duration that was typed.
         target.blur()
         setTimeout(() => document.querySelector<HTMLButtonElement>('[data-save]')?.click())

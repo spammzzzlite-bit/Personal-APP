@@ -3,8 +3,9 @@
  *
  * Rules that keep old data working:
  * - Dates and times are plain local ones ("2026-12-22", "17:15"). Nothing refers to a semester.
- * - A log carries everything about itself, muscles included. It never looks them up elsewhere.
- * - Fields and muscles this version doesn't know are kept, never dropped.
+ * - A log carries everything about itself, muscles and foods included. It never looks them up elsewhere.
+ * - Fields, muscles and drawings this version doesn't know are kept, never dropped.
+ * - Pictures are files of their own beside this one (`pictures`). A piece on the wall only names its file.
  * - When the shape has to change, raise VERSION and upgrade older files in `readSaved`.
  */
 export const VERSION = 1
@@ -22,11 +23,161 @@ export interface Workout {
   changed: string
 }
 
+export type Macro = 'protein' | 'carbs' | 'fat'
+
+/** One food in a meal, as it was eaten. */
+export interface Food {
+  name: string
+  /** In everyday words, "2 rotis". May be empty. */
+  amount: string
+  /** What it weighed, when that is known. */
+  grams?: number
+  protein: number
+  carbs: number
+  fat: number
+  /** Which of the three are still Claude's guess. A number you typed is not in here. */
+  estimated: Macro[]
+  /** An id from food/kinds.ts. */
+  drawing: string
+}
+
+export interface Meal {
+  id: string
+  date: string
+  /** "13:10" */
+  time: string
+  name: string
+  foods: Food[]
+  /** The shelf meal it was logged from. The foods are a copy, so changing the shelf changes no log. */
+  usual?: string
+  created: string
+  changed: string
+}
+
+/** A meal you eat often, kept on the shelf. */
+export interface Usual {
+  id: string
+  name: string
+  foods: Food[]
+  created: string
+  changed: string
+}
+
+export type Unit = 'kg' | 'lb'
+
+/** One weigh-in, as it was typed. There is one for a day at most. */
+export interface Weight {
+  id: string
+  date: string
+  time: string
+  value: number
+  unit: Unit
+  created: string
+  changed: string
+}
+
+/** The steps of one whole day. */
+export interface Steps {
+  id: string
+  date: string
+  count: number
+  created: string
+  changed: string
+}
+
+/** Where a flag stands from this day on. The days before keep the target they had. */
+export interface Target {
+  id: string
+  what: 'weight' | 'steps'
+  date: string
+  /** null: no target any more. */
+  value: number | null
+  /** For weight: the unit, and what you weighed when you set it. */
+  unit?: Unit
+  from?: number
+  created: string
+  changed: string
+}
+
+/** Something you take, on your own list. */
+export interface Supplement {
+  id: string
+  name: string
+  /** What you usually take. null when you only want to know that you took it. */
+  amount: number | null
+  /** "g", "capsules" */
+  unit: string
+  /** An id from supplements/kinds.ts, and one of its colours. */
+  drawing: string
+  tint: string
+  created: string
+  changed: string
+}
+
+/** One time you took something. It carries its own name and amount, so changing the list changes no log. */
+export interface Dose {
+  id: string
+  date: string
+  time: string
+  supplement: string
+  name: string
+  amount: number | null
+  unit: string
+  drawing: string
+  tint: string
+  created: string
+  changed: string
+}
+
+/** Something on the wall: a picture, a line of yours, or a postcard from a long walk. */
+export interface Piece {
+  id: string
+  kind: 'picture' | 'line' | 'postcard'
+  /** The line itself, or what is written under a picture. */
+  text: string
+  /** The name of its file in `pictures`, and how wide it is for its height. */
+  picture?: string
+  shape?: number
+  /** An id from steps/walks.ts. */
+  card?: string
+  /** Where it hangs: its pin, as a share of the wall, how big it is, and which lies on top. */
+  x: number
+  y: number
+  size: number
+  top: number
+  /** When it was last the piece of the day. */
+  shown?: string
+  created: string
+  changed: string
+}
+
+/** A choice you made that isn't a log, by name. */
+export interface Setting {
+  id: string
+  value: string
+  changed: string
+}
+
+/** Everything Health saves, one list each. */
+export interface Lists {
+  workouts: Workout
+  meals: Meal
+  usuals: Usual
+  weights: Weight
+  steps: Steps
+  targets: Target
+  supplements: Supplement
+  doses: Dose
+  wall: Piece
+  settings: Setting
+}
+export type List = keyof Lists
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'settings']
+
 export interface Saved {
   app: 'personal-app'
   version: number
-  /** Later parts of Health (meals, weights, steps, supplements) become lists next to workouts. */
-  health: { workouts: Workout[] }
+  health: { [L in List]: Lists[L][] }
 }
 
 export interface Backup {
@@ -34,7 +185,8 @@ export interface Backup {
   /** You asked for it, the app made its daily one, or it was made just before a restore. */
   kind: 'manual' | 'daily' | 'before-restore'
   at: string
-  workouts: number
+  /** How many of each there are in it. */
+  counts: Record<List, number>
 }
 
 /** What the server answers to every request. */
@@ -47,7 +199,9 @@ export interface Snapshot {
   problem: string | null
 }
 
-export const emptySaved = (): Saved => ({ app: 'personal-app', version: VERSION, health: { workouts: [] } })
+export const emptyLists = () => Object.fromEntries(lists.map((list) => [list, []])) as unknown as Saved['health']
+export const emptySaved = (): Saved => ({ app: 'personal-app', version: VERSION, health: emptyLists() })
+export const countsOf = (health: Saved['health']) => Object.fromEntries(lists.map((list) => [list, health[list].length])) as Record<List, number>
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 
@@ -57,15 +211,97 @@ export function isDate(x: unknown): x is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === x
 }
 
+const isId = (x: unknown) => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)
+const isTime = (x: unknown) => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x)
+const isText = (x: unknown, least: number, most: number) => typeof x === 'string' && x.trim().length >= least && x.length <= most
+const isGrams = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= MOST
+
+/** The most of one thing a food can hold, in grams. */
+export const MOST = 5000
+
 /** What is wrong with a workout, or null. */
-export function workoutProblem(x: unknown): string | null {
+function workoutProblem(x: unknown): string | null {
   if (!isObject(x)) return 'it is not a workout'
-  if (typeof x.id !== 'string' || !/^[\w-]{1,64}$/.test(x.id)) return 'its id is not valid'
+  if (!isId(x.id)) return 'its id is not valid'
   if (!isDate(x.date)) return 'its date is not valid'
-  if (typeof x.start !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(x.start)) return 'its start time is not valid'
+  if (!isTime(x.start)) return 'its start time is not valid'
   if (!Number.isInteger(x.minutes) || (x.minutes as number) < 1 || (x.minutes as number) > 1440) return 'its duration is not valid'
   if (!Array.isArray(x.muscles) || !x.muscles.length || !x.muscles.every((m) => typeof m === 'string' && /^[\w-]{1,40}$/.test(m))) return 'it has no muscles'
   return null
+}
+
+function foodsProblem(x: Record<string, unknown>): string | null {
+  if (!isId(x.id)) return 'its id is not valid'
+  if (!isText(x.name, 1, 200)) return 'it has no name'
+  if (!Array.isArray(x.foods) || !x.foods.length) return 'it has no food in it'
+  for (const f of x.foods) {
+    if (!isObject(f) || !isText(f.name, 1, 200) || !isText(f.amount, 0, 200)) return 'one of its foods is not valid'
+    if (!isGrams(f.protein) || !isGrams(f.carbs) || !isGrams(f.fat)) return 'one of its numbers is not valid'
+    if (f.grams !== undefined && !isGrams(f.grams)) return 'one of its weights is not valid'
+    if (!Array.isArray(f.estimated) || typeof f.drawing !== 'string') return 'one of its foods is not valid'
+  }
+  return null
+}
+function mealProblem(x: unknown): string | null {
+  if (!isObject(x)) return 'it is not a meal'
+  if (!isDate(x.date)) return 'its date is not valid'
+  if (!isTime(x.time)) return 'its time is not valid'
+  return foodsProblem(x)
+}
+
+
+const isUnit = (x: unknown) => x === 'kg' || x === 'lb'
+const isNumber = (x: unknown, least: number, most: number) => typeof x === 'number' && Number.isFinite(x) && x >= least && x <= most
+/** What a body, a day of steps and one amount can be. */
+export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000 } as const
+const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
+const isShort = (x: unknown) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)
+/** The names the server gives picture files. */
+export const PICTURE = /^[0-9a-f]{32}\.(webp|jpg|png)$/
+
+/** Checks an object one rule at a time and gives the first that isn't kept. */
+const rules = (what: string, list: (x: Record<string, unknown>) => [boolean, string][]) => (x: unknown) => {
+  if (!isObject(x)) return `it is not ${what}`
+  return [[isId(x.id), 'its id is not valid'] as [boolean, string], ...list(x)].find(([fine]) => !fine)?.[1] ?? null
+}
+const when = (x: Record<string, unknown>): [boolean, string][] => [[isDate(x.date), 'its date is not valid'], [isTime(x.time), 'its time is not valid']]
+const taken = (x: Record<string, unknown>): [boolean, string][] => [
+  [isText(x.name, 1, 60), 'it has no name'],
+  [x.amount === null || isNumber(x.amount, 0, LIMITS.amount), 'its amount is not valid'],
+  [isText(x.unit, 0, 20), 'its unit is not valid'],
+  [isShort(x.drawing) && isShort(x.tint), 'its drawing is not valid'],
+]
+
+/** What is wrong with something about to be saved, or null. */
+export const problemWith: Record<List, (x: unknown) => string | null> = {
+  workouts: workoutProblem,
+  meals: mealProblem,
+  usuals: (x) => (isObject(x) ? foodsProblem(x) : 'it is not a meal'),
+  weights: rules('a weigh-in', (x) => [...when(x), [isWeight(x.value, x.unit), 'its weight is not valid']]),
+  steps: rules('a day of steps', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [Number.isInteger(x.count) && isNumber(x.count, 0, LIMITS.steps), 'its count is not valid'],
+  ]),
+  targets: rules('a target', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [x.what === 'weight' || x.what === 'steps', 'it is not for anything'],
+    [x.value === null || (x.what === 'weight' ? isWeight(x.value, x.unit) : Number.isInteger(x.value) && isNumber(x.value, 1, LIMITS.steps)), 'its number is not valid'],
+    [x.from === undefined || isWeight(x.from, x.unit), 'where it started is not valid'],
+  ]),
+  supplements: rules('a supplement', taken),
+  doses: rules('something you took', (x) => [...when(x), [isId(x.supplement), 'it is not on any list'], ...taken(x)]),
+  wall: rules('something on the wall', (x) => [
+    [['picture', 'line', 'postcard'].includes(x.kind as string), 'it is not a picture or a line'],
+    [isText(x.text, x.kind === 'line' ? 1 : 0, 400), 'it has no words'],
+    [x.kind !== 'picture' || (typeof x.picture === 'string' && PICTURE.test(x.picture) && isNumber(x.shape, 0.05, 20)), 'it has no picture'],
+    [x.kind !== 'postcard' || isShort(x.card), 'it has no card'],
+    [isNumber(x.x, 0, 1) && isNumber(x.y, 0, 1) && isNumber(x.size, 0.1, 10) && isNumber(x.top, 0, 1e12), 'its place is not valid'],
+  ]),
+  settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
+}
+export const nameOfOne: Record<List, string> = {
+  workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', targets: 'target',
+  supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */
@@ -74,12 +310,19 @@ export function readSaved(x: unknown): Saved {
   if (x.version > VERSION) throw new Error('This file was saved by a newer version of the app.')
   const health = x.health
   if (!isObject(health) || !Array.isArray(health.workouts)) throw new Error('This file has no workouts in it.')
-  const ids = new Set<string>()
-  health.workouts.forEach((w, i) => {
-    const problem = workoutProblem(w)
-    if (problem) throw new Error(`Workout ${i + 1} in this file can’t be read: ${problem}.`)
-    if (ids.has(w.id)) throw new Error(`Workout ${i + 1} in this file is there twice.`)
-    ids.add(w.id)
-  })
-  return x as unknown as Saved
+  // Files from before there were meals, or anything newer, simply have none.
+  const all = Object.fromEntries(lists.map((list) => [list, health[list] ?? []]))
+  for (const list of lists) {
+    const one = nameOfOne[list][0].toUpperCase() + nameOfOne[list].slice(1)
+    const items = all[list]
+    if (!Array.isArray(items)) throw new Error(`The ${list} in this file can’t be read.`)
+    const ids = new Set<string>()
+    items.forEach((x, i) => {
+      const problem = problemWith[list](x)
+      if (problem) throw new Error(`${one} ${i + 1} in this file can’t be read: ${problem}.`)
+      if (ids.has(x.id)) throw new Error(`${one} ${i + 1} in this file is there twice.`)
+      ids.add(x.id)
+    })
+  }
+  return { ...x, health: { ...health, ...all } } as unknown as Saved
 }

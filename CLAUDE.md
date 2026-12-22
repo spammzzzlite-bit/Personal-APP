@@ -1,13 +1,14 @@
 # Personal App: decisions to keep
 
-One person's app. It runs on their Windows laptop through `start.bat`. No hosting, no accounts, nothing sent anywhere.
+One person's app. It runs on their Windows laptop through `start.bat`. No hosting, no accounts. Data stays on the laptop, with
+one exception: the words or photo of a meal go to Claude when they ask for an estimate. Nothing else is ever sent.
 `README.md` says how to run it and where things are. `DESIGN.md` has the design rules.
 
 ## State of each part
 
-- **Health** has the gym, and it is real. Macros, weight, steps and supplements each get their own round.
-- **College, Calendar and Money** still show invented samples, and the header says so. Real workouts already appear on
-  the main page and in the Calendar.
+- **Health** is finished and real: Gym, Food, Weight, Steps, Supplements and Wall.
+- **College, Calendar and Money** still show invented samples, and the header says so. Everything real from Health already
+  appears on the main page, and what has a time also in the Calendar.
 
 ## Saving
 
@@ -17,6 +18,10 @@ One person's app. It runs on their Windows laptop through `start.bat`. No hostin
 - Writes go to a temporary file that is swapped in. Changes to the file happen one at a time.
 - **Never write over a file that can't be read.** Show the problem and offer a backup.
 - The browser holds only changes that are waiting because the app was closed. They are sent when it is back.
+- Pictures from the wall are files of their own in `Personal App\pictures`, named after what is in them, made smaller first (at
+  most 1600 px). `data.json` and the backups only hold their names. "Download a copy" is one file with the pictures inside.
+- A picture is cleared away only when neither the data nor any backup names it any more, and never in its first 3 days
+  (`sweep` in `server/files.ts`). So every undo and every restore still finds its pictures.
 - Backups are in `Personal App\backups`: one automatic each day (30 kept), the ones made by hand (all kept), and one made
   before every restore (10 kept), which is what makes a restore undoable.
 
@@ -26,9 +31,14 @@ One person's app. It runs on their Windows laptop through `start.bat`. No hostin
   belongs to a semester or a time zone.
 - Each log keeps its own list of muscles. Exercises, when they come, are added to a log as an extra field; the muscles stay
   the truth for the body, so old logs keep working.
-- Muscle ids in `src/health/muscles.ts` are permanent. Rename the label, never the id.
-- Fields and muscles the app doesn't know are kept when a log is edited or restored.
-- New parts of Health go beside `workouts` in `health`. Raise `VERSION` only if old files need converting.
+- A meal is `id, date, time, name, foods, usual, created, changed`. Each food has its own grams of protein, carbs and fat,
+  and `estimated` lists which of the three are still a guess. A number the person typed is never in there.
+- `usuals` are the meals on the shelf. A logged meal holds a copy of the foods, so changing the shelf never changes a log.
+- Muscle ids in `src/health/muscles.ts` and drawing ids in `src/food/kinds.ts` and `src/supplements/kinds.tsx` are permanent. Rename the label, never the id.
+- Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
+- The other lists: `weights`, `steps`, `targets` (weight and steps, `value: null` means taken away), `supplements` (the list),
+  `doses` (the logs), `wall` (pictures, lines, postcards), `settings` (such as the unit).
+- New parts of the app are new lists beside these: add them to `Lists` in `format.ts` and saving, backups and restore cover them. An older file without a list is fine. Raise `VERSION` only if old files need converting.
 
 ## The gym
 
@@ -41,25 +51,105 @@ One person's app. It runs on their Windows laptop through `start.bat`. No hostin
 - Quick picks are combinations trained at least twice in 90 days, topped up with push, pull and leg day.
 - No goals, targets, streaks or "missed" for workouts. An empty day is just empty.
 
-## Room for the rest of Health
+## Food
 
-Macros, weight, steps and supplements each get their own full-screen place inside Health, not a card beside the body. Drawings
-from the first version (shaker, capsules, footprints) are kept in `src/art/Gym.tsx` for them, unused for now.
+- It is the same world as Gym: the sun rolls over into a plate and the body steps aside. The days, the ground and the
+  light stay. `#health` is Gym, `#health/food` is Food.
+- Three jars hold the day's protein, carbs and fat as beads. Hollow beads are not logged yet. No targets, no calories, no
+  "too much": the jars only show what was eaten.
+- Logging: type anywhere (or paste, drop, choose or take a photo), Enter, check, Enter. Nothing is saved before the second
+  Enter. A guess has a `~` until the person types over it, in the totals too.
+- The shelf logs a meal in one click, with undo. While another meal is being checked, a shelf meal joins it instead, so
+  nothing on the plate is lost. The shelf puts meals usually eaten around this hour first.
+- Entering numbers by hand and the shelf must work in every state: offline, signed out, or while Claude is still thinking.
+- Photos are made smaller in the browser, sent to Claude, and never saved.
+
+## Claude's estimates (`server/claude.ts`)
+
+- The server runs the Claude Code installed on the laptop, signed in with the person's own plan. **Never an API key**: keys are
+  taken out of its surroundings, and if it would still use one it is stopped and the page says so.
+- It gets no tools and no project files, and the meal goes in through its input, never the command line. Words in a meal or on a photo
+  can't make it do anything. Keep it that way.
+- Foods are sent to the page one by one while it writes. It gives up after 20 seconds of silence.
+- Each thing that can go wrong has its own plain sentence with what to do, and the typed words stay in the box.
+- The estimator never touches the data file.
+
+## The six places of Health
+
+- Gym, Food, Weight, Steps, Supplements and Wall stand side by side in the header, each a full screen. `#health/weight`,
+  `/steps`, `/supplements`, `/wall`. The up and down arrows go from one to the next.
+- **The sun becomes something else in each**: the mirror's sun, a plate, a balloon, the sun behind a mountain, a sun with
+  rays, a lamp. The figure travels with it. `src/health/sides.ts` says where both are in each place, and everything
+  between two places is a mix of the two, so any place can go straight to any other.
+- Weight and Steps are both one number a day with a target, and share `useDaily.ts`. Only what differs is in their own hooks.
+- Targets exist only for weight and steps, and only once the person sets one. Workouts, food and supplements have none.
+- A target counts from the day it was set (`targets` keeps every one), so past days stay as they were.
+- Left out on purpose, don't add: streaks, BMI, forecast dates, counting how much of a supplement is left, dimming the app
+  for rest days, small extras that only decorate. The drawn body never changes with weight.
+- A log gets a small puff, reaching a target a big one (`cheer` in `party.tsx`). None of it blocks a click.
+
+## Weight
+
+- Height is weight, for the balloon, the dots and the line. The line is a smoothed trend (`trend.ts`), not the raw dots.
+  Up and down look equally good, and nothing says a change was good or bad.
+- One weigh-in a day; a second one replaces it, with undo. Each keeps the unit it was typed in, kg or lb.
+- The big celebration is the trend line reaching the target. One light morning only gets the small one.
+- The clouds between here and the target are at whole numbers and fade once the line has passed them.
+- After 3 days without a weigh-in the main page asks once a day. "Not today" puts it away until tomorrow. It never says how
+  long it has been. Someone who has never weighed in is not asked.
+
+## Steps
+
+- What is typed is the day's total so far. `+1500` adds. 7,000 is offered on a dashed flag until a target is set.
+- The mountains are the last 28 days, a flag on each that reached its target. Five flags in 7 days are a full week.
+- Steps add up to real walks (`walks.ts`). A finished one hangs a postcard on the Wall, and undoing the log takes it down.
+  Walk ids are permanent. Distances are rounded, and the app says "about".
+
+## Supplements
+
+- The list is the person's own, with their usual amount. **The app never suggests a supplement or a dose.**
+- One tap logs one with its usual amount, at the time it is now. A log keeps its own copy of name, amount and drawing, so
+  changing or removing something from the list never changes a log.
+- Each has its share of the sun's rays. A day without some is just a sun with fewer rays.
+
+## The wall
+
+- One piece is lit each day. Every piece gets its day before one comes again (`inTurn` in `wall/pieces.ts`), and the day is
+  saved on the piece (`shown`), so it stays the same all day and in every browser.
+- Positions are shares of the wall, so they hold in every window size.
+- Notes like "8th workout this month" come from `src/health/notes.ts`. They count what was done. Never write one about a gap, a
+  drop, or something missed; if there is nothing good to say, say nothing.
+
+## The main page
+
+- `HomeHealth.tsx`: the balloon in your hand, your supplements at your shoulder, the path at the foot of the hill, and today's
+  piece with one note on a line in the sky. **What isn't used isn't shown.**
+- Weighing in and taking a supplement work without leaving the page, with undo and Ctrl+Z.
 
 ## Drawing and motion
 
 - Everything is drawn on one stage at least 1536 by 778 units, scaled to the window. Nothing scrolls. Check 1280x593,
   1366x641, 1440x820 and 1920x953.
+- The light follows the clock by itself; there are no buttons for it. Dragging the sun, moon or marker peeks at another
+  time, and letting go brings back now.
 - Colours are worked out from the hour in `src/day/theme.ts`. Don't write colours into components; add them there for all four
   times of day.
 - The body is hand-drawn in `src/art/figureShapes.ts`, with no downloaded model or images.
+- `src/art/Gym.tsx` holds the footprint used in Steps, and a shaker and capsule from the first version that nothing uses.
 - Animation never delays a click, and everything respects "reduce motion".
 
 ## Checking a change
 
 - **Never test on the real data.** Set `PERSONAL_APP_DATA` to an empty folder first. To run beside another copy:
   `npx vite --port 5199 --bypass-lock`.
+- Don't spend the person's plan on tests: point `PERSONAL_APP_CLAUDE` at a small script that answers like Claude Code
+  (`stream-json` lines). Try the real one once at the end.
+- To see another time of day, give the browser a fixed clock (Playwright: `page.clock.setFixedTime`).
 - Run `npx tsc --noEmit` and `npm run build`.
+- For the rest of Health, check at least: log, edit, delete and undo in each place, a past day, dragging the balloon, yourself
+  and a picture, reaching a target, the 3-day question on the main page, and going from each place to another.
+- For food, check at least: estimate, change a number, log, undo; the shelf; each kind of trouble; entering by hand offline.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,
-  undo the restore, and a damaged file being left alone.
+  undo the restore, the pictures being there after each of these, restoring a downloaded copy into an empty folder, and a
+  damaged file being left alone.
 - Take screenshots at all four times of day and look at them.

@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { emptySaved, readSaved, workoutProblem, type Backup, type Saved, type Snapshot, type Workout } from '../src/data/format.ts'
+import { countsOf, emptySaved, lists, nameOfOne, PICTURE, problemWith, readSaved, type Backup, type List, type Lists, type Saved, type Snapshot } from '../src/data/format.ts'
 
 /**
  * Everything is one readable file in your user folder. It is kept out of the app's own folder,
@@ -12,6 +12,8 @@ import { emptySaved, readSaved, workoutProblem, type Backup, type Saved, type Sn
 const folder = path.resolve(process.env.PERSONAL_APP_DATA || path.join(os.homedir(), 'Personal App'))
 const file = path.join(folder, 'data.json')
 const backups = path.join(folder, 'backups')
+/** Every picture is a file of its own, named after what is in it. It is written once and never changed. */
+const pictures = path.join(folder, 'pictures')
 const KEEP = { daily: 30, 'before-restore': 10 } as const
 
 /** Something to tell the person as it is written. */
@@ -31,12 +33,12 @@ async function readText(at: string): Promise<string | null> {
 }
 
 /** Writes beside the file and swaps it in, so a crash or a flat battery can't leave half a file. */
-async function writeWhole(at: string, text: string) {
+async function writeWhole(at: string, text: string | Buffer) {
   await fs.mkdir(path.dirname(at), { recursive: true })
   const temp = `${at}.${randomUUID().slice(0, 8)}.tmp`
   const handle = await fs.open(temp, 'w')
   try {
-    await handle.writeFile(text, 'utf8')
+    await handle.writeFile(text)
     await handle.sync()
   } finally {
     await handle.close()
@@ -80,7 +82,7 @@ async function listBackups(): Promise<Backup[]> {
       try {
         const at = path.join(backups, name)
         const saved = readSaved(JSON.parse((await readText(at))!))
-        return { name, kind, at: (await fs.stat(at)).mtime.toISOString(), workouts: saved.health.workouts.length }
+        return { name, kind, at: (await fs.stat(at)).mtime.toISOString(), counts: countsOf(saved.health) }
       } catch {
         return null
       }
@@ -100,8 +102,52 @@ async function copyTo(name: string, saved: Saved) {
 /** The first time the file is opened on a day, a copy of it is put aside. */
 async function daily(saved: Saved) {
   const name = `daily-${day()}.json`
-  if (!saved.health.workouts.length || (await readText(path.join(backups, name))) !== null) return
+  if (lists.every((list) => !saved.health[list].length) || (await readText(path.join(backups, name))) !== null) return
   await copyTo(name, saved)
+  await sweep()
+}
+
+/** What the first bytes say the picture is, whatever it is called. */
+function endingOf(b: Buffer): string | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg'
+  if (b.subarray(0, 8).toString('latin1') === '\x89PNG\r\n\x1a\n') return 'png'
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp'
+  return null
+}
+const MOST_BYTES = 12_000_000
+async function writePicture(data: unknown): Promise<string> {
+  const bytes = typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.alloc(0)
+  const ending = endingOf(bytes)
+  if (!ending) throw new Refusal('That isn’t a picture the app can keep.')
+  if (bytes.length > MOST_BYTES) throw new Refusal('That picture is too big.')
+  const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}.${ending}`
+  const at = path.join(pictures, name)
+  if (await fs.stat(at).catch(() => null)) await fs.utimes(at, new Date(), new Date())
+  else await writeWhole(at, bytes)
+  return name
+}
+export const addPicture = (data: unknown) => inTurn(async () => ({ picture: await writePicture(data) }))
+export async function readPicture(name: string): Promise<{ bytes: Buffer; type: string } | null> {
+  if (!PICTURE.test(name)) return null
+  const bytes = await fs.readFile(path.join(pictures, name)).catch(() => null)
+  return bytes && { bytes, type: `image/${name.endsWith('jpg') ? 'jpeg' : name.split('.')[1]}` }
+}
+
+/**
+ * Pictures you took down are only cleared away once no copy of your data names them any more, damaged
+ * ones included, and never on the day they came, so every undo and every restore still finds them.
+ */
+async function sweep() {
+  const there = await fs.readdir(pictures).catch(() => [] as string[])
+  if (!there.length) return
+  const texts = [file, ...(await fs.readdir(backups)).map((n) => path.join(backups, n))]
+  const named = new Set<string>()
+  for (const at of texts) for (const [name] of ((await readText(at)) ?? '').matchAll(/[0-9a-f]{32}\.(?:webp|jpg|png)/g)) named.add(name)
+  for (const name of there) {
+    const at = path.join(pictures, name)
+    if (!PICTURE.test(name) || named.has(name) || Date.now() - (await fs.stat(at)).mtimeMs < 3 * 86_400_000) continue
+    await fs.rm(at, { force: true })
+  }
 }
 
 async function snapshot(): Promise<Snapshot> {
@@ -118,25 +164,25 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
   return run
 }
 
-async function change(edit: (workouts: Workout[]) => Workout[]) {
+async function change<L extends List>(list: L, edit: (items: Lists[L][]) => Lists[L][]) {
   const { saved, problem } = await current()
   if (!saved) throw new Refusal(problem)
   await daily(saved)
-  await writeWhole(file, textOf({ ...saved, health: { ...saved.health, workouts: edit(saved.health.workouts) } }))
+  await writeWhole(file, textOf({ ...saved, health: { ...saved.health, [list]: edit(saved.health[list]) } }))
   return snapshot()
 }
 
 export const read = () => inTurn(snapshot)
 
-export const putWorkout = (id: string, body: unknown) =>
+export const put = <L extends List>(list: L, id: string, body: unknown) =>
   inTurn(() => {
-    const problem = workoutProblem(body) ?? ((body as Workout).id === id ? null : 'its id is not valid')
-    if (problem) throw new Refusal(`That workout wasn’t saved: ${problem}.`)
-    const workout = body as Workout
-    return change((all) => (all.some((w) => w.id === id) ? all.map((w) => (w.id === id ? workout : w)) : [...all, workout]))
+    const problem = problemWith[list](body) ?? ((body as Lists[L]).id === id ? null : 'its id is not valid')
+    if (problem) throw new Refusal(`That ${nameOfOne[list]} wasn’t saved: ${problem}.`)
+    const item = body as Lists[L]
+    return change(list, (all) => (all.some((x) => x.id === id) ? all.map((x) => (x.id === id ? item : x)) : [...all, item]))
   })
 
-export const deleteWorkout = (id: string) => inTurn(() => change((all) => all.filter((w) => w.id !== id)))
+export const remove = (list: List, id: string) => inTurn(() => change(list, (all) => all.filter((x) => x.id !== id)))
 
 export const backUp = () =>
   inTurn(async () => {
@@ -156,7 +202,13 @@ export const restore = (from: { name?: unknown; file?: unknown; empty?: unknown 
       const text = kindOf(from.name) && path.basename(from.name) === from.name ? await readText(path.join(backups, from.name)) : null
       if (text === null) throw new Refusal('That backup is no longer there.')
       next = parse(() => JSON.parse(text))
-    } else next = parse(() => from.file)
+    } else {
+      next = parse(() => from.file)
+      // A downloaded copy has its pictures inside. They become files again, and leave the data as it was.
+      const { pictures: inside, ...rest } = next as Saved & { pictures?: unknown }
+      next = rest
+      for (const data of Object.values((inside as Record<string, unknown> | undefined) ?? {})) await writePicture(data)
+    }
 
     // What is there now is put aside first, whatever state it is in, so a restore can be undone.
     const now = await current()
@@ -181,5 +233,11 @@ export const download = () =>
   inTurn(async () => {
     const { saved, problem } = await current()
     if (!saved) throw new Refusal(problem)
-    return { name: `personal-app-${day()}.json`, text: textOf(saved) }
+    // One file with everything in it, pictures too, to keep somewhere else.
+    const inside: Record<string, string> = {}
+    for (const { picture } of saved.health.wall) {
+      const found = picture ? await readPicture(picture) : null
+      if (found) inside[picture!] = found.bytes.toString('base64')
+    }
+    return { name: `personal-app-${day()}.json`, text: textOf(Object.keys(inside).length ? ({ ...saved, pictures: inside } as Saved) : saved) }
   })
