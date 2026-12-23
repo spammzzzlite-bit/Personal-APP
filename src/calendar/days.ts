@@ -2,7 +2,7 @@ import type { Break, DayNote, Dose, Lesson, Meal, Semester, Steps, Todo, Weight,
 import type { Store } from '../data/store'
 import type { AreaId, Span } from '../data/sample'
 import { keptBy } from '../data/derive'
-import { addDays, daysBetween, fromKey, LAST } from '../data/dates'
+import { addDays, daysBetween, EARLY, fromKey, LAST } from '../data/dates'
 import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { didOf, placeOf, planOf, routinesOn } from '../todos/when'
 import { areaOf, roleOf } from '../todos/words'
@@ -43,23 +43,12 @@ export interface Day {
   doses: Dose[]
   /** How it was, once you said so. */
   note: DayNote | null
-  /** The hours between classes, where the wall is open. */
-  windows: Span[]
   /** Where nothing is planned, from now on. */
   gaps: Span[]
 }
 
-/** Your day starts and ends here, unless you said otherwise. */
+/** The hours in which free time is offered for studying. The day itself is always shown whole. */
 export const AWAKE: Span = [8, 26]
-export function awakeOf(settings: { id: string; value: string }[]): Span {
-  const at = (id: string, or: number) => {
-    const found = settings.find((s) => s.id === id)?.value
-    return found && /^\d\d:\d\d$/.test(found) ? minutesOf(found) / 60 : or
-  }
-  const from = Math.max(5, at('day-starts', AWAKE[0]))
-  const to = at('day-ends', AWAKE[1]) || 24
-  return to - from >= 4 ? [from, Math.min(LAST, to)] : AWAKE
-}
 
 /** Whether a class is on its day of the week on this date, and in its semester. */
 export function meets(l: Lesson, semesters: Semester[], date: string): boolean {
@@ -105,7 +94,6 @@ export function makeDays(store: Store, today: string, hour: number) {
     placed.set(date, [...(placed.get(date) ?? []), { t, loose }])
   }
   todos.forEach(put)
-  const awake = awakeOf(store.settings)
   const known = new Map<string, Day>()
 
   const make = (date: string): Day => {
@@ -128,21 +116,17 @@ export function makeDays(store: Store, today: string, hour: number) {
     const tasks = rest.filter((x) => x.loose).map((x) => x.t).sort((a, b) => Number(!!a.routine) - Number(!!b.routine) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))
 
     const classes = slots.filter((s) => !s.off).map((s): Span => [s.from, s.to])
-    const spans = [...blocks.flatMap((b) => [b.plan, b.did]), ...exams.map(examSpan)].filter((s) => s !== null)
-    const whole: Span = [Math.max(5, Math.min(awake[0], ...spans.map((s) => s[0]))), Math.min(LAST, Math.max(awake[1], ...spans.map((s) => s[1])))]
-    const windows = without(whole, classes, 0.2)
     // What wasn't done leaves its hours free again once they are over.
     const taken = [...classes, ...blocks.map((b): Span => b.did ?? b.plan!), ...exams.map(examSpan).filter((s) => s !== null)]
-    const from = off > 0 ? awake[0] : off === 0 ? Math.max(hour, awake[0]) : LAST
-    const gaps = from < awake[1] ? without([from, awake[1]], taken, 0.24) : []
+    const from = off > 0 ? EARLY : off === 0 ? Math.max(hour, EARLY) : LAST
+    const gaps = from < LAST ? without([from, LAST], taken, 0.24) : []
     const mine = <T extends { date: string }>(all: T[]) => all.filter((x) => x.date === date)
     return {
-      date, off, slots, holiday, blocks, tasks, exams, windows, gaps,
+      date, off, slots, holiday, blocks, tasks, exams, gaps,
       meals: mine(meals).sort((a, b) => a.time.localeCompare(b.time)), weight: mine(weights).at(-1) ?? null, steps: mine(steps).at(-1) ?? null, doses: mine(doses), note: mine(store.days).at(-1) ?? null,
     }
   }
   return {
-    awake,
     kept,
     on(date: string) {
       const day = known.get(date) ?? make(date)

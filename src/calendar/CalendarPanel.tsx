@@ -1,10 +1,12 @@
-import { type ReactNode, type Ref } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
 import { addDays } from '../data/dates'
 import { Said } from '../health/GymPanel'
 import type { Stage } from '../layout'
 import { weekOf } from './days'
-import { dayWords, didWords, monthDay, weekWords } from './say'
-import { DateToken } from './TimetableWorld'
+import { Arrow } from './Icon'
+import { DateToken, MonthDrop } from './MonthGrid'
+import { dayLine, didLine, longDay, monthDay, weekLine, weekName } from './say'
+import { SkyIcon, skyOf } from './skies'
 import { type Calendar } from './useCalendar'
 
 /** Between words and buttons: wide, but nothing at the start of a new line. */
@@ -18,26 +20,49 @@ interface Props {
   /** Something was just done, and says so. */
   fresh: boolean
 }
-/** The words at the top of the Calendar: what is going on, what you hold, or what you type. */
+/** The top of the Calendar: which days you see and the way to others, and one line about them. */
 export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
   const { todos, today, tomorrow, view, date, days, exams, planning, finding, pointed, mode } = cal
   const { store } = todos
-  // The round windows stand on the right; the words end before them.
-  const three = exams.slice(0, exams.length > 3 ? 2 : 3)
-  const taken = view === 'timetable' ? 640 : three.reduce((sum, e) => sum + 2 * Math.min(53, Math.max(34, 53 - e.days * 0.85)) + 190, 0) + (exams.length > 3 ? Math.min(4, exams.length - 2) * 74 : 0)
-  const room = stage.w - 96 - taken - (taken ? 20 : 0)
+  const [picking, setPicking] = useState(false)
+  // The exams stand on the right; the words end before them.
+  const named = Math.min(exams.length, exams.length > 3 ? 2 : 3)
+  const taken = view === 'timetable' ? 600 : named * 236 + (exams.length > 3 ? Math.min(4, exams.length - 2) * 62 : 0)
+  const room = stage.w - 96 - taken - (taken ? 24 : 0)
   const said = fresh && !!(todos.said || store.waiting > 0)
   /** What was just done and Undo come first; the buttons stay. */
   const line = (note: ReactNode, buttons: ReactNode) => (said ? <div className="said-line"><Said store={store} said={todos.said} undoable={todos.undoable} undo={todos.undo} />{buttons}</div> : <p>{note}{buttons}</p>)
+  const week = weekOf(date)
+  const seesToday = view === 'week' ? week.includes(today) : date === today
+  const [prev, next] = view === 'week' ? [addDays(date, -7), addDays(date, 7)] : [addDays(date, -1), addDays(date, 1)]
+  const words = view === 'week' ? weekName(week, today) : longDay(date, today)
+  /** Its place among the days, when it is a near one. */
+  const near = view === 'week'
+    ? week.includes(today) ? 'This week' : week.includes(addDays(today, 7)) ? 'Next week' : week.includes(addDays(today, -7)) ? 'Last week' : ''
+    : date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : date === addDays(today, -1) ? 'Yesterday' : ''
+  const day = days.on(date)
+  const heading = (
+    <div className="when-row">
+      <button type="button" className="round-button big" data-day={view === 'day' ? prev : undefined} aria-label={view === 'week' ? 'The week before' : 'The day before'} onClick={() => cal.by(-1)}><Arrow to="left" /></button>
+      <button type="button" className="round-button big" data-day={view === 'day' ? next : undefined} aria-label={view === 'week' ? 'The next week' : 'The next day'} onClick={() => cal.by(1)}><Arrow to="right" /></button>
+      <div className="when-date">
+        <h1 ref={title} tabIndex={-1}><button key={words} type="button" className="date-word" aria-label={`${words}. Pick another day`} aria-expanded={picking} onClick={() => setPicking(!picking)}>{words}</button></h1>
+        {picking && <MonthDrop value={date} today={today} busy={cal.busyOn} onPick={(d) => cal.look(d)} onClose={() => setPicking(false)} />}
+      </div>
+      {near && <span className="near">{near}</span>}
+      {!seesToday && <button type="button" className="act to-today" onClick={() => cal.look(today)}>Today</button>}
+      {view === 'day' && day.note && <span className="note-sky" title={skyOf(day.note.sky).name}><SkyIcon sky={day.note.sky} size={28} /></span>}
+    </div>
+  )
   const body = () => {
     if (view === 'timetable') return <TimetableLines cal={cal} title={title} line={line} />
     // On its way: the next click says where to.
     if (cal.hold) {
       return (
         <>
-          <h1 ref={title} tabIndex={-1}>{finding ? `Study for ${finding.todo.text}` : 'Where does it go?'}</h1>
+          {heading}
           <p>
-            {finding ? 'Click a bright gap, and a session goes there.' : 'Click a time, or go to another day first.'}
+            <b>{finding ? `Study for ${finding.todo.text}: ` : 'Where does it go? '}</b>{finding ? 'click a free stretch, and a session goes there.' : 'Click a time, or go to another day first.'}
             {gap}<button type="button" className="quiet" onClick={cal.drop}>{finding ? 'Finished' : 'Cancel'}</button>
           </p>
         </>
@@ -46,8 +71,8 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
     if (cal.offering) {
       return (
         <>
-          <h1 ref={title} tabIndex={-1}>{cal.offers.length ? 'As last week' : 'All of it is planned'}</h1>
-          {line(pointed ?? (cal.offers.length ? 'Click the ones you want again.' : ''), (
+          {heading}
+          {line(pointed ?? (cal.offers.length ? 'What you did last week. Click the ones you want again.' : 'All of last week is planned again.'), (
             <>
               {cal.offers.length > 1 && <>{gap}<button type="button" className="quiet" onClick={() => cal.keep(cal.offers)}>Keep all {cal.offers.length}</button></>}
               {gap}<button type="button" className="quiet" onClick={() => cal.offer(false)}>Close</button>
@@ -57,21 +82,19 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
       )
     }
     if (planning) {
-      const next = days.on(tomorrow)
-      const words = dayWords(next, days.on(addDays(tomorrow, 1)), hour, today)
+      const there = days.on(tomorrow)
       return (
         <>
-          <h1 ref={title} tabIndex={-1}>{words.title}</h1>
-          {line(pointed ?? `${next.blocks.length || next.tasks.length ? words.note : ''} Pull a piece into tomorrow, or click one.`.trim(), null)}
+          <div className="when-row"><h1 ref={title} tabIndex={-1}>Plan {longDay(tomorrow, today)}</h1></div>
+          {line(pointed ?? `${dayLine(there, days.on(addDays(tomorrow, 1)), hour)}${there.blocks.length || there.tasks.length ? '' : cal.ideas.length ? ' Take a suggestion below, or click a time.' : ''}`, null)}
         </>
       )
     }
-    const week = weekOf(date)
-    const words = view === 'week' ? weekWords(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didWords(days.on(date), hour) : dayWords(days.on(date), days.on(addDays(date, 1)), hour, today)
+    const note = view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
     return (
       <>
-        <h1 ref={title} tabIndex={-1}>{words.title}</h1>
-        {line(pointed ?? words.note, (said || !pointed) && (
+        {heading}
+        {line(pointed ?? note, (said || !pointed) && (
           view === 'week' && cal.offers.length > 0 && <>{gap}<button type="button" className="quiet" onClick={() => cal.offer(true)}>Same as last week</button></>
         ))}
       </>
@@ -88,12 +111,12 @@ function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHe
     return (
       <>
         <h1 ref={title} tabIndex={-1}>Which ones go on?</h1>
-        <p>
+        <div className="note">
           <span>{early ? `Pick a day after ${monthDay(current!.from, today)}.` : turning.keep.length ? `${turning.keep.length} go${turning.keep.length === 1 ? 'es' : ''} on.` : 'Click the classes you keep.'} It starts</span>{' '}
-          <DateToken value={turning.from} text={monthDay(turning.from, today)} label="First day of the new semester" min={current ? addDays(current.from, 1) : undefined} onSet={(from) => tt.setTurning({ ...turning, from })} />
+          <DateToken value={turning.from} text={monthDay(turning.from, today)} label="First day of the new semester" today={today} min={current ? addDays(current.from, 1) : undefined} onSet={(from) => tt.setTurning({ ...turning, from })} />
           {gap}<button type="button" className="quiet" disabled={early} onClick={tt.start}>Start it</button>
           {gap}<button type="button" className="quiet" onClick={tt.cancel}>Cancel</button>
-        </p>
+        </div>
       </>
     )
   }
@@ -104,7 +127,7 @@ function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHe
       <>
         <h1 ref={title} tabIndex={-1}>{known.length} of {reads.length} lines read</h1>
         <p>
-          {unknown.length ? `Not understood: “${unknown[0].line.slice(0, 40)}”${unknown.length > 1 ? ` and ${unknown.length - 1} more` : ''}.` : 'They stand below, dashed.'}
+          {unknown.length ? `Not understood: “${unknown[0].line.slice(0, 40)}”${unknown.length > 1 ? ` and ${unknown.length - 1} more` : ''}.` : 'They are shown below.'}
           {known.length > 0 && <>{gap}<button type="button" className="quiet" onClick={tt.add}>Add {known.length === 1 ? 'it' : known.length === reads.length ? 'them all' : `these ${known.length}`}</button></>}
           {gap}<button type="button" className="quiet" onClick={tt.cancel}>Cancel</button>
         </p>
@@ -113,7 +136,7 @@ function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHe
   }
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>{tt.list.length ? 'Your classes' : 'Put up your classes'}</h1>
+      <h1 ref={title} tabIndex={-1}>{tt.list.length ? 'Timetable' : 'Add your classes'}</h1>
       {line(tt.list.length ? 'Click one to change it.' : 'Once, and they come back every week.', (
         <>
           {gap}<button type="button" className="quiet" onClick={() => tt.begin()}>Add a class</button>

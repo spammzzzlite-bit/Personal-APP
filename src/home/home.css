@@ -552,3 +552,47 @@
     transform: translate(var(--to-x), var(--to-y)) scale(0.08) rotate(24deg);
   }
 }
+
+/* The circle that says it happened */
+.tick {
+  position: absolute;
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  padding: 4px;
+  border-radius: 50%;
+}
+.tick svg {
+  display: block;
+  overflow: visible;
+  transition: transform 0.2s cubic-bezier(0.3, 1.1, 0.4, 1);
+}
+.tick circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 3.4;
+}
+.tick path {
+  fill: none;
+  stroke: var(--on-paper);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tick:hover svg {
+  transform: scale(1.18);
+}
+.tick:hover path,
+.tick:focus-visible path,
+.tick[data-done] path {
+  opacity: 1;
+}
+.tick[data-done] {
+  opacity: 0;
+}
+.tick[data-done]:focus-visible {
+  opacity: 1;
+}

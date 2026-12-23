@@ -2,7 +2,7 @@
  * The app's colours are a function of the time. Four designed palettes sit at fixed hours and
  * everything between them is blended in OKLCH, so the shift is gradual and never muddy.
  */
-import { LAST } from '../data/dates'
+import { TURN } from '../data/dates'
 
 type Lch = readonly [l: number, c: number, h: number]
 
@@ -107,11 +107,6 @@ const pigments = {
   pink: [0.8, 0.105, 18], lime: [0.77, 0.15, 126], green: [0.6, 0.14, 136], berry: [0.47, 0.15, 350], water: [0.88, 0.045, 220],
   crock: [0.62, 0.12, 275],
 } satisfies Record<string, Lch>
-/** The skies a day can have, looking back at it, and what is in them. */
-const weather = {
-  'day-storm': [0.37, 0.055, 285], 'day-grey': [0.68, 0.02, 250], 'day-haze': [0.88, 0.05, 215], 'day-clear': [0.8, 0.105, 232], 'day-gold': [0.82, 0.155, 76],
-  cloud: [0.975, 0.012, 240], 'cloud-2': [0.5, 0.035, 275], rain: [0.84, 0.06, 225],
-} satisfies Record<string, Lch>
 /** How each time of day lights it. */
 const lights: Record<Period, { light: number; strength: number; warmth: number }> = {
   morning: { light: 1.01, strength: 0.88, warmth: 0 },
@@ -189,43 +184,43 @@ function foodAt(hour: number): Record<string, string> {
   const now = (key: 'light' | 'strength' | 'warmth') => lights[a][key] + (lights[b][key] - lights[a][key]) * t
   const [light, strength, warmth] = [now('light'), now('strength'), now('warmth')]
   return Object.fromEntries(
-    [...Object.entries(pigments).map(([name, c]) => [`food-${name}`, c] as const), ...Object.entries(weather)].map(([name, [l, c, h]]) => [name, css([Math.min(0.99, l * light), c * strength + warmth * (c < 0.06 ? 1 : 0), h])]),
+    Object.entries(pigments).map(([name, [l, c, h]]) => [`food-${name}`, css([Math.min(0.99, l * light), c * strength + warmth * (c < 0.06 ? 1 : 0), h])]),
   )
 }
 
-/**
- * The windows of the Calendar show the sky of every hour at once, as a gradient with these stops.
- * They are the hours at which a palette starts or ends, so it never turns muddy in between.
- */
-export const AIR = [5, 6.75, 10, 12, 16, 17.75, 19.25, 21, 29, 30]
-const lab = ([l, c, h]: Lch) => [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
-/** Straight across, so amber goes to navy through grey and not through green. */
-function across(a: Lch, b: Lch, t: number): Lch {
-  const [x, y] = [lab(a), lab(b)]
-  const [l, p, q] = x.map((v, i) => v + (y[i] - v) * t)
-  return [l, Math.hypot(p, q), (Math.atan2(q, p) * 180) / Math.PI]
-}
-const skies = AIR.map((h) => paletteAt(h).sky)
-const dusk = paletteAt(23).sky
-/** By day the skies are as they are, towards the night they dim. */
-const clear = (l: number) => (l < 0.85 ? 0.52 + (0.3 * (l - 0.2)) / 0.65 : 0.82 + 0.18 * Math.min(1, (l - 0.85) / 0.06))
-function airAt(p: Palette, on: (surface: Lch) => Lch): Record<string, string> {
-  const seen = skies.map((sky) => across(dusk, sky, clear(p.sky[0])))
-  const out: Record<string, string> = {}
-  seen.forEach((c, i) => (out[`air-${i}`] = css(c)))
-  for (let h = 5; h <= LAST; h++) {
-    const i = Math.max(0, AIR.findIndex((at) => at >= h) - 1)
-    const air = across(seen[i], seen[i + 1], (h - AIR[i]) / (AIR[i + 1] - AIR[i]))
-    // What is planned is a pale pane in front of it.
-    const pale = air[0] > 0.6 ? 0.58 : 0.17
-    out[`on-air-${h}`] = css(on(air))
-    out[`pane-${h}`] = `color-mix(in oklab, ${css(p.paper)} ${pale * 100}%, transparent)`
-    out[`on-pane-${h}`] = css(on(across(air, p.paper, pale)))
-  }
-  return out
-}
-
 const AREAS = ['health', 'college', 'calendar', 'money'] as const
+
+/**
+ * The Calendar is a desk: one quiet ground, and colour only on what stands on it. It has a light and a dark
+ * look and nothing in between, so its text is always easy to read. By day the light one goes from cool to warm.
+ */
+const DARK_FROM = 20
+const isDark = (hour: number) => hour >= DARK_FROM || hour < TURN
+/** The colour of each area on it. */
+const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [262, 1], calendar: [196, 0.62], money: [76, 0.85] }
+function deskAt(hour: number): Record<string, string> {
+  const dark = isDark(hour)
+  const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
+  const ground: Lch = dark ? [0.2, 0.012, 220] : blend([0.966, 0.006, 215], [0.957, 0.009, 80], warm)
+  const [l, c, h] = ground
+  const at = (light: number, strength = c): Lch => [light, strength, h]
+  const out: Record<string, Lch> = dark
+    ? {
+        desk: ground, panel: at(0.25), slot: at(0.292), rule: at(0.285), edge: at(0.4), 'on-desk': [0.94, 0.006, 200], mute: [0.74, 0.012, 215],
+        accent: [0.8, 0.105, 168], 'on-accent': [0.2, 0.03, 168],
+      }
+    : {
+        desk: ground, panel: at(0.994, 0.002), slot: at(l - 0.055), rule: at(l - 0.06), edge: at(l - 0.17), 'on-desk': [0.24, 0.022, 215], mute: [0.475, 0.02, 215],
+        accent: [0.44, 0.085, 168], 'on-accent': [0.985, 0.008, 168],
+      }
+  for (const area of AREAS) {
+    const [hue, k] = HUES[area]
+    Object.assign(out, dark
+      ? { [`${area}-tint`]: [0.315, 0.06 * k, hue], [`${area}-line`]: [0.6, 0.12 * k, hue], [`${area}-full`]: [0.52, 0.135 * k, hue], [`on-${area}-tint`]: [0.93, 0.03 * k, hue], [`on-${area}-full`]: [0.985, 0.008, hue] }
+      : { [`${area}-tint`]: [0.932, 0.036 * k, hue], [`${area}-line`]: [0.65, 0.12 * k, hue], [`${area}-full`]: [0.48, 0.15 * k, hue], [`on-${area}-tint`]: [0.3, 0.09 * k, hue], [`on-${area}-full`]: [0.99, 0.006, hue] })
+  }
+  return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), scheme: dark ? 'dark' : 'light', lift: dark ? '0.5' : '0.16' }
+}
 
 /** Every colour in the app, as CSS custom properties. */
 export function themeAt(hour: number): Record<string, string> {
@@ -247,9 +242,7 @@ export function themeAt(hour: number): Record<string, string> {
     'floor-2': css(shade(p.calendar, -p.step * 0.8)), 'floor-3': css(shade(p.calendar, -p.step * 1.5)),
     beam: String(Math.round((0.2 + p.sky[0] * 0.38) * 100) / 100),
   }
-  Object.assign(out, airAt(p, on))
-  // Glass without a colour yet.
-  out.glassy = css(shade(p.calendar, p.step * 1.7))
+  Object.assign(out, deskAt(hour))
   out['peg-health'] = css(onGround(p.health, p.calendar))
   out['peg-college'] = css(onGround(p.college, p.calendar))
   out['peg-money'] = css([Math.max(p.money[0], p.calendar[0] + (p.calendar[0] > 0.6 ? 0.1 : 0.36)), Math.max(0.11, p.money[1]), p.money[2]])

@@ -1,5 +1,5 @@
 import type { Store } from '../data/store'
-import { awakeOf } from '../calendar/days'
+import { AWAKE } from '../calendar/days'
 import { addDays, LAST } from '../data/dates'
 import { minutesOf } from '../health/workouts'
 import { clamp } from '../motion'
@@ -8,11 +8,11 @@ import { clamp } from '../motion'
 const [BACK, AHEAD] = [30, 60]
 
 /**
- * The hours that run along every page: your own day, and a little on both sides of it. Something later or earlier
+ * The hours that run along every page: an ordinary day, and a little on both sides of it. Something later or earlier
  * than that, or being up at this very moment, makes them longer. They are whole hours, so they rarely change.
  */
 export function hoursOf(s: Store, today: string, hour: number): [number, number] {
-  const [starts, ends] = awakeOf(s.settings)
+  const [starts, ends] = AWAKE
   const [first, last] = [addDays(today, -BACK), addDays(today, AHEAD)]
   let [from, to] = [starts - 2, ends + 1]
   const see = (time: string, minutes = 0) => {

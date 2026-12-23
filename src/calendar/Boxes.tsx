@@ -11,12 +11,15 @@ import { standing } from '../todos/when'
 import { roleOf } from '../todos/words'
 import { partOf, parts, possible } from '../day/parts'
 import { Bubble } from './Bubble'
+import { inkOf } from './DayRow'
+import { Icon } from './Icon'
+import { DateToken, MonthGrid } from './MonthGrid'
 import { called, calls, lengths, pieceFor, pieceOf, pieces, whatsFor, type PieceId } from './pieces'
-import { aboutLesson, breakDates, daysText, monthDay, onDay } from './say'
-import { DateToken } from './TimetableWorld'
-import { Glass } from './Tray'
+import { aboutLesson, breakDates, dayText, daysText, monthDay, onDay } from './say'
 import type { Calendar, Change } from './useCalendar'
 
+/** What kind of thing it is, as a small tile in its colour. */
+const Tile = ({ id, kind }: { id: string; kind: string }) => <span className="tile" data-kind={id} style={inkOf(kind)}><Icon id={id} kind={kind} size={19} /></span>
 const upper = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const long = (m: number) => (m === 90 ? '1½ h' : durationText(m))
 /** Clicking an answer leaves you where you are typing. */
@@ -71,8 +74,7 @@ function Facts({ cal, about, apply, repeat, trained }: { cal: Calendar; about: A
   const from = time ? minutesOf(time) / 60 : null
   const within = cal.limits(date, did)
   const set = (c: Change) => () => { setOpen(null); apply(c) }
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, did ? i - 6 : i))
-  const dayOf = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d === addDays(today, -1) ? 'Yesterday' : days.includes(d) ? fromKey(d).toLocaleDateString(undefined, { weekday: 'short' }) : monthDay(d, today))
+  const dayOf = (d: string) => (d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : d === addDays(today, -1) ? 'Yesterday' : dayText(d, today))
   const when = from === null ? 'Any time' : rough ? parts.find((p) => p.id === partOf(from))!.name : clock(from, true)
   const f = { open, setOpen }
   const own = trained && musclesOf(trained)
@@ -86,12 +88,7 @@ function Facts({ cal, about, apply, repeat, trained }: { cal: Calendar; about: A
         {repeat && <Fact {...f} id="repeat" label="Repeat">{every ? upper(daysText(every)) : 'Once'}</Fact>}
       </div>
       {open === 'what' && own && <div className="choices">{whatsFor('gym', cal.todos.store, today).map((w) => <Choice key={w.name} on={w.muscles!.length === own.length && w.muscles!.every((m) => own.includes(m))} onClick={set({ what: w })}>{w.name}</Choice>)}</div>}
-      {open === 'day' && !every && (
-        <div className="choices">
-          {days.map((d) => <Choice key={d} on={d === date} onClick={set({ date: d })}>{dayOf(d)}</Choice>)}
-          <DateToken value={date} text="Other date" label="Pick a date" max={did ? today : undefined} onSet={(d) => set({ date: d })()} />
-        </div>
-      )}
+      {open === 'day' && !every && <MonthGrid value={date} today={today} max={did ? today : undefined} busy={cal.busyOn} onPick={(d) => set({ date: d })()} />}
       {open === 'time' && (
         <div className="choices">
           {!big && parts.map((p) => <Choice key={p.id} on={rough && from !== null && partOf(from) === p.id} off={!possible(p.id, within)} onClick={set({ part: p.id })}>{p.name}</Choice>)}
@@ -173,10 +170,10 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
     <Bubble
       stage={stage} subject={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} onAway={(at) => {
         // Open air is answered by the Calendar: what is new goes there, and what is there is put down.
-        if (at.closest('.air, .ledge, .sill-air')) return
-        if (picked ? !at.closest('.pull, .tick') : !at.closest('.tray, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
+        if (at.closest('.air, .tasks-air')) return
+        if (picked ? !at.closest('.pull, .tick, .bar-tick') : !at.closest('.tray, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
       }}
-      selector={picked ? `${inCalendar(picked.id)}, .floor [data-id="${CSS.escape(picked.id)}"]` : '.calendar-world .ghost .open'}
+      selector={picked ? `${inCalendar(picked.id)}, .floor [data-id="${CSS.escape(picked.id)}"]` : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
       otherwise={!picked && id ? `.tray [data-piece=${id}]` : undefined}
     >
       <form
@@ -190,8 +187,8 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
       >
         <div className="box-name">
           {id && (picked
-            ? <Glass piece={{ id, kind: picked.kind } as never} w={27} h={35} />
-            : <button type="button" className="box-kind" aria-label="It is something else" title="Something else?" {...still} onClick={() => setKinds(!kinds)}><Glass piece={{ id, kind: draft?.kind ?? todos.kind ?? 'plain' } as never} w={27} h={35} /></button>)}
+            ? <Tile id={id} kind={picked.kind} />
+            : <button type="button" className="box-kind" aria-label="It is something else" title="Something else?" {...still} onClick={() => setKinds(!kinds)}><Tile id={id} kind={draft?.kind ?? todos.kind ?? 'plain'} /></button>)}
           <input
             ref={input} data-todo value={text ?? ''} maxLength={160} spellCheck={false} autoComplete="off" aria-label={picked ? 'Its name' : 'What it is'} placeholder={id === 'exam' ? 'Which exam?' : id === 'due' ? 'Which one?' : 'What is it?'} onChange={(e) => todos.setText(e.target.value)}
             onKeyDown={(e) => {
@@ -203,7 +200,8 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
           />
           <Close onClick={close} />
         </div>
-        {(!id || kinds) && !picked && <div className="choices">{spots.map((p) => <Choice key={p.id} on={p.id === id} onClick={() => { setKinds(false); cal.turn(p.id) }}>{p.name}</Choice>)}</div>}
+        {!id && !picked && aim && <p>{upper(whenText({ ...aim, time: aim.time ?? null }, today))}</p>}
+        {(!id || kinds) && !picked && <div className="choices kinds">{spots.map((p) => <button key={p.id} type="button" className="choice" aria-pressed={p.id === id} style={inkOf(p.kind)} {...still} onClick={() => { setKinds(false); cal.turn(p.id) }}><Icon id={p.id} kind={p.kind} /><span>{p.name}</span></button>)}</div>}
         {id === 'gym' && did && !picked && !cal.muscles && <p>What did you train?</p>}
         {list.length > 0 && !kinds && <div className="choices ideas">{fitting(list).map(({ w, on }) => <Choice key={w.name} on={on} onClick={() => cal.refine({ what: w })}>{w.name}</Choice>)}</div>}
         {strange
@@ -213,7 +211,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         {r && <p>{upper(daysText(r.days))}. A change is only for this day.</p>}
         {(!picked || renamed) && other && <p>{other}</p>}
         {(picked || id) && <div className="acts">
-          {!picked ? <button type="submit" className="solid" {...still} disabled={!draft}>{did ? 'I did this' : 'Put it up'}</button>
+          {!picked ? <button type="submit" className="solid" {...still} disabled={!draft}>{did ? 'I did this' : 'Add'}</button>
             : renamed ? <button type="submit" className="solid" {...still}>Save</button> : (
               <>
                 {id !== 'exam' && !goes && <button type="button" className="solid" onClick={() => { if (home) { todos.finish(picked); home(); return close() } cal.tick(picked); if (picked.kind !== 'gym' || picked.done) close() }}>{picked.done ? 'Not done' : 'Done'}</button>}
@@ -241,9 +239,9 @@ function fitting<T extends { w: { name: string }; on: boolean }>(list: T[]): T[]
 export function WorkoutBox({ stage, cal, workout: w, onGym }: Props & { workout: Workout }) {
   const name = nameFor(musclesOf(w), 2)
   return (
-    <Bubble stage={stage} subject={w.id} label={name} selector={inCalendar(w.id)} onAway={(at) => { if (!at.closest('.air, .ledge, .sill-air, .pull')) cal.drop() }}>
+    <Bubble stage={stage} subject={w.id} label={name} selector={inCalendar(w.id)} onAway={(at) => { if (!at.closest('.air, .tasks-air, .pull')) cal.drop() }}>
       <div className="box">
-        <div className="box-name"><Glass piece={{ id: 'gym', kind: 'gym' }} w={27} h={35} /><h2>{name}</h2><Close onClick={cal.drop} /></div>
+        <div className="box-name"><Tile id="gym" kind="gym" /><h2>{name}</h2><Close onClick={cal.drop} /></div>
         <Facts cal={cal} about={{ id: 'gym', date: w.date, time: w.start, minutes: w.minutes, rough: !!w.rough, did: true }} apply={cal.change} trained={w} />
         <div className="acts">
           <button type="button" className="act" onClick={() => cal.setHold('move')}>Move</button>
@@ -258,9 +256,9 @@ export function WorkoutBox({ stage, cal, workout: w, onGym }: Props & { workout:
 export function LessonBox({ stage, cal, lesson: l, date }: { stage: Stage; cal: Calendar; lesson: Lesson; date: string }) {
   const off = l.off.includes(date)
   return (
-    <Bubble stage={stage} subject={`${l.id}-${date}`} label={l.name} selector={inCalendar(l.id)} onAway={(at) => { if (!at.closest('.air, .ledge, .sill-air')) cal.drop() }}>
+    <Bubble stage={stage} subject={`${l.id}-${date}`} label={l.name} selector={inCalendar(l.id)} onAway={(at) => { if (!at.closest('.air, .tasks-air')) cal.drop() }}>
       <div className="box">
-        <div className="box-name"><Glass piece={{ id: 'class', kind: 'study' }} w={27} h={35} /><h2>{l.name}</h2><Close onClick={cal.drop} /></div>
+        <div className="box-name"><Tile id="class" kind="plain" /><h2>{l.name}</h2><Close onClick={cal.drop} /></div>
         <p>{aboutLesson(l)}</p>
         <div className="acts">
           <button type="button" className="act" onClick={() => cal.cancelClass(l, date)}>{off ? `On after all` : `Not ${onDay(date, cal.today)}`}</button>
@@ -278,12 +276,12 @@ export function LineBox({ stage, cal, date }: { stage: Stage; cal: Calendar; dat
   useLayoutEffect(() => input.current?.focus({ preventScroll: true }), [date])
   const close = () => cal.setNoting(null)
   return (
-    <Bubble stage={stage} subject={`line-${date}`} label="A line about the day" selector=".skies button[aria-pressed='true']" onAway={(at) => { if (!at.closest('.skies, .air, .ledge, .sill-air')) close() }}>
+    <Bubble stage={stage} subject={`line-${date}`} label="A line about the day" selector=".skies button[aria-pressed='true']" onAway={(at) => { if (!at.closest('.skies, .air, .tasks-air')) close() }}>
       <form className="box" onSubmit={(e) => { e.preventDefault(); cal.setLine(date, input.current!.value) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
         <div className="box-name"><input ref={input} defaultValue={note?.text ?? ''} maxLength={400} spellCheck={false} autoComplete="off" aria-label="A line about the day" placeholder="A line about it?" /><Close onClick={close} /></div>
         <div className="acts">
           <button type="submit" className="solid">Keep it</button>
-          {note && <button type="button" className="act" onClick={() => cal.clearSky(date)}>Remove the sky</button>}
+          {note && <button type="button" className="act" onClick={() => cal.clearSky(date)}>Remove it</button>}
         </div>
       </form>
     </Bubble>
@@ -327,8 +325,8 @@ export function TimetableBox({ stage, cal }: { stage: Stage; cal: Calendar }) {
         </div>
         {!about ? <p>{read?.what === 'class' && read.slots.map((s) => aboutLesson({ ...s, name: read.name } as never)).join('. ')}</p> : about.off ? (
           <div className="facts asks">
-            <DateToken value={about.off.from} text={monthDay(about.off.from, today)} label="First day off" onSet={(d) => tt.fill({ off: { from: d, until: about.off!.until < d ? d : about.off!.until } })} /> to{' '}
-            <DateToken value={about.off.until} text={monthDay(about.off.until, today)} label="Last day off" min={about.off.from} onSet={(d) => tt.fill({ off: { from: about.off!.from, until: d } })} />
+            <DateToken value={about.off.from} text={monthDay(about.off.from, today)} label="First day off" today={today} onSet={(d) => tt.fill({ off: { from: d, until: about.off!.until < d ? d : about.off!.until } })} /> to{' '}
+            <DateToken value={about.off.until} text={monthDay(about.off.until, today)} label="Last day off" today={today} min={about.off.from} onSet={(d) => tt.fill({ off: { from: about.off!.from, until: d } })} />
           </div>
         ) : (
           <div className="asks">
@@ -344,7 +342,7 @@ export function TimetableBox({ stage, cal }: { stage: Stage; cal: Calendar }) {
         )}
         {read?.what === 'break' && !about?.off && <p>{breakDates({ ...read } as never, today)}</p>}
         <div className="acts">
-          <button type="submit" className="solid" {...still} disabled={!read}>{picked || rest ? 'Save' : 'Put it up'}</button>
+          <button type="submit" className="solid" {...still} disabled={!read}>{picked || rest ? 'Save' : 'Add'}</button>
           {(picked || rest) && <button type="button" className="act" onClick={tt.drop}>Delete</button>}
         </div>
       </form>

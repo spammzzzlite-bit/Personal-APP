@@ -6,7 +6,7 @@ import { kindOf, roleOf } from '../todos/words'
 import { isBig, sessionName } from './days'
 import { partOf, type PartId } from '../day/parts'
 
-/** What can be put up in the Calendar. Each is a piece of glass above the day: pull it onto the day, or click it. */
+/** What can be put up in the Calendar. Each is a button above the day: click it, or pull it onto the day. */
 export const pieces = [
   { id: 'study', name: 'Study', kind: 'study', role: null, text: 'Study', in: ['plan', 'did'] },
   { id: 'gym', name: 'Gym', kind: 'gym', role: null, text: 'Gym', in: ['plan', 'did'] },

@@ -1,6 +1,6 @@
 import type { Break, Lesson, Todo } from '../data/format'
 import { clock } from '../data/derive'
-import { addDays, daysBetween, fromKey, LAST } from '../data/dates'
+import { addDays, daysBetween, fromKey } from '../data/dates'
 import { clockText, durationText, timeOf } from '../health/workouts'
 import { examSpan, type Block, type Day, type Exam, type Slot } from './days'
 
@@ -11,6 +11,8 @@ export function long(hours: number): string {
 }
 export const join = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`)
 export const span = ([a, b]: readonly [number, number]) => `${clock(a)} to ${clock(b)}`
+/** "4:00 – 5:15 PM", and both halves when it goes over noon or midnight. */
+export const range = (a: number, b: number) => `${clock(a, Math.floor(a / 12) !== Math.floor(b / 12))} – ${clock(b, true)}`
 
 const weekday = (date: string, style: 'long' | 'short' = 'long') => fromKey(date).toLocaleDateString(undefined, { weekday: style })
 /** The year is only said when it isn't clear. */
@@ -76,8 +78,8 @@ export function examWhen(e: Todo, today: string): string {
   return `${day[0].toUpperCase()}${day.slice(1)}${at ? ` at ${clock(at[0])}` : ''}`
 }
 export function examNote(e: Exam): string {
-  if (!e.sessions.length) return e.role === 'due' ? 'due' : 'no sessions yet'
-  return `${e.done} of ${e.sessions.length} sessions done`
+  if (!e.sessions.length) return e.role === 'due' ? 'Deadline' : 'No sessions yet'
+  return `${e.done} of ${e.sessions.length} sessions`
 }
 
 const lower = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)
@@ -91,86 +93,59 @@ export function firstOf(day: Day): { title: string; at: number } | null {
   ]
   return all.sort((a, b) => a.at - b.at)[0] ?? null
 }
-/** The headline of a day, and the line under it. */
-export function dayWords(day: Day, next: Day, hour: number, today: string): { title: string; note: string } {
-  const free = day.gaps.reduce((sum, [a, b]) => sum + b - a, 0)
-  if (day.off < 0) {
-    const study = day.blocks.filter((b) => b.kind === 'study' && b.did).reduce((sum, b) => sum + b.did![1] - b.did![0], 0)
-    const did = [...day.blocks.filter((b) => b.did && b.kind !== 'study').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)].map((t, i) => (i ? lower(t) : t))
-    const title = study ? `${long(study)} of study ${onDay(day.date, today)}` : did.length ? `${cut(did[0], 24)} ${onDay(day.date, today)}` : dayText(day.date, today)
-    const rest = study ? did : did.slice(1)
-    return { title, note: [rest.length ? `${rest.length > 4 ? `${join([...rest.slice(0, 3), `${rest.length - 3} more`])}` : join(rest)}.` : study || did.length || day.note?.text ? '' : 'Nothing written down for this day.', day.note?.text ? `“${cut(day.note.text, 90)}”` : ''].filter(Boolean).join(' ') }
-  }
+const total = (day: Day, kind: string) => day.blocks.filter((b) => b.kind === kind && b.did).reduce((sum, b) => sum + b.did![1] - b.did![0], 0)
+const sentence = (t: string) => t && `${t[0].toUpperCase()}${t.slice(1)}.`
+/** What happened on a day, in one sentence. */
+function happenings(day: Day): string {
+  const [study, fun] = [total(day, 'study'), total(day, 'fun')]
+  const rest = [...day.blocks.filter((b) => b.did && b.kind !== 'study' && b.kind !== 'fun').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)].map((t) => cut(t, 30))
+  const all = [study ? `${long(study)} of study` : '', fun ? `${long(fun)} of backchodi` : '', ...rest].filter(Boolean)
+  return sentence(join([...all.slice(0, 4), ...(all.length > 4 ? [`${all.length - 4} more`] : [])].map((t, i) => (i ? lower(t) : t))))
+}
+const quote = (day: Day) => (day.note?.text ? `“${cut(day.note.text, 90)}”` : '')
+/** The line under a date: what is on now, and what comes next. */
+export function dayLine(day: Day, next: Day, hour: number): string {
+  if (day.off < 0) return [happenings(day), quote(day)].filter(Boolean).join(' ') || 'Nothing written down for this day.'
+  const slots = day.slots.filter((s) => !s.off)
   if (day.off > 0) {
     const first = firstOf(day)
-    return {
-      title: `${free < 0.3 ? 'Full' : `${long(free)} free`} ${onDay(day.date, today)}`,
-      note: [day.holiday ? `${day.holiday.text}, no classes.` : '', first ? `It starts with ${cut(first.title, 30)} at ${clock(first.at)}.` : 'Nothing planned yet.'].filter(Boolean).join(' '),
-    }
+    return [day.holiday ? `${day.holiday.text}, no classes.` : '', first ? `Starts with ${cut(first.title, 40)} at ${clock(first.at, true)}.` : 'Nothing planned yet.'].filter(Boolean).join(' ')
   }
-  const slots = day.slots.filter((s) => !s.off)
   const open = day.blocks.filter((b) => b.plan && !b.did)
   const exam = day.exams.map((t) => ({ t, at: examSpan(t) })).find((x) => x.at && hour >= x.at[0] && hour < x.at[1])
   const inClass = slots.find((s) => hour >= s.from && hour < s.to)
   const running = day.blocks.find((b) => b.workout && hour < b.did![1] && hour >= b.did![0]) ?? open.find((b) => hour >= b.plan![0] && hour < b.plan![1])
-  const now: { title: string; until: number; note?: string } | null = exam
+  const now = exam
     ? { title: exam.t.text, until: exam.at![1] }
-    : inClass ? { title: inClass.lesson.name, until: inClass.to, note: inClass.lesson.place } : running ? { title: running.title, until: (running.did ?? running.plan)![1] } : null
+    : inClass ? { title: `${inClass.lesson.name}${inClass.lesson.place ? `, ${inClass.lesson.place},` : ''}`, until: inClass.to } : running ? { title: cut(running.title, 34), until: (running.did ?? running.plan)![1] } : null
   const ahead = [
     ...slots.map((s) => ({ title: s.lesson.name, at: s.from })), ...open.map((b) => ({ title: b.title, at: b.plan![0] })),
     ...day.exams.flatMap((t) => { const at = examSpan(t); return at ? [{ title: t.text, at: at[0] }] : [] }),
   ].filter((x) => x.at > hour).sort((a, b) => a.at - b.at)[0]
-  const then = ahead ? `then ${cut(ahead.title, 28)}` : ''
-  const gap = day.gaps.find((g) => g[1] > (now?.until ?? hour) + 0.01)
-  if (now) {
-    const after = gap && gap[0] - now.until < 0.1 && now.until < LAST ? `${long(gap[1] - Math.max(now.until, gap[0]))} free after` : ''
-    const rest = [after, then ? `${then} at ${clock(ahead!.at)}` : ''].filter(Boolean).join(', ')
-    return { title: `${cut(now.title, 26)} until ${clock(now.until)}`, note: [now.note && `${now.note}.`, rest && `${rest[0].toUpperCase()}${rest.slice(1)}.`].filter(Boolean).join(' ') }
-  }
-  if (ahead) return { title: `Free until ${clock(ahead.at)}`, note: `${long(ahead.at - hour)} free, ${then}.` }
+  if (now) return `Now ${cut(now.title, 40)} until ${clock(now.until, true)}.${ahead ? ` Then ${cut(ahead.title, 34)} at ${clock(ahead.at, true)}.` : ''}`
+  if (ahead) return `Next is ${cut(ahead.title, 40)} at ${clock(ahead.at, true)}.`
   const first = firstOf(next)
-  const tomorrow = first ? `Tomorrow starts with ${cut(first.title, 30)} at ${clock(first.at)}.` : 'Nothing planned for tomorrow yet.'
-  const done = day.blocks.some((b) => b.did) || day.tasks.some((t) => t.done)
-  return hour < 17 || (!done && hour < 21)
-    ? { title: 'Free for the rest of today', note: `${gap ? `${long(gap[1] - Math.max(hour, gap[0]))} until the day ends. ` : ''}Click a piece, or pull it to where it goes.` }
-    : { title: hour < 22 ? 'The evening is free' : 'That was today', note: tomorrow }
+  return `Nothing more planned today.${first ? ` Tomorrow starts with ${cut(first.title, 34)} at ${clock(first.at, true)}.` : ''}`
 }
-/** The evening looks back: what isn't ticked yet, or else what the day was. */
-export function didWords(day: Day, hour: number): { title: string; note: string } {
+/** The evening looks back: what the day was, and what isn't ticked yet. */
+export function didLine(day: Day, hour: number): string {
   const open = [...day.blocks.filter((b) => b.plan && !b.did && b.plan[0] <= hour).map((b) => b.title), ...day.tasks.filter((t) => !t.done).map((t) => t.text)]
-  const hours = (kind: string) => day.blocks.filter((b) => b.kind === kind && b.did).reduce((sum, b) => sum + b.did![1] - b.did![0], 0)
-  const [study, fun] = [hours('study'), hours('fun')]
-  const rest = [...day.blocks.filter((b) => b.did && b.kind !== 'study' && b.kind !== 'fun').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)]
-  const all = [study ? `${long(study)} of study` : '', fun ? `${long(fun)} of backchodi` : '', ...rest].filter(Boolean)
-  const line = day.note?.text ? `“${cut(day.note.text, 90)}”` : ''
-  if (!all.length) {
-    return {
-      title: 'What did you do today?',
-      note: open.length ? `${open.length === 1 ? `Tick ${cut(open[0], 30)} if you did it` : 'Tick what you did'}, then click a piece for the rest.` : line || 'Click a piece. Roughly when is enough.',
-    }
-  }
-  const [first, ...more] = all
-  return {
-    title: `${cut(first, 26)} today`,
-    note: [more.length ? `${join([...more.slice(0, 3).map((t, i) => (i ? lower(cut(t, 26)) : cut(t, 26))), ...(more.length > 3 ? [`${more.length - 3} more`] : [])])}.` : '', line || (open.length ? 'Tick the rest if you did it.' : more.length ? '' : 'Anything else? Click a piece.')].filter(Boolean).join(' '),
-  }
+  const done = happenings(day)
+  if (!done) return `What did you do today? ${open.length ? `Tick ${open.length === 1 ? cut(open[0], 30) : 'what you did'}, then add the rest.` : 'Roughly when is enough.'}`
+  return [done, quote(day) || (open.length ? 'Tick the rest if you did it.' : '')].filter(Boolean).join(' ')
 }
-/** The headline of a week. */
-export function weekWords(week: Day[], exams: Exam[], today: string): { title: string; note: string } {
+/** The line under a week. */
+export function weekLine(week: Day[], exams: Exam[], today: string): string {
   const [from, to] = [week[0].date, week[6].date]
-  const studied = week.flatMap((d) => d.blocks).filter((b) => b.kind === 'study' && b.did).reduce((sum, b) => sum + b.did![1] - b.did![0], 0)
+  const studied = week.reduce((sum, d) => sum + total(d, 'study'), 0)
   const planned = week.filter((d) => d.off >= 0).flatMap((d) => d.blocks).filter((b) => b.kind === 'study' && !b.did).reduce((sum, b) => sum + b.plan![1] - b.plan![0], 0)
   const trained = week.flatMap((d) => d.blocks).filter((b) => b.workout).length
   const counts = [studied ? `${long(studied)} studied` : '', planned ? `${long(planned)} of study planned` : '', trained ? `${trained} workout${trained > 1 ? 's' : ''}` : ''].filter(Boolean)
-  const note = counts.length ? `${join(counts)}.` : ''
-  if (from <= today && to >= today) {
-    const [e] = exams
-    if (e && e.days <= 14) {
-      const next = e.next ? ` The next is ${onDay(e.next.date, today).replace(/^on /, '')}${e.next.time ? ` at ${clockText(e.next.time)}` : ''}.` : ''
-      return { title: `${cut(e.todo.text, 24)} ${e.role === 'due' ? 'due ' : ''}${inDays(e.days)}`, note: e.sessions.length ? `${e.done} of ${e.sessions.length} sessions done.${next}` : 'Click its round window to find time for it.' }
-    }
-    return { title: 'This week', note: note || 'Click a piece, or pull it onto a day.' }
-  }
-  const title = to < today && to >= addDays(today, -7) ? 'Last week' : from > today && from <= addDays(today, 7) ? 'Next week' : `Week of ${monthDay(from, today)}`
-  return { title, note: note || (to < today ? 'Nothing written down for this week.' : 'Nothing planned yet.') }
+  const [e] = exams
+  const soon = from <= today && to >= today && e && e.days <= 14 ? `${cut(e.todo.text, 30)} ${e.role === 'due' ? 'due ' : ''}${inDays(e.days)}.` : ''
+  return [soon, sentence(join(counts))].filter(Boolean).join(' ') || (to < today ? 'Nothing written down for this week.' : 'Nothing planned yet.')
 }
+/** "Dec 21 – 27", "Dec 28 – Jan 3" */
+export const weekName = (week: string[], today: string) => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: yearOf(week[0], today) }).formatRange(fromKey(week[0]), fromKey(week[6]))
+/** "Wednesday, December 23" */
+export const longDay = (date: string, today: string) => fromKey(date).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: yearOf(date, today) })

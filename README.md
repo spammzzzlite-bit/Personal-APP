@@ -32,24 +32,24 @@ numbers yourself and use your saved meals.
   the circle on top when it is done. Click the thing itself to change or delete it, or slide it to another time.
 - The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
 - Point at a niche to log without leaving the page: your weight, your steps, a meal from the shelf or a supplement.
-- **Calendar**: the windows are your free time, the wall between them is your classes. Day, Week and Timetable are at the top. Swipe with two fingers,
-  or use the left and right arrows, for other days. Click a day in the week to open it.
-  - **To put something up**, click a piece above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
-    click the day, the time or the length only if you want another one, then "Put it up".
-  - **To write down what you did**, use "I did" in front of the pieces. It is there by itself from 8 PM, and "What did you do today?" on the main page goes there.
+- **Calendar**: the whole day from 6 AM to 6 AM, with your classes on top. Light colour is planned, full colour is done. Day, Week and Timetable are at the top. Use `‹ ›`,
+  the arrow keys or two fingers for other days, or click the date to pick one from a month. Click a day in the week to open it.
+  - **To add something**, click a button above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
+    click the day, the time or the length only if you want another one, then "Add".
+  - **To write down what you did**, use "I did" in front of them. It is there by itself from 8 PM, and "What did you do today?" on the main page goes there.
     Roughly is enough: Afternoon, 2 h. `~` means about that time.
-  - The five small skies on the right are for how the day was. The one you click stays in that day's windows.
+  - The five small signs on the right are for how the day was. The one you click stays beside the date and in the week.
   - The day ends at 6 in the morning, so what you write down at 2 AM still belongs to the day before.
-  - You can also type anywhere: `Study maths fri 4-6pm`, `Physics exam 14 jan 9am`, `Lab report due 6 jan`, `Revise 20 cards every day`. Or click a free gap, or drag across it.
+  - You can also type anywhere: `Study maths fri 4-6pm`, `Physics exam 14 jan 9am`, `Lab report due 6 jan`, `Revise 20 cards every day`. Or click a time, or drag across it.
     `3/4` is 3 April.
-  - **To change, move or delete something**, click it. The box beside it has Done, Move and Delete. After Move, click where it goes. Or just slide it there.
+  - **To change, move or delete something**, click it. The box beside it has Done, Move and Delete. After Move, click where it goes. Or just slide it there: the time
+    it will have shows beside the pointer and on the hours above. Pull an edge to make it longer.
     `Ctrl+Z` or "Undo" brings anything back.
-  - The circle on top of something says it's done.
-  - Click an exam and then "Find study time" to see the free gaps before it, and click a gap to study then.
+  - The circle beside something says it's done.
+  - Click an exam and then "Find study time" to see where you have time before it, and click there to study then.
   - **Timetable**: click "Add a class", type its name and click its days and hours. Or paste one line per class, like `Physics mon wed 10-11:30 room 204`. A break is `Winter break 24 dec to 2 jan`. Click a class
     in a day to cancel it once, change it or delete it. "New semester" keeps the classes you click, and past weeks stay as they were.
-  - "Plan tomorrow" shows what comes along and tomorrow's free time. In a week, "Same as last week" offers last week's study and gym again.
-  - Pull the outer edge of the windows if your day starts or ends at another hour.
+  - "Plan tomorrow" shows tomorrow, with suggestions below it: what is left from today, and what you did on that weekday last week. Click one to add it, pull it to a time, or "Add all". In a week, "Same as last week" offers last week's study and gym again.
 - In Health, click the muscles you trained, say roughly when or adjust the time on the day line, and press `Enter`. `Ctrl+Z` undoes.
 - Switch between the six places of Health at the top, or with the up and down arrows.
 - In Food, type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the

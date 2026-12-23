@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MotionValue } from 'motion/react'
-import { Tick } from '../calendar/Wall'
+import { Tick } from './Tick'
 import { Figure } from '../art/Figure'
 import { LAST } from '../data/dates'
 import { clock, type Live } from '../data/derive'

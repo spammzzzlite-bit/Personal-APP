@@ -1,931 +1,1042 @@
-/* The Calendar: a wall with windows where you are free */
+/* The Calendar: a quiet desk, hairlines for the hours, and colour only on what stands there. */
 .calendar-world {
-  --ease: cubic-bezier(0.3, 1.1, 0.4, 1);
+  --ease: cubic-bezier(0.3, 0.9, 0.25, 1);
+  background: var(--desk);
+  color: var(--on-desk);
+  color-scheme: var(--scheme);
 }
-.calendar-world svg {
-  overflow: visible;
+.calendar-world b,
+.calendar-words b,
+.bubble b {
+  font-weight: 600;
 }
-.day-layer {
-  position: absolute;
-  inset: 0;
-  animation: wall-in 0.32s backwards;
+.calendar-world small,
+.bubble small {
+  color: var(--mute);
+  font-size: 13px;
 }
-@keyframes wall-in {
-  from {
-    opacity: 0;
-  }
-}
-.wall-day {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 0;
-  transition:
-    transform 0.46s var(--ease),
-    opacity 0.26s 0.06s;
-}
-/* A day that goes fades where it is, and only then moves aside. */
-.wall-day[data-off] {
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity 0.16s,
-    visibility 0s 0.16s,
-    transform 0s 0.18s;
-}
-/* Out of a week one day grows, and the others are gone at once. */
-[data-from='week'] :is(.wall-day, .day-title)[data-off] {
-  transition: none;
-}
-[data-from='week'] .day-links {
-  animation-delay: 0.3s;
-}
-/* The day you were on shrinks into its week; the others come up around it. */
-[data-view='week'] .day-layer:not([data-kept]) .wall-day,
-[data-view='week'] .day-layer:not([data-kept]) .day-title {
-  transition: opacity 0.3s 0.12s;
-}
-[data-view='week'] .day-layer:not([data-kept]) :is(path, .orb-small, .foot-line) {
-  transition: none;
-}
-.wall-day .fill > path,
-.wall-day clipPath path,
-.stand path {
-  transition:
-    d 0.46s var(--ease),
-    opacity 0.3s,
-    fill 0.3s;
-}
-.wall-day:not([data-big]) .thick,
-.wall-day:not([data-big]) .foot-line {
-  opacity: 0;
-}
-.foot-line {
-  fill: none;
-  transition: transform 0.46s var(--ease), opacity 0.2s !important;
-}
-.veil {
-  fill: var(--calendar);
-  opacity: 0.58;
-}
-.lit {
-  fill: var(--sun);
-  opacity: 0.92;
-  animation: lit 0.5s backwards;
-}
-@keyframes lit {
-  from {
-    opacity: 0;
-  }
-}
-.orb-small {
-  fill: var(--sun);
-  transition: transform 0.46s var(--ease);
-}
-.air {
-  position: absolute;
-  top: 0;
-  pointer-events: auto;
-  cursor: copy;
-  touch-action: none;
+.icon,
+.check-ring,
+.sky-icon {
+  display: block;
+  flex: none;
 }
 
-/* How long you are free */
-.gap {
+/* The hours */
+.ruler > span {
   position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: max-content;
-  translate: -50% -50%;
-  font: 700 20px/1.1 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.12s;
   animation: fade 0.3s;
 }
-.gap b {
-  font-weight: inherit;
-}
-.gap[data-two] span {
-  margin-top: 3px;
-  font-size: 16px;
-  font-weight: 650;
-}
-
-/* Classes: the wall itself */
-.lesson {
-  position: absolute;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: visible;
-  text-align: center;
-  white-space: nowrap;
-}
-.lesson b {
-  font: 650 18px/1.2 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 90%;
-}
-.lesson span {
-  font-size: 14.5px;
-  line-height: 1.35;
-}
-[data-big] .lesson {
-  padding-bottom: 14%;
-  justify-content: center;
-}
-.wall-day:not([data-big]) .lesson b {
-  font-family: 'Instrument Sans Variable', sans-serif;
-  font-stretch: 100%;
-}
-.lesson:hover b,
-.lesson[data-picked] b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.lesson[data-over] {
-  justify-content: flex-start;
-  padding-top: 20px;
-}
-.wall-day:not([data-big]) .lesson[data-over] {
-  visibility: hidden;
-}
-.lesson[data-off] {
-  top: 12px;
-  z-index: 1;
-  color: var(--on-air-12);
-}
-.lesson[data-off] b {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-}
-.wall-day:not([data-big]) .lesson[data-off] {
-  top: 1px;
-}
-[data-today]:not([data-big]) .lesson {
-  color: var(--on-calendar-deep);
-}
-
-/* What stands in the windows */
-.block:hover {
-  z-index: 3;
-}
-.block {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  transition: transform 0.46s var(--ease);
-}
-.stand-hit {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  touch-action: none;
-}
-.stand {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  transition: transform 0.24s var(--ease);
-  transform-origin: 0 100%;
-}
-.stand path {
-  stroke-linejoin: round;
-}
-.mark {
-  transition: transform 0.46s var(--ease);
-}
-.stand-hit:hover .open {
-  stroke-dashoffset: 16;
-  stroke-width: 5;
-}
-.stand-hit:hover .lead {
-  stroke-width: 6;
-}
-.stand .open,
-.stand .lead {
-  transition:
-    d 0.46s var(--ease),
-    stroke-dashoffset 0.3s,
-    stroke-width 0.15s;
-}
-.stand-hit:focus-visible {
-  border-radius: 14px 14px 4px 4px;
-  outline-offset: 3px;
-}
-.glass[data-fresh] {
-  animation: pour 0.6s cubic-bezier(0.3, 0.9, 0.4, 1);
-}
-@keyframes pour {
-  from {
-    transform: scaleY(0);
-  }
-}
-.block[data-picked] .open,
-.block[data-picked] .lead,
-.task[data-picked] .open,
-.task[data-picked] .lead,
-.dot-task[data-picked] .open,
-.dot-task[data-picked] .lead {
-  stroke-width: 6;
-}
-.ghost {
-  pointer-events: none;
-}
-.ghost-time {
-  position: absolute;
-  font: 650 16px/18px 'Bricolage Grotesque Variable', sans-serif;
-  white-space: nowrap;
-  translate: -50% 0;
-}
-.wall-day:not([data-big]) .ghost-time {
-  font-size: 14px;
-}
-.block.ghost {
-  z-index: 3;
-  transition: none;
-}
-.block.ghost .stand path,
-.block.ghost .mark {
-  transition: none;
-}
-.block.ghost:not([data-sure]) {
-  opacity: 0.75;
-}
-[data-held='moving'] {
-  z-index: 6 !important;
-  opacity: 0.72;
-  pointer-events: none;
-  transition: none !important;
-}
-[data-held='moving'] .stand-hit,
-[data-held='moving'] button {
-  pointer-events: none;
-}
-[data-held='pulling'] {
-  opacity: 0.35;
-}
-.pull {
-  position: absolute;
-  bottom: 0;
-  width: 14px;
-  pointer-events: auto;
-  cursor: ew-resize;
-  touch-action: none;
-}
-.pull::after {
-  content: '';
-  position: absolute;
-  inset: 34% 5px;
-  border-radius: 2px;
-  background: var(--ink);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.block:hover .pull:hover::after {
-  opacity: 1;
-}
-.stand-name {
-  position: absolute;
-  top: 9px;
-  left: 0;
-  z-index: 3;
-  text-align: center;
-  line-height: 1.3;
-  transition: transform 0.46s var(--ease);
-}
-.stand-name b,
-.stand-name span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.stand-name b {
-  font: 650 18px/1.25 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-}
-.stand-name span {
-  font-size: 14.5px;
-}
-.stand-name[data-faint] {
-  opacity: 0.8;
-}
-.stand-name[data-held] {
+.ruler > span[data-away] {
   opacity: 0;
 }
-span.stand-name {
-  pointer-events: none;
-  transition: none;
-}
-button.stand-name:hover b,
-.stand-name[data-picked] b,
-.task-name:hover b,
-.task[data-picked] .task-name b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-.wall-day:not([data-big]) .stand-name {
-  top: 2px;
-}
-.wall-day:not([data-big]) .stand-name b,
-.wall-day:not([data-big]) .stand-name span {
-  font: 650 14.5px/19px 'Instrument Sans Variable', sans-serif;
-}
-[data-today]:not([data-big]) .stand-name {
-  color: var(--on-calendar-deep);
-}
-.round {
+.ruler > i,
+.ruler-mark > i {
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  touch-action: none;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--rule);
 }
-.rose {
-  display: block;
-  transition: transform 0.25s var(--ease);
+.ruler > i[data-soft] {
+  opacity: 0.55;
 }
-.rose text {
-  font-family: 'Bricolage Grotesque Variable', sans-serif;
-  font-weight: 700;
+.ruler > i[data-strong] {
+  background: var(--edge);
 }
-.petal {
-  transition: fill 0.5s;
-}
-button:hover > .rose,
-button:hover > span > .rose {
-  transform: scale(1.06);
-}
-
-/* The day's name, and the way to others */
-.day-title {
-  position: absolute;
-  top: 0;
-  left: 0;
-  text-align: left;
-  transition:
-    transform 0.46s var(--ease),
-    opacity 0.26s 0.06s;
-}
-.day-title b {
-  display: block;
-  font: 650 20px/1.25 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-  white-space: nowrap;
-  transition: font-size 0.4s var(--ease);
-}
-.day-title[data-big] b {
-  font-size: 34px;
-  font-weight: 700;
-}
-.day-title span {
-  font-size: 14.5px;
-  line-height: 1.3;
-}
-.day-title[data-big] span {
-  font-size: 16px;
-}
-.day-title:not(:disabled):hover b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.day-title:disabled {
-  cursor: default;
-}
-.day-title[data-off] {
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity 0.12s,
-    visibility 0s 0.12s,
-    transform 0s 0.15s;
-}
-.day-title[data-today] {
-  color: var(--on-calendar-deep);
-}
-.day-links {
-  position: absolute;
-  left: 40px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  font-size: 16px;
-  animation: fade 0.3s backwards;
-}
-.day-links p {
-  margin: 0 8px 8px;
-  font-weight: 650;
-  line-height: 1.3;
-}
-.day-links button {
-  padding: 5px 8px;
-  border-radius: 9px;
-}
-.day-links i {
-  font-style: normal;
-}
-.day-links button:hover,
-.grabbing [data-day]:hover {
-  background: var(--on-calendar);
-  color: var(--calendar);
-}
-.hours-of-day {
-  position: absolute;
-  left: 0;
-  font-size: 14px;
-  line-height: 20px;
-}
-.hours-of-day span {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.today-band {
+.row-line {
   position: absolute;
   right: 0;
   left: 0;
-  background: var(--calendar-deep);
+  height: 1px;
+  background: var(--rule);
+}
+.ruler-mark > i {
+  z-index: 1;
+  background: var(--accent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ruler-mark[data-sure] > i {
+  opacity: 0.8;
+}
+.ruler-mark > b {
+  position: absolute;
+  z-index: 5;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 25px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.ruler-mark[data-sure] > b {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Now */
 .now-mark {
   position: absolute;
-  top: 0;
-  z-index: 2;
-  width: 24px;
-  margin-left: -12px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
   pointer-events: none;
   outline: none;
-  animation: fade 0.4s 0.2s backwards;
-}
-.now-mark::before {
-  content: '';
-  position: absolute;
-  inset: 0 10px;
-  background: var(--ink);
+  animation: fade 0.3s 0.15s backwards;
 }
 .now-mark i {
   position: absolute;
-  bottom: -12px;
-  left: 0;
-  width: 24px;
-  height: 24px;
-  border: 5px solid var(--ink);
+  top: 0;
+  left: -9px;
+  width: 20px;
+  height: 20px;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.now-mark i::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
   border-radius: 50%;
-  background: var(--sun);
-  pointer-events: auto;
-  cursor: ew-resize;
-  transition: transform 0.2s;
+  background: var(--accent);
+  transition: transform 0.18s var(--ease);
 }
-.now-mark i:hover,
-.now-mark:focus-visible i {
-  transform: scale(1.25);
+.now-mark i:hover::after,
+.now-mark:focus-visible i::after,
+.winding .now-mark i::after {
+  transform: scale(1.35);
 }
-
-/* Where the day starts and ends */
-.day-edge {
+.now-mark span {
+  transition: opacity 0.1s;
   position: absolute;
-  width: 24px;
-  pointer-events: auto;
-  cursor: ew-resize;
-  outline: none;
-  touch-action: none;
-}
-.day-edge i {
-  position: absolute;
-  top: 50%;
-  left: 9px;
-  width: 6px;
-  height: 46px;
-  margin-top: -23px;
-  border-radius: 3px;
-  background: var(--on-calendar);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.day-edge span {
-  position: absolute;
-  top: -84px;
-  left: 50%;
-  z-index: 5;
-  padding: 3px 11px;
-  border-radius: 9px;
-  background: var(--ink);
-  color: var(--light);
-  font-size: 15px;
+  top: -23px;
+  left: 1px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
   font-weight: 650;
+  line-height: 23px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   transform: translateX(-50%);
-  opacity: 0;
-  pointer-events: none;
 }
-.day-edge:hover i,
-.day-edge:focus-visible i,
-.day-edge[data-pulled] i,
-.day-edge:hover span,
-.day-edge:focus-visible span,
-.day-edge[data-pulled] span {
-  opacity: 1;
+[data-quiet] span {
+  opacity: 0;
 }
 
-/* The sill */
-.sill {
+/* A day */
+.day-layer {
+  position: absolute;
+  inset: 0;
+}
+[data-view='week'] .day-layer,
+.row-sides {
+  animation: week-in 0.34s var(--ease) backwards;
+}
+[data-from='day'] .day-layer[data-kept] {
+  animation: none;
+}
+@keyframes week-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--way, 1) * 44px));
+  }
+}
+[data-from] .day-layer,
+[data-from] .row-sides {
+  --way: 0 !important;
+}
+.cal-day {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 0;
-  animation: fade 0.3s;
+  transition:
+    transform 0.4s var(--ease),
+    opacity 0.24s 0.04s;
 }
-.ledge {
+.cal-day[data-off] {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.16s,
+    transform 0.3s var(--ease),
+    visibility 0s 0.3s;
+}
+[data-from] .cal-day[data-off] {
+  transition: none;
+}
+.air {
   position: absolute;
   top: 0;
-  right: -10px;
-  left: -10px;
-  height: 16px;
-  border: 4px solid var(--ink);
-  background: var(--calendar-soft);
   pointer-events: auto;
-  cursor: copy;
+  cursor: cell;
+  touch-action: none;
 }
-.sill-air {
+.lit {
   position: absolute;
-  top: -62px;
-  right: 0;
-  left: 236px;
-  height: 62px;
-  pointer-events: auto;
-  cursor: copy;
+  top: 0;
+  background: color-mix(in oklab, var(--accent) 17%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
+  pointer-events: none;
+  animation: fade 0.25s;
 }
-.sill-title {
+.gutter {
   position: absolute;
   left: 48px;
-  line-height: 1.3;
-}
-.sill-title b {
-  display: block;
-  font: 650 19px/1.25 'Bricolage Grotesque Variable', sans-serif;
-}
-.sill-title span,
-.sill-words {
+  color: var(--mute);
   font-size: 14.5px;
+  font-weight: 600;
+  line-height: 20px;
 }
-.sill-words {
+.gutter small {
+  display: block;
+  font-weight: 500;
+}
+.empty-day {
   position: absolute;
-  top: -36px;
-  font-size: 16px;
-  white-space: nowrap;
+  color: var(--mute);
+  font-size: 17px;
+  text-align: center;
+  animation: fade 0.3s 0.1s backwards;
 }
-.task {
+.today-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  background: var(--panel);
+}
+
+/* Classes: there, but in the background */
+.lesson {
+  position: absolute;
+  top: 7px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--slot);
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  transition: box-shadow 0.15s;
+}
+.lesson > span {
+  min-width: 0;
+}
+.lesson[data-beside] > span {
+  position: absolute;
+  left: calc(100% + 2px);
+  padding: 0 7px;
+  background: var(--desk);
+}
+.lesson b,
+.lesson small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lesson b {
+  font-size: 15px;
+}
+.lesson[data-off] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.lesson[data-off] b {
+  color: var(--mute);
+  text-decoration: line-through;
+}
+.lesson:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.lesson[data-picked],
+.lesson[data-off][data-picked] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Everything with an hour: light while it is planned, filled once it is done */
+.bar {
   position: absolute;
   top: 0;
   left: 0;
-  transition: transform 0.35s var(--ease);
+  z-index: 2;
+  transition:
+    transform 0.4s var(--ease),
+    width 0.4s var(--ease),
+    height 0.4s var(--ease),
+    opacity 0.15s;
 }
-.task .stand-hit {
-  translate: -50% 0;
+.bar[data-landed] {
+  transition: none;
 }
-.task-rose {
+.bar-body {
   position: absolute;
-  bottom: -6px;
-  left: 50%;
-  translate: -50% 0;
+  inset: 0;
+  color: var(--on-tint);
+  text-align: left;
+  touch-action: none;
 }
-.task-name {
+.bar-fill {
   position: absolute;
-  top: 23px;
-  left: calc(var(--room) / -2);
-  width: var(--room);
-  font-size: 15px;
-  line-height: 18px;
-  text-align: center;
-}
-.task-name b {
-  display: -webkit-box;
+  inset: 0;
   overflow: hidden;
-  font-weight: 650;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  border-radius: 7px;
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  transition: box-shadow 0.15s;
 }
-.task-name span {
+[data-small] .bar-fill {
+  border-radius: 5px;
+}
+.bar-fill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--full);
+  opacity: 0;
+}
+.bar[data-done] .bar-fill {
+  box-shadow: none;
+}
+.bar[data-done] .bar-fill::before {
+  opacity: 1;
+}
+.bar-fill[data-fresh]::before {
+  animation: fill-up 0.5s var(--ease);
+  transform-origin: 0 50%;
+}
+@keyframes fill-up {
+  from {
+    transform: scaleX(0);
+  }
+}
+.bar:hover {
+  z-index: 3;
+}
+.bar-body:hover .bar-fill {
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.bar[data-done] .bar-body:hover .bar-fill {
+  box-shadow: 0 0 0 2px var(--line);
+}
+.bar[data-picked] .bar-fill,
+.bar[data-picked] .bar-body:hover .bar-fill {
+  box-shadow:
+    0 0 0 2px var(--desk),
+    0 0 0 4px var(--accent);
+}
+.bar-body:focus-visible {
+  outline-color: var(--accent);
+}
+.bar-words {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: var(--room);
+  padding: 0 7px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+[data-big] .bar-words {
+  padding: 0 12px;
+}
+.bar-words > span {
+  min-width: 0;
+}
+.bar-words b,
+.bar-words small {
   display: block;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar-words b {
+  font-size: 13.5px;
+}
+[data-big] .bar-words b {
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.bar-words small {
+  color: inherit;
+  opacity: 0.8;
+}
+[data-small] .bar-words {
+  line-height: 1;
+}
+[data-big][data-small] .bar-words small {
+  display: none;
+}
+.bar[data-side='in'][data-done] .bar-body {
+  color: var(--on-full);
+}
+.bar[data-side='right'] .bar-words {
+  left: calc(100% + var(--after, 0px));
+}
+.bar[data-side='left'] .bar-words {
+  right: 100%;
+  left: auto;
+}
+.bar:is([data-side='right'], [data-side='left']) .bar-words {
+  color: var(--on-desk);
+}
+.bar:is([data-side='right'], [data-side='left']) .bar-words > span {
+  background: var(--desk);
+}
+[data-today]:not([data-big]) .bar:is([data-side='right'], [data-side='left']) .bar-words > span {
+  background: var(--panel);
+}
+.bar:is([data-side='right'], [data-side='left']) .bar-words small {
+  color: var(--mute);
+  opacity: 1;
+}
+.bar[data-side='right'] .bar-words {
+  padding: 0 4px 0 7px;
+}
+.bar-body[data-tickable] .bar-words {
+  padding-left: 34px;
+}
+.bar[data-side='right'] .bar-body[data-tickable] .bar-words {
+  padding-left: 36px;
+}
+.bar-plan {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border: 1.5px dashed var(--line);
+  border-radius: 7px;
+  pointer-events: none;
+}
+.bar[data-as='class'] .bar-body {
+  color: var(--on-desk);
+}
+.bar[data-as='class'] .bar-fill {
+  background: var(--slot);
+  box-shadow: none;
+}
+.bar[data-as='class'] .bar-body:hover .bar-fill {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.bar[data-as='class'][data-picked] .bar-fill {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bar[data-as='class'] .bar-words b {
+  font-weight: 500;
+}
+.bar[data-as='exam'] {
+  --line: var(--on-desk);
+}
+.bar[data-as='exam'] .bar-fill {
+  background: var(--on-desk);
+  box-shadow: none;
+}
+.bar[data-as='exam'][data-side='in'] .bar-body {
+  color: var(--desk);
+}
+.bar[data-as='offer'] .bar-fill {
+  background: none;
+  box-shadow: none;
+  border: 1.5px dashed var(--line);
+}
+.bar[data-as='offer'] .bar-body:hover .bar-fill {
+  background: var(--tint);
+}
+.bar[data-held],
+.task[data-held],
+.mini-task[data-held],
+.idea[data-held] {
+  opacity: 0.35;
+}
+.bar.ghost {
+  z-index: 5;
+  pointer-events: none;
+  transition: transform 0.07s linear, width 0.07s linear;
+}
+.bar.ghost:not([data-sure]) {
+  opacity: 0.6;
+}
+.bar.ghost:not([data-sure]) .bar-fill {
+  background: none;
+  box-shadow: none;
+  border: 1.5px dashed var(--edge);
+}
+.bar.ghost[data-sure] .bar-fill {
+  box-shadow:
+    inset 0 0 0 2px var(--line),
+    0 6px 16px rgb(0 0 0 / var(--lift));
+}
+.bar.ghost[data-side='none'] .bar-words {
+  display: none;
+}
+.pull {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 10px;
+  pointer-events: auto;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.pull[data-part='start'] {
+  left: -5px;
+}
+.pull[data-part='end'] {
+  right: -5px;
+}
+.pull::after {
+  content: '';
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  left: 3.5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--on-desk);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.pull:hover::after {
+  opacity: 0.8;
+}
+
+/* The circle that says it happened */
+.check-ring {
+  overflow: visible;
+}
+.check-ring circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.check-ring path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.check-ring[data-on] path {
+  opacity: 1;
+}
+.bar-tick {
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  color: var(--on-tint);
+}
+.bar[data-done][data-side='in'] .bar-tick {
+  color: var(--on-full);
+}
+.bar[data-side='right'] .bar-tick {
+  left: calc(100% + var(--after, 0px) + 5px);
+  color: var(--line);
+}
+.bar[data-side='left'] .bar-tick {
+  left: calc(-1 * var(--room) + 4px);
+  color: var(--line);
+}
+.bar:is([data-side='right'], [data-side='left']) .check-ring circle {
+  fill: var(--desk);
+}
+[data-today]:not([data-big]) .bar:is([data-side='right'], [data-side='left']) .check-ring circle {
+  fill: var(--panel);
+}
+.bar-tick:hover .check-ring path {
+  opacity: 1;
+}
+.bar-tick:hover {
+  background: color-mix(in oklab, currentColor 14%, transparent);
+}
+
+/* What has no hour */
+.day-foot {
+  position: absolute;
+  height: 84px;
+  animation: fade 0.24s;
+}
+.tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  height: 84px;
+  overflow: visible;
+}
+.tasks-air {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: cell;
+}
+.tasks-none {
+  position: relative;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 36px;
+  pointer-events: none;
+}
+.task {
+  position: relative;
+  height: 36px;
+}
+.task-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 380px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--on-desk);
+  white-space: nowrap;
+  touch-action: none;
+}
+.task-body[data-tickable] {
+  padding-left: 36px;
+}
+.task-body b {
+  max-width: 280px;
+  overflow: hidden;
+  font-size: 15.5px;
+  text-overflow: ellipsis;
+}
+.task-body:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.task .bar-tick {
+  left: 4px;
+  color: var(--line);
+}
+.task[data-done] b {
+  color: var(--mute);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.task[data-done] .check-ring circle {
+  fill: var(--full);
+  stroke: var(--full);
+}
+.task[data-done] .check-ring path {
+  stroke: var(--on-full);
+}
+.task[data-fresh] .check-ring {
+  animation: tick-pop 0.3s var(--ease);
+}
+@keyframes tick-pop {
+  40% {
+    transform: scale(1.25);
+  }
+}
+.task[data-exam] .task-body {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.task[data-exam] small {
+  color: inherit;
+  opacity: 0.75;
+}
+.task[data-picked] .task-body,
+.task.ghost .task-body {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tasks-more {
+  position: relative;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--mute);
+  font-weight: 600;
+}
+.tasks-more:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.sums {
+  position: absolute;
+  display: flex;
+  gap: 8px;
+  animation: fade 0.3s;
+}
+.sum {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: var(--mute);
+  font-size: 15px;
+}
+.sum b {
+  color: var(--on-desk);
+}
+.sum:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+
+/* What tomorrow could have */
+.ideas-row {
+  position: absolute;
+  display: flex;
+  gap: 10px;
+  height: 36px;
+  animation: fade 0.3s;
+}
+.idea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 13px 0 11px;
+  border: 1.5px dashed var(--line);
+  border-radius: 9px;
+  white-space: nowrap;
+  touch-action: none;
+}
+.idea .icon {
+  color: var(--line);
+}
+.idea b {
+  max-width: 250px;
+  overflow: hidden;
+  font-size: 15.5px;
+  text-overflow: ellipsis;
+}
+.idea:hover {
+  background: var(--tint);
+  color: var(--on-tint);
+}
+.ideas-all {
+  margin-left: auto;
+}
+
+/* A week: the names of the days, their lists, and Health */
+.day-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 10px 5px;
+  border-radius: 9px;
+  text-align: left;
+  line-height: 1.3;
+}
+.day-name b {
+  display: block;
+  font: 650 17px/1.3 'Bricolage Grotesque Variable', sans-serif;
+}
+.day-name span {
+  color: var(--mute);
   font-size: 14px;
+}
+.day-name[data-today] b {
+  color: var(--accent);
+}
+.day-name:hover,
+.grabbing [data-day]:hover {
+  background: var(--slot);
+}
+.row-sides {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.row-tasks {
+  position: absolute;
+  top: 5px;
+}
+.mini-task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 13.5px;
+  line-height: 20px;
+  touch-action: none;
+}
+.mini-task > span {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.task[data-beside] .task-name {
-  top: -47px;
-  left: 38px;
-  text-align: left;
+.mini-task .check-ring,
+.mini-task .icon {
+  color: var(--mute);
 }
-.task-more {
-  position: absolute;
-  top: -48px;
-  min-width: 44px;
-  height: 40px;
-  font: 650 19px/1.2 'Bricolage Grotesque Variable', sans-serif;
-  translate: -50% 0;
+.mini-task[data-done] {
+  color: var(--mute);
 }
-.sum {
-  position: absolute;
-  top: -58px;
-  width: 106px;
-  height: 118px;
-  padding-top: 81px;
-  font-size: 15px;
-  line-height: 18px;
-  text-align: center;
-}
-.sum svg {
-  position: absolute;
-  top: 56px;
-  left: 53px;
-  transition: transform 0.24s var(--ease);
-}
-.sum:hover svg {
-  transform: scale(1.1);
-}
-.sum b,
-.sum span {
-  display: block;
+.mini-task[data-exam] {
   font-weight: 650;
-  white-space: nowrap;
 }
-.sum span {
-  font-size: 14px;
-  font-weight: 500;
+button.mini-task:hover {
+  background: var(--slot);
 }
-
-/* Beside the days of a week */
-.row-sides {
-  position: absolute;
-  top: 0;
-  left: 0;
-  animation: fade 0.3s 0.2s backwards;
-}
-.dot-task {
-  position: absolute;
-  top: -37px;
-  left: -4px;
-  width: 29px;
-  height: 40px;
-  touch-action: none;
-}
-.dot-task .stand {
-  bottom: 3px;
-  left: 4px;
-}
-.dot-rose {
-  position: absolute;
-  bottom: -5px;
-  left: 50%;
-  translate: -50% 0;
-}
-.dot-more {
-  position: absolute;
-  top: -30px;
-  left: 0;
-  height: 30px;
-  font-size: 14.5px;
+.mini-task[data-picked],
+.mini-task.ghost {
+  color: var(--accent);
   font-weight: 650;
+}
+.mini-more {
+  padding-left: 20px;
+  color: var(--mute);
 }
 .row-sums {
   position: absolute;
+  top: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 1.4;
+  white-space: nowrap;
 }
-.row-sums:hover svg {
-  transform: scale(1.06);
+.row-sums > span > span {
+  display: block;
+}
+.row-sums:hover {
+  background: var(--slot);
+  color: var(--on-desk);
 }
 
 /* Exams and deadlines */
 .exams {
   position: absolute;
-  top: 62px;
-  right: 44px;
+  top: 84px;
+  right: 48px;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 110px;
-  transition: opacity 0.2s;
+  gap: 10px;
 }
 .exam {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 0 4px;
-  border-radius: 16px;
+  gap: 11px;
+  height: 66px;
+  padding: 0 6px;
+  border-radius: 12px;
+  text-align: left;
   line-height: 1.3;
+  transition: background 0.15s;
 }
-.exam > span {
-  max-width: 150px;
+.exam:hover,
+.exam[data-picked] {
+  background: var(--slot);
 }
-.exam b,
-.exam span span {
+.exam-days {
+  display: grid;
+  align-content: center;
+  width: 52px;
+  height: 54px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  text-align: center;
+}
+.exam-days b {
+  font: 700 24px/26px 'Bricolage Grotesque Variable', sans-serif;
+}
+.exam-days small {
+  line-height: 15px;
+}
+.exam-words {
+  width: 146px;
+}
+.exam-words > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.exam b {
-  font: 650 18px/1.3 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-}
-.exam span span {
-  font-size: 14.5px;
-}
-.exam:hover b,
-.exam[data-picked] b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.exam-words b {
+  font-size: 15.5px;
 }
 
 /* The pieces above the day: everything that can be put up */
 .tray {
   position: absolute;
-  right: 40px;
+  right: 48px;
   left: 48px;
   display: flex;
   align-items: center;
-  height: 54px;
+  gap: 8px;
+  height: 40px;
   animation: fade 0.3s;
 }
 .tray[data-away] {
   visibility: hidden;
 }
 .tray .places {
+  --pill: var(--on-desk);
+  --pill-text: var(--desk);
   flex: none;
-  margin-right: 18px;
-  box-shadow: 0 0 0 1.5px var(--on-calendar);
+  margin-right: 8px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge);
+  font-size: 15px;
 }
 .tray .places button {
+  position: relative;
   border-radius: 17px;
-  color: var(--on-calendar);
-  font-size: 16px;
-}
-.tray .places button[aria-pressed='true'] {
-  background: var(--on-calendar);
-  color: var(--calendar);
 }
 .tray-says {
-  margin-right: 22px;
-  font: 650 20px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  margin-right: 8px;
+  font-size: 16px;
 }
 .offer-piece {
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 54px;
-  padding: 0 11px 0 7px;
-  font: 650 17.5px/1.2 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
+  gap: 8px;
+  height: 36px;
+  padding: 0 13px 0 10px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: 15px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: grab;
   touch-action: none;
+  transition: background 0.15s, box-shadow 0.15s;
 }
-.piece-glass {
-  flex: none;
-  overflow: visible;
-  transition: transform 0.24s var(--ease);
+.offer-piece .icon {
+  color: var(--line);
 }
-.offer-piece:hover .piece-glass,
-.offer-piece:focus-visible .piece-glass {
-  transform: translateY(-4px) rotate(-3deg);
+.offer-piece:hover {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  color: var(--on-tint);
 }
-.offer-piece:active .piece-glass {
-  transform: translateY(2px);
+.offer-piece:active {
+  cursor: grabbing;
 }
-.offer-piece:hover span {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.tray-end {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-left: auto;
 }
-.in-hand {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 8;
-  pointer-events: none;
-}
-.in-hand svg {
-  translate: -50% -50%;
-  rotate: -4deg;
+.calendar-world .plan-next {
+  --pill: var(--accent);
+  --pill-text: var(--on-accent);
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font: 650 15px/36px 'Instrument Sans Variable', sans-serif;
 }
 .skies {
   display: flex;
   align-items: center;
-  margin-left: auto;
-  font: 650 17.5px/1.2 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
+  gap: 2px;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
 }
 .skies > span {
   margin-right: 8px;
 }
 .skies button {
-  display: block;
-  padding: 4px 2px;
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  transition: background 0.15s, color 0.15s;
 }
-.sky-window {
-  display: block;
-  transition: transform 0.24s var(--ease);
+.skies button:hover {
+  background: var(--slot);
+  color: var(--on-desk);
 }
-.skies button:hover .sky-window,
-.skies button[aria-pressed='true'] .sky-window {
-  transform: scale(1.14);
+.skies button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.weather {
-  animation: weather 0.7s backwards;
-}
-@keyframes weather {
-  from {
-    opacity: 0;
-    transform: translateY(-30px);
-  }
-}
-
-/* The circle that says it happened */
-.tick {
+.in-hand {
   position: absolute;
-  z-index: 4;
-  width: 38px;
-  height: 38px;
-  margin: -19px 0 0 -19px;
-  padding: 4px;
-  border-radius: 50%;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 12px 7px;
+  border-radius: 9px;
+  background: var(--on-desk);
+  color: var(--desk);
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.tick svg {
-  display: block;
-  overflow: visible;
-  transition: transform 0.2s var(--ease);
+.in-hand b {
+  font-size: 15.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
-.tick circle {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 3.4;
+.in-hand span {
+  font-size: 13.5px;
+  opacity: 0.8;
 }
-.tick path {
-  fill: none;
-  stroke: var(--on-paper);
-  stroke-width: 3.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.tick:hover svg {
-  transform: scale(1.18);
-}
-.tick:hover path,
-.tick:focus-visible path,
-.tick[data-done] path {
-  opacity: 1;
-}
-.tick[data-done] {
-  opacity: 0;
-}
-.block:hover .tick[data-done],
-.task:hover .tick[data-done],
-.tick[data-done]:focus-visible {
-  opacity: 1;
-}
-[data-held='moving'] .tick {
-  visibility: hidden;
+.grabbing,
+.grabbing * {
+  cursor: grabbing !important;
 }
 
-/* The one small box beside what you clicked */
+/* The one small box beside what you clicked. It is on the main page too. */
 .bubble {
-  --pill: var(--on-paper);
-  --pill-text: var(--paper);
+  --pill: var(--accent);
+  --pill-text: var(--on-accent);
   position: absolute;
   top: 0;
   left: 0;
   z-index: 20;
-  width: 440px;
+  width: 404px;
   padding: 14px 16px 16px;
-  border: 4px solid var(--ink);
-  border-radius: 24px;
-  background: var(--paper);
-  color: var(--on-paper);
-  font-size: 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  color-scheme: var(--scheme);
+  font-size: 15.5px;
   pointer-events: auto;
 }
 .box {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 12px;
   margin: 0;
   animation: fade 0.16s;
 }
@@ -937,31 +1048,38 @@ button:hover > span > .rose {
 .box-name {
   display: flex;
   align-items: center;
-  gap: 9px;
-  height: 42px;
+  gap: 11px;
+  height: 38px;
+}
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--full);
+  color: var(--on-full);
 }
 .box-kind {
   flex: none;
-  margin: 0 -2px;
-  padding: 2px;
   border-radius: 9px;
 }
-.box-kind:hover .piece-glass {
-  transform: rotate(-5deg);
+.box-kind:hover .tile {
+  box-shadow: 0 0 0 2px var(--line);
 }
 .box-name input,
 .box-name h2 {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: 38px;
   margin: 0;
   padding: 0;
   overflow: hidden;
   border: 0;
   background: none;
   color: inherit;
-  font: 700 25px/40px 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
+  font: 650 21px/38px 'Bricolage Grotesque Variable', sans-serif;
   text-overflow: ellipsis;
   white-space: nowrap;
   outline: none;
@@ -969,117 +1087,152 @@ button:hover > span > .rose {
 }
 .box-name input::placeholder,
 .room-field::placeholder {
-  color: inherit;
-  opacity: 0.55;
+  color: var(--mute);
 }
 .box-name input::selection {
-  background: var(--on-paper);
-  color: var(--paper);
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.bubble-close {
+.bubble-close,
+.round-button {
   display: grid;
   flex: none;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  margin-right: -5px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
+  transition: background 0.15s;
+}
+.bubble-close {
+  margin-right: -6px;
 }
 .bubble-close path,
 .fact path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.4;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.box p {
+.box p,
+.box .note {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.35;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.4;
 }
 .asks {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
 }
 .facts,
 .choices {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 .fact,
-.facts .date .token {
+.facts .date-word {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 36px;
+  gap: 8px;
+  height: 34px;
   padding: 0 12px;
-  border: 0;
-  border-radius: 11px;
-  background: color-mix(in oklab, var(--on-paper) 10%, transparent);
+  border-radius: 9px;
+  background: var(--slot);
   color: inherit;
-  font: 650 16px/36px 'Instrument Sans Variable', sans-serif;
+  font: 600 15px/34px 'Instrument Sans Variable', sans-serif;
   text-decoration: none;
   white-space: nowrap;
+  transition: box-shadow 0.12s;
+}
+.fact path {
+  transition: transform 0.2s;
+  transform-origin: 5px 3.3px;
+}
+.fact[aria-expanded='true'] path {
+  transform: rotate(180deg);
 }
 .fact:hover,
-.bubble-close:hover,
-.facts .date .token:hover {
-  background: color-mix(in oklab, var(--on-paper) 20%, transparent);
+.facts .date-word:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
 }
 .fact[aria-expanded='true'] {
-  box-shadow: inset 0 0 0 2px var(--on-paper);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.bubble-close:hover,
+.round-button:hover {
+  background: var(--slot);
 }
 .choices {
-  gap: 2px;
-  margin-left: -4px;
+  gap: 5px;
 }
-.choice,
-.choices .date .token {
+.choice {
   height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 16px;
-  background: none;
+  padding: 0 11px;
+  border-radius: 8px;
   color: inherit;
-  font: 600 15.5px/32px 'Instrument Sans Variable', sans-serif;
-  text-decoration: none;
+  font: 550 15px/32px 'Instrument Sans Variable', sans-serif;
   white-space: nowrap;
+  transition: background 0.12s;
 }
-.choice:not(:disabled):hover,
-.choices .date .token:hover,
-.choices .date .token:focus-visible {
-  background: color-mix(in oklab, var(--on-paper) 12%, transparent);
-  color: inherit;
+.kinds {
+  gap: 7px;
+}
+.kinds .choice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  background: var(--slot);
+  font-weight: 600;
+}
+.kinds .choice:not([aria-pressed='true']) .icon {
+  color: var(--line);
+}
+.kinds .choice:hover {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+.choice:not(:disabled):hover {
+  background: var(--slot);
 }
 .choice[aria-pressed='true'],
 .choice[aria-pressed='true']:hover {
-  background: var(--on-paper) !important;
-  color: var(--paper);
+  background: var(--on-desk) !important;
+  color: var(--panel);
 }
 .choice:disabled {
   opacity: 0.38;
 }
 .choices.week .choice {
-  padding: 0 8.5px;
+  padding: 0 8px;
 }
-.exact .token {
+.exact .token,
+.room-field {
   height: 32px;
-  margin-left: 6px;
-  font: 600 15.5px 'Instrument Sans Variable', sans-serif;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: inherit;
+  font: 600 15px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+}
+.exact .token:hover {
+  background: none;
+  color: inherit;
+}
+.exact .token:focus,
+.room-field:focus {
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .room-field {
-  width: 118px;
-  height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 11px;
-  background: color-mix(in oklab, var(--on-paper) 10%, transparent);
-  color: inherit;
-  font: 650 16px 'Instrument Sans Variable', sans-serif;
+  width: 110px;
+  height: 34px;
 }
 .box .acts {
   display: flex;
@@ -1089,55 +1242,256 @@ button:hover > span > .rose {
 }
 .box .acts .solid,
 .act {
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 12px;
-  font: 650 16.5px/40px 'Bricolage Grotesque Variable', sans-serif;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font: 650 15px/36px 'Instrument Sans Variable', sans-serif;
   white-space: nowrap;
 }
 .act {
-  box-shadow: inset 0 0 0 2px var(--on-paper);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  transition: background 0.15s;
 }
 .act:hover {
-  background: var(--on-paper);
-  color: var(--paper);
+  background: var(--slot);
+}
+.calendar-world .solid:hover,
+.bubble .solid:hover {
+  transform: none;
+  filter: brightness(1.08);
+}
+
+/* A month to pick a day from */
+.month {
+  width: 100%;
+}
+.month-top {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 34px;
+  padding-left: 9px;
+}
+.month-top b {
+  flex: 1;
+  font-size: 15.5px;
+  font-weight: 650;
+}
+.month-today {
+  height: 30px;
+  margin-right: 4px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.month-today:hover {
+  background: var(--slot);
+}
+.month-week,
+.month-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.month-week {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 26px;
+  text-align: center;
+}
+.month-days[data-way] {
+  animation: month-in 0.24s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.month-days[data-way='1'] {
+  --from: 24px;
+}
+.month-days[data-way='-1'] {
+  --from: -24px;
+}
+@keyframes month-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+.month-days button {
+  position: relative;
+  height: 33px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 33px;
+  text-align: center;
+}
+.month-days button:not(:disabled):hover {
+  background: var(--slot);
+}
+.month-days button[data-out] {
+  color: var(--mute);
+  opacity: 0.6;
+}
+.month-days button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.month-days button[data-today] {
+  color: var(--accent);
+  font-weight: 700;
+}
+.month-days button[aria-pressed='true'],
+.month-days button[aria-pressed='true']:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  opacity: 1;
+}
+.month-days button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.month-days i {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+.month-drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: 316px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  font: 500 15px/1.3 'Instrument Sans Variable', sans-serif;
+  letter-spacing: 0;
+  text-align: left;
+  pointer-events: auto;
+  animation: fade 0.14s;
+}
+.month-drop[data-side='right'] {
+  right: 0;
+  left: auto;
+}
+.date-token {
+  position: relative;
+  display: inline-block;
+}
+.date-token > .date-word {
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  pointer-events: auto;
+}
+.date-token > .date-word:hover {
+  text-decoration-color: currentColor;
 }
 
 /* The words at the top */
 .calendar-words {
   width: var(--words);
+  color: var(--on-desk);
+}
+.headline .calendar-words > p,
+.headline .calendar-words > .note,
+.headline .calendar-words .said {
+  margin-top: 5px;
+  color: var(--mute);
+  font-size: 16.5px;
+  line-height: 24px;
+}
+.headline .calendar-words > p b {
+  color: var(--on-desk);
+}
+.when-row {
+  display: flex;
+  align-items: center;
+  height: 46px;
+}
+.when-row .round-button.big {
+  width: 38px;
+  height: 38px;
+  pointer-events: auto;
+}
+.when-row .round-button.big:first-child {
+  margin-left: -11px;
+}
+.when-date {
+  position: relative;
+  margin-left: 6px;
 }
 .calendar-words h1 {
   overflow: hidden;
-  padding-bottom: 4px;
-  margin-bottom: -4px;
-  font-size: 46px;
+  font-size: 35px;
+  font-weight: 650;
+  font-stretch: 96%;
+  letter-spacing: -0.012em;
+  line-height: 46px;
   text-overflow: ellipsis;
+}
+.calendar-words h1 .date-word {
+  padding: 0 8px;
+  border-radius: 10px;
+  pointer-events: auto;
+  animation: fade 0.22s;
+}
+.calendar-words h1 .date-word:hover,
+.calendar-words h1 .date-word[aria-expanded='true'] {
+  background: var(--slot);
+}
+.near {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.to-today {
+  margin-left: 14px;
+  pointer-events: auto;
+}
+.note-sky {
+  margin-left: 14px;
+  color: var(--mute);
 }
 .calendar-words > p {
   display: -webkit-box;
   overflow: hidden;
-  line-height: 1.4;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
 }
-.calendar-words button,
+.calendar-words .quiet,
 .calendar-words input,
 .calendar-words form {
   pointer-events: auto;
 }
 .calendar-words .quiet {
-  font-size: 17px;
+  color: var(--on-desk);
+  font-size: 16px;
 }
-.calendar-words button:disabled {
+.calendar-words .quiet:disabled {
   opacity: 0.45;
   cursor: default;
 }
+.calendar-words > p:has(.hint) {
+  -webkit-line-clamp: 3;
+}
 .calendar-words .hint {
   display: block;
-}
-.calendar-words .token {
-  font-size: 18px;
 }
 .said-line {
   display: flex;
@@ -1146,10 +1500,7 @@ button:hover > span > .rose {
 }
 .said-line .said {
   min-width: 0;
-}
-.headline .calendar-words .said {
-  margin-top: 9px;
-  font-size: 18px;
+  color: var(--on-desk) !important;
 }
 
 /* The timetable */
@@ -1163,61 +1514,69 @@ button:hover > span > .rose {
 }
 .school-name {
   position: absolute;
-  font: 650 21px/28px 'Bricolage Grotesque Variable', sans-serif;
+  font: 650 17px/26px 'Bricolage Grotesque Variable', sans-serif;
 }
 .school-class {
   position: absolute;
-  top: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
+  padding: 0 12px;
   overflow: hidden;
-  border-radius: 12px;
-  text-align: center;
-  line-height: 1.3;
+  border-radius: 9px;
+  background: var(--slot);
+  line-height: 1.35;
+  text-align: left;
   white-space: nowrap;
+  transition: box-shadow 0.15s;
+}
+.school-class > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .school-class b {
-  font: 650 19px/1.25 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 92%;
+  font-size: 16.5px;
+  font-weight: 650;
 }
 .school-class span {
-  font-size: 14.5px;
+  color: var(--mute);
+  font-size: 14px;
 }
-.school-class:not(.ghost, [data-picked], [aria-pressed='true']):hover {
-  background: var(--calendar-deep);
-  color: var(--on-calendar-deep);
+.school-class:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
 }
-.school-class[data-picked],
+.school-class[data-picked] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
 .school-class[aria-pressed='true'] {
-  background: var(--on-calendar);
-  color: var(--calendar);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.school-class[aria-pressed='true'] span {
+  color: inherit;
 }
 .school-class[aria-pressed='false']:not(:hover) {
-  opacity: 0.62;
+  opacity: 0.7;
 }
 .school-class.ghost {
-  border: 3.5px dashed var(--on-calendar);
+  background: color-mix(in oklab, var(--accent) 12%, var(--panel));
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .terms {
   position: absolute;
-  top: 84px;
+  top: 88px;
   right: 48px;
-  max-width: 620px;
-  font-size: 16px;
-  line-height: 1.55;
+  max-width: 590px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.6;
   text-align: right;
+}
+.terms .date-word,
+.terms .quiet {
+  color: var(--on-desk);
 }
 .terms .quiet {
   margin-left: 14px;
-  font-size: 16px;
-}
-.terms .token {
-  font-size: 17px;
-}
-.terms .token:hover,
-.terms .token:focus-visible {
-  background: var(--on-calendar);
-  color: var(--calendar);
+  font-size: 15px;
 }
