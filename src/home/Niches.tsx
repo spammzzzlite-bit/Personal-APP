@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { sumGrams, gramsOf, kcalText, mealsOn, readyFrom, shelfFor } from '../food/meals'
 import { Dish } from '../food/Dish'
 import type { FoodState } from '../food/useFood'
 import { cheer } from '../health/party'
 import { minutesNow } from '../data/dates'
 import { nowTime } from '../health/workouts'
-import { walkFor } from '../steps/path'
-import { readSteps, type StepsState } from '../steps/useSteps'
-import { amountText, Pill } from '../supplements/kinds'
-import type { SupplementState } from '../supplements/useSupplements'
+import { mlText, type Habits } from '../daily/useHabits'
+import { readSteps } from '../steps/walks'
 import { PieceArt } from '../wall/PieceArt'
 import { boxOf } from '../wall/pieces'
 import type { WallState } from '../wall/useWall'
@@ -24,8 +22,7 @@ interface Props {
   shown: NicheId[]
   food: FoodState
   weight: WeightState
-  steps: StepsState
-  supplements: SupplementState
+  habits: Habits
   wall: WallState
   go: (place: NicheId) => void
   /** Something was logged from here, so its words and its undo belong here too. */
@@ -33,12 +30,11 @@ interface Props {
 }
 
 /** What you use of Health besides the gym, each in its own niche in the wall. */
-export function Niches({ doors, shown, food, weight, steps, supplements, wall, go, onLog }: Props) {
+export function Niches({ doors, shown, food, weight, habits, wall, go, onLog }: Props) {
   const of = (id: NicheId, shell: Shell) => {
     if (id === 'weight') return <WeightNiche key={id} {...shell} weight={weight} onLog={onLog} />
     if (id === 'food') return <FoodNiche key={id} {...shell} food={food} onLog={onLog} />
-    if (id === 'steps') return <StepsNiche key={id} {...shell} steps={steps} onLog={onLog} />
-    if (id === 'supplements') return <SupplementsNiche key={id} {...shell} supplements={supplements} onLog={onLog} />
+    if (id === 'daily') return <DailyNiche key={id} {...shell} habits={habits} onLog={onLog} />
     return <WallNiche key={id} {...shell} wall={wall} />
   }
   return shown.map((id, i) => of(id, { id, box: nicheBox(doors, i), go }))
@@ -121,25 +117,29 @@ function WeightNiche({ weight, onLog, ...shell }: Shell & { weight: WeightState;
   )
 }
 
-function StepsNiche({ steps, onLog, ...shell }: Shell & { steps: StepsState; onLog: Props['onLog'] }) {
-  const { items, today, todayTarget, goal } = steps
-  const count = items.find((s) => s.date === today)?.count ?? 0
-  const share = Math.min(1, walkFor(count, todayTarget?.value ?? goal))
-  const path = 'M-15 21C-2 19 15 17 9 9S-10 3 -5 -5S4 -10 0 -17'
+/** Steps, water and what you take, in one niche. */
+function DailyNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLog: Props['onLog'] }) {
+  const { today, list } = habits
+  const steps = habits.amount('steps', today)
+  const ml = habits.amount('water', today)
+  const left = habits.missing(today)
+  const goal = habits.aimOn('steps', today) ?? 10_000
+  const rows = 26
   return (
-    <Niche {...shell} out={186}>
-      <Face name="Steps" value={count ? `${count.toLocaleString()} steps` : 'Steps'}>
-        <path className="niche-hill" d="M-42 24L-6 -17Q0 -24 6 -17L42 24Z" />
-        <path className="niche-path" d={path} />
-        <path className="niche-path walked" d={path} pathLength={1} style={{ strokeDasharray: `${share} 2`, opacity: share > 0.01 ? 1 : 0 }} />
-        {todayTarget && <path className="niche-flag" data-up={share >= 1 || undefined} d="M0 -18V-31L13 -26L0 -21" />}
+    <Niche {...shell} out={list.length ? 338 : 268}>
+      <Face name="Daily" value={steps ? `${steps.toLocaleString()} steps` : ml ? mlText(ml) : list.length > left.length ? `${list.length - left.length} of ${list.length}` : 'Daily'}>
+        {Array.from({ length: rows }, (_, i) => {
+          const done = i < (steps / goal) * rows
+          return <path key={i} className="niche-stride" data-done={done || undefined} d={`M${-39 + (i % 13) * 6.5} ${(i < 13 ? -11 : 12) - (done ? 8 : 4)}v${done ? 16 : 8}`} />
+        })}
       </Face>
       <div className="niche-tools">
         <b>Steps so far</b>
-        <NumberLine
-          label="Steps today so far" hint={count ? '+500' : '6,000'} read={(text) => readSteps(text, count)}
-          log={(value) => { steps.put(value, today, nowTime(), null); onLog('steps') }}
-        />
+        <div className="niche-row">
+          <NumberLine label="Steps today so far" hint={steps ? '+500' : '6,000'} read={(text) => readSteps(text, steps)} log={(value) => { habits.put('steps', value, { date: today }); onLog('daily') }} />
+          <button type="button" className="quiet" aria-label="Add a glass of water, 250 ml" onClick={() => { habits.put('water', ml + 250, { date: today }); onLog('daily') }}>+250 ml</button>
+          {list.length > 0 && <button type="button" className="quiet" disabled={!left.length} onClick={() => { habits.tookAll(today); onLog('daily') }}>{left.length ? 'Took all' : 'All taken'}</button>}
+        </div>
       </div>
     </Niche>
   )
@@ -166,55 +166,6 @@ function FoodNiche({ food, onLog, ...shell }: Shell & { food: FoodState; onLog: 
             ))}
           </div>
         ) : <b className="niche-words">{eaten.length ? `${sumGrams(grams.protein)} g protein, ${sumGrams(grams.carbs)} g carbs` : 'Click to log a meal'}</b>}
-      </div>
-    </Niche>
-  )
-}
-
-function SupplementsNiche({ supplements, onLog, ...shell }: Shell & { supplements: SupplementState; onLog: Props['onLog'] }) {
-  const { list, doses, today, burst } = supplements
-  const [near, setNear] = useState<string | null>(null)
-  const root = useRef<HTMLDivElement>(null)
-  const taken = useMemo(() => {
-    const out = new Map<string, number>()
-    for (const d of doses) if (d.date === today) out.set(d.supplement, (out.get(d.supplement) ?? 0) + 1)
-    return out
-  }, [doses, today])
-  const had = list.filter((s) => taken.has(s.id)).length
-  const seen = useRef(burst?.key)
-  useEffect(() => {
-    if (!burst || burst.key === seen.current) return
-    seen.current = burst.key
-    const s = list.find((x) => x.id === burst.id)
-    if (s) puff(root.current?.querySelector(`[data-dose="${s.id}"]`) ?? null, burst.big ? undefined : ['c0', 'paper', `food-${s.tint}`])
-  }, [burst, list])
-  const size = Math.min(48, 430 / list.length)
-  const shown = list.find((s) => s.id === near)
-  // What is still to take is in front.
-  const front = [...list].sort((a, b) => Number(taken.has(a.id)) - Number(taken.has(b.id))).slice(0, 3)
-  return (
-    <Niche {...shell} out={Math.max(150, list.length * (size + 6) + 14)}>
-      <Face name="Supplements" value={had ? `${had} of ${list.length}` : 'Supplements'}>
-        {front.map((s, i) => <g key={s.id} transform={`translate(${(i - (front.length - 1) / 2) * 27} ${i % 2 ? -5 : 2}) scale(0.4)`} opacity={taken.has(s.id) ? 0.35 : 1}><Pill drawing={s.drawing} tint={s.tint} line={7} /></g>)}
-      </Face>
-      <div ref={root} className="niche-tools">
-        <div className="niche-row">
-          {list.map((s) => {
-            const n = taken.get(s.id) ?? 0
-            return (
-              <button
-                key={s.id} type="button" className="dose" data-dose={s.id} data-taken={n > 0 || undefined} style={{ width: size, height: size }}
-                aria-label={`Log ${s.name}${n ? `, taken ${n > 1 ? `${n} times ` : ''}today` : ''}`}
-                onPointerEnter={() => setNear(s.id)} onPointerLeave={() => setNear(null)} onFocus={() => setNear(s.id)} onBlur={() => setNear(null)}
-                onClick={() => { supplements.take(s, today); onLog('supplements') }}
-              >
-                <i /><svg viewBox="-60 -60 120 120" aria-hidden="true"><Pill drawing={s.drawing} tint={s.tint} line={7} /></svg>
-                {n > 1 && <em>×{n}</em>}
-              </button>
-            )
-          })}
-        </div>
-        <span className="niche-under">{shown ? [shown.name, amountText(shown)].filter(Boolean).join(', ') : 'Tap what you took'}</span>
       </div>
     </Niche>
   )

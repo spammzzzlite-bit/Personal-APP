@@ -62,7 +62,7 @@ function usualTime(meals: Meal[], r: Pick<Ready, 'name' | 'usual'>): string | nu
  * When a meal was, if you don't say. During the day that is now. At night and for another day it is the hour you usually
  * have it at, or else the first time of the day that has nothing yet.
  */
-function timeFor(meals: Meal[], date: string, today: string, { slot, r, at }: { slot?: SlotId | null; r?: Pick<Ready, 'name' | 'usual'>; at?: string } = {}): { time: string; rough: boolean } {
+export function timeFor(meals: Meal[], date: string, today: string, { slot, r, at }: { slot?: SlotId | null; r?: Pick<Ready, 'name' | 'usual'>; at?: string } = {}): { time: string; rough: boolean } {
   const live = date === today && minutesNow() < NIGHT * 60
   if (live && (!slot || slotOf(nowTime()) === slot)) return { time: nowTime(), rough: false }
   const latest = latestStart(date)

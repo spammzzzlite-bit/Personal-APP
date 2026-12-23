@@ -14,7 +14,7 @@ const many = (n: number, one: string, more = `${one}s`) => (n ? [`${n} ${n === 1
 /** "12 workouts, 30 meals, 9 weigh-ins": what there is, and nothing about what there isn't. */
 const count = (x: Record<List, number>) =>
   [
-    ...many(x.workouts, 'workout'), ...(x.meals ? [mealCount(x.meals)] : []), ...many(x.weights, 'weigh-in'), ...many(x.steps, 'day of steps', 'days of steps'),
+    ...many(x.workouts, 'workout'), ...(x.meals ? [mealCount(x.meals)] : []), ...many(x.weights, 'weigh-in'), ...many(x.steps, 'day of steps', 'days of steps'), ...many(x.water, 'day of water', 'days of water'),
     ...many(x.doses, 'supplement'), ...many(x.wall, 'piece on the wall', 'pieces on the wall'), ...many(x.todos, 'to-do'),
     ...many(x.routines, 'daily task'), ...many(x.classes, 'class', 'classes'), ...many(x.breaks, 'break'), ...many(x.days, 'day looked back on', 'days looked back on'),
   ].join(', ') || 'Nothing yet'

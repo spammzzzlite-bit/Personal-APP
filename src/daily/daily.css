@@ -1,0 +1,478 @@
+/* Daily: steps, water and what you take. What it shares with the other places is in health/desk.css and food/food.css. */
+.habit {
+  position: absolute;
+}
+.habit > * {
+  pointer-events: auto;
+}
+.amount {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  height: 58px;
+}
+.amount h2 {
+  margin: 0;
+  color: var(--mute);
+  font: 600 14.5px/20px 'Instrument Sans Variable', sans-serif;
+}
+.amount .big {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: auto;
+  max-width: 100%;
+  height: 38px;
+  margin: 0 0 0 -7px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--on-desk);
+  font: 650 31px/38px 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
+  text-align: left;
+  white-space: nowrap;
+  outline-offset: 0;
+}
+.amount button.big:not(:disabled):hover {
+  background: var(--slot);
+}
+.amount .big[data-none] {
+  color: var(--mute);
+  opacity: 0.55;
+}
+.amount button.big:disabled {
+  opacity: 1;
+}
+.amount button.big[data-none]:disabled {
+  opacity: 0.55;
+}
+.amount input.big {
+  width: 172px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+  outline: none;
+  user-select: text;
+}
+.amount input.big[data-puzzled] {
+  box-shadow: inset 0 0 0 2px var(--health-accent);
+}
+.amount .aim {
+  justify-self: end;
+}
+
+/* The way you walked */
+.walked {
+  position: absolute;
+  right: 0;
+  left: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.walked[data-off],
+.glass[data-off] {
+  cursor: default;
+}
+.walked canvas,
+.glass canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.mile {
+  position: absolute;
+  color: var(--mute);
+  font-size: 12px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.walk-end {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  outline: none;
+  transition: transform 0.4s var(--ease);
+}
+.walk-end i {
+  position: absolute;
+  top: -11px;
+  left: -11px;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--on-desk);
+  border-radius: 50%;
+  background: var(--desk);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 0.15s,
+    transform 0.2s var(--ease);
+}
+.walked:not([data-off]):hover .walk-end i,
+.walked[data-held] .walk-end i,
+.walk-end:focus-visible i {
+  opacity: 1;
+  transform: none;
+}
+.walked[data-held] .walk-end {
+  transition: none;
+}
+.at-hand {
+  position: absolute;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 20px));
+  pointer-events: none;
+}
+.at-hand[data-side] {
+  transform: translateY(-50%);
+}
+.trip {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.trip > i {
+  width: 130px;
+  height: 3px;
+  margin-left: -6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--edge);
+}
+.trip i i {
+  display: block;
+  height: 100%;
+  background: var(--m0);
+  transition: width 0.5s var(--ease);
+}
+
+/* The glass */
+.glass {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-radius: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.pours {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+.pour {
+  text-align: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--on-desk);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    box-shadow 0.15s,
+    transform 0.12s;
+}
+.pour:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.pour:active {
+  transform: scale(0.96);
+}
+.bar-solid.wet {
+  background: var(--water);
+}
+
+/* What you take, two weeks of it */
+.grid-acts {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.grid-acts .quiet {
+  color: var(--mute);
+  font-size: 14px;
+}
+.grid-acts .quiet:hover {
+  color: var(--on-desk);
+}
+.dose-days {
+  display: flex;
+  height: 28px;
+  margin-top: 8px;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+}
+.dose-days [data-day] {
+  color: var(--health-accent);
+}
+.dose-rows {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.dose-row {
+  display: flex;
+}
+.row-name {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+  width: 170px;
+  height: 100%;
+  margin: 0 6px 0 -8px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+.row-name b {
+  flex: 0 1 auto;
+  align-self: center;
+  overflow: hidden;
+  color: var(--on-desk);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.row-name span {
+  align-self: center;
+}
+button.row-name:hover {
+  background: var(--slot);
+}
+.dose-row[data-gone] .row-name b {
+  color: var(--mute);
+  font-weight: 500;
+}
+.dose-cell {
+  position: relative;
+  flex: none;
+  height: 100%;
+  touch-action: none;
+}
+.dose-cell i {
+  position: absolute;
+  inset: 2.5px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--slot);
+}
+/* It fills from where a square is pressed: the middle. */
+.dose-cell i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: var(--m0);
+  opacity: 0;
+  transform: scale(0.2);
+  transition:
+    transform 0.26s var(--ease),
+    opacity 0.14s;
+}
+.dose-cell[data-on] i::before {
+  opacity: 0.62;
+  transform: none;
+}
+.dose-cell[data-on][data-day] i::before {
+  opacity: 1;
+}
+.dose-cell:not(:disabled):hover i {
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+}
+.dose-cell:disabled {
+  opacity: 0.5;
+}
+.doses .none {
+  margin: 14px 0 0;
+  color: var(--mute);
+  font-size: 15px;
+}
+.row-editor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  animation: fade 0.14s;
+}
+.row-editor .room-field {
+  width: 76px;
+  height: 36px;
+}
+.row-editor .room-field.wide {
+  flex: 1;
+  min-width: 0;
+}
+.row-editor .solid {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--health-accent);
+  color: var(--on-health-accent);
+  font: 650 15px/36px 'Instrument Sans Variable', sans-serif;
+}
+.row-editor .act {
+  height: 36px;
+  color: var(--on-desk);
+  font-size: 14.5px;
+  line-height: 36px;
+  white-space: nowrap;
+}
+
+/* The line for the whole day, and what it was read as */
+.daily-column .desk-head {
+  min-height: 104px;
+  margin-bottom: 14px;
+}
+.parts {
+  position: relative;
+  flex: 0 1 auto !important;
+  min-height: 0;
+  margin: 8px -8px 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.parts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  animation: fade 0.18s;
+}
+.parts li + li {
+  box-shadow: 0 -1px 0 var(--rule);
+}
+.parts li > i {
+  flex: none;
+  width: 78px;
+  color: var(--mute);
+  font-size: 13px;
+  font-style: normal;
+}
+.parts li > span {
+  flex: 1;
+  min-width: 0;
+}
+.parts b,
+.parts small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.parts b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.parts small {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+}
+.parts [data-is='puzzle'] > i,
+.parts [data-is='puzzle'] small {
+  color: var(--health-accent);
+  font-weight: 600;
+  white-space: normal;
+}
+.parts [data-thinking] small {
+  animation: think 1.3s ease-in-out infinite alternate;
+}
+@keyframes think {
+  to {
+    opacity: 0.45;
+  }
+}
+.desk-words .parts-note {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 19px;
+}
+.others {
+  margin-top: 20px;
+}
+.others h2 {
+  margin: 0 0 4px;
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.others ul {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.others li + li {
+  box-shadow: 0 -1px 0 var(--rule);
+}
+.others .lift-row span {
+  width: auto;
+}
+.bars-switch {
+  position: absolute;
+  pointer-events: auto;
+}
+/* In its niche on the main page */
+.niche-stride {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+.niche-stride[data-done] {
+  stroke-width: 3.4;
+  opacity: 1;
+}

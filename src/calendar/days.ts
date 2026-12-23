@@ -1,4 +1,4 @@
-import type { Break, DayNote, Dose, Lesson, Meal, Semester, Steps, Todo, Weight, Workout } from '../data/format'
+import type { Break, DayNote, Dose, Lesson, Meal, Semester, Steps, Water, Todo, Weight, Workout } from '../data/format'
 import type { Store } from '../data/store'
 import type { AreaId, Span } from '../data/sample'
 import { keptBy } from '../data/derive'
@@ -40,6 +40,7 @@ export interface Day {
   meals: Meal[]
   weight: Weight | null
   steps: Steps | null
+  water: Water | null
   doses: Dose[]
   /** How it was, once you said so. */
   note: DayNote | null
@@ -82,7 +83,7 @@ export const isBig = (t: Todo) => ['exam', 'due'].includes(roleOf(t) ?? '')
 
 /** Everything about any day, worked out from what is saved and kept until something changes. */
 export function makeDays(store: Store, today: string, hour: number) {
-  const { todos, routines, workouts, meals, weights, steps, doses, breaks } = store
+  const { todos, routines, workouts, meals, weights, steps, water, doses, breaks } = store
   // Daily tasks that are for the gym tick themselves like any other.
   const near = [-1, 0, 1].flatMap((i) => routinesOn(routines, todos, addDays(today, i), today))
   const kept = keptBy([...todos, ...near], workouts)
@@ -123,7 +124,7 @@ export function makeDays(store: Store, today: string, hour: number) {
     const mine = <T extends { date: string }>(all: T[]) => all.filter((x) => x.date === date)
     return {
       date, off, slots, holiday, blocks, tasks, exams, gaps,
-      meals: mine(meals).sort((a, b) => a.time.localeCompare(b.time)), weight: mine(weights).at(-1) ?? null, steps: mine(steps).at(-1) ?? null, doses: mine(doses), note: mine(store.days).at(-1) ?? null,
+      meals: mine(meals).sort((a, b) => a.time.localeCompare(b.time)), weight: mine(weights).at(-1) ?? null, steps: mine(steps).at(-1) ?? null, water: mine(water).at(-1) ?? null, doses: mine(doses), note: mine(store.days).at(-1) ?? null,
     }
   }
   return {

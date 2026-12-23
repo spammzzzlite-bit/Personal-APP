@@ -434,7 +434,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
             <>
               <span className="gutter" style={{ top: D.last + 13 }}>Health</span>
               <div className="sums" style={{ top: D.last + 4, left: x0 - 12 }}>
-                {sums.get(date)!.map((s: Sum) => <button key={s.place} type="button" className="sum" onClick={() => onHealth(s.place, date)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
+                {sums.get(date)!.map((s: Sum) => <button key={s.small} type="button" className="sum" onClick={() => onHealth(s.place, date)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
               </div>
             </>
           )}
@@ -531,7 +531,7 @@ function RowSides({ stage, day, y, h, hands, sums, exams, ghost, held, picked, t
       {(sums.length > 0 || day.note) && (
         <button type="button" className="row-sums" style={{ left: x1 + 12, width: stage.w - x1 - 24 }} aria-label={`${nameOf(day.date, today)}: ${[day.note && skyOf(day.note.sky).name, about].filter(Boolean).join(', ')}. Open the day`} onClick={() => hands.open(day.date)} onPointerEnter={() => hands.point(`${[day.note && skyOf(day.note.sky).name, about].filter(Boolean).join(', ')}.`)} onPointerLeave={() => hands.point(null)}>
           {day.note && <SkyIcon sky={day.note.sky} size={20} />}
-          <span>{sums.slice(0, 2).map((s) => <span key={s.place}>{s.place === 'weight' || s.place === 'food' ? s.big : `${s.big} ${s.small}`}</span>)}</span>
+          <span>{sums.slice(0, 2).map((s) => <span key={s.small}>{s.place === 'weight' || s.place === 'food' ? s.big : `${s.big} ${s.small}`}</span>)}</span>
         </button>
       )}
     </div>

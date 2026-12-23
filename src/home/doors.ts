@@ -108,7 +108,7 @@ export function floorHour(s: Stage, x: number) {
   return clamp(FLOOR + ((x - x0) / (x1 - x0)) * (s.to - FLOOR), FLOOR, s.to)
 }
 
-/** The five places beside you in the wall. The gym is yourself. */
-export const nicheIds = ['weight', 'food', 'steps', 'supplements', 'wall'] as const satisfies Place[]
+/** The four places beside you in the wall. The gym is yourself. */
+export const nicheIds = ['weight', 'food', 'daily', 'wall'] as const satisfies Place[]
 export type NicheId = (typeof nicheIds)[number]
 export const nicheBox = (d: Doors, i: number) => ({ x: d.niches.x, y: d.niches.y + i * d.niches.pitch, w: d.niches.w, h: d.niches.h })

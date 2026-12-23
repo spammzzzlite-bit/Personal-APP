@@ -153,6 +153,16 @@ export interface Dose {
   changed: string
 }
 
+/** What you drank on a day, all of it together. */
+export interface Water {
+  id: string
+  date: string
+  /** In millilitres. */
+  ml: number
+  created: string
+  changed: string
+}
+
 /** Something on the wall: a picture, a line of yours, or a postcard from a long walk. */
 export interface Piece {
   id: string
@@ -286,6 +296,7 @@ export interface Lists {
   usuals: Usual
   weights: Weight
   steps: Steps
+  water: Water
   targets: Target
   supplements: Supplement
   doses: Dose
@@ -299,7 +310,7 @@ export interface Lists {
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -422,6 +433,10 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isDate(x.date), 'its date is not valid'],
     [Number.isInteger(x.count) && isNumber(x.count, 0, LIMITS.steps), 'its count is not valid'],
   ]),
+  water: rules('a day of water', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [Number.isInteger(x.ml) && isNumber(x.ml, 0, LIMITS.water), 'its amount is not valid'],
+  ]),
   targets: rules('a target', (x) => [
     [isDate(x.date), 'its date is not valid'],
     [AIMS.includes(x.what as Aim), 'it is not for anything'],
@@ -481,7 +496,7 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
-  workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', targets: 'target',
+  workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
   routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day', settings: 'setting',
 }

@@ -17,6 +17,9 @@ import { Words } from './Words'
 import { BackupPanel } from './BackupPanel'
 import { daysBetween, dayText, minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
+import { DailyPanel } from './daily/DailyPanel'
+import { DailyWorld } from './daily/DailyWorld'
+import { useHabits } from './daily/useHabits'
 import { FoodPanel } from './food/FoodPanel'
 import { FoodWorld } from './food/FoodWorld'
 import { useFood } from './food/useFood'
@@ -28,7 +31,7 @@ import { GymWorld } from './health/GymWorld'
 import { Party } from './health/party'
 import { Said } from './health/Said'
 import { Sides } from './health/SideBySide'
-import { placeIds, standsFor, type At, type Moving, type Place } from './health/sides'
+import { placeCalled, placeIds, standsFor, type At, type Moving, type Place } from './health/sides'
 import { useGym } from './health/useGym'
 import { useLean } from './health/useLean'
 import { tones as tonesOf, trained } from './health/workouts'
@@ -43,13 +46,6 @@ import { useWalk } from './home/useWalk'
 import { axis, stageFor } from './layout'
 import { modules } from './modules'
 import { clamp } from './motion'
-import { StepsPanel } from './steps/StepsPanel'
-import { StepsScene } from './steps/StepsScene'
-import { StepsWorld } from './steps/StepsWorld'
-import { useSteps } from './steps/useSteps'
-import { SupplementsPanel } from './supplements/SupplementsPanel'
-import { Rays, SupplementsWorld } from './supplements/SupplementsWorld'
-import { useSupplements } from './supplements/useSupplements'
 import { Boxes, ItemBox } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
@@ -69,7 +65,7 @@ const SPRING = { type: 'spring', stiffness: 95, damping: 19.5, mass: 1, restDelt
 const fromHash = (): { page: Page; place: Place | null } => {
   const [id, side] = window.location.hash.slice(1).split('/')
   const page = modules.find((m) => m.id === id)?.id ?? 'home'
-  return { page, place: page !== 'health' ? null : placeIds.find((p) => p === side) ?? 'gym' }
+  return { page, place: page !== 'health' ? null : placeCalled(side) }
 }
 const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gym' ? `#health/${place}` : `#${page}`)
 /** What leads to an area from the main page. */
@@ -101,8 +97,7 @@ export function App() {
   const gym = useGym()
   const food = useFood()
   const weight = useWeight()
-  const steps = useSteps()
-  const supplements = useSupplements()
+  const daily = useHabits()
   const wall = useWall()
   const todos = useTodos()
   const [starts, ends] = useMemo(() => hoursOf(gym.store, gym.today, minutesNow() / 60), [gym.store, gym.today, Math.floor(day.hour)])
@@ -111,11 +106,11 @@ export function App() {
   /** The hours as they run along the page you are on. */
   const along = useMemo(() => (page === 'calendar' && calendar.view !== 'timetable' ? calendarStage(stage, calendar.view) : stage), [page, calendar.view, stage])
   /** Every place in Health, by name. */
-  const health = { gym, food, weight, steps, supplements, wall }
+  const health = { gym, food, daily, weight, wall }
   /** What can be undone from the main page. */
   const undoes = { ...health, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
-  const [moving] = useState<Moving>(() => ({ balloon: { x: motionValue(0), y: motionValue(0) }, walk: motionValue(0), lamp: motionValue(0) }))
+  const [moving] = useState<Moving>(() => ({ balloon: { x: motionValue(0), y: motionValue(0) }, lamp: motionValue(0) }))
   const stands = useMemo(() => standsFor(stage, moving), [stage, moving])
   useLean(page === 'health', reduced)
   const inside = page === 'health' ? place : null
@@ -390,16 +385,15 @@ export function App() {
   const tonesToday = useMemo(() => tonesOf(trained(workouts, today)), [workouts, today])
   const openEntry = useCallback(
     (to: AreaId, x?: Live) => {
-      const { gym, food, weight, supplements } = latest.current
+      const { gym, food, weight, daily } = latest.current
       if (!x || !(x.workout || isMoment(x))) return go(to)
-      const side: Place = x.workout ? 'gym' : x.meal ? 'food' : x.weight ? 'weight' : 'supplements'
+      const side: Place = x.workout ? 'gym' : x.meal ? 'food' : x.weight ? 'weight' : 'daily'
       // Where it belongs, a click changes it. From anywhere else it leads there.
       if (inside !== side) go('health', side)
       if (x.workout) return inside === side ? gym.edit(gym.workouts.find((w) => w.id === x.id)!) : gym.look(x.workout.date)
       if (x.meal) return inside === side ? food.edit(x.meal) : food.look(x.meal.date, x.meal.id)
       if (x.weight) return inside === side ? weight.edit(x.weight) : weight.look(x.weight.date)
-      if (inside === side && x.doses!.length === 1) return supplements.editDose(x.doses![0])
-      supplements.look(x.doses![0].date)
+      daily.look(x.doses![0].date)
     },
     [inside, go],
   )
@@ -414,8 +408,7 @@ export function App() {
   const lightAt = peeking ? floorX(stage, data.hour) : things.find((s) => s.as === 'lit')?.x ?? floorX(stage, data.hour)
   // What isn't used isn't shown: its place stays plain wall.
   const used = {
-    weight: !!weight.last, food: meals.length > 0 || food.usuals.length > 0, steps: steps.items.length > 0 || !!steps.todayTarget,
-    supplements: supplements.list.length > 0, wall: !!wall.lit || wall.notes.length > 0,
+    weight: !!weight.last, food: meals.length > 0 || food.usuals.length > 0, daily: daily.used, wall: !!wall.lit || wall.notes.length > 0,
   }
   const niches = nicheIds.filter((id) => used[id])
 
@@ -448,7 +441,7 @@ export function App() {
   const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
   /** The day you are looking at in Health. */
-  const looking = inside && inside !== 'wall' && inside !== 'gym' && inside !== 'food' ? health[inside].day : today
+  const looking = inside && inside !== 'wall' && inside !== 'gym' && inside !== 'food' && inside !== 'daily' ? health[inside].day : today
   /** The muscle you point at changes nothing in the words. */
   const { near, ...unpointed } = gym
   /** The same for Food: what you point at, type or pull there shows only there. */
@@ -458,15 +451,14 @@ export function App() {
     gym: <Still on={[stage, ...Object.values(unpointed)]}><GymPanel stage={stage} gym={gym} {...panelProps} /></Still>,
     food: <FoodPanel stage={stage} food={food} {...panelProps} />,
     weight: <WeightPanel weight={weight} {...panelProps} />,
-    steps: <StepsPanel steps={steps} {...panelProps} />,
-    supplements: <SupplementsPanel supplements={supplements} {...panelProps} />,
+    daily: <DailyPanel stage={stage} habits={daily} {...panelProps} onOpen={toHealth} />,
     wall: <WallPanel wall={wall} {...panelProps} />,
   }
 
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
     stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, course, coins, turning, backups, logged, held, peeking, problem,
-    ...Object.values(eaten), weight, steps, supplements, wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
+    ...Object.values(eaten), weight, daily, wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
   return (
@@ -482,7 +474,7 @@ export function App() {
             coins={<Coins stacks={data.spending} picked={page === 'money' ? coins : null} onPick={page === 'money' ? setCoins : undefined} lifted={page === 'home' && area === 'money'} />}
             worlds={worlds}
           >
-            <Niches doors={doors} shown={niches} food={food} weight={weight} steps={steps} supplements={supplements} wall={wall} go={(to) => go('health', to)} onLog={onLog} />
+            <Niches doors={doors} shown={niches} food={food} weight={weight} habits={daily} wall={wall} go={(to) => go('health', to)} onLog={onLog} />
             <button
               type="button" className="door-name gym-name" data-door="health" style={{ top: doors.niches.y + 2 }}
               onPointerEnter={() => pointAt('health', true)} onPointerLeave={() => pointAt('health', false)} onFocus={() => pointAt('health', true)} onBlur={() => pointAt('health', false)}
@@ -495,8 +487,8 @@ export function App() {
             <HealthScene
               stage={stage} place={place} at={at} stands={stands}
               under={{ wall: <Room stage={stage} lamp={moving.lamp} /> }}
-              onSun={{ supplements: <Rays stage={stage} supplements={supplements} /> }}
-              behind={{ steps: <StepsScene stage={stage} steps={steps} walk={moving.walk} />, wall: <Shade stage={stage} lamp={moving.lamp} /> }}
+              onSun={{}}
+              behind={{ wall: <Shade stage={stage} lamp={moving.lamp} /> }}
             />
           </HealthScenery>
           <Land stage={stage} doors={doors} frames={frames} open={open} walk={walk} light={light} to={lightAt} held={peeking} reduced={reduced} home={page === 'home'} onGrab={grab} onOpen={() => go('calendar')} onFocus={(on) => pointAt('calendar', on)} />
@@ -507,15 +499,14 @@ export function App() {
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
           onClick={page === 'home' ? () => go('health', 'gym') : undefined} onFocus={(on) => pointAt('health', on)}
           world={(
-            <><DayBars stage={stage} place={place} open={open.health} at={at} gym={gym} food={food} />
+            <><DayBars stage={stage} place={place} open={open.health} at={at} gym={gym} food={food} habits={daily} />
             <Sides
               place={place} at={at} className="world" from={0.6} to={0.97}
               of={{
                 gym: <GymWorld stage={stage} gym={gym} />,
                 food: <FoodWorld stage={stage} food={food} hour={day.hour} active={inside === 'food'} here={() => open.health.get() * at.food.get()} />,
                 weight: <WeightWorld stage={stage} weight={weight} balloon={moving.balloon} active={inside === 'weight'} />,
-                steps: <StepsWorld stage={stage} steps={steps} walk={moving.walk} active={inside === 'steps'} />,
-                supplements: <SupplementsWorld stage={stage} supplements={supplements} />,
+                daily: <DailyWorld stage={stage} habits={daily} hour={day.hour} />,
                 wall: <WallWorld stage={stage} wall={wall} lamp={moving.lamp} active={inside === 'wall'} />,
               }}
             /></>
