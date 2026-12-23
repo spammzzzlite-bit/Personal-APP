@@ -22,6 +22,7 @@ export function PillList({ habits }: { habits: Habits }) {
   const [flying, setFlying] = useState<{ id: string; x: number; y: number } | null>(null)
   /** What is off your list now, but was taken that day. */
   const gone = [...(taken?.entries() ?? [])].filter(([id]) => !list.some((s) => s.id === id)).map(([, d]) => d[0])
+  const rows = list.length + gone.length
   const count = taken?.size ?? 0
   const left = habits.missing(on).length
 
@@ -103,8 +104,8 @@ export function PillList({ habits }: { habits: Habits }) {
         {live && left > 0 && list.length > 0 && <button type="button" className="pour" {...still} onClick={all}>Took all</button>}
         {list.length > 0 && <button type="button" className="pour add" aria-label="Add to your list" title="Add to your list" {...still} onClick={() => habits.edit(null)}>+</button>}
       </div>
-      {editing ? <Editor habits={habits} /> : list.length + gone.length > 0 ? (
-        <ul style={{ '--tall': `${Math.min(40, 290 / (list.length + gone.length))}px` } as React.CSSProperties}>{list.map((s) => row(s.id, s, s))}{gone.map((d) => row(d.supplement, d, null))}</ul>
+      {editing ? <Editor habits={habits} /> : rows > 0 ? (
+        <ul style={{ '--tall': `${Math.min(40, (rows > 6 ? 262 : 204) / rows)}px` } as React.CSSProperties}>{list.map((s) => row(s.id, s, s))}{gone.map((d) => row(d.supplement, d, null))}</ul>
       ) : <p className="line-note">What do you take? <button type="button" className="quiet" {...still} onClick={() => habits.edit(null)}>Make your list</button></p>}
       {held && <span className="pill-flying" style={{ left: flying.x - 48, top: flying.y - 82 }}><Pill drawing={held.drawing} tint={held.tint} /></span>}
     </section>

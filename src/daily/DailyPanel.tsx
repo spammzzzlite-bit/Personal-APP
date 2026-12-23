@@ -72,7 +72,7 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
           </div>
           {open.length > 0 && !asking && !trouble && <p className="parts-note">Only the words of {open.length > 1 ? 'these meals' : 'this meal'} go to Claude. Then you check, and log.</p>}
         </>
-      ) : <><PillList habits={habits} />{!habits.editing && habits.list.length < 6 && <Others habits={habits} onOpen={onOpen} />}</>}
+      ) : <><PillList habits={habits} />{!habits.editing && habits.list.length < 7 && <Others habits={habits} onOpen={onOpen} />}</>}
       </>}
     </div>
   )
@@ -118,7 +118,7 @@ function Others({ habits, onOpen }: { habits: Habits; onOpen: Props['onOpen'] })
   return (
     <div className="others">
       <h2>Also on this day</h2>
-      <ul>{rows.map((r) => <li key={r.key}><button type="button" className="lift-row" {...still} onClick={() => onOpen(r.place, day)}><b>{r.big}</b><span>{r.small}</span></button></li>)}</ul>
+      <div className="pours">{rows.slice(0, 3).map((r) => <button key={r.key} type="button" className="pour" title={r.small} {...still} onClick={() => onOpen(r.place, day)}>{r.big}</button>)}</div>
     </div>
   )
 }

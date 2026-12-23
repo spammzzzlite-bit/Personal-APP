@@ -374,14 +374,6 @@
   font: 650 14.5px/1.2 'Instrument Sans Variable', sans-serif;
   white-space: nowrap;
 }
-.niche-under {
-  margin-top: 1px;
-  overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .niche-meal {
   display: flex;
   flex-direction: column;
@@ -405,31 +397,6 @@
   max-width: 100%;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.niche-hill {
-  fill: var(--knoll);
-  stroke: var(--ink);
-  stroke-width: 3;
-  stroke-linejoin: round;
-}
-.niche-path {
-  fill: none;
-  stroke: color-mix(in oklab, var(--knoll) 62%, var(--light));
-  stroke-width: 5;
-  stroke-linecap: round;
-}
-.niche-path.walked {
-  stroke: var(--c0);
-  transition: stroke-dasharray 0.8s cubic-bezier(0.3, 0.7, 0.3, 1);
-}
-.niche-flag {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-.niche-flag[data-up] {
-  fill: var(--c0);
 }
 .niche-star {
   fill: var(--c0);

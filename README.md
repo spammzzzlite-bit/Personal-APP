@@ -1,7 +1,7 @@
 # Personal App
 
-A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Weight, Steps,
-Supplements and your Wall. So are your to-dos and the Calendar. College and Money still show invented sample data.
+A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Daily (sleep, weight,
+water, steps, supplements) and your Wall. So are your to-dos and the Calendar. College and Money still show invented sample data.
 
 ## Run it
 
@@ -31,7 +31,7 @@ numbers yourself and use your saved meals.
 - **To-dos**: type anywhere on the main page or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Click
   the circle on top when it is done. Click the thing itself to change or delete it, or slide it to another time.
 - The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
-- Point at a niche to log without leaving the page: your weight, your steps, a usual meal or a supplement.
+- Point at a niche to log without leaving the page: your weight, your steps, your water, a usual meal or a supplement.
 - **Calendar**: the whole day from 6 AM to 6 AM, with your classes on top. Light colour is planned, full colour is done. Day, Week and Timetable are at the top. Use `‹ ›`,
   the arrow keys or two fingers for other days, or click the date to pick one from a month. Click a day in the week to open it.
   - **To add something**, click a button above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
@@ -60,12 +60,11 @@ numbers yourself and use your saved meals.
   - What you usually have stands under Breakfast, Lunch, Snacks and Dinner. One click logs it; the pencil changes it first; `+` is for something else.
   - Each meal runs in threads to its protein, carbs and fat. Click a meal to open it, or pull the lower edge of its bar for more or less of it.
   - Calories, Protein, Carbs and Fat at the top right choose what the page is about. "Set a target" puts a line on the bars at the bottom, which you can pull.
-- **Weight**: type the number anywhere and press `Enter`, or pull the balloon up or down first. Set a target and it becomes a
-  line across the sky. Click `kg` for pounds. After 3 days without a weigh-in the main page asks; "Not today" puts it away.
-- **Steps**: type today's count so far, or `+500` to add. You can also drag yourself along the path. Click the flag to
-  set your target. Finished walks send a postcard to your wall.
-- **Supplements**: type something like `Creatine 3 g` once to put it on your list, then tap it when you take it, here or on the main
-  page. Point at one and click the pencil to change it.
+- **Daily** has sleep, weight, water, steps and supplements in one line. Type anything about the day at the top left, like `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine`, and press `Enter`.
+  - Or take hold of it: pull the two ends of the night, the point on the weight, the water in the glass, the end of the coil of steps. Or click a number and type it.
+  - Click a supplement, or throw it into the glass. `+` puts something on your list, the pencil changes it. "Took all" does the rest of the list.
+  - "Set a target" is there for weight, water and steps, if you want one. Finished walks send a postcard to your wall. While you type a weight you can switch between kg and lb.
+  - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one. After 3 days without a weigh-in the main page asks; "Not today" puts it away.
 - **Wall**: drop, paste or choose pictures, or type a line. Drag them around, pull a corner to resize, click one for more.
   One is lit each day and hangs on the main page. Drag the lamp to pick another.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
@@ -97,9 +96,8 @@ it is one file with your pictures inside.
 | `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, the new look (`Desk`, `Bars`, `desk.css`), and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the threads, calories, your usual meals, checking an estimate. |
-| `src/weight/` | Weight: the balloon, the trend line, the target. |
-| `src/steps/` | Steps: the mountain, the path, the walks and their postcards. |
-| `src/supplements/` | Supplements: your list, the rays of the sun. |
+| `src/daily/` | Daily: the one line, the glass, the pills, the weeks, and reading what you type. |
+| `src/weight/`, `src/steps/`, `src/supplements/` | The trend of the weight, the long walks and their postcards, and the drawings of supplements. |
 | `src/wall/` | The wall: pictures, lines, the lamp. |
 | `src/data/copy.ts` | The sentences. |
 | `src/day/theme.ts` | The four palettes and the blending between them. |

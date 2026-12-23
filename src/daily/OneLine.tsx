@@ -97,7 +97,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
   const far = stride ?? roomFor(Math.max(walked, reach), STEPS)
   const loop = loopFor(far)
   const wide = steps.width - 16
-  const round = Math.min(60, (steps.height - HEADING - 70) / 2)
+  const round = Math.min(80, (steps.height - HEADING - 70) / 2)
   const middle = steps.top + HEADING + 12 + round
   /** Where its end stands: it goes round with the steps. */
   const phase = (Math.min(walked, far) / loop - 0.25) * 2 * Math.PI

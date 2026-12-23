@@ -63,7 +63,7 @@ day or later, never during the thing itself. Professional doesn't mean plain: it
 | --- | --- | --- |
 | H1 (built) | The look, and Gym | The body front and back as a chart. Click or paint muscles, or Push, Pull, Legs. Recent or 4 weeks. Optional best lifts like `bench 70x8`, and how they changed. |
 | H2 (built) | Food, with calories | The day as one long bar became the day as threads: each meal as thick as its calories, running to its protein, carbs and fat. Pull a meal's edge for more or less. Breakfast, lunch, snacks and dinner each offer your usual meals in one click. Old meals got their calories from protein, carbs and fat, and Claude guesses them too. |
-| H3 | Daily: weight, sleep, steps, water and supplements in one place | One line that runs through the whole day. See "Daily, one line" below. |
+| H3 (built) | Daily: weight, sleep, steps, water and supplements in one place | One line that runs through the whole day. See "Daily, one line" below. |
 | H4 | Wall | A quiet gallery, without pins and lamp. |
 
 **Goes, with each step:** the sun and hills, the plate and jars, the balloon, the mountain, the green day line in Health. **Stays:** all data, undo, backups, photo estimates, the long walks as one thin line.

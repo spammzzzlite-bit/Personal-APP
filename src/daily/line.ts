@@ -141,6 +141,8 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
   return { is: 'meal', words: text, name: ready?.name ?? name, slot, ready }
 }
 
+/** "mon 8200 steps". The line is about one day. */
+const OTHER_DAY = /^(?:(?:on|last)\s+)?(?:yesterday|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)\b.*\b(?:steps?|water|kg|lbs?)\b/i
 /** What one piece of the line is, if it is anything but a meal. */
 function readOne(words: string, known: Known): Part[] | null {
   const steps = words.match(/^(?:walked\s+)?(\+?\s*\d[\d.,]*\s*k?)\s*steps?(?:\s+walked)?$/i) ?? words.match(/^steps?\s*:?\s*(\d[\d.,]*\s*k?)$/i)
@@ -166,7 +168,7 @@ function readOne(words: string, known: Known): Part[] | null {
   const night = readNight(words, known)
   if (night) return ['why' in night ? { is: 'puzzle', words, why: night.why } : { is: 'sleep', words, night: night.night }]
   if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'What didn’t happen isn’t written down.' }]
-  if (/\b(?:steps?|water)$/i.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
+  if (OTHER_DAY.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
   // Something with a length is something you did, not something you ate.
   if (ELSEWHERE.has(kindOf(words)) || /\b\d+(?:[.,]\d+)?\s*(?:h|hrs?|hours?|mins?|minutes|km)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in the Calendar.' }]
   return null

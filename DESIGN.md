@@ -39,18 +39,18 @@ through all places: always the last four weeks, always the same gestures, only w
 
 Because it is filled in afterwards, a page asks what you did, not what you are doing. The usual answer is there already, roughly is enough, and nothing asks twice.
 
-It comes one place at a time (`PLAN.md`). Gym and Food have it.
+It is about 35 to 40 % professional. The rest is creative and fun: no health spreadsheet, no row of cards, no fitness rings.
+
+It comes one place at a time (`PLAN.md`). Gym, Food and Daily have it.
 
 ## Health: signature interactions
-How they work is in `CLAUDE.md`. In the places with the old look the sun is a different thing in each.
+How they work is in `CLAUDE.md`. The Wall still has the old look: there the sun is a lamp.
 
 | Part | Interaction |
 |---|---|
 | Gym (new look) | The body as a chart, front and back. Paint the muscles you trained; run along the days and watch the red move over the body |
 | Food (new look) | The day as threads: every meal runs to its protein, carbs and fat. Run over them and they swing; pull a meal for more of it; point at a usual one and it runs in as dashes |
-| Weight | The sun is a hot-air balloon with you in it. It flies as high as the number, and its path is the trend line |
-| Steps | You walk up a mountain to a flag, leaving footprints. The days before are the mountains behind |
-| Supplements | They float around you. A tap sends one to you, and its share of the sun's rays lights up |
+| Daily (new look) | The day as one line: it hangs as your night, runs along your weight, is the surface of your water and winds up into your steps. Every part can be pulled, and what you take is thrown into the glass and floats |
 | Wall | The sun is a lamp on a rail, shining on today's picture or line. Pictures swing when you drag them |
 
 ## References (borrow the idea, do not copy the look)
