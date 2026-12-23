@@ -1,6 +1,7 @@
 import type { Ref } from 'react'
 import { dayText } from '../data/dates'
 import { Said, Unreadable } from '../health/GymPanel'
+import { TimeField } from '../health/TimeField'
 import { clockText } from '../health/workouts'
 import { amountText, drawingNames, drawings, Pill, tints } from './kinds'
 import type { SupplementState } from './useSupplements'
@@ -22,7 +23,7 @@ export function SupplementsPanel({ supplements, title, onBackups }: { supplement
         <div className="when">
           <input className="token amount" inputMode="decimal" aria-label="Amount this time" value={open.amount} placeholder="0" autoFocus onFocus={(e) => e.target.select()} onChange={(e) => supplements.adjust({ amount: e.target.value })} />
           {open.of.unit} {open.date === today ? 'today' : dayText(open.date, today)} at
-          <input className="token" type="time" aria-label="Time" value={open.time} onChange={(e) => e.target.value && supplements.adjust({ time: e.target.value })} />
+          <TimeField value={open.time} label="Time" onSet={(time) => supplements.adjust({ time })} />
         </div>
         <div className="acts">
           <button type="button" className="solid" disabled={!supplements.fine} onClick={supplements.save}>Save</button>

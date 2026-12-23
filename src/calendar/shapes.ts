@@ -19,14 +19,15 @@ export function arch(w: number, h: number): string {
 export const as = (d: string) => ({ d: `path("${d}")` }) as React.CSSProperties
 
 /** Where the parts of each view are. */
-export const HOURS_Y = 196
-export const dayPlaces = (s: Stage) => ({ top: 236, foot: s.h - 254, sill: s.h - 98 })
+export const TRAY_Y = 178
+export const HOURS_Y = 238
+export const dayPlaces = (s: Stage) => ({ top: 276, foot: s.h - 254, sill: s.h - 98 })
 export function weekPlaces(s: Stage) {
-  const top = 230
+  const top = 270
   const pitch = (s.h - 14 - top) / 7
   return { top, pitch, h: pitch - 31 }
 }
-export const planPlaces = (s: Stage) => ({ today: { top: 226, foot: 270 }, sill: 392, tomorrow: { top: 446, foot: s.h - 102 } })
+export const planPlaces = (s: Stage) => ({ today: { top: 266, foot: 308 }, sill: 424, tomorrow: { top: 474, foot: s.h - 102 } })
 /** Where the names of the days stand. */
 export const LEFT = 48
 
@@ -34,7 +35,7 @@ export const LEFT = 48
 export function stretch(s: Stage, from: number, to: number, least = 22) {
   const [a, b] = [hourX(s, from), hourX(s, to)]
   const w = Math.max(least, b - a)
-  return { x: b - a < least ? clamp((a + b) / 2 - least / 2, hourX(s, 0), hourX(s, 24) - least) : a, w }
+  return { x: b - a < least ? clamp((a + b) / 2 - least / 2, hourX(s, s.from), hourX(s, s.to) - least) : a, w }
 }
 
 /** Names under things: as wide as they need, and never over each other. They move aside first, and get shorter only when that would take them too far. */

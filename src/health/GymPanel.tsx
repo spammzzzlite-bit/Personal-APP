@@ -3,11 +3,14 @@ import { dayText } from '../data/dates'
 import type { Workout } from '../data/format'
 import type { Store } from '../data/store'
 import type { Gym } from './useGym'
-import { agoText, clockText, durationText, lastOf, musclesOf, nameFor, on, parseDuration } from './workouts'
+import { parts } from '../day/parts'
+import { Roughly } from './Roughly'
+import { TimeField } from './TimeField'
+import { aboutTime, agoText, durationText, lastOf, musclesOf, nameFor, on, parseDuration } from './workouts'
 import { daysBetween } from '../data/dates'
 
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
-const whenText = (w: Workout) => `${clockText(w.start)} for ${durationText(w.minutes)}`
+const whenText = (w: Workout) => `${aboutTime(w.start, w.rough)} for ${durationText(w.minutes)}`
 
 /** The top left of the gym: what you are writing down, or what the day holds. */
 export function GymPanel({ gym, title, onBackups }: { gym: Gym; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
@@ -102,11 +105,12 @@ function Composer({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) 
             onChange={(e) => e.target.value && e.target.value <= today && gym.adjust({ date: e.target.value })}
           />
         </span>
-        at
-        <input className="token" type="time" aria-label="Start time" value={draft.start} onChange={(e) => e.target.value && gym.adjust({ start: e.target.value })} />
+        {draft.rough ? 'around' : 'at'}
+        <TimeField value={draft.start} label="Start time" onSet={(start) => gym.adjust({ start })} />
         for
         <Duration minutes={draft.minutes} onChange={(minutes) => gym.adjust({ minutes })} />
       </div>
+      <Roughly choices={parts} time={draft.start} rough={draft.rough} minutes={draft.minutes} isToday={draft.date === today} onSet={(start) => gym.adjust({ start, rough: true })} />
       <div className="acts">
         <button type="button" className="solid" data-save disabled={!draft.muscles.length} onClick={gym.save}>
           {draft.of ? 'Save changes' : 'Log workout'}

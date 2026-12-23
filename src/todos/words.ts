@@ -1,5 +1,5 @@
 import type { AreaId } from '../data/sample'
-import { addDays, fromKey } from '../data/dates'
+import { addDays, EARLY, fromKey } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
 
 /** What a to-do can be. The ids are saved, so they are permanent. The first word that fits decides. */
@@ -15,6 +15,7 @@ export const kinds = [
   { id: 'home', area: 'calendar', words: 'clean|laundry|wash|dishes|tidy|vacuum|trash|rubbish|bins?|pack|iron|water the|fix' },
   { id: 'read', area: 'calendar', words: 'read|book' },
   { id: 'people', area: 'calendar', words: 'meet|meeting|coffee|tea|party|birthday|cinema|movie|visit|friends?|date with' },
+  { id: 'fun', area: 'calendar', words: 'ba[ck]?kchodi|time ?pass|chill(?:ing)?|hang(?:ing)? out|gam(?:es?|ing)|reels|scroll(?:ing)?|netflix|youtube|insta(?:gram)?|series|anime|adda|gossip' },
   { id: 'plain', area: 'calendar', words: '' },
 ] as const satisfies { id: string; area: AreaId; words: string }[]
 export type KindId = (typeof kinds)[number]['id']
@@ -55,6 +56,8 @@ export interface Read {
   dates?: string[]
   /** "every day": the days of the week it comes back on. */
   every?: number[]
+  /** Its time is only roughly so. */
+  rough?: boolean
   /** What was said in words, and not filled in. */
   said: { day: boolean; time: boolean }
 }
@@ -145,12 +148,15 @@ function meanings(h: number, m: number, a: Half): number[] {
   const base = (h % 12) * 60 + m
   return a === 'a' ? [base] : a === 'p' ? [base + 720] : [base, base + 720]
 }
+const SMALL = EARLY * 60
 /** How a clock without am or pm is meant. */
 interface Sense {
   /** The hour now, when it is for today. */
   now: number | null
   /** "tonight", "in the morning" */
   part?: 'a' | 'p'
+  /** "tonight at 1" is after midnight. */
+  night?: boolean
   /** Classes start at 7 at the earliest and rarely in the evening. */
   school?: boolean
 }
@@ -158,6 +164,8 @@ function likely(options: number[], h: number, sense: Sense): number | null {
   if (!options.length) return null
   if (options.length === 1) return options[0]
   const [am, pm] = options
+  // In the evening the next one o'clock is the one at night.
+  if (am < SMALL && (sense.night || (!sense.part && !sense.school && sense.now !== null && sense.now >= 1200))) return am
   if (sense.part) return sense.part === 'a' ? am : pm
   // "at 8" is the next eight o'clock today, and on another day the likelier one.
   if (sense.now !== null && !sense.school) return am >= sense.now ? am : pm
@@ -208,7 +216,7 @@ function takeHours(rest: Rest, sense: Sense, loose: boolean): Hours | null {
     return { start }
   }
   if (rest.take(/\s(?:at\s+)?(?:noon|midday)(?=[\s,.!])/i)) return { start: 720 }
-  if (rest.take(/\s(?:at\s+)?midnight(?=[\s,.!])/i)) return { start: 1439 }
+  if (rest.take(/\s(?:at\s+)?midnight(?=[\s,.!])/i)) return { start: 0 }
   return null
 }
 function takeLong(rest: Rest): number | undefined {
@@ -241,6 +249,10 @@ export interface Aim {
   minutes?: number
   /** It has happened already, so a time that is over stays where it is. */
   done?: boolean
+  /** Its time is only roughly so. */
+  rough?: boolean
+  /** The days of the week it comes back on. */
+  every?: number[]
 }
 
 /**
@@ -320,7 +332,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   const first = list ? addDays(day!, list[0]) : day ?? aim.date
   const isToday = first === today && !every
   // A bare number right after the day is the hour: "Dentist tomorrow 10".
-  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, part }
+  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, part, night: /^tonight$/i.test(near?.[1] ?? '') }
   const before = rest.text
   let found = takeHours(rest, sense, false)
   if (!found && (day || every) && !COUNTED.test(rest.text.replace(/\d+\s*$/, ''))) {
@@ -337,6 +349,14 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
 
   let date = first
   let dates = list && list.length > 1 ? list.map((n) => addDays(day!, n)) : undefined
+  // After midnight is still the same day: "1am" is later tonight. A day that was named is the one on the wall, so "fri 1am" is Thursday's night.
+  if (found && found.start < SMALL) {
+    found = { ...found, start: found.start + 1440 }
+    if (day && !every && !/^(?:today|tonight|yesterday)$/i.test(near?.[1] ?? '')) {
+      date = addDays(date, -1)
+      dates = dates?.map((d) => addDays(d, -1))
+    }
+  }
   // A time that is well over can only be tomorrow's, unless you said today or are looking at that spot.
   if (found && isToday && !near && !aim.done && !(aim.time && !saidTime) && found.start + (long ?? 60) <= now) {
     if (dates) {
@@ -351,7 +371,9 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
     }
   }
   const time = found ? timeOf(found.start) : aim.time ?? null
-  const minutes = long ?? (time && !found ? aim.minutes : undefined)
+  const minutes = long ?? (found && !aim.rough ? undefined : aim.minutes)
+  const rough = !found && !!time && aim.rough
+  every ??= day ? undefined : aim.every
 
   let words = clean(rest.text)
   const role = guessRole(words) ?? (new RegExp(`\\b(?:${DUE})\\b`, 'i').test(typed) ? 'due' : undefined)
@@ -359,7 +381,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   if (role === 'due') words = clean(words.replace(new RegExp(`\\s+(?:is\\s+)?(?:${DUE})$|^(?:${DUE})(?:\\s+(?:for|of))?\\s+`, 'i'), '')) || words
   if (!words) return null
   return {
-    text: title(words, 200), date, time, ...(minutes ? { minutes } : {}), kind: kindOf(words), ...(role ? { role } : {}),
+    text: title(words, 200), date, time, ...(minutes ? { minutes } : {}), kind: kindOf(words), ...(role ? { role } : {}), ...(rough ? { rough } : {}),
     ...(dates ? { dates } : {}), ...(every ? { every: [...every].sort() } : {}), said: { day: !!day || !!every, time: saidTime },
   }
 }

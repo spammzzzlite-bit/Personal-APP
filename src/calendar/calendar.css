@@ -712,12 +712,12 @@ button:hover > span > .rose {
 /* Exams and deadlines */
 .exams {
   position: absolute;
-  top: 74px;
+  top: 62px;
   right: 44px;
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 118px;
+  height: 110px;
   transition: opacity 0.2s;
 }
 .exams[data-away] {
@@ -754,6 +754,320 @@ button:hover > span > .rose {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
+}
+
+/* The pieces above the day: everything that can be put up */
+.tray {
+  position: absolute;
+  right: 40px;
+  left: 48px;
+  display: flex;
+  align-items: center;
+  height: 54px;
+  animation: fade 0.3s;
+}
+.tray[data-away] {
+  visibility: hidden;
+}
+.tray .places {
+  flex: none;
+  margin-right: 18px;
+  box-shadow: 0 0 0 1.5px var(--on-calendar);
+}
+.tray .places button {
+  border-radius: 17px;
+  color: var(--on-calendar);
+  font-size: 16px;
+}
+.tray .places button[aria-pressed='true'] {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.tray-says {
+  margin-right: 22px;
+  font: 650 20px/1.2 'Bricolage Grotesque Variable', sans-serif;
+}
+.offer-piece {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 54px;
+  padding: 0 11px 0 7px;
+  font: 650 17.5px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+}
+.piece-glass {
+  flex: none;
+  overflow: visible;
+  transition: transform 0.24s var(--ease);
+}
+.offer-piece:hover .piece-glass,
+.offer-piece:focus-visible .piece-glass {
+  transform: translateY(-4px) rotate(-3deg);
+}
+.offer-piece:active .piece-glass {
+  transform: translateY(2px);
+}
+.offer-piece:hover span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.in-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+.in-hand svg {
+  translate: -50% -50%;
+  rotate: -4deg;
+}
+.skies {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  font: 650 17.5px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+}
+.skies > span {
+  margin-right: 8px;
+}
+.skies button {
+  display: block;
+  padding: 4px 2px;
+  border-radius: 50%;
+}
+.sky-window {
+  display: block;
+  transition: transform 0.24s var(--ease);
+}
+.skies button:hover .sky-window,
+.skies button[aria-pressed='true'] .sky-window {
+  transform: scale(1.14);
+}
+.weather {
+  animation: weather 0.7s backwards;
+}
+@keyframes weather {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+}
+
+/* The circle that says it happened */
+.tick {
+  position: absolute;
+  z-index: 4;
+  width: 38px;
+  height: 38px;
+  margin: -19px 0 0 -19px;
+  padding: 4px;
+  border-radius: 50%;
+}
+.tick svg {
+  display: block;
+  overflow: visible;
+  transition: transform 0.2s var(--ease);
+}
+.tick circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 3.4;
+}
+.tick path {
+  fill: none;
+  stroke: var(--on-paper);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tick:hover svg {
+  transform: scale(1.18);
+}
+.tick:hover path,
+.tick:focus-visible path,
+.tick[data-done] path {
+  opacity: 1;
+}
+.tick[data-done] {
+  opacity: 0;
+}
+.block:hover .tick[data-done],
+.task:hover .tick[data-done],
+.tick[data-done]:focus-visible {
+  opacity: 1;
+}
+[data-held='moving'] .tick {
+  visibility: hidden;
+}
+
+/* Putting something up: its name, and the questions beside it */
+.compose {
+  display: flex;
+  gap: 34px;
+  align-items: flex-start;
+  height: 166px;
+  animation: fade 0.22s;
+}
+.compose-name {
+  flex: none;
+  width: 520px;
+}
+.compose-name.wide {
+  width: 1000px;
+}
+.compose-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+}
+.compose-line input,
+.compose-line h1 {
+  flex: 1;
+  min-width: 0;
+  font: 700 38px/1.2 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 92%;
+  letter-spacing: -0.015em;
+}
+.compose-line input {
+  height: 52px;
+  border: 0;
+  border-bottom: 2.5px solid currentColor;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  caret-color: currentColor;
+  outline: none;
+}
+.compose-line input:focus-visible {
+  outline: none;
+}
+.compose-line input::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+.compose-line input::selection {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.headline .compose p {
+  overflow: hidden;
+  height: 24px;
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.headline .compose p:has(.clash) {
+  font-size: 16px;
+}
+.compose p .quiet {
+  margin-right: 8px;
+}
+.compose .acts {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 13px;
+}
+.asks {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.ask {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  white-space: nowrap;
+}
+.ask > b {
+  width: 92px;
+  flex: none;
+  font-size: 16px;
+  font-weight: 650;
+}
+.ask > span:not(.date) {
+  padding-left: 12px;
+  font-size: 16.5px;
+}
+.room-field:focus-visible {
+  border-radius: 0;
+  outline: none;
+}
+.ask .date .token {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.ask .own-time {
+  margin-left: 8px;
+  padding: 0;
+}
+.ask .own-time .token {
+  height: 32px;
+  font: 600 16.5px 'Instrument Sans Variable', sans-serif;
+  border-bottom-width: 2.5px;
+}
+.ask .own-time[data-on] .token {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.terms[data-away] {
+  visibility: hidden;
+}
+.ask > .room-label {
+  width: auto;
+  margin: 0 12px 0 26px;
+}
+.room-field {
+  width: 170px;
+  height: 32px;
+  border: 0;
+  border-bottom: 2.5px solid currentColor;
+  background: none;
+  color: inherit;
+  font: 600 16.5px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+}
+.choice,
+.ask .date .token {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 17px;
+  background: none;
+  color: inherit;
+  font: 600 16.5px/34px 'Instrument Sans Variable', sans-serif;
+  text-decoration: none;
+}
+.choice:not(:disabled):hover,
+.ask .date .token:hover,
+.ask .date .token:focus-visible {
+  box-shadow: inset 0 0 0 1.8px currentColor;
+}
+.ask .date .token:hover,
+.ask .date .token:focus-visible {
+  background: none;
+  color: inherit;
+}
+.choice[aria-pressed='true'] {
+  background: var(--on-calendar);
+  color: var(--calendar);
+}
+.calendar-words .choice:disabled {
+  opacity: 0.38;
 }
 
 /* The words at the top */

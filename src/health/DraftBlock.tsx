@@ -1,6 +1,6 @@
 import { useRef } from 'react'
-import { axis, DAY, hourX, type Stage } from '../layout'
-import { clockText, latestStart, minutesOf, timeOf } from './workouts'
+import { axis, hourX, type Stage } from '../layout'
+import { aboutTime, clockText, latestStart, minutesOf, timeOf } from './workouts'
 import type { Gym } from './useGym'
 
 const STEP = 5
@@ -17,7 +17,7 @@ export function DraftBlock({ stage, gym }: { stage: Stage; gym: Gym }) {
 
   const place = (part: string, was: { from: number; to: number }, by: number) => {
     let [a, b] = [was.from, was.to]
-    const [lo, hi] = [Math.min(DAY.from * 60, a), Math.max(DAY.to * 60, b)]
+    const [lo, hi] = [Math.min(stage.from * 60, a), Math.max(stage.to * 60, b)]
     const latest = Math.max(lo, latestStart(draft.date))
     if (part === 'move') {
       const shift = Math.max(lo - a, Math.min(hi - b, latest - a, snap(a + by) - a))
@@ -37,7 +37,7 @@ export function DraftBlock({ stage, gym }: { stage: Stage; gym: Gym }) {
       const h = held.current
       if (!h || h.part !== part) return
       const { x0, x1 } = axis(stage)
-      place(part, h, ((e.clientX - h.x) / stage.k / (x1 - x0)) * (DAY.to - DAY.from) * 60)
+      place(part, h, ((e.clientX - h.x) / stage.k / (x1 - x0)) * (stage.to - stage.from) * 60)
     },
     onPointerUp: () => (held.current = null),
     onPointerCancel: () => (held.current = null),
@@ -60,7 +60,7 @@ export function DraftBlock({ stage, gym }: { stage: Stage; gym: Gym }) {
     >
       <i className="grip" {...grab('start')} />
       <i className="grip end" {...grab('end')} />
-      <span className="draft-time">{clockText(draft.start)} to {clockText(timeOf(to))}</span>
+      <span className="draft-time">{aboutTime(draft.start, draft.rough)} to {clockText(timeOf(to))}</span>
     </div>
   )
 }

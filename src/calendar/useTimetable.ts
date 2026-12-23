@@ -9,6 +9,16 @@ import { aboutLesson, breakDates, lineOf, monthDay } from './say'
 
 const stamp = () => new Date().toISOString()
 export type Slot = Pick<Lesson, 'name' | 'place' | 'days' | 'start' | 'minutes'>
+/** What was clicked about the one being written. Typing says it too, and then counts for more. */
+export interface Aid {
+  days: number[]
+  start: string | null
+  minutes: number
+  place: string
+  /** Days without classes have a first and a last one instead. */
+  off: { from: string; until: string } | null
+}
+const NONE: Aid = { days: [], start: null, minutes: 60, place: '', off: null }
 /** The new semester being set up: when it starts, and the classes that go on. */
 export interface Turning {
   from: string
@@ -21,6 +31,7 @@ export function useTimetable(todos: TodoState) {
   const { semesters, classes, breaks } = store
   /** What is typed. Pasted, it can be many lines. */
   const [text, setText] = useState<string | null>(null)
+  const [aid, setAid] = useState<Aid>(NONE)
   const [picked, setPicked] = useState<Lesson | null>(null)
   const [rest, setRest] = useState<Break | null>(null)
   const [turning, setTurning] = useState<Turning | null>(null)
@@ -36,33 +47,59 @@ export function useTimetable(todos: TodoState) {
   }, [classes, current, today])
   const free = useMemo(() => [...breaks].filter((b) => (!current || b.until >= current.from) && (!current?.until || b.from <= current.until)).sort((a, b) => a.from.localeCompare(b.from)), [breaks, current])
 
-  const reads = useMemo(() => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => ({ line, read: readLesson(line, today) })), [text, today])
+  const reads = useMemo(() => (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean).map((line, _, lines) => {
+    const whole = readLesson(line, today)
+    if (whole || lines.length > 1) return { line, read: whole, typed: true }
+    // Only a name so far: the rest was clicked.
+    return { line, read: readLesson(aid.off ? `${line} ${aid.off.from}${aid.off.until === aid.off.from ? '' : ` to ${aid.off.until}`}` : lineOf({ ...aid, name: line }), today), typed: false }
+  }), [aid, text, today])
   /** What is being typed, drawn before it is there. */
-  const ghosts = useMemo((): Slot[] => reads.flatMap(({ read }) => (read?.what === 'class' ? read.slots.map((s) => ({ ...s, name: read.name, ...(read.place ? { place: read.place } : {}) })) : [])), [reads])
+  const ghosts = useMemo((): Slot[] => {
+    if (text !== null && !text.trim() && aid.days.length && aid.start) return [{ name: 'New class', days: aid.days, start: aid.start, minutes: aid.minutes }]
+    return reads.flatMap(({ read }) => (read?.what === 'class' ? read.slots.map((s) => ({ ...s, name: read.name, ...(read.place ? { place: read.place } : {}) })) : []))
+  }, [aid, reads, text])
+  /** What the answers show, also when it was typed. Null when it says more than they can. */
+  const about = useMemo((): Aid | null => {
+    if (text === null || text.includes('\n')) return null
+    const one = reads[0]
+    if (!one?.read || !one.typed) return aid
+    if (one.read.what === 'break') return { ...NONE, off: { from: one.read.from, until: one.read.until } }
+    return one.read.slots.length === 1 ? { ...NONE, ...one.read.slots[0], place: one.read.place ?? '' } : null
+  }, [aid, reads, text])
+  const fill = useCallback((c: Partial<Aid>) => {
+    if (!about) return
+    const one = reads[0]
+    // From here on the name stands in the line, and what was typed beside it in the answers.
+    if (one?.typed && one.read) setText(one.read.what === 'class' ? one.read.name : one.read.text)
+    setAid({ ...about, ...c })
+  }, [about, reads])
 
   const cancel = useCallback(() => {
     setText(null)
+    setAid(NONE)
     setPicked(null)
     setRest(null)
     setTurning(null)
   }, [])
-  const begin = useCallback((first = '') => {
+  const begin = useCallback((first = '', off = false) => {
     todos.setSaid(null)
     setTurning(null)
+    if (off) setAid({ ...NONE, off: { from: today, until: today } })
     setText((t) => (t ?? '') + first)
-  }, [todos])
+  }, [today, todos])
   const pick = useCallback((l: Lesson) => {
     cancel()
     todos.setSaid(null)
     setPicked(l)
-    setText(lineOf(l))
+    setText(l.name)
+    setAid({ days: l.days, start: l.start, minutes: l.minutes, place: l.place ?? '', off: null })
   }, [cancel, todos])
   const pickBreak = useCallback((b: Break) => {
     cancel()
     todos.setSaid(null)
     setRest(b)
-    // Written with the year, so it is read as the same days again.
-    setText(`${b.text} ${b.from}${b.until === b.from ? '' : ` to ${b.until}`}`)
+    setText(b.text)
+    setAid({ ...NONE, off: { from: b.from, until: b.until } })
   }, [cancel, todos])
 
   const begun = (l: Lesson, s: Semester | null) => (l.from ?? s?.from ?? today) < today
@@ -74,10 +111,10 @@ export function useTimetable(todos: TodoState) {
     const lesson = (s: Slot, from: string | null, id: string = crypto.randomUUID()): Lesson => ({ id, semester: sem!.id, ...s, from, until: null, off: [], created: at, changed: at })
 
     if (picked && sem) {
-      if (!ghosts.length) return false
-      if (text === lineOf(picked)) return cancel(), true
+      if (!ghosts.length || !text?.trim()) return false
       const [first, ...more] = ghosts
       const when = (l: Slot) => [l.days.join(), l.start, l.minutes].join()
+      if (!more.length && first.name === picked.name && (first.place ?? '') === (picked.place ?? '') && when(first) === when(picked)) return cancel(), true
       // Another name or room is a correction. Another time only counts from today, so past weeks stay true.
       if (when(first) === when(picked) || !begun(picked, sem)) {
         const { place: _, ...bare } = picked
@@ -171,8 +208,8 @@ export function useTimetable(todos: TodoState) {
   }, [text, turning, cancel, add, begin])
 
   return useMemo(
-    () => ({ today, text, setText, reads, ghosts, picked, rest, turning, setTurning, all, current, list, free, choose: setChosen, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key }),
-    [today, text, reads, ghosts, picked, rest, turning, all, current, list, free, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key],
+    () => ({ today, text, setText, reads, ghosts, about, fill, picked, rest, turning, setTurning, all, current, list, free, choose: setChosen, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key }),
+    [today, text, reads, ghosts, about, fill, picked, rest, turning, all, current, list, free, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key],
   )
 }
 export type Timetable = ReturnType<typeof useTimetable>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { AreaId } from '../data/sample'
 import { clock } from '../data/derive'
-import { DAY, type Pose, type Stage } from '../layout'
+import { type Pose, type Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import type { Page } from '../Header'
 import { doorPath, HERE, inner, mirrorDoor, mix, through, type Door, type Doors, type Frames } from './doors'
@@ -143,11 +143,11 @@ export function Room(props: Props) {
 
     // The sun crosses the window from left to right, and is low in it early and late.
     const day = (h - 12.75) / 7.5
-    const dark = h < 12 ? 1 - progress(h, 4.8, 6) : progress(h, 19.9, 21)
+    const dark = h < 12 ? 1 - progress(h, 4.8, 6) : progress(h, 19.9, 21) * (1 - progress(h, 28.8, 30))
     const { r: R } = doors.gate
     r.sun!.setAttribute('transform', `translate(${(clamp(day, -1, 1) * R * 0.36).toFixed(2)} ${(R * (0.02 + 0.42 * Math.min(1.2, Math.abs(day)) ** 2.4)).toFixed(2)})`)
     r.sun!.style.opacity = String(1 - progress(dark, 0, 0.6))
-    const late = h < 6 ? h + 24 : h
+    const late = h
     r.moon!.setAttribute('transform', `translate(${(R * lerp(-0.3, 0.24, progress(late, 19.5, 29))).toFixed(2)} ${(R * lerp(0.1, -0.12, progress(late, 19.5, 24))).toFixed(2)})`)
     r.moon!.style.opacity = String(dark)
     r.stars!.style.opacity = String(dark)
@@ -175,7 +175,7 @@ export function Room(props: Props) {
           <g
             ref={el('gate') as never} className="gate" data-hungry={props.hungry || undefined} data-eating={props.eating || undefined}
             {...(home ? {
-              role: 'slider', tabIndex: 0, 'aria-label': 'Time of day', 'aria-valuemin': DAY.from, 'aria-valuemax': DAY.to, 'aria-valuenow': Math.round(props.now * 100) / 100, 'aria-valuetext': clock(props.now, true),
+              role: 'slider', tabIndex: 0, 'aria-label': 'Time of day', 'aria-valuemin': stage.from, 'aria-valuemax': stage.to, 'aria-valuenow': Math.round(props.now * 100) / 100, 'aria-valuetext': clock(props.now, true),
               onPointerDown: props.onGrab,
               onKeyDown: (e: React.KeyboardEvent) => {
                 const by = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key]

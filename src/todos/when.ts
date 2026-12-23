@@ -1,6 +1,6 @@
 import type { Routine, Todo } from '../data/format'
-import { addDays, fromKey } from '../data/dates'
-import { minutesOf } from '../health/workouts'
+import { addDays, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
+import { minutesOf, timeOf } from '../health/workouts'
 import { endOf, roleOf } from './words'
 import type { Span } from '../data/sample'
 
@@ -21,13 +21,28 @@ export function placeOf(t: Todo, today: string): { date: string; loose: boolean 
   return t.date < today ? { date: today, loose: true } : stays
 }
 
-export const planOf = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(24, endOf(t) / 60)] : null)
+/** A to-do as it stands on its day: one that came along is today's, and has no hour any more. */
+export function standing(t: Todo, today: string): Todo {
+  const at = placeOf(t, today)
+  if (at.date === t.date && (!at.loose || !t.time)) return t
+  const { did: _, rough: _rough, ...rest } = t
+  return { ...rest, date: at.date, time: null }
+}
+
+export const planOf = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(LAST, endOf(t) / 60)] : null)
 /** When it really happened. Without anything else it was as planned. */
 export function didOf(t: Todo): Span | null {
   if (!t.done) return null
   if (!t.did) return planOf(t)
   const from = minutesOf(t.did.start) / 60
-  return [from, Math.min(24, from + t.did.minutes / 60)]
+  return [from, Math.min(LAST, from + t.did.minutes / 60)]
+}
+
+/** Whether it was a plan first. What you wrote down after it had begun is only what happened. */
+export function planned(t: Todo): boolean {
+  const at = new Date(t.created)
+  const day = todayKey(at)
+  return !!t.routine || !t.time || day < t.date || (day === t.date && minutesNow(at) < minutesOf(t.time))
 }
 
 /** One day of a daily task. The same day always has the same id, so it can't be ticked twice. */
@@ -52,13 +67,12 @@ export function happened(t: Todo, today: string, now: number): { start: string; 
   if (!t.time || !t.minutes || t.date !== today) return
   const [from, to] = [minutesOf(t.time), minutesOf(t.time) + t.minutes]
   const five = (m: number) => Math.round(m / 5) * 5
-  const text = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
   if (now > to + LATE) return
   // Ticked before it had really begun: it was done earlier, and has just ended.
   if (now < from + Math.min(15, t.minutes / 3)) {
     const start = Math.max(0, five(now - t.minutes))
-    return { start: text(start), minutes: t.minutes }
+    return { start: timeOf(start), minutes: t.minutes }
   }
-  const end = Math.min(1440, five(now))
+  const end = Math.min(LAST * 60, five(now))
   return Math.abs(end - to) < 5 ? undefined : { start: t.time, minutes: Math.max(5, end - from) }
 }

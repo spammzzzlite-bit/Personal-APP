@@ -3,7 +3,8 @@ import { gramText, gramsOf, isGuess, mealsOn, readyFrom, shelfFor } from '../foo
 import { Dish } from '../food/Dish'
 import type { FoodState } from '../food/useFood'
 import { cheer } from '../health/party'
-import { timeOf } from '../health/workouts'
+import { minutesNow } from '../data/dates'
+import { nowTime } from '../health/workouts'
 import { walkFor } from '../steps/path'
 import { readSteps, type StepsState } from '../steps/useSteps'
 import { amountText, Pill } from '../supplements/kinds'
@@ -16,10 +17,6 @@ import { valueIn, weightText } from '../weight/trend'
 import { readWeight, type WeightState } from '../weight/useWeight'
 import { nicheBox, type Doors, type NicheId } from './doors'
 
-const nowTime = () => {
-  const d = new Date()
-  return timeOf(d.getHours() * 60 + d.getMinutes())
-}
 
 interface Props {
   doors: Doors
@@ -151,8 +148,7 @@ function StepsNiche({ steps, onLog, ...shell }: Shell & { steps: StepsState; onL
 function FoodNiche({ food, onLog, ...shell }: Shell & { food: FoodState; onLog: Props['onLog'] }) {
   const { meals, usuals, today } = food
   const eaten = useMemo(() => mealsOn(meals, today).flatMap((m) => m.foods), [meals, today])
-  const now = new Date()
-  const half = Math.floor((now.getHours() * 60 + now.getMinutes()) / 30) * 30
+  const half = Math.floor(minutesNow() / 30) * 30
   const shelf = useMemo(() => shelfFor(usuals, meals, half, today).slice(0, 3), [usuals, half, today])
   const grams = gramsOf(eaten)
   return (

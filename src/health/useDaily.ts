@@ -5,7 +5,7 @@ import { remove as removeOne, save as saveOne, useStore } from '../data/store'
 import { targetOn } from '../weight/trend'
 import { byTab, useDays, useToday } from './useDays'
 import { useUndo } from './useUndo'
-import { latestStart, minutesOf, timeOf } from './workouts'
+import { latestStart, minutesOf, nowTime, timeOf } from './workouts'
 
 /** What sets Weight and Steps apart. Everything else about one number a day is the same. */
 export interface Kind<T extends Weight | Steps> {
@@ -32,10 +32,6 @@ export interface Writing {
   time: string
   /** The log being changed. */
   of: string | null
-}
-const nowTime = () => {
-  const d = new Date()
-  return timeOf(d.getHours() * 60 + d.getMinutes())
 }
 
 /** One number a day, and a target. */

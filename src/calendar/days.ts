@@ -1,9 +1,8 @@
-import type { Break, Dose, Lesson, Meal, Semester, Steps, Todo, Weight, Workout } from '../data/format'
+import type { Break, DayNote, Dose, Lesson, Meal, Semester, Steps, Todo, Weight, Workout } from '../data/format'
 import type { Store } from '../data/store'
 import type { AreaId, Span } from '../data/sample'
 import { keptBy } from '../data/derive'
-import { addDays, daysBetween, fromKey } from '../data/dates'
-import { DAY } from '../layout'
+import { addDays, daysBetween, fromKey, LAST } from '../data/dates'
 import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { didOf, placeOf, planOf, routinesOn } from '../todos/when'
 import { areaOf, roleOf } from '../todos/words'
@@ -42,6 +41,8 @@ export interface Day {
   weight: Weight | null
   steps: Steps | null
   doses: Dose[]
+  /** How it was, once you said so. */
+  note: DayNote | null
   /** The hours between classes, where the wall is open. */
   windows: Span[]
   /** Where nothing is planned, from now on. */
@@ -49,15 +50,15 @@ export interface Day {
 }
 
 /** Your day starts and ends here, unless you said otherwise. */
-export const AWAKE: Span = [7, 23]
+export const AWAKE: Span = [8, 26]
 export function awakeOf(settings: { id: string; value: string }[]): Span {
   const at = (id: string, or: number) => {
     const found = settings.find((s) => s.id === id)?.value
     return found && /^\d\d:\d\d$/.test(found) ? minutesOf(found) / 60 : or
   }
-  const from = Math.max(DAY.from, at('day-starts', AWAKE[0]))
-  const to = at('day-ends', AWAKE[1]) || DAY.to
-  return to - from >= 4 ? [from, Math.min(DAY.to, to)] : AWAKE
+  const from = Math.max(5, at('day-starts', AWAKE[0]))
+  const to = at('day-ends', AWAKE[1]) || 24
+  return to - from >= 4 ? [from, Math.min(LAST, to)] : AWAKE
 }
 
 /** Whether a class is on its day of the week on this date, and in its semester. */
@@ -71,7 +72,7 @@ export const holidayOn = (breaks: Break[], date: string) => breaks.find((b) => d
 export const slotsOn = (s: Pick<Store, 'classes' | 'semesters'>, date: string): Slot[] =>
   s.classes.filter((l) => meets(l, s.semesters, date)).map((lesson) => {
     const from = minutesOf(lesson.start) / 60
-    return { lesson, from, to: Math.min(24, from + lesson.minutes / 60), off: lesson.off.includes(date) }
+    return { lesson, from, to: Math.min(LAST, from + lesson.minutes / 60), off: lesson.off.includes(date) }
   }).sort((a, b) => a.from - b.from || a.to - b.to)
 
 /** What is left of a stretch when others are taken out. */
@@ -87,7 +88,7 @@ export function without(whole: Span, taken: Span[], least = 0): Span[] {
 }
 
 /** An exam takes two hours unless you said how long. A deadline takes none. */
-export const examSpan = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(24, (minutesOf(t.time) + (roleOf(t) === 'exam' ? t.minutes ?? 120 : 0)) / 60)] : null)
+export const examSpan = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(LAST, (minutesOf(t.time) + (roleOf(t) === 'exam' ? t.minutes ?? 120 : 0)) / 60)] : null)
 export const isBig = (t: Todo) => ['exam', 'due'].includes(roleOf(t) ?? '')
 
 /** Everything about any day, worked out from what is saved and kept until something changes. */
@@ -119,7 +120,7 @@ export function makeDays(store: Store, today: string, hour: number) {
       ...workouts.filter((w) => w.date === date).map((w): Block => {
         const t = byWorkout.get(w.id)
         const from = minutesOf(w.start) / 60
-        return { id: w.id, title: nameFor(musclesOf(w)), kind: 'gym', area: 'health', plan: t && t.date === date ? planOf(t) : null, did: [from, Math.min(24, from + w.minutes / 60)], workout: w }
+        return { id: w.id, title: nameFor(musclesOf(w)), kind: 'gym', area: 'health', plan: t && t.date === date ? planOf(t) : null, did: [from, Math.min(LAST, from + w.minutes / 60)], workout: w }
       }),
     ].sort((a, b) => (a.did ?? a.plan)![0] - (b.did ?? b.plan)![0])
     // Open first, in the order you wrote them, then what is done.
@@ -128,16 +129,16 @@ export function makeDays(store: Store, today: string, hour: number) {
 
     const classes = slots.filter((s) => !s.off).map((s): Span => [s.from, s.to])
     const spans = [...blocks.flatMap((b) => [b.plan, b.did]), ...exams.map(examSpan)].filter((s) => s !== null)
-    const whole: Span = [Math.max(DAY.from, Math.min(awake[0], ...spans.map((s) => s[0]))), Math.min(DAY.to, Math.max(awake[1], ...spans.map((s) => s[1])))]
+    const whole: Span = [Math.max(5, Math.min(awake[0], ...spans.map((s) => s[0]))), Math.min(LAST, Math.max(awake[1], ...spans.map((s) => s[1])))]
     const windows = without(whole, classes, 0.2)
     // What wasn't done leaves its hours free again once they are over.
     const taken = [...classes, ...blocks.map((b): Span => b.did ?? b.plan!), ...exams.map(examSpan).filter((s) => s !== null)]
-    const from = off > 0 ? awake[0] : off === 0 ? Math.max(hour, awake[0]) : 24
+    const from = off > 0 ? awake[0] : off === 0 ? Math.max(hour, awake[0]) : LAST
     const gaps = from < awake[1] ? without([from, awake[1]], taken, 0.24) : []
     const mine = <T extends { date: string }>(all: T[]) => all.filter((x) => x.date === date)
     return {
       date, off, slots, holiday, blocks, tasks, exams, windows, gaps,
-      meals: mine(meals).sort((a, b) => a.time.localeCompare(b.time)), weight: mine(weights).at(-1) ?? null, steps: mine(steps).at(-1) ?? null, doses: mine(doses),
+      meals: mine(meals).sort((a, b) => a.time.localeCompare(b.time)), weight: mine(weights).at(-1) ?? null, steps: mine(steps).at(-1) ?? null, doses: mine(doses), note: mine(store.days).at(-1) ?? null,
     }
   }
   return {
@@ -266,7 +267,8 @@ export function fit(day: Day, hour: number, minutes: number, gapOnly = false): {
     const [near] = day.gaps.filter((g) => far(g) < 2).sort((x, y) => far(x) - far(y))
     if (near) return fit(day, near[0] > hour ? near[0] : near[1] - Math.min(minutes / 60, near[1] - near[0]), minutes)
   }
-  return { from: Math.min(23.75, quarter), long: Math.min(minutes / 60, 24 - Math.min(23.75, quarter)) }
+  const from = Math.min(LAST - 0.25, quarter)
+  return { from, long: Math.min(minutes / 60, LAST - from) }
 }
 
 /** How long you usually study, or are at the gym, going by the last ones. */

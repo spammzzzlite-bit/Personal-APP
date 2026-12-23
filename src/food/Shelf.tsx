@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { ground, hourAt, type Stage } from '../layout'
-import { dayText } from '../data/dates'
+import { dayText, minutesNow } from '../data/dates'
 import { Arrow, dayAt } from '../health/Days'
 import { clockText, latestStart, timeOf } from '../health/workouts'
 import { Dish } from './Dish'
@@ -21,8 +21,7 @@ interface Carried {
 export function Shelf({ stage, food }: { stage: Stage; food: FoodState }) {
   const { usuals, meals, today, day, back } = food
   const { shelf, plate, days } = foodPlaces(stage)
-  const now = new Date()
-  const half = Math.floor((now.getHours() * 60 + now.getMinutes()) / 30) * 30
+  const half = Math.floor(minutesNow() / 30) * 30
   // The order follows the time of day, but never changes under your hand.
   const order = useRef<{ key: string; ids: string[] }>({ key: '', ids: [] })
   const key = `${today} ${half} ${usuals.map((u) => u.id).sort().join()}`

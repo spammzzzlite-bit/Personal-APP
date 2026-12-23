@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { TimeField } from './TimeField'
 import type { Steps, Weight } from '../data/format'
 import { dayText } from '../data/dates'
 import type { Daily } from './useDaily'
@@ -47,7 +48,7 @@ export function When<T extends Weight | Steps>({ daily, timed }: { daily: Daily<
           onChange={(e) => e.target.value && e.target.value <= today && daily.adjust({ date: e.target.value })}
         />
       </span>
-      {timed && <>at <input className="token" type="time" aria-label="Time" value={draft.time} onChange={(e) => e.target.value && daily.adjust({ time: e.target.value })} /></>}
+      {timed && <>at <TimeField value={draft.time} label="Time" onSet={(time) => daily.adjust({ time })} /></>}
     </div>
   )
 }

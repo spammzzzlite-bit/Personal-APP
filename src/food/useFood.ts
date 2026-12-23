@@ -4,7 +4,8 @@ import { MOST } from '../data/format'
 import { removeMeal, removeUsual, saveMeal, saveUsual, useStore } from '../data/store'
 import { byTab, useDays, useToday } from '../health/useDays'
 import { useUndo } from '../health/useUndo'
-import { latestStart, minutesOf, timeOf } from '../health/workouts'
+import { minutesNow } from '../data/dates'
+import { latestStart, minutesOf, NIGHT, timeOf } from '../health/workouts'
 import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
@@ -21,6 +22,8 @@ export interface Draft {
   usual?: string
   date: string
   time: string
+  /** You only know roughly when it was. */
+  rough: boolean
   name: string
   items: Item[]
   /** Put it on the shelf as well. */
@@ -30,9 +33,11 @@ export interface Draft {
 }
 
 const inThePast = (d: Draft): Draft => ({ ...d, time: timeOf(Math.min(minutesOf(d.time), latestStart(d.date))) })
-const nowTime = () => {
-  const now = new Date()
-  return timeOf(Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5)
+const nowTime = () => timeOf(Math.floor(minutesNow() / 5) * 5)
+/** The hour you mostly have this meal at, once you had it before. */
+function usualTime(meals: Meal[], r: Ready): string | null {
+  const times = meals.filter((m) => (r.usual ? m.usual === r.usual : m.name === r.name)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7).map((m) => m.time).sort()
+  return times[Math.floor(times.length / 2)] ?? null
 }
 const listOf = (foods: Food[]) => foods.map((f) => f.name).join(', ').slice(0, 60)
 const short = (name: string) => (name.length > 26 ? `${name.slice(0, 24).trimEnd()}…` : name)
@@ -73,7 +78,7 @@ export function useFood() {
 
   const blank = useCallback(
     (kind: Draft['kind']): Draft =>
-      inThePast({ kind, of: null, date: pinned ?? today, time: nowTime(), name: '', items: [], keep: false, gone: null }),
+      inThePast({ kind, of: null, date: pinned ?? today, time: nowTime(), rough: false, name: '', items: [], keep: false, gone: null }),
     [pinned, today],
   )
   /** The kitchen is empty again. */
@@ -181,7 +186,7 @@ export function useFood() {
       setChosen(null)
       const base = blank(kind)
       const usual = 'usual' in from ? from.usual : undefined
-      setDraft({ ...base, of, usual, name: from.name, items: itemsOf(from.foods), ...(of && 'date' in of ? { date: of.date, time: of.time } : {}) })
+      setDraft({ ...base, of, usual, name: from.name, items: itemsOf(from.foods), ...(of && 'date' in of ? { date: of.date, time: of.time, rough: !!of.rough } : {}) })
     },
     [blank, clear, quiet, setHovered],
   )
@@ -201,7 +206,7 @@ export function useFood() {
     setTimeout(() => document.querySelector<HTMLElement>('[data-box]')?.focus())
   }, [clear, quiet])
 
-  const adjust = useCallback((by: Partial<Pick<Draft, 'date' | 'time' | 'name' | 'keep'>>) => setDraft((d) => d && inThePast({ ...d, ...by })), [])
+  const adjust = useCallback((by: Partial<Pick<Draft, 'date' | 'time' | 'rough' | 'name' | 'keep'>>) => setDraft((d) => d && inThePast({ ...d, ...(by.time ? { rough: false } : {}), ...by })), [])
   const change = useCallback((key: string, to: (item: Item) => Item) => setDraft((d) => d && { ...d, items: d.items.map((i) => (i.key === key ? to(i) : i)) }), [])
   /** How much of it you had. Its grams follow. */
   const portion = useCallback(
@@ -243,7 +248,7 @@ export function useFood() {
   const save = useCallback(() => {
     if (!draft?.items.length || asking) return
     const now = new Date().toISOString()
-    const { of, kind, date, time, keep } = draft
+    const { of, kind, date, time, rough, keep } = draft
     const foods = draft.items.map(eaten).map((f) => ({ ...f, name: f.name.trim() || 'Food' }))
     const name = draft.name.trim() || listOf(foods)
     const from = draft.items.map((i) => spots.current.get(i.key)).filter((x) => x !== undefined)
@@ -257,9 +262,11 @@ export function useFood() {
       const was = of as Meal | null
       const kept: Usual | null = keep ? { id: crypto.randomUUID(), name, foods, created: now, changed: now } : null
       const usual = kept?.id ?? draft.usual
+      const { rough: _, ...rest } = was ?? {}
+      const about = rough ? { rough } : {}
       const meal: Meal = was
-        ? { ...was, date, time, name, foods, changed: now }
-        : { id: crypto.randomUUID(), date, time, name, foods, ...(usual ? { usual } : {}), created: now, changed: now }
+        ? { ...(rest as Meal), ...about, date, time, name, foods, changed: now }
+        : { id: crypto.randomUUID(), date, time, ...about, name, foods, ...(usual ? { usual } : {}), created: now, changed: now }
       if (kept) saveUsual(kept)
       saveMeal(meal)
       if (was) did('Changed.', 'Changed back.', () => saveMeal(was))
@@ -284,8 +291,11 @@ export function useFood() {
       if (checking && !when.date && !when.time) return join(r)
       const now = new Date().toISOString()
       const date = when.date ?? pinned ?? today
-      const time = timeOf(Math.min(minutesOf(when.time ?? nowTime()), latestStart(date)))
-      const meal: Meal = { id: crypto.randomUUID(), date, time, name: r.name, foods: r.foods, ...(r.usual ? { usual: r.usual } : {}), created: now, changed: now }
+      // Late at night, or on another day, it was at the hour you usually have it.
+      const usual = !when.time && (date !== today || minutesNow() >= NIGHT * 60) ? usualTime(meals, r) : null
+      const rough = usual !== null && minutesOf(usual) <= latestStart(date)
+      const time = timeOf(Math.min(minutesOf(when.time ?? (rough ? usual : nowTime())), latestStart(date)))
+      const meal: Meal = { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: r.name, foods: r.foods, ...(r.usual ? { usual: r.usual } : {}), created: now, changed: now }
       if (!checking) {
         clear()
         setWords('')
@@ -296,7 +306,7 @@ export function useFood() {
       if (checking) setBurst({ key: Date.now(), meal, from: [from] })
       else land(meal, [from])
     },
-    [pinned, today, checking, join, clear, did, land],
+    [meals, pinned, today, checking, join, clear, did, land],
   )
   const keepIt = useCallback(
     (m: Meal) => {

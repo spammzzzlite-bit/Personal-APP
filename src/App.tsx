@@ -9,10 +9,11 @@ import { derive } from './data/derive'
 import { aboutCourse, aboutSpending, describe, headline, status } from './data/copy'
 import type { AreaId, CourseId } from './data/sample'
 import { Ground } from './day/Ground'
+import { hoursOf } from './day/hours'
 import { useDay } from './day/useDay'
 import { Header, type Page } from './Header'
 import { BackupPanel } from './BackupPanel'
-import { daysBetween, dayText } from './data/dates'
+import { daysBetween, dayText, minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
 import { FoodPanel } from './food/FoodPanel'
 import { FoodWorld } from './food/FoodWorld'
@@ -36,7 +37,7 @@ import { Niches } from './home/Niches'
 import { Room as Walls } from './home/Room'
 import { standingOf } from './home/today'
 import { useWalk } from './home/useWalk'
-import { axis, DAY, stageFor } from './layout'
+import { axis, stageFor } from './layout'
 import { modules } from './modules'
 import { clamp } from './motion'
 import { StepsPanel } from './steps/StepsPanel'
@@ -48,7 +49,7 @@ import { Rays, SupplementsWorld } from './supplements/SupplementsWorld'
 import { useSupplements } from './supplements/useSupplements'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
-import { useCalendar } from './calendar/useCalendar'
+import { EVENING, useCalendar } from './calendar/useCalendar'
 import { AddLine } from './todos/AddLine'
 import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
@@ -74,7 +75,7 @@ export function App() {
   const reduced = useReducedMotion() ?? false
   const day = useDay(reduced)
   const [ready, setReady] = useState(false)
-  const [stage, setStage] = useState(() => stageFor(window.innerWidth, window.innerHeight))
+  const [size, setSize] = useState(() => [window.innerWidth, window.innerHeight])
   const [page, setPage] = useState<Page>(() => fromHash().page)
   /** The place in Health you are in, or were last. */
   const [place, setPlace] = useState<Place>(() => fromHash().place ?? 'gym')
@@ -99,6 +100,8 @@ export function App() {
   const supplements = useSupplements()
   const wall = useWall()
   const todos = useTodos()
+  const [starts, ends] = useMemo(() => hoursOf(gym.store, gym.today, minutesNow() / 60), [gym.store, gym.today, Math.floor(day.hour)])
+  const stage = useMemo(() => stageFor(size[0], size[1], [starts, ends]), [size, starts, ends])
   const calendar = useCalendar(todos, day.hour, page === 'calendar')
   /** Every place in Health, by name. */
   const health = { gym, food, weight, steps, supplements, wall }
@@ -133,7 +136,7 @@ export function App() {
       document.fonts.load('700 50px "Bricolage Grotesque Variable"'),
       document.fonts.load('500 16px "Instrument Sans Variable"'),
     ]).finally(() => live && setReady(true))
-    const onResize = () => setStage(stageFor(window.innerWidth, window.innerHeight))
+    const onResize = () => setSize([window.innerWidth, window.innerHeight])
     window.addEventListener('resize', onResize)
     return () => {
       live = false
@@ -324,10 +327,10 @@ export function App() {
   const nudge = useCallback(
     (by: number) => {
       clearTimeout(letGo.current)
-      scrub(clamp(day.value.get() + by, DAY.from, DAY.to - 0.02))
+      scrub(clamp(day.value.get() + by, stage.from, stage.to - 0.02))
       letGo.current = window.setTimeout(release, 1600)
     },
-    [day.value, scrub, release],
+    [day.value, stage, scrub, release],
   )
   const closeBackups = useCallback(() => setBackups(false), [])
   const restored = useCallback(() => {
@@ -341,7 +344,7 @@ export function App() {
       // The light on the floor stays under your hand. The sun starts from where it is.
       const onFloor = page === 'home'
       const { x0, x1 } = onFloor ? floorAxis(stage) : axis(stage)
-      const [from, until] = onFloor ? [FLOOR.from, FLOOR.to] : [DAY.from, DAY.to]
+      const [from, until] = [onFloor ? FLOOR : stage.from, stage.to]
       const start = onFloor && (e.currentTarget as Element).classList.contains('gate') ? floorX(stage, day.value.get()) - e.clientX / stage.k : 0
       const to = (px: number) => scrub(clamp(from + ((px / stage.k + start - x0) / (x1 - x0)) * (until - from), from, until - 0.02))
       const move = (ev: PointerEvent) => to(ev.clientX)
@@ -537,7 +540,7 @@ export function App() {
                   {plans && !detail && logged?.fresh && (undoes[logged.place].said || gym.store.waiting > 0) ? (
                     <Said store={gym.store} said={undoes[logged.place].said} undoable={undoes[logged.place].undoable} undo={() => { undoes[logged.place].undo(); onLog(logged.place) }} />
                   ) : (
-                    <p>{detail ?? words.note}{plans && !detail && <button type="button" className="quiet add-open" onClick={() => todos.begin()}>Add</button>}</p>
+                    <p>{detail ?? words.note}{plans && !detail && <button type="button" className="quiet add-open" onClick={() => todos.begin()}>Add</button>}{plans && !detail && day.hour >= EVENING && <button type="button" className="quiet add-open" onClick={() => { calendar.look(today, 'day'); go('calendar') }}>What did you do today?</button>}</p>
                   )}
                 </>
               )}

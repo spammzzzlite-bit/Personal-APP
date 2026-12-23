@@ -3,6 +3,7 @@
  *
  * Rules that keep old data working:
  * - Dates and times are plain local ones ("2026-12-22", "17:15"). No log refers to a semester.
+ * - A day lasts until 6 in the morning. What happens after midnight is "25:30" on the day before.
  * - A log carries everything about itself, muscles and foods included. It never looks them up elsewhere.
  * - Fields, muscles and drawings this version doesn't know are kept, never dropped.
  * - Pictures are files of their own beside this one (`pictures`). A piece on the wall only names its file.
@@ -17,6 +18,8 @@ export interface Workout {
   /** "17:15" */
   start: string
   minutes: number
+  /** You only said roughly when it was. */
+  rough?: boolean
   muscles: string[]
   /** When it was first logged and last changed, for the record only. */
   created: string
@@ -48,6 +51,8 @@ export interface Meal {
   time: string
   name: string
   foods: Food[]
+  /** You only said roughly when it was. */
+  rough?: boolean
   /** The shelf meal it was logged from. The foods are a copy, so changing the shelf changes no log. */
   usual?: string
   created: string
@@ -159,6 +164,8 @@ export interface Todo {
   time: string | null
   /** How long it takes, if you said so. */
   minutes?: number
+  /** You only said roughly when. */
+  rough?: boolean
   text: string
   /** An id from todos/words.ts: which area it belongs to and what is drawn on it. */
   kind: string
@@ -234,6 +241,18 @@ export interface Break {
   changed: string
 }
 
+/** How a day was, as you saw it at the end of it. Its id is its date, so there is only ever one. */
+export interface DayNote {
+  id: string
+  date: string
+  /** An id from calendar/skies.tsx. */
+  sky: string
+  /** A line about it, if you wrote one. */
+  text?: string
+  created: string
+  changed: string
+}
+
 /** A choice you made that isn't a log, by name. */
 export interface Setting {
   id: string
@@ -257,10 +276,11 @@ export interface Lists {
   semesters: Semester
   classes: Lesson
   breaks: Break
+  days: DayNote
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -300,7 +320,7 @@ export function isDate(x: unknown): x is string {
 }
 
 const isId = (x: unknown) => typeof x === 'string' && /^[\w-]{1,64}$/.test(x)
-const isTime = (x: unknown) => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x)
+const isTime = (x: unknown) => typeof x === 'string' && /^[012]\d:[0-5]\d$/.test(x)
 const isText = (x: unknown, least: number, most: number) => typeof x === 'string' && x.trim().length >= least && x.length <= most
 const isGrams = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= MOST
 
@@ -427,12 +447,17 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isText(x.text, 1, 80), 'it has no name'],
     [x.until !== null && isSpan(x.from, x.until), 'its dates are not valid'],
   ]),
+  days: rules('a day', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [isShort(x.sky), 'its sky is not valid'],
+    [x.text === undefined || isText(x.text, 1, 400), 'its line is not valid'],
+  ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
-  routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', settings: 'setting',
+  routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
+import { LAST } from '../data/dates'
 import { clock, type Live } from '../data/derive'
 import { describe } from '../data/copy'
 import { Dish } from '../food/Dish'
@@ -99,7 +100,7 @@ export function Floor(props: Props) {
       const [px, py] = [ev.clientX / stage.k, ev.clientY / stage.k]
       const { gate } = doors
       const away = Math.hypot(px - gate.x, py - gate.y) < gate.r * 1.12
-      const time = timeOf(Math.min(23 * 60 + 45, Math.round(floorHour(stage, px + off.x) * 4) * 15))
+      const time = timeOf(Math.min(LAST * 60 - 15, Math.round(floorHour(stage, px + off.x) * 4) * 15))
       last = { id: s.id, x: px + off.x, y: py + off.y, on: away ? 'away' : py > doors.floor - 34 ? { time } : null }
       setHeld(last)
     }
@@ -138,7 +139,7 @@ export function Floor(props: Props) {
     e.stopPropagation()
     if (by) {
       const from = todo.time ? Number(todo.time.slice(0, 2)) * 60 + Number(todo.time.slice(3)) : Math.round(floorHour(stage, s.x) * 4) * 15
-      todos.move(todo, { date: todos.today, time: timeOf(Math.min(23 * 60 + 45, Math.max(300, from + by))) })
+      todos.move(todo, { date: todos.today, time: timeOf(Math.min(LAST * 60 - 15, Math.max(300, from + by))) })
     } else todos.remove(todo)
     onLog()
   }

@@ -102,7 +102,7 @@ export function shelfFor(usuals: Usual[], meals: Meal[], minutes: number, today:
   const score = new Map(usuals.map((u) => [u.id, 0]))
   for (const m of meals) {
     if (!m.usual || m.date < from || !score.has(m.usual)) continue
-    const apart = Math.abs(minutesOf(m.time) - minutes)
+    const apart = Math.abs(minutesOf(m.time) - minutes) % 1440
     const near = Math.min(apart, 1440 - apart)
     score.set(m.usual, score.get(m.usual)! + 0.15 + Math.max(0, 1 - near / 150))
   }

@@ -1,5 +1,5 @@
 import type { Workout } from '../data/format'
-import { addDays, dateKey, daysBetween, dayText } from '../data/dates'
+import { addDays, daysBetween, dayText, LAST, minutesNow, todayKey } from '../data/dates'
 import { isMuscle, muscles, starters, type Muscle } from './muscles'
 
 /** Days a trained muscle takes to cool back to rest: today is 0, and from 5 on it is at rest. */
@@ -21,13 +21,19 @@ export function nameFor(list: readonly Muscle[], room = 3): string {
 }
 
 export const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+/** After midnight a day goes on: "25:30" is half past one that night. */
 export const timeOf = (minutes: number) => {
-  const m = ((Math.round(minutes) % 1440) + 1440) % 1440
+  const m = Math.min(LAST * 60 - 1, Math.max(0, Math.round(minutes)))
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
+/** The time it is, on the day it is. */
+export const nowTime = () => timeOf(minutesNow())
 /** "5:15 PM", the way this laptop writes the time. */
 export const clockText = (time: string) =>
   new Date(2000, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3))).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+/** A time you only know roughly has a ~ before it. */
+export const aboutTime = (time: string, rough?: boolean) => `${rough ? '~' : ''}${clockText(time)}`
 
 export const durationText = (minutes: number) => {
   const h = Math.floor(minutes / 60)
@@ -94,18 +100,21 @@ export function quickPicks(workouts: Workout[], today: string, count = 4): { nam
 
 /** A log is for something you have done, or are doing, so today it can't start later than now. */
 export function latestStart(date: string, now = new Date()) {
-  if (date < dateKey(now)) return 1435
-  return Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) * 5
+  if (date < todayKey(now)) return LAST * 60 - 5
+  return Math.floor(minutesNow(now) / 5) * 5
 }
+/** From this hour on you are more likely writing down the day than doing it. */
+export const NIGHT = 21
 
-/** A new log starts out as a workout of your usual length that has just ended. */
-export function freshTimes(workouts: Workout[], date: string | null, now = new Date()): { date: string; start: string; minutes: number } {
+/** A new log starts out as a workout of your usual length that has just ended. Late at night, or on another day, it is at your usual hour. */
+export function freshTimes(workouts: Workout[], date: string | null, now = new Date()): { date: string; start: string; minutes: number; rough: boolean } {
   const latest = [...workouts].sort(byTime).at(-1)
   const minutes = latest?.minutes ?? 60
-  const today = dateKey(now)
-  if (date && date !== today) return { date, start: latest?.start ?? '17:00', minutes }
-  const begin = new Date(now.getTime() - minutes * 60_000)
+  const today = todayKey(now)
+  if (date && date !== today) return { date, start: latest?.start ?? '18:00', minutes, rough: true }
   // Rounded down, so it never ends in the future.
-  begin.setMinutes(Math.floor(begin.getMinutes() / 5) * 5, 0, 0)
-  return { date: dateKey(begin), start: `${String(begin.getHours()).padStart(2, '0')}:${String(begin.getMinutes()).padStart(2, '0')}`, minutes }
+  const ended = Math.floor((minutesNow(now) - minutes) / 5) * 5
+  const usual = minutesOf(latest?.start ?? '18:00')
+  const rough = minutesNow(now) >= NIGHT * 60 && usual < ended
+  return { date: today, start: timeOf(rough ? usual : ended), minutes, rough }
 }

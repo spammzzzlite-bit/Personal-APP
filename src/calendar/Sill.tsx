@@ -9,7 +9,7 @@ import { aboutTask, daysText, examNote, examWhen } from './say'
 import { Stand } from './Stand'
 import type { Sum } from './Sum'
 import type { Left } from './useCalendar'
-import type { Ghost, Hands, Held } from './Wall'
+import { Tick, type Ghost, type Hands, type Held } from './Wall'
 
 const W = 56
 const H = 66
@@ -56,7 +56,7 @@ export function Sill({ stage, day, today, y, left, exams, sums, ghost, held, pic
     <div className="sill" style={{ transform: `translateY(${y}px)` }}>
       <div className="ledge" onClick={onEmpty} />
       <div className="sill-air" onClick={onEmpty} />
-      {!items.length && <p className="sill-words" style={{ left: from - 28 }}>{left ? 'Nothing comes along. Tomorrow starts clean.' : day.off >= 0 ? 'Type something without a time, like “Buy notebook”, and it stands here.' : ''}</p>}
+      {!items.length && <p className="sill-words" style={{ left: from - 28 }}>{left ? 'Nothing comes along. Tomorrow starts clean.' : day.off >= 0 ? 'What has no time stands here.' : ''}</p>}
       {items.slice(first, first + each).map(({ key, todo, exam, again }, i) => {
         const x = from + i * step
         const mine = held?.id === key ? held : null
@@ -81,7 +81,7 @@ export function Sill({ stage, day, today, y, left, exams, sums, ghost, held, pic
             <button
               type="button" className="stand-hit" data-arrows data-id={key} aria-label={about} style={{ width: W * small, height: (exam ? 68 : H) * small }} {...point}
               onPointerDown={(e) => hands.grab(e, { id: key, todo, date: day.date }, 'move')}
-              onClick={() => (exam || left ? hands.pick(todo, day.date) : hands.tick(block))}
+              onClick={() => hands.pick(todo, day.date)}
               onKeyDown={(e) => {
                 if (e.key !== 'Delete') return
                 e.preventDefault()
@@ -93,6 +93,7 @@ export function Sill({ stage, day, today, y, left, exams, sums, ghost, held, pic
                 ? <span className="task-rose"><Rose exam={exam} r={30 * small} /></span>
                 : <Stand id={key} kind={todo.kind} area={areaOf(todo.kind)} w={W * small} h={H * small} done={done} fresh={burst === key} line="var(--on-calendar)" pane="transparent" sign="var(--on-calendar)" />}
             </button>
+            {!exam && !left && day.off <= 0 && small > 0.75 && <Tick done={done} title={todo.text} x={0} y={-H * small} onTick={() => hands.tick(block)} />}
             {(small === 1 || left) && (
               <button type="button" className="task-name" onClick={() => hands.pick(todo, day.date)} {...point} aria-label={`Change ${todo.text}`}>
                 <b>{todo.text}</b>

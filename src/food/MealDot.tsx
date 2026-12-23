@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { hourX, axis, DAY, type Stage } from '../layout'
+import { hourX, axis, type Stage } from '../layout'
 import { clockText, latestStart, minutesOf, timeOf } from '../health/workouts'
 import { Dish } from './Dish'
 import type { FoodState } from './useFood'
@@ -11,7 +11,7 @@ export function MealDot({ stage, food }: { stage: Stage; food: FoodState }) {
   const draft = food.draft!
   const at = minutesOf(draft.time)
   const held = useRef<{ x: number; at: number } | null>(null)
-  const place = (to: number) => food.adjust({ time: timeOf(Math.max(0, Math.min(1435, latestStart(draft.date), Math.round(to / 5) * 5))) })
+  const place = (to: number) => food.adjust({ time: timeOf(Math.max(0, Math.min(latestStart(draft.date), Math.round(to / 5) * 5))) })
   return (
     <div
       className="meal-draft"
@@ -29,11 +29,11 @@ export function MealDot({ stage, food }: { stage: Stage; food: FoodState }) {
       onPointerDown={(e) => {
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
-        held.current = { x: e.clientX, at: Math.max(DAY.from * 60, at) }
+        held.current = { x: e.clientX, at: Math.max(stage.from * 60, at) }
       }}
       onPointerMove={(e) => {
         const { x0, x1 } = axis(stage)
-        if (held.current) place(Math.max(DAY.from * 60, held.current.at + ((e.clientX - held.current.x) / stage.k / (x1 - x0)) * (DAY.to - DAY.from) * 60))
+        if (held.current) place(Math.max(stage.from * 60, held.current.at + ((e.clientX - held.current.x) / stage.k / (x1 - x0)) * (stage.to - stage.from) * 60))
       }}
       onPointerUp={() => (held.current = null)}
       onPointerCancel={() => (held.current = null)}
