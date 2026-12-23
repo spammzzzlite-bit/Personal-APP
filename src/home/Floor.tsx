@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MotionValue } from 'motion/react'
+import { Tick } from '../calendar/Wall'
 import { Figure } from '../art/Figure'
 import { LAST } from '../data/dates'
 import { clock, type Live } from '../data/derive'
@@ -47,7 +48,7 @@ const arch = (w: number, h: number) => {
   return `M${-r} 0V${-(h - c)}A${r} ${c} 0 0 1 ${r} ${-(h - c)}V0Z`
 }
 
-/** Today, standing on the floor. A click ticks something, pulling it along gives it another time. */
+/** Today, standing on the floor. A click opens something, its circle ticks it, pulling it along gives it another time. */
 export function Floor(props: Props) {
   const { stage, doors, inside, here, things, todos, held, setHeld, onPick, onLog } = props
   const root = useRef<HTMLDivElement>(null)
@@ -59,7 +60,7 @@ export function Floor(props: Props) {
   const [flown, setFlown] = useState<{ key: number; x: number; y: number; draft: { kind: string } } | null>(null)
   const latest = useRef(things)
   latest.current = things
-  /** Letting go after a pull is also a click, which must not tick anything. */
+  /** Letting go after a pull is also a click, which must not open anything. */
   const pulled = useRef(false)
   const y = lineOf(stage, doors)
 
@@ -127,8 +128,7 @@ export function Floor(props: Props) {
     if (s.draft) return todos.another()
     const { todo } = s.live!
     if (!todo) return props.onOpen(s.live!)
-    todos.finish(todo)
-    onLog()
+    todos.pick(todo)
   }
   const keys = (s: Standing) => (e: React.KeyboardEvent) => {
     const todo = s.live?.todo
@@ -156,9 +156,11 @@ export function Floor(props: Props) {
         const [w, h] = moment ? [40, 48] : s.as === 'lit' ? [108, tall * 0.6] : s.as === 'done' ? [50, 54] : [60, 72]
         const area = s.live ? s.live.area : areaOf(s.draft!.kind)
         const landed = fresh.current.get(s.id)
+        const todo = s.live?.todo
         return (
+          <Fragment key={s.id}>
           <button
-            key={s.id} type="button" className="standing" data-as={s.as} data-area={area} data-real={!s.live?.todo && !s.draft ? true : undefined}
+            data-id={s.id} type="button" className="standing" data-as={s.as} data-area={area} data-real={!s.live?.todo && !s.draft ? true : undefined}
             data-held={mine ? (mine.on === 'away' ? 'away' : 'yes') : undefined} data-fresh={landed && Date.now() - landed < 1500 ? '' : undefined}
             style={{ transform: `translate(${x.toFixed(1)}px, ${up.toFixed(1)}px)`, '--w': `${w}px`, '--h': `${h}px`, '--room': `${s.room - 8}px` } as CSSProperties}
             aria-label={s.live ? describe(s.live) : `${s.title}, ${s.when}`}
@@ -183,6 +185,8 @@ export function Floor(props: Props) {
               <span className="standing-name"><b>{s.title}</b><span>{s.when}</span></span>
             )}
           </button>
+          {todo && !mine && (s.as === 'lit' || s.as === 'open') && s.room > 50 && <Tick done={false} title={todo.text} x={x} y={up - h} onTick={() => { todos.finish(todo); onLog() }} />}
+          </Fragment>
         )
       })}
       {flown && (

@@ -142,10 +142,21 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     const start = e.clientX
     let line: { date: string; from: number; long: number } | null = null
     const holds = !!(finding || cal.picked || todos.picked)
+    // What you are putting up can be slid along before it is saved.
+    const mine = !holds && text !== null ? ghosts.get(on) : null
+    const slid = mine?.sure && mine.from !== null && at >= mine.from && at <= mine.from + mine.long ? { ...mine, from: mine.from } : null
+    let to: Spot | null = null
     const move = (ev: PointerEvent) => {
       if (holds || (!line && Math.abs(ev.clientX - start) < 9)) return
-      const to = hourAt(stage, ev.clientX / stage.k)
-      const [a, b] = [Math.min(at, to), Math.max(at, to)]
+      if (slid) {
+        const spot = spotAt(ev.clientX, ev.clientY, at - slid.from)
+        document.documentElement.classList.add('grabbing')
+        to = spot && (spot.hour === null ? spot : { date: spot.date, hour: spot.hour < 0 ? slid.from : Math.round(spot.hour * 4) / 4 })
+        line = { date: on, from: slid.from, long: slid.long }
+        return setDrag({ id: 'new', part: 'move', dx: 0, dy: 0, kind: slid.kind, title: slid.title, to: to && { date: to.date, from: to.hour, long: slid.long } })
+      }
+      const until = hourAt(stage, ev.clientX / stage.k)
+      const [a, b] = [Math.min(at, until), Math.max(at, until)]
       const from = Math.floor(a * 4) / 4
       line = { date: on, from, long: Math.max(0.25, Math.ceil(b * 4) / 4 - from) }
       setDrawn(line)
@@ -156,6 +167,13 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       window.removeEventListener('pointercancel', end)
       setDrawn(null)
       setHover(null)
+      if (slid) {
+        document.documentElement.classList.remove('grabbing')
+        setDrag(null)
+        if (to && ev.type !== 'pointercancel') cal.refine({ date: to.date, ...(to.hour === null ? { part: 'any' } : { hour: to.hour }) })
+        // A plain click on it changes nothing.
+        return
+      }
       if (ev.type === 'pointercancel') return
       if (line) cal.click({ date: on, hour: line.from + 0.01 }, line.long * 60)
       else cal.click({ date: on, hour: at })
@@ -313,7 +331,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     if (hover) {
       const to = cal.landing(hover, cal.lasts)
       const what = finding ? { kind: 'study', title: sessionName(finding.todo) } : cal.picked?.what === 'workout' ? { kind: 'gym', title: 'Here' } : picked ? { kind: picked.kind, title: picked.text } : words
-      if (to && !out.has(to.date)) add({ ...to, ...what, sure: false })
+      if (to && !out.has(to.date) && (cal.hold || !(picked || cal.picked || cal.noting))) add({ ...to, ...what, sure: false })
     }
     return out
   }, [drag, drawn, draft, text, aim, hover, finding, cal, todos, shown])
@@ -356,7 +374,6 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const day = days.on(planning ? tomorrow : date)
   const sums = useMemo(() => new Map(shown.map((d) => [d, sumsOf(days.on(d), todos.store.supplements)])), [shown, days, todos.store.supplements])
   const often = (t: Todo) => todos.routineOf(t)?.days ?? null
-  const typing = text !== null || cal.picked?.what === 'workout' || !!cal.noting
   const [prev, next] = [addDays(date, -1), addDays(date, 1)]
   const doneTasks = day.tasks.filter((t) => t.done).length
 
@@ -408,7 +425,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
             ghost={ghosts.get(day.date) ?? null} held={heldId} picked={pickedId} burst={poured} hands={hands} often={often}
             onSum={(s: Sum) => onHealth(s.place, day.date, s.id)} onEmpty={() => cal.click({ date: day.date, hour: null })}
           />
-          {!planning && (['day-starts', 'day-ends'] as const).map((which, i) => <Edge key={which} stage={stage} which={which} at={days.awake[i]} other={days.awake[1 - i]} top={D.top} foot={D.foot} onSet={(h) => cal.setAwake(which, h)} />)}
+          {!planning && (['day-starts', 'day-ends'] as const).map((which, i) => <Edge key={which} stage={stage} which={which} at={days.awake[i]} other={days.awake[1 - i]} top={D.top} foot={day.blocks.some((b) => [b.did, b.plan].some((s) => s && s[0] < days.awake[i] + 0.5 && s[1] > days.awake[i] - 0.5)) ? D.top + (D.foot - D.top) * 0.4 - 12 : D.foot} onSet={(h) => cal.setAwake(which, h)} />)}
         </>
       )}
 
@@ -417,15 +434,15 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         return <Marker stage={stage} now={now} hour={hour} y={at.y} h={at.h} onGrab={onGrab} onNudge={onNudge} />
       })()}
 
-      <Tray cal={cal} date={date} top={TRAY_Y} away={typing || cal.offering || cal.picked?.what === 'lesson'} onGrab={fetchPiece} onTake={take} />
+      <Tray cal={cal} date={date} top={TRAY_Y} away={cal.offering || !!cal.hold} onGrab={fetchPiece} onTake={take} />
       {flying && <div className="in-hand" style={{ transform: `translate(${flying.x.toFixed(1)}px, ${flying.y.toFixed(1)}px)` }}><Glass piece={flying.piece} w={46} h={58} /></div>}
 
-      <div className="exams" data-away={typing || undefined} inert={typing}>
+      <div className="exams">
         {cal.exams.slice(0, cal.exams.length > 3 ? 6 : 3).map((e, i) => {
           const named = cal.exams.length > 3 ? i < 2 : true
           const r = named ? clamp(53 - e.days * 0.85, 34, 53) : 25
           return (
-            <button key={e.todo.id} type="button" className="exam" data-picked={pickedId === e.todo.id || undefined} aria-label={`${e.todo.text}, ${examWhen(e.todo, today)}. ${examNote(e)}. Click to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => cal.point(named ? 'Click to find time for it, or to change it.' : `${e.todo.text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`)} onPointerLeave={() => cal.point(null)}>
+            <button key={e.todo.id} type="button" className="exam" data-id={e.todo.id} data-picked={pickedId === e.todo.id || undefined} aria-label={`${e.todo.text}, ${examWhen(e.todo, today)}. ${examNote(e)}. Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => cal.point(named ? 'Click it to change it, or to find time for it.' : `${e.todo.text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`)} onPointerLeave={() => cal.point(null)}>
               <Rose exam={e} r={r} />
               {named && <span><b>{e.todo.text}</b><span>{examWhen(e.todo, today)}</span><span>{examNote(e)}</span></span>}
             </button>
@@ -500,7 +517,7 @@ function Marker({ stage, now, hour, y, h, onGrab, onNudge }: { stage: Stage; now
   )
 }
 
-/** Where your day starts or ends. Pull it if you get up earlier. */
+/** Where your day starts or ends. Pull it if you get up earlier. It ends above whatever stands there, so that can still be clicked. */
 function Edge({ stage, which, at, other, top, foot, onSet }: { stage: Stage; which: 'day-starts' | 'day-ends'; at: number; other: number; top: number; foot: number; onSet: (hour: number) => void }) {
   const [pull, setPull] = useState<number | null>(null)
   const limit = (h: number) => (which === 'day-starts' ? clamp(h, 5, Math.min(12, other - 6)) : clamp(h, Math.max(17, other + 6), LAST))
@@ -509,7 +526,7 @@ function Edge({ stage, which, at, other, top, foot, onSet }: { stage: Stage; whi
   return (
     <div
       className="day-edge" role="slider" tabIndex={0} data-arrows data-pulled={pull !== null || undefined} aria-label={words} aria-valuemin={5} aria-valuemax={LAST} aria-valuenow={at} aria-valuetext={clock(at, true)}
-      style={{ left: x + (which === 'day-starts' ? -21 : -3), top: top + 50, height: foot - top - 60 }}
+      style={{ left: x + (which === 'day-starts' ? -21 : -3), top: top + (foot - top > 150 ? 50 : 20), height: foot - top - (foot - top > 150 ? 60 : 24) }}
       onKeyDown={(e) => {
         const by = { ArrowRight: 0.5, ArrowLeft: -0.5 }[e.key]
         if (!by) return

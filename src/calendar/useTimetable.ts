@@ -153,11 +153,15 @@ export function useTimetable(todos: TodoState) {
   }, [act, cancel, current, ghosts, picked, reads, rest, text, today])
 
   /** Takes a class out from today on. */
+  const remove = useCallback((l: Lesson) => {
+    const old = begun(l, semesters.find((s) => s.id === l.semester) ?? null)
+    act([step('classes', l, old ? { ...l, until: addDays(today, -1), changed: stamp() } : null)], `${l.name} is out of the timetable.${old ? ' Past weeks keep it.' : ''}`, `${l.name} is back.`)
+  }, [act, semesters, today])
   const drop = useCallback(() => {
     if (rest) act([step('breaks', rest, null)], `${rest.text} is gone.`, `${rest.text} is back.`)
-    if (picked) act([step('classes', picked, begun(picked, current) ? { ...picked, until: addDays(today, -1), changed: stamp() } : null)], `${picked.name} is out of the timetable.${begun(picked, current) ? ' Past weeks keep it.' : ''}`, `${picked.name} is back.`)
+    if (picked) remove(picked)
     cancel()
-  }, [act, cancel, current, picked, rest, today])
+  }, [act, cancel, picked, remove, rest])
 
   const setSpan = useCallback((s: Semester, to: Partial<Pick<Semester, 'from' | 'until'>>) => {
     const next = { ...s, ...to, changed: stamp() }
@@ -208,8 +212,8 @@ export function useTimetable(todos: TodoState) {
   }, [text, turning, cancel, add, begin])
 
   return useMemo(
-    () => ({ today, text, setText, reads, ghosts, about, fill, picked, rest, turning, setTurning, all, current, list, free, choose: setChosen, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key }),
-    [today, text, reads, ghosts, about, fill, picked, rest, turning, all, current, list, free, cancel, begin, pick, pickBreak, add, drop, setSpan, turn, toggle, start, scrap, key],
+    () => ({ today, text, setText, reads, ghosts, about, fill, picked, rest, turning, setTurning, all, current, list, free, choose: setChosen, cancel, begin, pick, pickBreak, add, drop, remove, setSpan, turn, toggle, start, scrap, key }),
+    [today, text, reads, ghosts, about, fill, picked, rest, turning, all, current, list, free, cancel, begin, pick, pickBreak, add, drop, remove, setSpan, turn, toggle, start, scrap, key],
   )
 }
 export type Timetable = ReturnType<typeof useTimetable>

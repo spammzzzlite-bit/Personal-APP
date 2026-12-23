@@ -29,23 +29,25 @@ numbers yourself and use your saved meals.
   and Money, or the word Calendar on the floor. Scrolling walks you through the doors. `Esc`, the browser's Back button or "Today" returns.
 - Left and right arrows move between modules, up and down between the niches, `Enter` opens one.
 - **To-dos**: type anywhere on the main page or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Click
-  one when it is done, drag it to another time, or drag it out through the last door to delete it.
+  the circle on top when it is done. Click the thing itself to change or delete it, or slide it to another time.
 - The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
 - Point at a niche to log without leaving the page: your weight, your steps, a meal from the shelf or a supplement.
 - **Calendar**: the windows are your free time, the wall between them is your classes. Day, Week and Timetable are at the top. Swipe with two fingers,
   or use the left and right arrows, for other days. Click a day in the week to open it.
-  - **To put something up**, click a piece above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. Then click what, when and how long,
-    and "Put it up".
+  - **To put something up**, click a piece above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
+    click the day, the time or the length only if you want another one, then "Put it up".
   - **To write down what you did**, use "I did" in front of the pieces. It is there by itself from 8 PM, and "What did you do today?" on the main page goes there.
     Roughly is enough: Afternoon, 2 h. `~` means about that time.
   - The five small skies on the right are for how the day was. The one you click stays in that day's windows.
   - The day ends at 6 in the morning, so what you write down at 2 AM still belongs to the day before.
   - You can also type anywhere: `Study maths fri 4-6pm`, `Physics exam 14 jan 9am`, `Lab report due 6 jan`, `Revise 20 cards every day`. Or click a free gap, or drag across it.
     `3/4` is 3 April.
-  - Click the circle on top of something when it's done. Click the thing itself to change or delete it. You can also drag it.
-  - Click an exam to see the free gaps before it, and click a gap to study then.
+  - **To change, move or delete something**, click it. The box beside it has Done, Move and Delete. After Move, click where it goes. Or just slide it there.
+    `Ctrl+Z` or "Undo" brings anything back.
+  - The circle on top of something says it's done.
+  - Click an exam and then "Find study time" to see the free gaps before it, and click a gap to study then.
   - **Timetable**: click "Add a class", type its name and click its days and hours. Or paste one line per class, like `Physics mon wed 10-11:30 room 204`. A break is `Winter break 24 dec to 2 jan`. Click a class
-    in a day to cancel it once. "New semester" keeps the classes you click, and past weeks stay as they were.
+    in a day to cancel it once, change it or delete it. "New semester" keeps the classes you click, and past weeks stay as they were.
   - "Plan tomorrow" shows what comes along and tomorrow's free time. In a week, "Same as last week" offers last week's study and gym again.
   - Pull the outer edge of the windows if your day starts or ends at another hour.
 - In Health, click the muscles you trained, say roughly when or adjust the time on the day line, and press `Enter`. `Ctrl+Z` undoes.
@@ -88,7 +90,7 @@ it is one file with your pictures inside.
 | `src/data/derive.ts` | Every number on the main page and in the Calendar, from what you logged, your to-dos, and the time. |
 | `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
-| `src/calendar/` | The Calendar: the pieces and their questions, the day, the week, the timetable, exams, planning tomorrow. |
+| `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the plate, the jars, the shelf, checking an estimate. |
 | `src/weight/` | Weight: the balloon, the trend line, the target. |

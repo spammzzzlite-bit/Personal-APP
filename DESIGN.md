@@ -27,8 +27,8 @@ A wall with windows. Classes are the wall, free time is open sky with its length
 arch; doing it turns it into coloured glass. Exams are the only round windows, so they stand out without a warning colour. The week is seven of the
 same walls. Free time is the largest and brightest thing on the page, because that is what you look for.
 
-Everything you can put up lies above the day as a piece of glass with its name, so nobody has to guess what can be done or type in a certain way. A piece
-asks its questions in plain words and every answer is a click. The day is mostly written down at night, so roughly is always enough. Looking back, a day gets
+Everything you can put up lies above the day as a piece of glass with its name, so nobody has to guess what can be done or type in a certain way. Whatever
+you click opens one small box right beside it, with only what is needed: its name, when, how long, and Done, Move, Delete. Every other choice stays folded away until it is asked for. The day is mostly written down at night, so roughly is always enough. Looking back, a day gets
 a sky, from storm to gold: a picture of how it was, never a score.
 
 ## Health module: signature interactions

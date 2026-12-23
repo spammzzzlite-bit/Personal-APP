@@ -47,6 +47,7 @@ import { useSteps } from './steps/useSteps'
 import { SupplementsPanel } from './supplements/SupplementsPanel'
 import { Rays, SupplementsWorld } from './supplements/SupplementsWorld'
 import { useSupplements } from './supplements/useSupplements'
+import { Boxes, ItemBox } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
 import { EVENING, useCalendar } from './calendar/useCalendar'
@@ -393,12 +394,12 @@ export function App() {
   )
   /** While you peek, what the light passes over stands up. Otherwise it is what is now or next. */
   const things = useMemo(() => {
-    const plain = standingOf(stage, data, peeking ? null : data.focus?.id ?? null, page === 'home' ? todos.draft : null, today)
+    const plain = standingOf(stage, data, peeking ? null : data.focus?.id ?? null, page === 'home' && !todos.picked ? todos.draft : null, today)
     if (!peeking) return plain
     const x = floorX(stage, data.hour)
     const near = plain.filter((s) => s.as === 'open' || s.as === 'done').sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]
     return near && Math.abs(near.x - x) < 62 ? plain.map((s) => (s === near ? { ...s, as: 'lit' as const, room: Math.max(s.room, 170) } : s)) : plain
-  }, [stage, data, peeking, page, todos.draft, today])
+  }, [stage, data, peeking, page, todos.draft, todos.picked, today])
   const lightAt = peeking ? floorX(stage, data.hour) : things.find((s) => s.as === 'lit')?.x ?? floorX(stage, data.hour)
   // What isn't used isn't shown: its place stays plain wall.
   const used = {
@@ -412,7 +413,7 @@ export function App() {
   const picked = entry ? data.live.find((x) => x.id === entry) ?? null : null
   const words = page === 'health' || page === 'calendar' ? null : headline(page, data)
   const detail = picked
-    ? `${describe(picked)}${page === 'home' && picked.todo && picked.state !== 'done' ? ' Click when it’s done, or pull it to another time.' : ''}`
+    ? `${describe(picked)}${page === 'home' && picked.todo && picked.state !== 'done' ? ' Click it to change or delete it, or slide it to another time.' : ''}`
     : course
         ? aboutCourse(course, data)
         : coins !== null
@@ -524,6 +525,8 @@ export function App() {
         <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
         <Party stage={stage} />
       </main>
+      {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
+      {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
         <Header page={page} place={place} day={day} onGo={go} view={calendar.view} onView={calendar.show} backups={backups} onBackups={() => setBackups((b) => !b)} />
         <div className={page === 'health' ? `headline ${place}` : 'headline'} key={page === 'health' ? place : page}>
@@ -534,7 +537,7 @@ export function App() {
                   <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
                   <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
                 </>
-              ) : plans && todos.text !== null ? <AddLine todos={todos} onAdd={onPlan} /> : (
+              ) : plans && todos.text !== null && !todos.picked ? <AddLine todos={todos} onAdd={onPlan} /> : (
                 <>
                   <h1 ref={title} tabIndex={-1}>{words.title}</h1>
                   {plans && !detail && logged?.fresh && (undoes[logged.place].said || gym.store.waiting > 0) ? (
@@ -552,7 +555,7 @@ export function App() {
                 <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
               </>
             ) : (
-              <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />
+              <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />
             )
           ) : (
             panels[place]
