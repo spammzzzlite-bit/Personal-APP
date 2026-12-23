@@ -12,6 +12,8 @@ export interface Draft {
   date: string
   start: string
   minutes: number
+  /** You only know roughly when it was. */
+  rough: boolean
   muscles: Muscle[]
 }
 
@@ -68,22 +70,24 @@ export function useGym() {
     [draft, begin],
   )
   const edit = useCallback((w: Workout) => {
-    setDraft({ of: w, date: w.date, start: w.start, minutes: w.minutes, muscles: musclesOf(w) })
+    setDraft({ of: w, date: w.date, start: w.start, minutes: w.minutes, rough: !!w.rough, muscles: musclesOf(w) })
     setHovered(null)
     setSaid(null)
   }, [])
-  const adjust = useCallback((by: Partial<Draft>) => setDraft((d) => d && inThePast({ ...d, ...by })), [])
+  const adjust = useCallback((by: Partial<Draft>) => setDraft((d) => d && inThePast({ ...d, ...(by.start ? { rough: false } : {}), ...by })), [])
   const cancel = useCallback(() => setDraft(null), [])
 
   const save = useCallback(() => {
     if (!draft?.muscles.length) return
     const now = new Date().toISOString()
-    const { of, date, start, minutes } = draft
+    const { of, date, start, minutes, rough } = draft
     // Anything this version doesn't know about stays in the log.
     const list = [...draft.muscles, ...(of?.muscles.filter((m) => !isMuscle(m)) ?? [])]
+    const { rough: _, ...rest } = of ?? {}
+    const about = rough ? { rough } : {}
     const workout: Workout = of
-      ? { ...of, date, start, minutes, muscles: list, changed: now }
-      : { id: crypto.randomUUID(), date, start, minutes, muscles: list, created: now, changed: now }
+      ? { ...(rest as Workout), ...about, date, start, minutes, muscles: list, changed: now }
+      : { id: crypto.randomUUID(), date, start, minutes, ...about, muscles: list, created: now, changed: now }
     saveWorkout(workout)
     if (of) did('Changed.', 'Changed back.', () => saveWorkout(of))
     else did('Logged.', `${nameFor(musclesOf(workout))} taken back.`, () => removeWorkout(workout.id))

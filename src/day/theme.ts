@@ -2,6 +2,8 @@
  * The app's colours are a function of the time. Four designed palettes sit at fixed hours and
  * everything between them is blended in OKLCH, so the shift is gradual and never muddy.
  */
+import { LAST } from '../data/dates'
+
 type Lch = readonly [l: number, c: number, h: number]
 
 interface Palette {
@@ -105,6 +107,11 @@ const pigments = {
   pink: [0.8, 0.105, 18], lime: [0.77, 0.15, 126], green: [0.6, 0.14, 136], berry: [0.47, 0.15, 350], water: [0.88, 0.045, 220],
   crock: [0.62, 0.12, 275],
 } satisfies Record<string, Lch>
+/** The skies a day can have, looking back at it, and what is in them. */
+const weather = {
+  'day-storm': [0.37, 0.055, 285], 'day-grey': [0.68, 0.02, 250], 'day-haze': [0.88, 0.05, 215], 'day-clear': [0.8, 0.105, 232], 'day-gold': [0.82, 0.155, 76],
+  cloud: [0.975, 0.012, 240], 'cloud-2': [0.5, 0.035, 275], rain: [0.84, 0.06, 225],
+} satisfies Record<string, Lch>
 /** How each time of day lights it. */
 const lights: Record<Period, { light: number; strength: number; warmth: number }> = {
   morning: { light: 1.01, strength: 0.88, warmth: 0 },
@@ -182,7 +189,7 @@ function foodAt(hour: number): Record<string, string> {
   const now = (key: 'light' | 'strength' | 'warmth') => lights[a][key] + (lights[b][key] - lights[a][key]) * t
   const [light, strength, warmth] = [now('light'), now('strength'), now('warmth')]
   return Object.fromEntries(
-    Object.entries(pigments).map(([name, [l, c, h]]) => [`food-${name}`, css([Math.min(0.99, l * light), c * strength + warmth * (c < 0.06 ? 1 : 0), h])]),
+    [...Object.entries(pigments).map(([name, c]) => [`food-${name}`, c] as const), ...Object.entries(weather)].map(([name, [l, c, h]]) => [name, css([Math.min(0.99, l * light), c * strength + warmth * (c < 0.06 ? 1 : 0), h])]),
   )
 }
 
@@ -190,7 +197,7 @@ function foodAt(hour: number): Record<string, string> {
  * The windows of the Calendar show the sky of every hour at once, as a gradient with these stops.
  * They are the hours at which a palette starts or ends, so it never turns muddy in between.
  */
-export const AIR = [5, 6.75, 10, 12, 16, 17.75, 19.25, 21, 24]
+export const AIR = [5, 6.75, 10, 12, 16, 17.75, 19.25, 21, 29, 30]
 const lab = ([l, c, h]: Lch) => [l, c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
 /** Straight across, so amber goes to navy through grey and not through green. */
 function across(a: Lch, b: Lch, t: number): Lch {
@@ -206,7 +213,7 @@ function airAt(p: Palette, on: (surface: Lch) => Lch): Record<string, string> {
   const seen = skies.map((sky) => across(dusk, sky, clear(p.sky[0])))
   const out: Record<string, string> = {}
   seen.forEach((c, i) => (out[`air-${i}`] = css(c)))
-  for (let h = 5; h <= 24; h++) {
+  for (let h = 5; h <= LAST; h++) {
     const i = Math.max(0, AIR.findIndex((at) => at >= h) - 1)
     const air = across(seen[i], seen[i + 1], (h - AIR[i]) / (AIR[i + 1] - AIR[i]))
     // What is planned is a pale pane in front of it.

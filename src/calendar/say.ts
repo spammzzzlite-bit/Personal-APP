@@ -1,6 +1,6 @@
 import type { Break, Lesson, Todo } from '../data/format'
 import { clock } from '../data/derive'
-import { addDays, daysBetween, fromKey } from '../data/dates'
+import { addDays, daysBetween, fromKey, LAST } from '../data/dates'
 import { clockText, durationText, timeOf } from '../health/workouts'
 import { examSpan, type Block, type Day, type Exam, type Slot } from './days'
 
@@ -41,33 +41,34 @@ export function daysText(days: number[]): string {
   return `every ${join(order.filter((d) => days.includes(d)).map((d) => dayName(d)))}`
 }
 
-export const lessonWhen = (l: Pick<Lesson, 'start' | 'minutes'>) => `${clockText(l.start)} to ${clockText(timeOf(Math.min(1439, Number(l.start.slice(0, 2)) * 60 + Number(l.start.slice(3)) + l.minutes)))}`
+export const lessonWhen = (l: Pick<Lesson, 'start' | 'minutes'>) => `${clockText(l.start)} to ${clockText(timeOf(Number(l.start.slice(0, 2)) * 60 + Number(l.start.slice(3)) + l.minutes))}`
 export const aboutLesson = (l: Lesson) => [join(order.filter((d) => l.days.includes(d)).map((d) => dayName(d))), lessonWhen(l), l.place].filter(Boolean).join(', ')
 /** A class the way you would type it. */
-export function lineOf(l: Pick<Lesson, 'name' | 'place' | 'days' | 'start' | 'minutes'>): string {
+export function lineOf(l: Pick<Lesson, 'name' | 'place' | 'days' | 'minutes'> & { start: string | null }): string {
   const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-  const from = Number(l.start.slice(0, 2)) * 60 + Number(l.start.slice(3))
+  const from = l.start ? Number(l.start.slice(0, 2)) * 60 + Number(l.start.slice(3)) : 0
   const short = (m: number) => `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`
   const said = (m: number) => {
     const h = Math.floor(m / 60) % 24
     return `${h % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`
   }
   const twelve = /[ap]/i.test(clockText('13:00').replace(/[^a-z]/gi, ''))
-  const [a, b] = [from, Math.min(1439, from + l.minutes)].map(twelve ? said : short)
-  return [l.name, order.filter((d) => l.days.includes(d)).map((d) => names[d]).join(' '), `${a}-${b}`, l.place?.replace(/^R(?=oom)/, 'r')].filter(Boolean).join(' ')
+  const [a, b] = [from, from + l.minutes].map(twelve ? said : short)
+  return [l.name, order.filter((d) => l.days.includes(d)).map((d) => names[d]).join(' '), l.start && `${a}-${b}`, l.place?.replace(/^R(?=oom)/, 'r')].filter(Boolean).join(' ')
 }
 export const breakDates = (b: Break, today: string) => (b.from === b.until ? monthDay(b.from, today) : `${monthDay(b.from, today)} to ${monthDay(b.until, today)}`)
 
 export function aboutBlock(b: Block): string {
-  if (b.workout) return `${b.title}, ${span(b.did!)}, ${durationText(b.workout.minutes)}. ${b.plan ? `Planned for ${span(b.plan)}. ` : ''}Click it to move or change it.`
-  const planned = b.plan ? (b.todo?.minutes ? span(b.plan) : clock(b.plan[0])) : ''
+  if (b.workout) return `${b.title}, ${b.workout.rough ? '~' : ''}${span(b.did!)}, ${durationText(b.workout.minutes)}. ${b.plan ? `Planned for ${span(b.plan)}. ` : ''}Click it to change it.`
+  const about = b.todo?.rough ? '~' : ''
+  const planned = b.plan ? `${about}${b.todo?.minutes ? span(b.plan) : clock(b.plan[0])}` : ''
   if (b.did) {
     const same = !b.plan || (b.plan[0] === b.did[0] && b.plan[1] === b.did[1])
     return `${b.title}, ${same ? planned : span(b.did)}, done.${same ? '' : ` Planned for ${planned}.`}`
   }
-  return `${b.title}, ${planned}. Click the window when it’s done, or the name to change it.`
+  return `${b.title}, ${planned}. Click it to change it, or its circle when it’s done.`
 }
-export const aboutTask = (t: Todo) => `${t.text}${t.done ? ', done.' : '. Click when it’s done, or the name to change it.'}`
+export const aboutTask = (t: Todo) => `${t.text}${t.done ? ', done.' : '. Click it to change it, or its circle when it’s done.'}`
 export const aboutSlot = (s: Slot) => `${s.lesson.name}, ${span([s.from, s.to])}${s.lesson.place ? `, ${s.lesson.place}` : ''}.${s.off ? ' Not this time.' : ''}`
 export function examWhen(e: Todo, today: string): string {
   const day = onDay(e.date, today).replace(/^on /, '')
@@ -98,7 +99,7 @@ export function dayWords(day: Day, next: Day, hour: number, today: string): { ti
     const did = [...day.blocks.filter((b) => b.did && b.kind !== 'study').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)].map((t, i) => (i ? lower(t) : t))
     const title = study ? `${long(study)} of study ${onDay(day.date, today)}` : did.length ? `${cut(did[0], 24)} ${onDay(day.date, today)}` : dayText(day.date, today)
     const rest = study ? did : did.slice(1)
-    return { title, note: rest.length ? `${rest.length > 4 ? `${join([...rest.slice(0, 3), `${rest.length - 3} more`])}` : join(rest)}.` : study || did.length ? '' : 'Nothing written down for this day.' }
+    return { title, note: [rest.length ? `${rest.length > 4 ? `${join([...rest.slice(0, 3), `${rest.length - 3} more`])}` : join(rest)}.` : study || did.length || day.note?.text ? '' : 'Nothing written down for this day.', day.note?.text ? `“${cut(day.note.text, 90)}”` : ''].filter(Boolean).join(' ') }
   }
   if (day.off > 0) {
     const first = firstOf(day)
@@ -122,7 +123,7 @@ export function dayWords(day: Day, next: Day, hour: number, today: string): { ti
   const then = ahead ? `then ${cut(ahead.title, 28)}` : ''
   const gap = day.gaps.find((g) => g[1] > (now?.until ?? hour) + 0.01)
   if (now) {
-    const after = gap && gap[0] - now.until < 0.1 && now.until < 24 ? `${long(gap[1] - Math.max(now.until, gap[0]))} free after` : ''
+    const after = gap && gap[0] - now.until < 0.1 && now.until < LAST ? `${long(gap[1] - Math.max(now.until, gap[0]))} free after` : ''
     const rest = [after, then ? `${then} at ${clock(ahead!.at)}` : ''].filter(Boolean).join(', ')
     return { title: `${cut(now.title, 26)} until ${clock(now.until)}`, note: [now.note && `${now.note}.`, rest && `${rest[0].toUpperCase()}${rest.slice(1)}.`].filter(Boolean).join(' ') }
   }
@@ -131,8 +132,28 @@ export function dayWords(day: Day, next: Day, hour: number, today: string): { ti
   const tomorrow = first ? `Tomorrow starts with ${cut(first.title, 30)} at ${clock(first.at)}.` : 'Nothing planned for tomorrow yet.'
   const done = day.blocks.some((b) => b.did) || day.tasks.some((t) => t.done)
   return hour < 17 || (!done && hour < 21)
-    ? { title: 'Free for the rest of today', note: `${gap ? `${long(gap[1] - Math.max(hour, gap[0]))} until the day ends. ` : ''}Click a free spot, or just type.` }
+    ? { title: 'Free for the rest of today', note: `${gap ? `${long(gap[1] - Math.max(hour, gap[0]))} until the day ends. ` : ''}Click a piece, or pull it to where it goes.` }
     : { title: hour < 22 ? 'The evening is free' : 'That was today', note: tomorrow }
+}
+/** The evening looks back: what isn't ticked yet, or else what the day was. */
+export function didWords(day: Day, hour: number): { title: string; note: string } {
+  const open = [...day.blocks.filter((b) => b.plan && !b.did && b.plan[0] <= hour).map((b) => b.title), ...day.tasks.filter((t) => !t.done).map((t) => t.text)]
+  const hours = (kind: string) => day.blocks.filter((b) => b.kind === kind && b.did).reduce((sum, b) => sum + b.did![1] - b.did![0], 0)
+  const [study, fun] = [hours('study'), hours('fun')]
+  const rest = [...day.blocks.filter((b) => b.did && b.kind !== 'study' && b.kind !== 'fun').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)]
+  const all = [study ? `${long(study)} of study` : '', fun ? `${long(fun)} of backchodi` : '', ...rest].filter(Boolean)
+  const line = day.note?.text ? `“${cut(day.note.text, 90)}”` : ''
+  if (!all.length) {
+    return {
+      title: 'What did you do today?',
+      note: open.length ? `${open.length === 1 ? `Tick ${cut(open[0], 30)} if you did it` : 'Tick what you did'}, then click a piece for the rest.` : line || 'Click a piece. Roughly when is enough.',
+    }
+  }
+  const [first, ...more] = all
+  return {
+    title: `${cut(first, 26)} today`,
+    note: [more.length ? `${join([...more.slice(0, 3).map((t, i) => (i ? lower(cut(t, 26)) : cut(t, 26))), ...(more.length > 3 ? [`${more.length - 3} more`] : [])])}.` : '', line || (open.length ? 'Tick the rest if you did it.' : more.length ? '' : 'Anything else? Click a piece.')].filter(Boolean).join(' '),
+  }
 }
 /** The headline of a week. */
 export function weekWords(week: Day[], exams: Exam[], today: string): { title: string; note: string } {
@@ -148,7 +169,7 @@ export function weekWords(week: Day[], exams: Exam[], today: string): { title: s
       const next = e.next ? ` The next is ${onDay(e.next.date, today).replace(/^on /, '')}${e.next.time ? ` at ${clockText(e.next.time)}` : ''}.` : ''
       return { title: `${cut(e.todo.text, 24)} ${e.role === 'due' ? 'due ' : ''}${inDays(e.days)}`, note: e.sessions.length ? `${e.done} of ${e.sessions.length} sessions done.${next}` : 'Click its round window to find time for it.' }
     }
-    return { title: 'This week', note: note || 'Click a free spot, or just type.' }
+    return { title: 'This week', note: note || 'Click a piece, or pull it onto a day.' }
   }
   const title = to < today && to >= addDays(today, -7) ? 'Last week' : from > today && from <= addDays(today, 7) ? 'Next week' : `Week of ${monthDay(from, today)}`
   return { title, note: note || (to < today ? 'Nothing written down for this week.' : 'Nothing planned yet.') }

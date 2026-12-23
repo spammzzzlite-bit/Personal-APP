@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { dayText } from '../data/dates'
 import type { Food, Meal } from '../data/format'
 import { Said, Unreadable } from '../health/GymPanel'
-import { clockText } from '../health/workouts'
+import { mealParts } from '../day/parts'
+import { Roughly } from '../health/Roughly'
+import { TimeField } from '../health/TimeField'
+import { aboutTime } from '../health/workouts'
 import { MOST_FOODS } from './ask'
 import { Dish } from './Dish'
 import { eaten, fitting, gramText, guessText, macros, mealsOn, sumText, type Item, type Ready } from './meals'
@@ -147,7 +150,7 @@ function Row({ food, meal }: { food: FoodState; meal: Meal }) {
     <li data-near={near === meal.id || undefined} data-open={open || undefined} onPointerEnter={() => food.setNear(meal.id)} onPointerLeave={() => food.setNear(null)}>
       <button type="button" className="meal" aria-expanded={open} onClick={() => food.pick(meal.id)}>
         <b>{meal.name}</b>
-        <span>{clockText(meal.time)}</span>
+        <span>{aboutTime(meal.time, meal.rough)}</span>
       </button>
       {open && (
         <div className="meal-open">
@@ -210,11 +213,12 @@ function Check({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement
               <button type="button" className="token" onClick={() => picker.current?.showPicker()}>{draft.date === today ? 'Today' : dayText(draft.date, today)}</button>
               <input ref={picker} type="date" tabIndex={-1} aria-hidden="true" max={today} value={draft.date} onChange={(e) => e.target.value && e.target.value <= today && food.adjust({ date: e.target.value })} />
             </span>
-            at
-            <input className="token" type="time" aria-label="Time you ate" value={draft.time} onChange={(e) => e.target.value && food.adjust({ time: e.target.value })} onKeyDown={enter} />
+            {draft.rough ? 'around' : 'at'}
+            <TimeField value={draft.time} label="Time you ate" onSet={(time) => food.adjust({ time })} onKeyDown={enter} />
           </>
         )}
       </div>
+      {kind === 'meal' && <Roughly choices={mealParts} time={draft.time} rough={draft.rough} isToday={draft.date === today} onSet={(time) => food.adjust({ time, rough: true })} />}
       <table>
         <thead>
           <tr>

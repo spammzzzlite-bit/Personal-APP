@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ReactNod
 import { useReducedMotion } from 'motion/react'
 import type { Stage } from '../layout'
 import { FoodArt } from '../art/Foods'
-import { clockText } from '../health/workouts'
+import { aboutTime } from '../health/workouts'
 import { Dish, lay } from './Dish'
 import { eaten, massOf, mealsOn, sumText } from './meals'
 import { radii, settle, type Body } from './pack'
@@ -55,8 +55,8 @@ export function Plate({ stage, food }: { stage: Stage; food: FoodState }) {
     const list = mealsOn(meals, day)
     const sizes = radii(list.map((m) => ({ mass: m.foods.reduce((sum, f) => sum + massOf(f), 0), times: 1 })), inner, { fill: 0.5, least: 0.2, most: 0.5 })
     return list.map((m, n) => ({
-      key: m.id, r: sizes[n], room: sizes[n] + 9, foot: Math.max(0, ...lay(m.foods, sizes[n]).map((b) => b.y + b.r)) + 15, art: <Dish foods={m.foods} r={sizes[n]} />, pill: m.name, under: clockText(m.time),
-      label: `${m.name}, ${clockText(m.time)}, ${sumText(m.foods)}. Enter opens it, Delete deletes it.`,
+      key: m.id, r: sizes[n], room: sizes[n] + 9, foot: Math.max(0, ...lay(m.foods, sizes[n]).map((b) => b.y + b.r)) + 15, art: <Dish foods={m.foods} r={sizes[n]} />, pill: m.name, under: aboutTime(m.time, m.rough),
+      label: `${m.name}, ${aboutTime(m.time, m.rough)}, ${sumText(m.foods)}. Enter opens it, Delete deletes it.`,
     }))
   }, [draft, meals, day, inner])
 

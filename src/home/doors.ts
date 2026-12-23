@@ -3,7 +3,7 @@ import { moneyPlaces } from '../areas/MoneyWorld'
 import { collegePlaces } from '../areas/CollegeWorld'
 import { gymPlaces } from '../health/places'
 import type { Place } from '../health/sides'
-import { DAY, ground, HOME_FLOOR, type Pose, type Stage } from '../layout'
+import { ground, HOME_FLOOR, type Pose, type Stage } from '../layout'
 import { clamp } from '../motion'
 import type { AreaId } from '../data/sample'
 
@@ -103,16 +103,16 @@ export function mirrorDoor(s: Stage): Door {
   return { x0: mirror.x - mirror.half, x1: mirror.x + mirror.half, top: mirror.top, foot: mirror.y, curve: mirror.half }
 }
 
-/** The day runs along the floor, from early morning to midnight. */
-export const FLOOR = { from: 6, to: DAY.to }
+/** The day runs along the floor, from early morning until you go to sleep. */
+export const FLOOR = 6
 export const floorAxis = (s: Stage) => ({ x0: 352, x1: s.w - 78 })
 export function floorX(s: Stage, hour: number) {
   const { x0, x1 } = floorAxis(s)
-  return x0 + ((clamp(hour, FLOOR.from, FLOOR.to) - FLOOR.from) / (FLOOR.to - FLOOR.from)) * (x1 - x0)
+  return x0 + ((clamp(hour, FLOOR, s.to) - FLOOR) / (s.to - FLOOR)) * (x1 - x0)
 }
 export function floorHour(s: Stage, x: number) {
   const { x0, x1 } = floorAxis(s)
-  return clamp(FLOOR.from + ((x - x0) / (x1 - x0)) * (FLOOR.to - FLOOR.from), FLOOR.from, FLOOR.to)
+  return clamp(FLOOR + ((x - x0) / (x1 - x0)) * (s.to - FLOOR), FLOOR, s.to)
 }
 
 /** The five places beside you in the wall. The gym is yourself. */

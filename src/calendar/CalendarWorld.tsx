@@ -1,28 +1,29 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { Todo } from '../data/format'
-import type { AreaId, Span } from '../data/sample'
+import type { Span } from '../data/sample'
 import { clock } from '../data/derive'
-import { addDays, fromKey } from '../data/dates'
+import { addDays, fromKey, LAST } from '../data/dates'
 import { AIR } from '../day/theme'
 import { cheer } from '../health/party'
 import type { Place } from '../health/sides'
 import { minutesOf, timeOf } from '../health/workouts'
-import { DAY, hourAt, hourX, type Stage } from '../layout'
+import { axis, hourAt, hourX, named, type Stage } from '../layout'
 import { clamp, progress, useFrame } from '../motion'
 import { areaOf, USUAL } from '../todos/words'
-import { sessionName, weekOf, without, type Block, type Day, type Offer, type Slot } from './days'
+import { sessionName, usualMinutes, weekOf, without, type Block, type Day, type Offer, type Slot } from './days'
 import { Rose } from './Rose'
 import { dayText, examNote, examWhen, monthDay, nameOf } from './say'
-import { dayPlaces, HOURS_Y, LEFT, planPlaces, weekPlaces } from './shapes'
+import { dayPlaces, HOURS_Y, LEFT, planPlaces, TRAY_Y, weekPlaces } from './shapes'
 import { Sill } from './Sill'
 import { sumsOf, type Sum } from './Sum'
 import { Stand } from './Stand'
 import { TimetableWorld } from './TimetableWorld'
+import { Tray, Glass } from './Tray'
+import type { Piece } from './pieces'
 import type { Calendar, Spot } from './useCalendar'
 import { Wall, type Ghost, type Hands, type Held } from './Wall'
 
-const HOURS = [6, 9, 12, 15, 18, 21, 24]
 /** Sideways or down, this far is one day or one week. */
 const SWIPE = 60
 
@@ -71,11 +72,14 @@ export function CalendarWorld(props: Props) {
     return () => clearTimeout(timer)
   }, [cal.view])
   if (!there) return null
+  /** Where an hour would be, also outside of the day. */
+  const { x0, x1 } = axis(stage)
+  const skyX = (h: number) => x0 + ((h - stage.from) / (stage.to - stage.from)) * (x1 - x0)
   return (
     <div ref={root} className="layer calendar-world" data-view={cal.view} data-from={was !== cal.view ? was : undefined} inert={!here} style={{ color: 'var(--on-calendar)', opacity: 0 }}>
       <svg width={0} height={0} aria-hidden="true">
-        <linearGradient id="every-hour" gradientUnits="userSpaceOnUse" x1={hourX(stage, DAY.from)} x2={hourX(stage, DAY.to)} y1={0} y2={0}>
-          {AIR.map((h, i) => <stop key={h} offset={(h - DAY.from) / (DAY.to - DAY.from)} style={{ stopColor: `var(--air-${i})` }} />)}
+        <linearGradient id="every-hour" gradientUnits="userSpaceOnUse" x1={skyX(AIR[0])} x2={skyX(AIR.at(-1)!)} y1={0} y2={0}>
+          {AIR.map((h, i) => <stop key={h} offset={(h - AIR[0]) / (AIR.at(-1)! - AIR[0])} style={{ stopColor: `var(--air-${i})` }} />)}
         </linearGradient>
       </svg>
       {cal.view === 'timetable' ? <TimetableWorld stage={stage} tt={cal.timetable} /> : <Days {...props} now={now} hour={hour} />}
@@ -119,8 +123,8 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     const hourly = hourAt(stage, px) - off
     for (const { d, at } of visible) {
       if (py < at.y - (at.big ? 34 : 14) || py > at.y + at.h + (at.big ? 40 : 18)) continue
-      if (!at.big && px < hourX(stage, 5) - 10) return { date: d, hour: null }
-      return { date: d, hour: clamp(hourly, 0, 23.75) }
+      if (!at.big && px < hourX(stage, stage.from) - 10) return { date: d, hour: null }
+      return { date: d, hour: clamp(hourly, 0, LAST - 0.25) }
     }
     const sill = planning ? P.sill : D.sill
     if (view === 'day' && Math.abs(py - sill + 20) < 74) return { date: planning ? tomorrow : date, hour: null }
@@ -183,7 +187,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       if (part === 'move') {
         const spot = spotAt(ev.clientX, ev.clientY, off)
         // On the name of a day it keeps its hour.
-        if (spot) to = { date: spot.date, from: spot.hour === null ? null : spot.hour < 0 ? span?.[0] ?? null : quarter(clamp(spot.hour, 0, 23.75)), long: length }
+        if (spot) to = { date: spot.date, from: spot.hour === null ? null : spot.hour < 0 ? span?.[0] ?? null : quarter(clamp(spot.hour, 0, LAST - 0.25)), long: length }
         // A workout is something you did: not later than now, and never without an hour.
         if (block?.workout && to && (to.date > today || to.from === null)) to = null
         if (block?.workout && to?.date === today) to.from = Math.min(to.from!, Math.max(0, hour))
@@ -214,6 +218,46 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     window.addEventListener('pointercancel', end)
   }
 
+  /** A piece from above: pulled onto a day it lands there, and a click puts it where it usually is. */
+  const [flying, setFlying] = useState<{ piece: Piece; x: number; y: number } | null>(null)
+  const take = (piece: Piece) => {
+    if (pulled.current) return void (pulled.current = false)
+    if (piece.id === 'meal') return onHealth('food', view === 'week' ? today : date)
+    cal.start(piece.id)
+  }
+  const fetchPiece = (e: React.PointerEvent, piece: Piece) => {
+    pulled.current = false
+    if (e.button || piece.id === 'meal' || piece.id === 'class') return
+    e.preventDefault()
+    const start = { x: e.clientX, y: e.clientY }
+    const minutes = piece.role || piece.id === 'todo' || piece.id === 'other' ? USUAL : usualMinutes(todos.store, piece.kind)
+    let last: Spot | null | undefined
+    const move = (ev: PointerEvent) => {
+      if (last === undefined && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return
+      if (last === undefined) document.documentElement.classList.add('grabbing')
+      pulled.current = true
+      const spot = spotAt(ev.clientX, ev.clientY, minutes / 120)
+      // On the name of a day it has no hour yet.
+      last = spot && (spot.hour !== null && spot.hour < 0 ? { date: spot.date, hour: null } : spot)
+      const to = last && last.hour !== null ? cal.landing(last, minutes) : null
+      setFlying({ piece, x: ev.clientX / stage.k, y: ev.clientY / stage.k })
+      setDrag({ id: 'new', part: 'move', dx: 0, dy: 0, kind: piece.kind, title: piece.name, to: last ? (to ? { date: to.date, from: to.from, long: to.long } : { date: last.date, from: null, long: minutes / 60 }) : null })
+    }
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      document.documentElement.classList.remove('grabbing')
+      setFlying(null)
+      setDrag(null)
+      setTimeout(() => (pulled.current = false), 60)
+      if (ev.type !== 'pointercancel' && last) cal.start(piece.id, last)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
   const latest = useRef({} as Hands)
   latest.current = {
     air, grab,
@@ -224,8 +268,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     toss: (b) => { if (b.todo) todos.remove(b.todo) },
     tick: (b) => {
       if (pulled.current) return void (pulled.current = false)
-      if (b.workout) return cal.pickUp({ what: 'workout', workout: b.workout })
-      if (b.todo) todos.finish(b.todo)
+      if (b.todo) cal.tick(b.todo)
     },
     pick: (x: Block | Slot | Todo, on) => {
       if (pulled.current) return void (pulled.current = false)
@@ -235,7 +278,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     },
     nudge: (b, on, by) => {
       const from = (b.did ?? b.plan)![0] + by / 60
-      if (from < 0 || from > 23.75) return
+      if (from < 0 || from > LAST - 0.25) return
       if (b.workout) cal.moveWorkout(b.workout, { date: on, from })
       else if (b.todo) todos.move(b.todo, { date: on, time: timeOf(Math.round(from * 60)) })
     },
@@ -253,7 +296,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       if (drag.to) add({ date: drag.to.date, from: drag.to.from, long: drag.to.long, kind: drag.kind, title: drag.title, sure: true })
       return out
     }
-    const words = { kind: draft?.kind ?? 'plain', title: draft?.text ?? '' }
+    const words = { kind: draft?.kind ?? todos.kind ?? 'plain', title: draft?.text ?? '' }
     if (drawn) {
       add({ ...drawn, ...words, sure: true })
       return out
@@ -290,7 +333,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     if (!finding) return null
     const { todo } = finding
     const end = todo.time ? minutesOf(todo.time) / 60 : 0
-    return (d: string, gaps: Span[]) => (d < todo.date ? gaps : d === todo.date ? without([0, end], without([0, 24], gaps)) : []).filter(([a, b]) => b - a >= 0.5)
+    return (d: string, gaps: Span[]) => (d < todo.date ? gaps : d === todo.date ? without([0, end], without([0, LAST], gaps)) : []).filter(([a, b]) => b - a >= 0.5)
   }, [finding])
   const litOn = useMemo(() => new Map(shown.map((d) => [d, lit ? lit(d, days.on(d).gaps) : null])), [shown, lit, days])
   const offersOn = useMemo(() => new Map(shown.map((d) => [d, cal.offering ? cal.offers.filter((o) => o.date === d) : null])), [shown, cal.offering, cal.offers])
@@ -313,7 +356,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const day = days.on(planning ? tomorrow : date)
   const sums = useMemo(() => new Map(shown.map((d) => [d, sumsOf(days.on(d), todos.store.supplements)])), [shown, days, todos.store.supplements])
   const often = (t: Todo) => todos.routineOf(t)?.days ?? null
-  const typing = text !== null && !todos.picked
+  const typing = text !== null || cal.picked?.what === 'workout' || !!cal.noting
   const [prev, next] = [addDays(date, -1), addDays(date, 1)]
   const doneTasks = day.tasks.filter((t) => t.done).length
 
@@ -321,7 +364,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     <>
       {view === 'week' && week.includes(today) && <div className="today-band" style={{ top: W.top + week.indexOf(today) * W.pitch - 11, height: W.pitch - 2 }} />}
       <div className="hours-of-day" aria-hidden="true" style={{ top: planning ? HOURS_Y - 6 : HOURS_Y - (view === 'week' ? 3 : 0) }}>
-        {HOURS.map((h) => <span key={h} style={{ left: hourX(stage, h) }}>{clock(h, true).replace(/:00/, '')}</span>)}
+        {named(stage).map((h) => <span key={h} style={{ left: hourX(stage, h) }}>{clock(h, true).replace(/:00/, '')}</span>)}
       </div>
 
       {shown.map((d) => {
@@ -374,6 +417,9 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         return <Marker stage={stage} now={now} hour={hour} y={at.y} h={at.h} onGrab={onGrab} onNudge={onNudge} />
       })()}
 
+      <Tray cal={cal} date={date} top={TRAY_Y} away={typing || cal.offering || cal.picked?.what === 'lesson'} onGrab={fetchPiece} onTake={take} />
+      {flying && <div className="in-hand" style={{ transform: `translate(${flying.x.toFixed(1)}px, ${flying.y.toFixed(1)}px)` }}><Glass piece={flying.piece} w={46} h={58} /></div>}
+
       <div className="exams" data-away={typing || undefined} inert={typing}>
         {cal.exams.slice(0, cal.exams.length > 3 ? 6 : 3).map((e, i) => {
           const named = cal.exams.length > 3 ? i < 2 : true
@@ -406,12 +452,11 @@ function RowSides({ stage, day, y, h, hands, sums, exams, ghost, drag, picked, t
       {list.map((t, i) => {
         const exam = !t.time && exams.find((e) => e.todo.id === t.id)
         const mine = drag?.id === t.id ? drag : null
-        const block: Block = { id: t.id, title: t.text, kind: t.kind, area: areaOf(t.kind) as AreaId, plan: null, did: null, todo: t }
-        const about = `${t.text}${t.done ? ', done.' : exam && exam.role ? `. ${examNote(exam)}.` : '. Click when it’s done, or drag it to an hour.'}`
+        const about = `${t.text}${t.done ? ', done.' : exam && exam.role ? `. ${examNote(exam)}.` : '. Click it to tick or change it, or drag it to an hour.'}`
         return (
           <button
             key={t.id} type="button" className="dot-task" data-id={t.id} data-picked={picked === t.id || undefined} data-held={mine ? 'moving' : undefined} aria-label={about} style={{ transform: `translate(${from + i * step + (mine?.dx ?? 0)}px, ${mine?.dy ?? 0}px)` }}
-            onPointerDown={(e) => hands.grab(e, { id: t.id, todo: t, date: day.date }, 'move')} onClick={() => (day.exams.some((e) => e.id === t.id) ? hands.pick(t, day.date) : hands.tick(block))}
+            onPointerDown={(e) => hands.grab(e, { id: t.id, todo: t, date: day.date }, 'move')} onClick={() => hands.pick(t, day.date)}
             onPointerEnter={() => hands.point(about)} onPointerLeave={() => hands.point(null)} onFocus={() => hands.point(about)} onBlur={() => hands.point(null)}
           >
             {exam && day.exams.some((e) => e.id === t.id) ? <span className="dot-rose"><Rose exam={exam} r={17} /></span> : <Stand id={`dot-${t.id}`} kind={t.kind} area={areaOf(t.kind)} w={21} h={29} done={!!t.done} small line={line} pane="transparent" sign={line} />}
@@ -440,7 +485,7 @@ function Marker({ stage, now, hour, y, h, onGrab, onNudge }: { stage: Stage; now
   })
   return (
     <div
-      ref={el} className="now-mark" role="slider" tabIndex={0} data-arrows aria-label="Time of day" aria-valuemin={DAY.from} aria-valuemax={DAY.to} aria-valuenow={Math.round(hour * 100) / 100} aria-valuetext={clock(hour, true)}
+      ref={el} className="now-mark" role="slider" tabIndex={0} data-arrows aria-label="Time of day" aria-valuemin={stage.from} aria-valuemax={stage.to} aria-valuenow={Math.round(hour * 100) / 100} aria-valuetext={clock(hour, true)}
       style={{ transform: `translateY(${y - 7}px)`, height: h + 7 }} onPointerDown={onGrab}
       onKeyDown={(e) => {
         const by = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key]
@@ -458,12 +503,12 @@ function Marker({ stage, now, hour, y, h, onGrab, onNudge }: { stage: Stage; now
 /** Where your day starts or ends. Pull it if you get up earlier. */
 function Edge({ stage, which, at, other, top, foot, onSet }: { stage: Stage; which: 'day-starts' | 'day-ends'; at: number; other: number; top: number; foot: number; onSet: (hour: number) => void }) {
   const [pull, setPull] = useState<number | null>(null)
-  const limit = (h: number) => (which === 'day-starts' ? clamp(h, DAY.from, Math.min(12, other - 6)) : clamp(h, Math.max(17, other + 6), DAY.to))
+  const limit = (h: number) => (which === 'day-starts' ? clamp(h, 5, Math.min(12, other - 6)) : clamp(h, Math.max(17, other + 6), LAST))
   const x = hourX(stage, pull ?? at)
   const words = which === 'day-starts' ? 'Your day starts' : 'Your day ends'
   return (
     <div
-      className="day-edge" role="slider" tabIndex={0} data-arrows data-pulled={pull !== null || undefined} aria-label={words} aria-valuemin={DAY.from} aria-valuemax={DAY.to} aria-valuenow={at} aria-valuetext={clock(at, true)}
+      className="day-edge" role="slider" tabIndex={0} data-arrows data-pulled={pull !== null || undefined} aria-label={words} aria-valuemin={5} aria-valuemax={LAST} aria-valuenow={at} aria-valuetext={clock(at, true)}
       style={{ left: x + (which === 'day-starts' ? -21 : -3), top: top + 50, height: foot - top - 60 }}
       onKeyDown={(e) => {
         const by = { ArrowRight: 0.5, ArrowLeft: -0.5 }[e.key]
@@ -507,7 +552,9 @@ function useSwipe(on: boolean, step: (n: number) => void) {
       const d = Math.abs(dx) > Math.abs(dy) * 1.2 ? dx : Math.abs(dy) > Math.abs(dx) * 1.2 ? dy : 0
       const at = e.timeStamp
       const wheel = e.deltaMode === 1 || (Math.abs(dy) >= 90 && !dx)
-      if (at - last > (wheel ? 70 : 190)) [sum, held] = [0, false]
+      // A strong swipe that is only getting weaker is still the same one after a short stall, such as while the new day is drawn.
+      const same = held && low > 12 && Math.abs(d) <= low
+      if (at - last > (wheel ? 70 : same ? 450 : 190)) [sum, held] = [0, false]
       last = at
       if (held) {
         // It only fades. When it grows again, that is a new swipe.

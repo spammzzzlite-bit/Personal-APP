@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motionValue, type AnimationPlaybackControls } from 'motion/react'
+import { minutesNow } from '../data/dates'
 import { themeAt } from './theme'
 
-const real = () => {
-  const d = new Date()
-  return d.getHours() + d.getMinutes() / 60
-}
+/** After midnight the day goes on: 1:30 is 25.5. */
+const real = () => minutesNow() / 60
 /** Content only needs five-minute steps while time is being wound forwards or back. */
 const step = (h: number) => Math.round(h * 12) / 12
 
@@ -67,7 +66,11 @@ export function useDay(reduced: boolean) {
     let timer = 0
     const tick = () => {
       const now = real()
-      if (Math.abs(now - value.get()) > 0.1) go(now)
+      // In the morning a new day begins, without winding back through the old one.
+      if (value.get() - now > 20) {
+        value.jump(now)
+        setHour(now)
+      } else if (Math.abs(now - value.get()) > 0.1) go(now)
       else {
         value.set(now)
         setHour(now)

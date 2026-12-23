@@ -1,15 +1,17 @@
-import { memo, useRef, type CSSProperties } from 'react'
+import { memo, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { Todo } from '../data/format'
 import type { Span } from '../data/sample'
 import { clock } from '../data/derive'
-import { hourX, type Stage } from '../layout'
+import { LAST } from '../data/dates'
+import { axis, hourX, type Stage } from '../layout'
 import { useFrame } from '../motion'
 import { areaOf } from '../todos/words'
 import { examSpan, type Block, type Day, type Exam, type Offer, type Slot, without } from './days'
 import { Rose } from './Rose'
 import { aboutBlock, aboutSlot, examNote, examWhen, long, monthDay, nameOf, span } from './say'
 import { as, pane, spread, stretch } from './shapes'
+import { inkOn, Weather } from './skies'
 import { Stand } from './Stand'
 
 /** Something that isn't there yet: typed, pointed at, or in your hand. */
@@ -67,7 +69,7 @@ interface Props {
   exams: Exam[]
 }
 
-const airAt = (from: number, to = from) => Math.min(24, Math.max(5, Math.round((from + to) / 2)))
+const airAt = (from: number, to = from) => Math.min(LAST, Math.max(5, Math.round((from + to) / 2)))
 /** Seven letters or so to a word, in the two sizes that names have. */
 const wide = (text: string, size: number) => text.length * size * 0.53
 
@@ -75,11 +77,15 @@ const wide = (text: string, size: number) => text.length * size * 0.53
 export const Wall = memo(function Wall(props: Props) {
   const { stage, day, today, y, h, big, dx, shown, hour, hands, ghost, held, picked, burst, lit, offers, exams } = props
   const X = (at: number) => hourX(stage, at)
+  const { x0, x1 } = axis(stage)
   const most = big ? 64 : 17
   const id = `wall-${day.date}`
-  const reach = day.off < 0 ? 24 : day.off > 0 ? 0 : hour ?? 0
+  const reach = day.off < 0 ? LAST : day.off > 0 ? 0 : hour ?? 0
   const tall = big ? h * 0.6 : h * 0.8
   const past = (at: number) => at < reach
+  /** On a day that has its own sky, the hour no longer says how light it is. */
+  const ink = day.note && inkOn(day.note.sky)
+  const weather = day.note && <Weather sky={day.note.sky} x0={x0} x1={x1} h={h} />
 
   const stands = day.blocks.map((b) => {
     const at = b.did ?? b.plan!
@@ -92,14 +98,14 @@ export const Wall = memo(function Wall(props: Props) {
   const rounds = day.exams.map((todo) => ({ todo, at: examSpan(todo), exam: exams.find((e) => e.todo.id === todo.id) })).filter((x) => x.at && x.exam)
 
   /** Names stand under the windows, and give each other room. */
-  const timeOf = (b: Block) => (b.did ? span(b.did) : b.todo?.minutes ? span(b.plan!) : clock(b.plan![0]))
+  const timeOf = (b: Block) => ((b.workout?.rough || (b.todo?.rough && !b.todo.did) ? '~' : '') + (b.did ? span(b.did) : b.todo?.minutes ? span(b.plan!) : clock(b.plan![0])))
   const names = [
     ...stands.map((s) => ({ key: s.b.id, x: s.x + s.w / 2, title: s.b.title, time: timeOf(s.b), more: big && s.plan ? `planned ${span(s.b.plan!)}` : '', block: s.b as Block | null, exam: null as Todo | null, faint: false })),
     ...rounds.map((r) => ({ key: r.todo.id, x: X((r.at![0] + r.at![1]) / 2), title: r.todo.text, time: clock(r.at![0]), more: '', block: null, exam: r.todo, faint: false })),
     ...(offers ?? []).map((o) => ({ key: o.id, x: X(hourOf(o.time) + o.minutes / 120), title: o.text, time: '', more: '', block: null, exam: null, faint: true })),
     ...(ghost?.sure && ghost.from !== null ? [{ key: 'ghost', x: X(ghost.from + ghost.long / 2), title: ghost.title, time: span([ghost.from, ghost.from + ghost.long]), more: '', block: null, exam: null, faint: false }] : []),
   ].sort((a, b) => a.x - b.x)
-  const room = spread(names.map((n) => ({ x: n.x, want: Math.max(Math.min(big ? 260 : 170, wide(n.title, big ? 18 : 15)), big ? wide(n.time, 15) : 0, wide(n.more, 14)) + 12 })), big ? 54 : 40, X(5) - 40, stage.w - 40)
+  const room = spread(names.map((n) => ({ x: n.x, want: Math.max(Math.min(big ? 260 : 170, wide(n.title, big ? 18 : 15)), big ? wide(n.time, 15) : 0, wide(n.more, 14)) + 12 })), big ? 54 : 40, x0 - 40, stage.w - 40)
 
   // What you are about to put there takes its part of the free time.
   const taken = [...(ghost?.sure && ghost.from !== null ? [[ghost.from, ghost.from + ghost.long] as Span] : []), ...(offers ?? []).map((o): Span => [hourOf(o.time), hourOf(o.time) + o.minutes / 60])]
@@ -114,8 +120,9 @@ export const Wall = memo(function Wall(props: Props) {
         <clipPath id={id}>{day.windows.map(([a, b], i) => <path key={i} style={as(pane(X(a), X(b), 0, h, most))} />)}</clipPath>
         {day.windows.map(([a, b], i) => <path key={i} className="thick" style={as(pane(X(a) - 9, X(b) + 5, -9, h, 70))} fill="var(--calendar-deep)" />)}
         <g clipPath={`url(#${id})`}>
-          <rect className="air-fill" x={X(5)} width={X(24) - X(5)} height={stage.h} fill="url(#every-hour)" />
-          {hour !== null ? <Passing stage={stage} now={props.now} h={h} big={big} hour={hour} /> : day.off < 0 && <rect className="veil" x={X(5)} width={X(24) - X(5)} height={stage.h} />}
+          <rect className="air-fill" x={x0} width={x1 - x0} height={stage.h} fill="url(#every-hour)" />
+          {hour !== null ? <Passing stage={stage} now={props.now} h={h} big={big} hour={hour}>{weather}</Passing> : day.off < 0 && <rect className="veil" x={x0} width={x1 - x0} height={stage.h} />}
+          {hour === null && weather}
           {lit?.map(([a, b]) => <rect key={a} className="lit" x={X(a)} width={X(b) - X(a)} height={stage.h} />)}
         </g>
         {day.windows.map(([a, b], i) => <path key={i} className="frame" style={as(pane(X(a), X(b), 0, h, most))} fill="none" stroke="var(--ink)" strokeWidth={big ? 5 : 3} />)}
@@ -123,9 +130,9 @@ export const Wall = memo(function Wall(props: Props) {
       </svg>
 
       {/* The open air: point to see what would fit, press to put something there. */}
-      <div className="air" style={{ left: X(5), width: X(24) - X(5), height: h }} onPointerMove={(e) => hands.air(e, day.date)} onPointerDown={(e) => hands.air(e, day.date)} onPointerLeave={hands.gone} />
+      <div className="air" style={{ left: x0, width: x1 - x0, height: h }} onPointerMove={(e) => hands.air(e, day.date)} onPointerDown={(e) => hands.air(e, day.date)} onPointerLeave={hands.gone} />
 
-      {gaps.map(([a, b]) => <Free key={a} stage={stage} from={a} to={b} big={big} h={h} beside={hour !== null && a <= hour + 0.02} bright={!!lit?.some((l) => l[0] < b && l[1] > a)} under={ghost && !ghost.sure && ghost.from !== null ? [ghost.from, ghost.from + ghost.long] : null} />)}
+      {gaps.map(([a, b]) => <Free key={a} stage={stage} from={a} to={b} big={big} h={h} ink={ink} beside={hour !== null && a <= hour + 0.02} bright={!!lit?.some((l) => l[0] < b && l[1] > a)} under={ghost && !ghost.sure && ghost.from !== null ? [ghost.from, ghost.from + ghost.long] : null} />)}
 
       {day.slots.map((s, i) => {
         const [a, w] = [X(s.from), X(s.to) - X(s.from)]
@@ -149,12 +156,12 @@ export const Wall = memo(function Wall(props: Props) {
         const mine = held?.id === b.id ? held : null
         const old = past(at[1] - 0.01)
         const at5 = airAt(at[0], at[1])
-        const line = old ? 'var(--on-calendar)' : `var(--on-air-${at5})`
+        const line = ink ?? (old ? 'var(--on-calendar)' : `var(--on-air-${at5})`)
         return (
           <div key={b.id} className="block" data-held={mine ? (mine.part === 'move' ? 'moving' : 'pulling') : undefined} data-picked={picked === (b.todo?.id ?? b.id) || undefined} style={{ transform: `translate(${x + (mine?.part === 'move' ? mine.dx : 0)}px, ${h + (mine?.part === 'move' ? mine.dy : 0)}px)` }}>
             <button
               type="button" className="stand-hit" data-arrows data-id={b.id} aria-label={aboutBlock(b)} style={{ width: w, height: tall }}
-              onPointerDown={(e) => hands.grab(e, { id: b.id, block: b, date: day.date }, 'move')} onClick={() => hands.tick(b)}
+              onPointerDown={(e) => hands.grab(e, { id: b.id, block: b, date: day.date }, 'move')} onClick={() => hands.pick(b, day.date)}
               onKeyDown={(e) => {
                 const by = { ArrowRight: 15, ArrowLeft: -15 }[e.key]
                 if (by) hands.nudge(b, day.date, by)
@@ -167,9 +174,10 @@ export const Wall = memo(function Wall(props: Props) {
             >
               <Stand
                 id={b.id} kind={b.kind} area={b.area} w={w} h={tall} done={!!b.did} fresh={burst === b.id} plan={plan} small={!big}
-                line={line} pane={old ? 'color-mix(in oklab, var(--calendar-soft) 45%, transparent)' : `var(--pane-${at5})`} sign={old ? 'var(--on-calendar)' : `var(--on-pane-${at5})`}
+                line={line} pane={ink ? `color-mix(in oklab, ${ink === 'var(--paper)' ? 'var(--ink)' : 'var(--paper)'} 42%, transparent)` : old ? 'color-mix(in oklab, var(--calendar-soft) 45%, transparent)' : `var(--pane-${at5})`} sign={ink ?? (old ? 'var(--on-calendar)' : `var(--on-pane-${at5})`)}
               />
             </button>
+            {big && b.todo && day.off <= 0 && <Tick done={!!b.did} title={b.title} x={w / 2} y={-tall} onTick={() => hands.tick(b)} />}
             {big && w > 40 && (['start', 'end'] as const).map((part) => <i key={part} className="pull" data-part={part} style={{ left: part === 'start' ? -7 : w - 7, height: tall * 0.72 }} onPointerDown={(e) => hands.grab(e, { id: b.id, block: b, date: day.date }, part)} />)}
           </div>
         )
@@ -189,7 +197,7 @@ export const Wall = memo(function Wall(props: Props) {
 
       {offers?.map((o) => {
         const { x, w } = stretch(stage, hourOf(o.time), hourOf(o.time) + o.minutes / 60)
-        const line = `var(--on-air-${airAt(hourOf(o.time), hourOf(o.time) + o.minutes / 60)})`
+        const line = ink ?? `var(--on-air-${airAt(hourOf(o.time), hourOf(o.time) + o.minutes / 60)})`
         return (
           <div key={o.id} className="block offer" style={{ transform: `translate(${x}px, ${h}px)` }}>
             <button type="button" className="stand-hit" style={{ width: w, height: tall }} aria-label={`${o.text}, ${clock(hourOf(o.time))}, as last week. Click to plan it.`} onClick={() => hands.keep(o)} onPointerEnter={() => hands.point(`${o.text}, ${clock(hourOf(o.time))}. Click to plan it.`)} onPointerLeave={() => hands.point(null)}>
@@ -202,7 +210,7 @@ export const Wall = memo(function Wall(props: Props) {
       {ghost && ghost.from !== null && (() => {
         const { x, w } = stretch(stage, ghost.from, ghost.from + ghost.long)
         const at = airAt(ghost.from, ghost.from + ghost.long)
-        const line = past(ghost.from + ghost.long / 2) ? 'var(--on-calendar)' : `var(--on-air-${at})`
+        const line = ink ?? (past(ghost.from + ghost.long / 2) ? 'var(--on-calendar)' : `var(--on-air-${at})`)
         const area = areaOf(ghost.kind)
         return (
           <div className="block ghost" data-sure={ghost.sure || undefined} style={{ transform: `translate(${x}px, ${h}px)` }}>
@@ -232,10 +240,18 @@ export const Wall = memo(function Wall(props: Props) {
     </section>
   )
 })
+/** The circle at the top of a piece: it happened. */
+export function Tick({ done, title, x, y, onTick }: { done: boolean; title: string; x: number; y: number; onTick: () => void }) {
+  return (
+    <button type="button" className="tick" data-done={done || undefined} aria-label={done ? `${title} is not done after all` : `${title} is done`} style={{ left: x, top: y }} onPointerDown={(e) => e.stopPropagation()} onClick={onTick}>
+      <svg width={30} height={30} viewBox="-15 -15 30 30" aria-hidden="true"><circle r={11.5} /><path d="M-5.5 0.5L-1.5 4.5L6 -4.5" /></svg>
+    </button>
+  )
+}
 const hourOf = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3)) / 60
 
 /** How long a gap is, written in it. */
-function Free({ stage, from, to, big, h, beside, bright, under }: { stage: Stage; from: number; to: number; big: boolean; h: number; beside: boolean; bright: boolean; under: Span | null }) {
+function Free({ stage, from, to, big, h, ink, beside, bright, under }: { stage: Stage; from: number; to: number; big: boolean; h: number; ink: string | null; beside: boolean; bright: boolean; under: Span | null }) {
   // The sun stands at the start of what is left of today.
   const x0 = hourX(stage, from) + (beside ? (big ? 48 : 16) : 0)
   const x1 = hourX(stage, to)
@@ -248,7 +264,7 @@ function Free({ stage, from, to, big, h, beside, bright, under }: { stage: Stage
   let x = (x0 + x1) / 2
   // At dusk the sky goes from light to dark, so the words stand on one side of it.
   const [a, b] = [hourX(stage, 19.1), hourX(stage, 20.7)]
-  if (!bright && x + width / 2 > a && x - width / 2 < b) {
+  if (!bright && !ink && x + width / 2 > a && x - width / 2 < b) {
     const [left, right] = [a - width / 2, b + width / 2]
     const spots = [left, right].filter((s) => s - width / 2 > x0 + 6 && s + width / 2 < x1 - 6)
     if (spots.length) x = spots.sort((p, q) => Math.abs(p - x) - Math.abs(q - x))[0]
@@ -258,28 +274,29 @@ function Free({ stage, from, to, big, h, beside, bright, under }: { stage: Stage
   if (under && hourX(stage, under[1]) + 26 > x - width / 2 && hourX(stage, under[0]) - 26 < x + width / 2) return null
   const fits = one ? size : big ? Math.max(15, Math.min(30, ((w - 12) / text.length) * 1.9)) : 14.5
   return (
-    <span className="gap" data-two={(big && !one) || undefined} style={{ transform: `translate(${x.toFixed(1)}px, ${(big ? h * 0.42 : h / 2).toFixed(1)}px)`, color: bright ? 'var(--ink)' : `var(--on-air-${airAt(hour)})`, fontSize: fits }}>
+    <span className="gap" data-two={(big && !one) || undefined} style={{ transform: `translate(${x.toFixed(1)}px, ${(big ? h * 0.42 : h / 2).toFixed(1)}px)`, color: bright ? 'var(--ink)' : ink ?? `var(--on-air-${airAt(hour)})`, fontSize: fits }}>
       <b>{text}{one && ' free'}</b>{big && !one && w > 46 && <span>free</span>}
     </span>
   )
 }
 
 /** The hours that are over, and the sun or the moon where it is now. */
-function Passing({ stage, now, h, big, hour }: { stage: Stage; now: MotionValue<number>; h: number; big: boolean; hour: number }) {
+function Passing({ stage, now, h, big, hour, children }: { stage: Stage; now: MotionValue<number>; h: number; big: boolean; hour: number; children: ReactNode }) {
   const veil = useRef<SVGRectElement>(null)
   const disc = useRef<SVGGElement>(null)
   useFrame(() => {
     // Today can go out of view between two frames.
     if (!veil.current || !disc.current) return
     const x = hourX(stage, now.get())
-    veil.current.setAttribute('width', String(Math.max(0, x - hourX(stage, 5))))
+    veil.current.setAttribute('width', String(Math.max(0, x - axis(stage).x0)))
     disc.current.setAttribute('transform', `translate(${x.toFixed(1)} 0)`)
   })
   const up = hour > 5.6 && hour < 20.3
   const y = big ? (up ? h * (0.2 + 0.0052 * (hour - 13) ** 2) : h * 0.25) : h * 0.44
   return (
     <>
-      <rect ref={veil} className="veil" x={hourX(stage, 5)} height={stage.h} />
+      <rect ref={veil} className="veil" x={axis(stage).x0} height={stage.h} />
+      {children}
       <g ref={disc}>
         {up
           ? <circle className="orb-small" r={40} style={{ transform: `translateY(${y.toFixed(1)}px) scale(${big ? 1 : 0.32})` }} />

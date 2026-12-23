@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Routine, Todo } from '../data/format'
-import { addDays, dayText, fromKey } from '../data/dates'
+import { addDays, dayText, fromKey, minutesNow } from '../data/dates'
 import { useStore } from '../data/store'
 import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
-import { clockText, minutesOf, timeOf } from '../health/workouts'
+import { clockText, durationText, minutesOf, timeOf } from '../health/workouts'
 import { daysText, join } from '../calendar/say'
-import { happened, idOn, routinesOn } from './when'
+import { happened, idOn, planned, routinesOn } from './when'
 import { areaOf, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
-export const nowMinutes = () => {
-  const d = new Date()
-  return d.getHours() * 60 + d.getMinutes()
-}
 /** "today", "tomorrow", "Fri, Dec 25" */
 const dayIn = (date: string, today: string) => (date === today ? 'today' : date === addDays(today, 1) ? 'tomorrow' : date === addDays(today, -1) ? 'yesterday' : dayText(date, today))
 /** "today at 8:00 PM", "tomorrow", "Fri, Dec 25, 10:00 AM to 12:00 PM" */
-export function whenText(t: Pick<Todo, 'date' | 'time' | 'minutes'>, today: string): string {
+export function whenText(t: Pick<Todo, 'date' | 'time' | 'minutes' | 'rough'>, today: string): string {
   const day = dayIn(t.date, today)
   if (!t.time) return t.date === today ? 'any time today' : day
-  return t.minutes ? `${day}, ${clockText(t.time)} to ${clockText(timeOf(Math.min(1439, minutesOf(t.time) + t.minutes)))}` : `${day} at ${clockText(t.time)}`
+  // After midnight it is still that night.
+  const late = minutesOf(t.time) >= 1440
+  const when = !late ? day : day === 'today' ? 'tonight' : day === 'yesterday' ? 'last night' : `${day.split(',')[0]} night`
+  if (t.rough) return `${when} around ${clockText(t.time)}${t.minutes ? `, ${durationText(t.minutes)}` : ''}`
+  return t.minutes ? `${when}, ${clockText(t.time)} to ${clockText(timeOf(minutesOf(t.time) + t.minutes))}` : `${when} at ${clockText(t.time)}`
 }
 
 /** What is being typed, and what will become of it. */
@@ -46,28 +46,32 @@ export function useTodos() {
   const [role, setRole] = useState<string | null>(null)
   /** The spot you clicked for it. Without one it goes to the day you are looking at. */
   const [aim, setAim] = useState<Aim | null>(null)
-  const [facing, face] = useState<string | null>(null)
+  const [facing, setFacing] = useState<Aim | null>(null)
+  const face = useCallback((date: string | null, done = false) => setFacing((was) => (!date ? null : was?.date === date && was.done === done ? was : { date, done })), [])
   /** The one you picked up to change. */
-  const [picked, setPicked] = useState<Todo | null>(null)
+  const [held, setPicked] = useState<Todo | null>(null)
   const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo()
   /** The one that was ticked last. */
   const [burst, setBurst] = useState<{ key: number; id: string } | null>(null)
 
   /** What is saved, and what today's daily tasks still ask for. */
   const list = useMemo(() => [...todos, ...routinesOn(routines, todos, today, today)], [todos, routines, today])
+  /** As it is now, also after it was moved. */
+  const picked = useMemo(() => held && (list.find((t) => t.id === held.id) ?? held), [held, list])
   const routineOf = useCallback((t: Todo) => (t.routine ? routines.find((r) => r.id === t.routine) ?? null : null), [routines])
 
   const draft = useMemo((): Draft | null => {
     if (!text?.trim()) return null
-    const now = nowMinutes()
-    const read = picked ? changed(picked, text, today, now) : readTodo(text, today, now, aim ?? { date: facing ?? today })
+    const now = minutesNow()
+    const read = picked ? changed(picked, text, today, now) : readTodo(text, today, now, aim ?? facing ?? { date: today })
     if (!read) return null
     let { date } = read
     // A daily task first comes on the first of its days.
     if (read.every) while (!read.every.includes(fromKey(date).getDay())) date = addDays(date, 1)
     const isRole = role ?? read.role
     const over = date < today || (date === today && !!read.minutes && !!read.time && minutesOf(read.time) + read.minutes <= now)
-    const past = over && !picked && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
+    const happened = !!(aim ?? facing)?.done && (date < today || (date === today && (!read.time || minutesOf(read.time) < now)))
+    const past = (over || happened) && !picked && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
     return { ...omit(read, 'role'), date, kind: kind ?? read.kind, ...(isRole ? { role: isRole } : {}), ...(past ? { past } : {}) }
   }, [text, kind, role, today, aim, facing, picked])
   const latest = useRef({ draft, picked, store })
@@ -85,6 +89,16 @@ export function useTodos() {
     if (at) setAim(at)
     setText((t) => (t ?? '') + first)
   }, [setSaid])
+  /** Starts one that is something already, or says more about the one being written. */
+  const start = useCallback((x: { text: string; kind: string | null; role: string | null; aim: Aim }) => {
+    setSaid(null)
+    setKind(x.kind)
+    setRole(x.role)
+    setAim(x.aim)
+    setText(x.text)
+  }, [setSaid])
+  /** Something was just done, so it gets its puff. */
+  const pop = useCallback((id: string) => setBurst({ key: Date.now(), id }), [])
   /** Takes one up to change it: its words come to the top. */
   const pick = useCallback((t: Todo) => {
     cancel()
@@ -132,8 +146,9 @@ export function useTodos() {
       const { role: _role, ...fields } = rest
       const isRole = rest.role && rest.role !== roleOf({ text: rest.text }) ? { role: rest.role } : {}
       let is: Todo = { ...omit(base, 'role'), ...fields, ...isRole, date, changed: at }
+      if (is.time !== base.time) is = omit(is, 'rough')
       // What is done keeps its plan: a new time is when it really happened.
-      if (base.done && base.time && rest.time && date === of.date) {
+      if (base.done && base.time && rest.time && date === of.date && planned(base)) {
         is = { ...is, time: base.time, ...(base.minutes ? { minutes: base.minutes } : {}) }
         const real = { start: rest.time, minutes: rest.minutes ?? base.minutes ?? 30 }
         is = real.start === base.time && real.minutes === (base.minutes ?? 30) ? omit(is, 'did') : { ...is, did: real }
@@ -144,19 +159,20 @@ export function useTodos() {
       return { id: is.id, date }
     }
     const made = (dates ?? [date]).map((d): Todo => ({
-      id: crypto.randomUUID(), ...rest, date: d, done: past ? { date: d, time: rest.time ? timeOf(Math.min(1439, endOf(rest))) : '12:00' } : null, created: at, changed: at,
+      id: crypto.randomUUID(), ...rest, date: d, done: past ? { date: d, time: rest.time ? timeOf(endOf(rest)) : '12:00' } : null, created: at, changed: at,
     }))
     const [first] = made
     act(made.map((m) => step('todos', null, m)), `${first.text}, ${dates ? listed(dates, first, today) : whenText(first, today)}${past ? ', done' : ''}.`, `${first.text} taken back.`)
+    if (past) pop(first.id)
     cancel()
     return { id: first.id, date }
-  }, [act, cancel, today])
+  }, [act, cancel, pop, today])
 
   /** Ticks it, or takes the tick away again. */
   const finish = useCallback((t: Todo) => {
     const was = stored(t.id)
     const base = was ?? t
-    const now = nowMinutes()
+    const now = minutesNow()
     if (base.done) {
       const open: Todo = { ...omit(base, 'did'), done: null, changed: stamp() }
       const r = base.routine ? inList(base.routine) : null
@@ -169,15 +185,17 @@ export function useTodos() {
     setBurst({ key: Date.now(), id: t.id })
   }, [act, today])
   /** Gives it another day, another time, or another length. What is done keeps its plan, and moves what happened. */
-  const move = useCallback((t: Todo, to: { date: string; time: string | null; minutes?: number }) => {
+  const move = useCallback((t: Todo, to: { date: string; time: string | null; minutes?: number; rough?: boolean }) => {
     const was = stored(t.id)
-    const base = was ?? t
-    if (base.time === to.time && t.date === to.date && (to.minutes ?? base.minutes) === base.minutes && !base.did) return
+    // An exact time makes a rough one exact.
+    const base = omit(was ?? t, 'rough')
+    if (base.time === to.time && t.date === to.date && (to.minutes ?? base.minutes) === base.minutes && !base.did && !!to.rough === !!(was ?? t).rough) return
     const minutes = to.minutes ?? base.minutes
-    let next: Todo = { ...base, date: to.date, time: to.time, ...(minutes ? { minutes } : {}), changed: stamp() }
+    let next: Todo = { ...base, date: to.date, time: to.time, ...(minutes ? { minutes } : {}), ...(to.rough && to.time ? { rough: true } : {}), changed: stamp() }
     if (base.done) {
       const lasted = to.minutes ?? base.did?.minutes ?? base.minutes ?? 30
-      if (base.time && to.time && to.date === base.date && base.minutes) {
+      // Written down after it was done, there is no plan to keep.
+      if (base.time && to.time && to.date === base.date && base.minutes && planned(base)) {
         next = { ...base, did: { start: to.time, minutes: lasted }, changed: stamp() }
         if (to.time === base.time && lasted === base.minutes) next = omit(next, 'did')
       } else next = { ...omit(next, 'did'), done: { ...base.done, date: to.date } }
@@ -244,8 +262,8 @@ export function useTodos() {
   }, [store.problem, cancel])
 
   return useMemo(
-    () => ({ store, todos, list, today, text, draft, aim, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
-    [store, todos, list, today, text, draft, aim, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
+    () => ({ store, todos, list, today, text, draft, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
+    [store, todos, list, today, text, draft, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
   )
 }
 export type TodoState = ReturnType<typeof useTodos>

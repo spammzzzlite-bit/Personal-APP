@@ -1,14 +1,12 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { lerp, progress, useFrame } from '../motion'
-import { axis, DAY, ground, hourX, type Stage } from '../layout'
+import { axis, ground, hourX, named, type Stage } from '../layout'
 import { clock, isMoment, type Live, type Snapshot } from '../data/derive'
 import { status } from '../data/copy'
 import type { AreaId } from '../data/sample'
 import type { Place } from '../health/sides'
 import { Row } from './Row'
-
-const HOURS = [6, 9, 12, 15, 18, 21, 24]
 
 interface Props {
   stage: Stage
@@ -65,7 +63,7 @@ export function Ground(props: Props) {
     const c = open.get()
     const h = hour.get()
     const behind = i > 0.9 || (i > 0.02 && props.feet.get() < lerp(g.home, g.inside, i) - 2)
-    const key = [i.toFixed(4), c.toFixed(4), h.toFixed(3), stage.w, stage.h, lined, offset, behind].join()
+    const key = [i.toFixed(4), c.toFixed(4), h.toFixed(3), stage.w, stage.h, stage.from, stage.to, lined, offset, behind].join()
     if (key === last.current) return
     last.current = key
 
@@ -115,7 +113,7 @@ export function Ground(props: Props) {
       </svg>
 
       <div ref={hours} className="hours" aria-hidden="true">
-        {HOURS.map((h) => (
+        {named(stage).map((h) => (
           <span key={h} style={{ left: hourX(stage, h) }}>{clock(h, true).replace(/:00/, '')}</span>
         ))}
       </div>
@@ -131,8 +129,8 @@ export function Ground(props: Props) {
           role="slider"
           tabIndex={0}
           aria-label="Time of day"
-          aria-valuemin={DAY.from}
-          aria-valuemax={DAY.to}
+          aria-valuemin={stage.from}
+          aria-valuemax={stage.to}
           aria-valuenow={Math.round(data.hour * 100) / 100}
           aria-valuetext={clock(data.hour, true)}
           onPointerDown={props.onGrab}

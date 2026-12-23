@@ -1,5 +1,5 @@
 import type { Dose, Meal, Todo, Weight, Workout } from './format'
-import { daysBetween } from './dates'
+import { addDays, daysBetween, fromKey, LAST, minutesNow, todayKey } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName } from '../health/muscles'
 import { weightText } from '../weight/trend'
@@ -36,9 +36,8 @@ function workoutEntry(w: Workout, today: string): Live {
   const from = minutesOf(w.start) / 60
   const did: Span = [from, from + w.minutes / 60]
   const muscles = musclesOf(w)
-  const now = new Date()
   // Real logs follow the real clock, not the time of day being previewed.
-  const running = day === 0 && now.getHours() + now.getMinutes() / 60 < did[1] - 0.01
+  const running = day === 0 && minutesNow() / 60 < did[1] - 0.01
   return {
     id: w.id, day, area: 'health', title: nameFor(muscles), short: muscles.length ? muscleName(muscles[0]) : 'Gym',
     plan: null, did, workout: { ...w, muscles }, state: running ? 'now' : 'done', done: did,
@@ -97,8 +96,9 @@ function settle(live: Live[], hour: number) {
     const taken = live.filter((y) => y !== x && y.day === x.day && !(y.loose && y.plan![0] < 0)).map((y) => ({ from: (y.plan ?? y.did)![0], to: Math.max(y.plan?.[1] ?? 0, y.did?.[1] ?? 0) }))
     const first = x.day === 0 ? Math.max(hour + 0.4, 6) : 9
     let at = first
-    while (at < 23.4 && taken.some((y) => at < y.to + 0.3 && at + apart > y.from)) at += 0.25
-    x.plan = at < 23.4 ? [at, at + 0.5] : [Math.min(first, 23.4), Math.min(first, 23.4) + 0.5]
+    const end = LAST - 0.6
+    while (at < end && taken.some((y) => at < y.to + 0.3 && at + apart > y.from)) at += 0.25
+    x.plan = at < end ? [at, at + 0.5] : [Math.min(first, end), Math.min(first, end) + 0.5]
   }
 }
 function todoEntries(todos: Todo[], kept: Map<string, string>, hour: number, today: string): Live[] {
@@ -113,7 +113,7 @@ function todoEntries(todos: Todo[], kept: Map<string, string>, hour: number, tod
       return [{ ...base, plan, did: null, state: day === 0 && hour >= plan[0] && hour < plan[1] ? 'now' : 'planned', done: null }]
     }
     if (t.done) {
-      const at = Math.min(minutesOf(t.done.time) / 60, 23.5)
+      const at = Math.min(minutesOf(t.done.time) / 60, LAST - 0.5)
       return [{ ...base, plan: null, did: [at, at + 0.5], state: 'done', done: [at, at + 0.5] }]
     }
     return [{ ...base, plan: [-1, -0.5], did: null, state: 'planned', done: null, loose: true }]
@@ -220,8 +220,7 @@ export function clock(hour: number, full = false): string {
 export const hoursText = (h: number) => `${Math.round(h * 10) / 10}`
 
 export function dayDate(offset: number): Date {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset)
+  return fromKey(addDays(todayKey(), offset))
 }
 export function ago(days: number): string {
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`

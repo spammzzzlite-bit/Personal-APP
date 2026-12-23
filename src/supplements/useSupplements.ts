@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Dose, Supplement } from '../data/format'
-import { dayText } from '../data/dates'
+import { dayText, minutesNow } from '../data/dates'
 import { remove as removeOne, save as saveOne, useStore } from '../data/store'
 import { logged, noteAbout } from '../health/notes'
 import { byTab, useDays, useToday } from '../health/useDays'
 import { useUndo } from '../health/useUndo'
-import { latestStart, minutesOf, timeOf } from '../health/workouts'
+import { latestStart, minutesOf, NIGHT, timeOf } from '../health/workouts'
 import { doseText, looksLike, readSupplement } from './kinds'
 
 /** What is open at the top left: something on your list, or one time you took it. */
@@ -13,10 +13,6 @@ export type Open =
   | { kind: 'item'; of: Supplement | null; name: string; amount: string; unit: string; drawing: string; tint: string; /** You picked its look yourself. */ own: boolean }
   | { kind: 'dose'; of: Dose; amount: string; date: string; time: string }
 
-const nowMinutes = () => {
-  const d = new Date()
-  return d.getHours() * 60 + d.getMinutes()
-}
 export const readAmount = (text: string): number | null | undefined => {
   if (!text.trim()) return null
   const n = Number(text.replace(',', '.'))
@@ -40,11 +36,11 @@ export function useSupplements() {
   const list = useMemo(() => [...supplements].sort((a, b) => a.created.localeCompare(b.created)), [supplements])
   const taken = useMemo(() => dosesOn(doses, day), [doses, day])
 
-  /** One tap. On a past day it lands at the time you usually take it. */
+  /** One tap. On a past day, or when you write the day down at night, it lands at the time you usually take it. */
   const take = useCallback(
     (s: Supplement, on: string = pinned ?? today) => {
       const lately = doses.filter((d) => d.supplement === s.id).sort((a, b) => a.created.localeCompare(b.created)).at(-1)
-      const time = on === today ? timeOf(nowMinutes()) : lately?.time ?? '09:00'
+      const time = on !== today ? lately?.time ?? '09:00' : minutesNow() >= NIGHT * 60 && lately && minutesOf(lately.time) < minutesNow() ? lately.time : timeOf(minutesNow())
       const now = new Date().toISOString()
       const { name, amount, unit, drawing, tint } = s
       const dose: Dose = { id: crypto.randomUUID(), date: on, time, supplement: s.id, name, amount, unit, drawing, tint, created: now, changed: now }

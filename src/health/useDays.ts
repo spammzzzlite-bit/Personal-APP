@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { dateKey, daysBetween } from '../data/dates'
+import { daysBetween, todayKey } from '../data/dates'
 
 export const DAYS = 28
 
-/** The local date, turning over at midnight. */
+/** The day it is. It turns over in the morning, once you have slept. */
 export function useToday() {
-  const [today, setToday] = useState(() => dateKey(new Date()))
+  const [today, setToday] = useState(() => todayKey())
   useEffect(() => {
-    const timer = setInterval(() => setToday(dateKey(new Date())), 15_000)
+    const timer = setInterval(() => setToday(todayKey()), 15_000)
     return () => clearInterval(timer)
   }, [])
   return today
