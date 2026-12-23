@@ -247,7 +247,6 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Colours are worked out from the hour in `src/day/theme.ts`. Don't write colours into components; add them there for all four
   times of day.
 - The body is hand-drawn in `src/art/figureShapes.ts`, with no downloaded model or images. It has no face.
-- `src/art/Gym.tsx` holds the footprint used in Steps, and a shaker and capsule from the first version that nothing uses.
 - A row of buttons where one is chosen has a filled part that slides to it (`Thumb.tsx`), in the header and in the Calendar. Never a line under it, also not on hover.
 - Animation never delays a click, and everything respects "reduce motion".
 
