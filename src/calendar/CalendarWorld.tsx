@@ -36,7 +36,7 @@ interface Props {
   onGrab: (e: React.PointerEvent) => void
   onNudge: (by: number) => void
   /** Goes to a day in Health. */
-  onHealth: (place: Place, date: string, id?: string) => void
+  onHealth: (place: Place, date: string) => void
 }
 interface At {
   y: number
@@ -434,7 +434,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
             <>
               <span className="gutter" style={{ top: D.last + 13 }}>Health</span>
               <div className="sums" style={{ top: D.last + 4, left: x0 - 12 }}>
-                {sums.get(date)!.map((s: Sum) => <button key={s.place} type="button" className="sum" onClick={() => onHealth(s.place, date, s.id)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
+                {sums.get(date)!.map((s: Sum) => <button key={s.place} type="button" className="sum" onClick={() => onHealth(s.place, date)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
               </div>
             </>
           )}

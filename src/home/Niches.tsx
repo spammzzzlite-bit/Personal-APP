@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { gramText, gramsOf, isGuess, mealsOn, readyFrom, shelfFor } from '../food/meals'
+import { sumGrams, gramsOf, kcalText, mealsOn, readyFrom, shelfFor } from '../food/meals'
 import { Dish } from '../food/Dish'
 import type { FoodState } from '../food/useFood'
 import { cheer } from '../health/party'
@@ -153,19 +153,19 @@ function FoodNiche({ food, onLog, ...shell }: Shell & { food: FoodState; onLog: 
   const grams = gramsOf(eaten)
   return (
     <Niche {...shell} out={shelf.length ? shelf.length * 88 + 10 : 190}>
-      <Face name="Food" value={eaten.length ? `${isGuess(eaten, 'protein') ? '~' : ''}${gramText(grams.protein)} g protein` : 'Food'}>
+      <Face name="Food" value={eaten.length ? kcalText(eaten) : 'Food'}>
         <g transform="translate(0 -1)"><Dish foods={eaten} r={25} plate /></g>
       </Face>
       <div className="niche-tools">
         {shelf.length ? (
           <div className="niche-row">
             {shelf.map((u) => (
-              <button key={u.id} type="button" className="niche-meal" aria-label={`Log ${u.name}`} onClick={(e) => { food.logAgain(readyFrom(u), { x: 0, y: 0 }, { date: today, time: nowTime() }); puff(e.currentTarget, ['c0', 'paper', 'food-gold']); onLog('food') }}>
+              <button key={u.id} type="button" className="niche-meal" aria-label={`Log ${u.name}`} onClick={(e) => { food.logAgain(readyFrom(u), { date: today }); puff(e.currentTarget, ['c0', 'paper', 'food-gold']); onLog('food') }}>
                 <svg viewBox="-21 -21 42 42" aria-hidden="true"><Dish foods={u.foods} r={20} /></svg><span>{u.name}</span>
               </button>
             ))}
           </div>
-        ) : <b className="niche-words">{eaten.length ? `${gramText(grams.carbs)} g carbs, ${gramText(grams.fat)} g fat` : 'Click to log a meal'}</b>}
+        ) : <b className="niche-words">{eaten.length ? `${sumGrams(grams.protein)} g protein, ${sumGrams(grams.carbs)} g carbs` : 'Click to log a meal'}</b>}
       </div>
     </Niche>
   )

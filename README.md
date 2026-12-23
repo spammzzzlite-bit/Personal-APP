@@ -31,7 +31,7 @@ numbers yourself and use your saved meals.
 - **To-dos**: type anywhere on the main page or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Click
   the circle on top when it is done. Click the thing itself to change or delete it, or slide it to another time.
 - The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
-- Point at a niche to log without leaving the page: your weight, your steps, a meal from the shelf or a supplement.
+- Point at a niche to log without leaving the page: your weight, your steps, a usual meal or a supplement.
 - **Calendar**: the whole day from 6 AM to 6 AM, with your classes on top. Light colour is planned, full colour is done. Day, Week and Timetable are at the top. Use `‹ ›`,
   the arrow keys or two fingers for other days, or click the date to pick one from a month. Click a day in the week to open it.
   - **To add something**, click a button above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
@@ -55,10 +55,11 @@ numbers yourself and use your saved meals.
   - A best lift is optional: type `bench 70x8`, or click one from last time. Click an exercise in the list to see how it went.
   - "Recent" shows what you trained in the last five days, "4 weeks" how often. Hold the button and run along the bars to go back in time.
 - Switch between the six places of Health at the top, or with the up and down arrows.
-- In Food, type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
-  camera. Check the numbers, then press `Enter` again to log it. `~` means a guess; type over it to correct it.
-- On the plate, pull a food bigger or smaller to change how much you had, or throw it off. If something is wrong, tell Claude in the line below.
-- Meals you keep stand on the shelf. One click logs one now; drag it onto the day line or a day for another time.
+- **Food**: type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
+  camera. Check the numbers, then press `Enter` again to log it. `~` means a guess; type over it to correct it, or tell Claude in the line below what is off.
+  - What you usually have stands under Breakfast, Lunch, Snacks and Dinner. One click logs it; the pencil changes it first; `+` is for something else.
+  - Each meal runs in threads to its protein, carbs and fat. Click a meal to open it, or pull the lower edge of its bar for more or less of it.
+  - Calories, Protein, Carbs and Fat at the top right choose what the page is about. "Set a target" puts a line on the bars at the bottom, which you can pull.
 - **Weight**: type the number anywhere and press `Enter`, or pull the balloon up or down first. Set a target and it becomes a
   line across the sky. Click `kg` for pounds. After 3 days without a weigh-in the main page asks; "Not today" puts it away.
 - **Steps**: type today's count so far, or `+500` to add. You can also drag yourself along the path. Click the flag to
@@ -95,7 +96,7 @@ it is one file with your pictures inside.
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
 | `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, the new look (`Desk`, `Bars`, `desk.css`), and what the six places share: the scene, the strip of days, notes, celebrations. |
-| `src/food/` | Food: the plate, the jars, the shelf, checking an estimate. |
+| `src/food/` | Food: the threads, calories, your usual meals, checking an estimate. |
 | `src/weight/` | Weight: the balloon, the trend line, the target. |
 | `src/steps/` | Steps: the mountain, the path, the walks and their postcards. |
 | `src/supplements/` | Supplements: your list, the rays of the sun. |

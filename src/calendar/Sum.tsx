@@ -1,14 +1,11 @@
 import type { Supplement } from '../data/format'
-import { mealCount } from '../data/copy'
-import { gramsOf } from '../food/meals'
+import { gramsOf, kcalText } from '../food/meals'
 import type { Place } from '../health/sides'
 import { weightText } from '../weight/trend'
 import type { Day } from './days'
 
 export interface Sum {
   place: Place
-  /** Its own meal, for going there. */
-  id?: string
   big: string
   small: string
 }
@@ -17,7 +14,10 @@ export function sumsOf(day: Day, supplements: Supplement[]): Sum[] {
   const { meals, weight, steps, doses } = day
   const out: Sum[] = []
   if (steps) out.push({ place: 'steps', big: steps.count.toLocaleString(), small: 'steps' })
-  if (meals.length) out.push({ place: 'food', id: meals[0].id, big: mealCount(meals.length), small: `${Math.round(gramsOf(meals.flatMap((m) => m.foods)).protein)} g protein` })
+  if (meals.length) {
+    const foods = meals.flatMap((m) => m.foods)
+    out.push({ place: 'food', big: kcalText(foods), small: `${Math.round(gramsOf(foods).protein)} g protein` })
+  }
   if (weight) out.push({ place: 'weight', big: `${weightText(weight.value)} ${weight.unit}`, small: 'weight' })
   if (doses.length) {
     const kinds = new Set(doses.map((d) => d.supplement)).size

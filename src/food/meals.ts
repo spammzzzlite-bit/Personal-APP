@@ -1,7 +1,8 @@
 import type { Food, Macro, Meal, Usual } from '../data/format'
-import { MOST } from '../data/format'
+import { LIMITS, MOST } from '../data/format'
 import { addDays } from '../data/dates'
 import { minutesOf } from '../health/workouts'
+import { caloriesOf } from './energy'
 
 export const macros: { id: Macro; name: string }[] = [
   { id: 'protein', name: 'Protein' },
@@ -13,15 +14,21 @@ export type Grams = Record<Macro, number>
 const tenth = (x: number) => Math.round(x * 10) / 10
 /** "35" or "3.5" */
 export const gramText = (x: number) => String(tenth(x))
-/** The same, marked when it is Claude's guess. */
+/** What several foods come to. From 10 on nobody needs the half gram. */
+export const sumGrams = (x: number) => (x >= 10 ? String(Math.round(x)) : gramText(x))
+/** The same as a number of a food, marked when it is Claude's guess. */
 export const guessText = (x: number, guess: boolean) => `${guess && x > 0 ? '~' : ''}${gramText(x)}`
 
 export const gramsOf = (foods: Food[]): Grams =>
   Object.fromEntries(macros.map(({ id }) => [id, tenth(foods.reduce((sum, f) => sum + f[id], 0))])) as Grams
 export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f[macro] > 0 && f.estimated.includes(macro))
+export const kcalOf = (foods: Food[]) => Math.round(foods.reduce((sum, f) => sum + caloriesOf(f), 0))
+/** Calories are a guess when they are one themselves, or are worked out from one. */
+export const isRough = (foods: Food[]) => foods.some((f) => (f.calories === undefined ? macros.some(({ id }) => isGuess([f], id)) : f.estimated.includes('calories') && f.calories > 0))
+export const kcalText = (foods: Food[]) => `${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()} kcal`
 export const sumText = (foods: Food[]) => {
   const g = gramsOf(foods)
-  return macros.map(({ id, name }) => `${guessText(g[id], isGuess(foods, id))} g ${name.toLowerCase()}`).join(', ')
+  return `${kcalText(foods)}, ` + macros.map(({ id, name }) => `${guessText(g[id], isGuess(foods, id))} g ${name.toLowerCase()}`).join(', ')
 }
 
 /** About how big a food is, for drawing it. */
@@ -44,6 +51,7 @@ export function eaten({ food, times }: Item): Food {
     ...(food.grams ? { grams: Math.round(food.grams * times) } : {}),
     amount: amountText(food.amount, times),
     protein: by('protein'), carbs: by('carbs'), fat: by('fat'),
+    ...(food.calories === undefined ? {} : { calories: Math.min(LIMITS.calories, Math.round(food.calories * times)) }),
   }
 }
 
@@ -56,6 +64,8 @@ export function partText(x: number): string {
   const whole = Math.floor(x) + (near === 1 ? 1 : 0)
   return `${whole || !sign ? whole : ''}${sign}`
 }
+/** An amount beside a name. A bare "1" says nothing there, and "2½ ×" is only a number. */
+export const amountBeside = (amount: string) => (/\p{L}/u.test(amount) ? amount : /^1?$/.test(amount.trim()) ? '' : amount.includes('×') ? amount : `${amount} ×`)
 /** "2 rotis" and 1.5 → "3 rotis"; "1 big plate" and 1.25 → "1¼ × big plate". */
 export function amountText(amount: string, times: number): string {
   const [, whole, sign, cross, rest] = amount.match(/^(\d+(?:[.,]\d+)?)?\s*([¼⅓½⅔¾])?\s*(×\s*)?(.*)$/)!

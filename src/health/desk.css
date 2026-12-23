@@ -409,7 +409,7 @@
 }
 
 /* The column of words */
-.gym {
+.desk-words {
   width: 448px;
   padding: 10px 0 0 48px;
   color: var(--on-desk);
@@ -417,25 +417,25 @@
   --pill: var(--health-accent);
   --pill-text: var(--on-health-accent);
 }
-.gym > *,
-.gym-column > * {
+.desk-words > *,
+.desk-column > * {
   pointer-events: auto;
 }
-.gym-column {
+.desk-column {
   display: flex;
   flex-direction: column;
 }
-.gym > .gym-column {
+.desk-words > .desk-column {
   pointer-events: none;
 }
-.gym-column > * {
+.desk-column > * {
   flex: none;
 }
-.gym-head {
+.desk-head {
   min-height: 157px;
   margin-bottom: 11px;
 }
-.gym h1 {
+.desk-words h1 {
   font-size: 35px;
   font-weight: 650;
   font-stretch: 96%;
@@ -443,74 +443,74 @@
   line-height: 40px;
 }
 /* A long name stays on its line, so that nothing below it moves. */
-.gym h1.long {
+.desk-words h1.long {
   overflow: hidden;
   font-size: 28px;
   text-overflow: ellipsis;
 }
-.gym p {
+.desk-words p {
   margin-top: 7px;
   color: var(--mute);
   font-size: 16px;
   line-height: 22px;
 }
-.gym .said {
+.desk-words .said {
   margin-top: 12px;
   color: var(--on-desk);
   font-size: 15.5px;
 }
-.gym .facts {
+.desk-words .facts {
   margin-top: 12px;
 }
-.gym .acts {
+.desk-words .acts {
   gap: 8px;
   margin-top: 14px;
 }
-.gym .solid {
+.desk-words .solid {
   height: 38px;
   padding: 0 17px;
   border-radius: 10px;
   font: 650 15.5px/38px 'Instrument Sans Variable', sans-serif;
 }
-.gym .solid:not(:disabled):hover {
+.desk-words .solid:not(:disabled):hover {
   transform: none;
   filter: brightness(1.08);
 }
-.gym .act {
+.desk-words .act {
   height: 38px;
   line-height: 38px;
 }
-.gym .fact[aria-expanded='true'] {
+.desk-words .fact[aria-expanded='true'] {
   box-shadow: inset 0 0 0 2px var(--on-desk);
 }
-.gym .month-days {
+.desk-words .month-days {
   --accent: var(--health-accent);
   --on-accent: var(--on-health-accent);
 }
-.gym .month-today {
+.desk-words .month-today {
   color: var(--health-accent);
 }
 /* More workouts than anyone does in a day still leave room for what is below. */
-.gym .several {
+.desk-words .several {
   max-height: 150px;
   overflow-y: auto;
   scrollbar-width: none;
 }
-.gym .several li > span {
+.desk-words .several li > span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gym .several li {
+.desk-words .several li {
   color: var(--mute);
   font-size: 15px;
 }
-.gym .several b {
+.desk-words .several b {
   color: var(--on-desk);
   font-weight: 650;
 }
-.gym .several .quiet {
+.desk-words .several .quiet {
   color: var(--on-desk);
 }
 .answer {
@@ -578,7 +578,7 @@
 }
 
 /* Best lifts */
-.gym-column > .lifts {
+.desk-column > .lifts {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -703,12 +703,12 @@
   font-size: 14.5px;
   font-weight: 650;
 }
-.gym .lift-hint {
+.desk-words .lift-hint {
   margin-top: 18px;
   font-size: 14.5px;
   line-height: 20px;
 }
-.gym .lifts .lift-hint {
+.desk-words .lifts .lift-hint {
   margin-top: 7px;
 }
 .lift-line + ul,
@@ -795,7 +795,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.gym .curve p {
+.desk-words .curve p {
   margin: 0;
   font-size: 15px;
 }
@@ -821,11 +821,17 @@
   stroke: var(--desk);
   stroke-width: 2.5;
 }
-.gym .curve .ends[data-one] {
+.desk-words .curve .ends[data-one] {
   justify-content: center;
 }
-.gym .curve .ends {
+.desk-words .curve .ends {
   display: flex;
   justify-content: space-between;
   font-size: 13px;
+}
+
+/* The box for an exact time or a number, in the one ink of the page */
+.desk-words .room-field:focus,
+.on-desk .room-field:focus {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
 }

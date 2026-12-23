@@ -39,6 +39,8 @@ export interface Workout {
 }
 
 export type Macro = 'protein' | 'carbs' | 'fat'
+/** A number of a food you can type, or Claude can guess. */
+export type Count = Macro | 'calories'
 
 /** One food in a meal, as it was eaten. */
 export interface Food {
@@ -50,8 +52,10 @@ export interface Food {
   protein: number
   carbs: number
   fat: number
-  /** Which of the three are still Claude's guess. A number you typed is not in here. */
-  estimated: Macro[]
+  /** In kcal, only when it isn't what the three add up to (4, 4 and 9 a gram): you typed it, or there is alcohol in it. */
+  calories?: number
+  /** Which of these are still Claude's guess. A number you typed is not in here. */
+  estimated: Count[]
   /** An id from food/kinds.ts. */
   drawing: string
 }
@@ -102,10 +106,13 @@ export interface Steps {
   changed: string
 }
 
+/** What can have a target. There is none until you set one. */
+export const AIMS = ['weight', 'steps', 'calories', 'protein', 'water'] as const
+export type Aim = (typeof AIMS)[number]
 /** Where a flag stands from this day on. The days before keep the target they had. */
 export interface Target {
   id: string
-  what: 'weight' | 'steps'
+  what: Aim
   date: string
   /** null: no target any more. */
   value: number | null
@@ -364,6 +371,7 @@ function foodsProblem(x: Record<string, unknown>): string | null {
     if (!isObject(f) || !isText(f.name, 1, 200) || !isText(f.amount, 0, 200)) return 'one of its foods is not valid'
     if (!isGrams(f.protein) || !isGrams(f.carbs) || !isGrams(f.fat)) return 'one of its numbers is not valid'
     if (f.grams !== undefined && !isGrams(f.grams)) return 'one of its weights is not valid'
+    if (f.calories !== undefined && !isNumber(f.calories, 0, LIMITS.calories)) return 'one of its calories is not valid'
     if (!Array.isArray(f.estimated) || typeof f.drawing !== 'string') return 'one of its foods is not valid'
   }
   return null
@@ -379,7 +387,7 @@ function mealProblem(x: unknown): string | null {
 const isUnit = (x: unknown) => x === 'kg' || x === 'lb'
 const isNumber = (x: unknown, least: number, most: number) => typeof x === 'number' && Number.isFinite(x) && x >= least && x <= most
 /** What a body, a day of steps and one amount can be. */
-export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000 } as const
+export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000, calories: 20_000, protein: 1000, water: 20_000 } as const
 const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
 const isShort = (x: unknown) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)
 /** The names the server gives picture files. */
@@ -416,8 +424,8 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
   ]),
   targets: rules('a target', (x) => [
     [isDate(x.date), 'its date is not valid'],
-    [x.what === 'weight' || x.what === 'steps', 'it is not for anything'],
-    [x.value === null || (x.what === 'weight' ? isWeight(x.value, x.unit) : Number.isInteger(x.value) && isNumber(x.value, 1, LIMITS.steps)), 'its number is not valid'],
+    [AIMS.includes(x.what as Aim), 'it is not for anything'],
+    [x.value === null || (x.what === 'weight' ? isWeight(x.value, x.unit) : Number.isInteger(x.value) && isNumber(x.value, 1, LIMITS[x.what as Exclude<Aim, 'weight'>])), 'its number is not valid'],
     [x.from === undefined || isWeight(x.from, x.unit), 'where it started is not valid'],
   ]),
   supplements: rules('a supplement', taken),

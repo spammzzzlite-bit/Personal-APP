@@ -4,7 +4,7 @@ import { clamp, progress, smooth, useFrame } from '../motion'
 import type { At, Place } from './sides'
 
 /** The places that have the new look. The others still have the sun and the hills, until it is their turn. */
-export const calm: Place[] = ['gym']
+export const calm: Place[] = ['gym', 'food']
 export const isCalm = (place: Place | null) => !!place && calm.includes(place)
 
 /** How much of the quiet ground is there: 1 in a place with the new look, 0 on the main page and in the others. */

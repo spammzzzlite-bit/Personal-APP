@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Ref } from 'react'
+import { useMemo, useState, type Ref } from 'react'
 import { dayText, daysBetween, minutesNow } from '../data/dates'
 import type { Workout } from '../data/format'
 import type { Stage } from '../layout'
@@ -12,7 +12,7 @@ import { LiftEditor, LiftList } from './BestLifts'
 import type { Muscle } from './muscles'
 import { Said, Unreadable } from './Said'
 import { deskPlaces } from './places'
-import { byTab } from './useDays'
+import { useSomewhere } from './useDays'
 import { savable, type Gym } from './useGym'
 import { aboutTime, agoText, clockText, durationText, inWeeks, lastOf, minutesOf, musclesOf, nameFor, on, quickPicks, timeOf } from './workouts'
 
@@ -26,15 +26,12 @@ const LENGTHS = [30, 45, 60, 75, 90, 120]
 
 /** The left of the gym: what you are writing down, or what the day holds; the usual workouts; and your best lifts. */
 export function GymPanel({ stage, gym, title, onBackups }: { stage: Stage; gym: Gym; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
-  // With the keyboard you never end up nowhere because the button you were on is gone.
-  useEffect(() => {
-    if (byTab() && document.activeElement === document.body) (document.querySelector<HTMLElement>('.gym-column [data-lift]') ?? document.querySelector<HTMLElement>('.gym-column h1'))?.focus({ preventScroll: true })
-  })
+  useSomewhere('.desk-column [data-lift]', '.desk-column h1')
   if (gym.store.problem) return <Unreadable store={gym.store} title={title} onBackups={onBackups} />
   return (
     // It ends above the bars, and the list of lifts takes what is left.
-    <div className="gym-column" style={{ height: deskPlaces(stage).free.bottom - 82 }}>
-      <div className="gym-head">{gym.draft ? <Composer gym={gym} title={title} /> : <About gym={gym} title={title} />}</div>
+    <div className="desk-column" style={{ height: deskPlaces(stage).free.bottom - 82 }}>
+      <div className="desk-head">{gym.draft ? <Composer gym={gym} title={title} /> : <About gym={gym} title={title} />}</div>
       <Picks gym={gym} />
       {gym.draft ? <LiftEditor gym={gym} /> : <LiftList gym={gym} />}
     </div>

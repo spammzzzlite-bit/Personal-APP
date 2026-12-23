@@ -228,6 +228,15 @@ function deskAt(hour: number): Record<string, string> {
   return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), scheme: dark ? 'dark' : 'light', lift: dark ? '0.5' : '0.16' }
 }
 
+/** The threads in Food: grey where they begin, and from red to sand by where they end. */
+export function flowAt(hour: number) {
+  const dark = isDark(hour)
+  const at = (l: number, c: number, h: number) => css([l, c, h])
+  return dark
+    ? { ink: at(0.94, 0.006, 200), start: at(0.5, 0.02, 215), ends: { protein: at(0.67, 0.19, 28), carbs: at(0.78, 0.13, 55), fat: at(0.88, 0.06, 80), other: at(0.6, 0.012, 215) } }
+    : { ink: at(0.24, 0.022, 215), start: at(0.72, 0.015, 215), ends: { protein: at(0.56, 0.19, 29), carbs: at(0.7, 0.155, 50), fat: at(0.79, 0.095, 76), other: at(0.6, 0.012, 215) } }
+}
+
 /** Every colour in the app, as CSS custom properties. */
 export function themeAt(hour: number): Record<string, string> {
   const p = paletteAt(hour)
@@ -248,6 +257,7 @@ export function themeAt(hour: number): Record<string, string> {
     beam: String(Math.round((0.2 + p.sky[0] * 0.38) * 100) / 100),
   }
   Object.assign(out, deskAt(hour))
+  for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out['peg-health'] = css(onGround(p.health, p.calendar))
   out['peg-college'] = css(onGround(p.college, p.calendar))
   out['peg-money'] = css([Math.max(p.money[0], p.calendar[0] + (p.calendar[0] > 0.6 ? 0.1 : 0.36)), Math.max(0.11, p.money[1]), p.money[2]])

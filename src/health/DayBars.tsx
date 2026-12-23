@@ -1,0 +1,29 @@
+import { useMemo, useRef } from 'react'
+import type { MotionValue } from 'motion/react'
+import type { FoodState } from '../food/useFood'
+import { useFoodBars } from '../food/foodBars'
+import type { Stage } from '../layout'
+import { useFrame } from '../motion'
+import { Bars } from './Bars'
+import { isCalm, veil } from './Desk'
+import { useGymBars } from './GymWorld'
+import type { At, Place } from './sides'
+import type { Gym } from './useGym'
+
+/** The bars along the bottom stay when you go from one of the new places to another, and grow into what they stand for there. */
+export function DayBars({ stage, place, open, at, gym, food }: { stage: Stage; place: Place; open: MotionValue<number>; at: At; gym: Gym; food: FoodState }) {
+  const el = useRef<HTMLDivElement>(null)
+  const all = { gym: useGymBars(stage, gym), food: useFoodBars(stage, food) }
+  /** On the way to a place without them they stay what they were. */
+  const last = useRef<keyof typeof all>('gym')
+  if (place in all) last.current = place as keyof typeof all
+  /** What you point at or type in Food isn't in them, so they needn't be drawn again for that. */
+  const { near: _near, tryout: _tryout, words: _words, trouble: _trouble, key: _key, ...eaten } = food
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bars = useMemo(() => <Bars {...all[last.current]} />, [stage, last.current, gym, ...Object.values(eaten)])
+  useFrame(() => {
+    const v = String(veil(open, at))
+    if (el.current && el.current.style.opacity !== v) el.current.style.opacity = v
+  })
+  return <div ref={el} className="fill on-desk" inert={!isCalm(place) || !!gym.store.problem}>{bars}</div>
+}

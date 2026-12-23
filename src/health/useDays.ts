@@ -39,3 +39,19 @@ const tabbed = { now: false }
 window.addEventListener('keydown', (e) => e.key === 'Tab' && (tabbed.now = true), true)
 window.addEventListener('pointerdown', () => (tabbed.now = false), true)
 export const byTab = () => tabbed.now
+
+/** With the keyboard you never end up nowhere because the button you were on is gone: you go on from the first of these. */
+export function useSomewhere(...places: string[]) {
+  useEffect(() => {
+    if (!byTab() || document.activeElement !== document.body) return
+    // On the way from one field to the next you are nowhere for a moment.
+    const wait = setTimeout(() => {
+      if (document.activeElement !== document.body) return
+      for (const place of places) {
+        const el = document.querySelector<HTMLElement>(place)
+        if (el) return el.focus({ preventScroll: true })
+      }
+    })
+    return () => clearTimeout(wait)
+  })
+}
