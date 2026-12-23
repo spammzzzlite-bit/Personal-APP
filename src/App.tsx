@@ -50,6 +50,7 @@ import { useSupplements } from './supplements/useSupplements'
 import { Boxes, ItemBox } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
+import { calendarStage } from './calendar/shapes'
 import { EVENING, useCalendar } from './calendar/useCalendar'
 import { AddLine } from './todos/AddLine'
 import { useTodos } from './todos/useTodos'
@@ -104,6 +105,8 @@ export function App() {
   const [starts, ends] = useMemo(() => hoursOf(gym.store, gym.today, minutesNow() / 60), [gym.store, gym.today, Math.floor(day.hour)])
   const stage = useMemo(() => stageFor(size[0], size[1], [starts, ends]), [size, starts, ends])
   const calendar = useCalendar(todos, day.hour, page === 'calendar')
+  /** The hours as they run along the page you are on. */
+  const along = useMemo(() => (page === 'calendar' && calendar.view !== 'timetable' ? calendarStage(stage, calendar.view) : stage), [page, calendar.view, stage])
   /** Every place in Health, by name. */
   const health = { gym, food, weight, steps, supplements, wall }
   /** What can be undone from the main page. */
@@ -328,10 +331,10 @@ export function App() {
   const nudge = useCallback(
     (by: number) => {
       clearTimeout(letGo.current)
-      scrub(clamp(day.value.get() + by, stage.from, stage.to - 0.02))
+      scrub(clamp(day.value.get() + by, along.from, along.to - 0.02))
       letGo.current = window.setTimeout(release, 1600)
     },
-    [day.value, stage, scrub, release],
+    [day.value, along, scrub, release],
   )
   const closeBackups = useCallback(() => setBackups(false), [])
   const restored = useCallback(() => {
@@ -344,8 +347,8 @@ export function App() {
       e.preventDefault()
       // The light on the floor stays under your hand. The sun starts from where it is.
       const onFloor = page === 'home'
-      const { x0, x1 } = onFloor ? floorAxis(stage) : axis(stage)
-      const [from, until] = [onFloor ? FLOOR : stage.from, stage.to]
+      const { x0, x1 } = onFloor ? floorAxis(stage) : axis(along)
+      const [from, until] = onFloor ? [FLOOR, stage.to] : [along.from, along.to]
       const start = onFloor && (e.currentTarget as Element).classList.contains('gate') ? floorX(stage, day.value.get()) - e.clientX / stage.k : 0
       const to = (px: number) => scrub(clamp(from + ((px / stage.k + start - x0) / (x1 - x0)) * (until - from), from, until - 0.02))
       const move = (ev: PointerEvent) => to(ev.clientX)
@@ -364,7 +367,7 @@ export function App() {
       window.addEventListener('pointerup', end)
       window.addEventListener('pointercancel', end)
     },
-    [stage, page, day.value, scrub, release],
+    [stage, along, page, day.value, scrub, release],
   )
 
   const { workouts, today, draft } = gym
@@ -420,7 +423,7 @@ export function App() {
           ? aboutSpending(coins, data)
           : null
   const plans = page === 'home'
-  const surface = page === 'home' ? 'health' : inside === 'wall' ? 'health-soft' : page
+  const surface = page === 'home' ? 'health' : inside === 'wall' ? 'health-soft' : page === 'calendar' ? 'desk' : page
   // Inside a module the day strip points out that module's entries.
   const emphasis = page === 'home' || page === 'calendar' ? null : page
   /** From the Calendar to a day in Health. */

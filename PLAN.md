@@ -43,13 +43,22 @@ After using step 1: it was not clear how to delete or slide something, and the g
 beside it with its name, when, how long, and Done, Move, Delete. Everything optional is folded away. It is the same on the main page and in the timetable. Things can be slid by
 their name too, and what stands at the very start of the day can be clicked again.
 
+## Step 1c: a calendar that looks professional (built)
+
+After using step 1b: the colours looked childish, "17 h free" said nothing useful, the day ran from 9 to 1, the time was not shown while sliding, the day chooser said Tomorrow and Fri
+next to a date in January, the switches only had a line under them, and planning tomorrow was thin. So the wall with windows is gone. The Calendar is a quiet page with the whole day on it,
+and colour only on what is there. Every slide says its time, days are picked from a month, the switches glide, and planning tomorrow is tomorrow itself with a row of suggestions.
+
+**Keep in mind, not built:** it may later be used for internships, freelancing and meetings (founders, agencies). A meeting would be one more kind of thing with a person, a place or link, and
+maybe free slots to offer. Nothing in the present design should get in the way of that, and nothing of it is to be added before it is asked for.
+
 ## Next steps, from your list
 
 | Step | From the list | What it would be here |
 | --- | --- | --- |
-| 2 | 365-day canvas, memory stamps, weekly retrospective | The year as one great window: every day a pane, coloured by what you did and how it was. A photo or a note can be a pane. Step 1 starts collecting what it needs. |
+| 2 | 365-day canvas, memory stamps, weekly retrospective | The year at once: every day a small field, coloured by what you did and how it was, with room for a photo or a note. Step 1 starts collecting what it needs. |
 | 3 | Subject page, assignment tracker, semester mode, GPA | College becomes real: your books are your subjects, each with its classes, exams, assignments and grades. |
-| 4 | Focus mode | A session you start from a study piece: the window fills with colour while you work, and it is logged when it ends. |
+| 4 | Focus mode | A session you start from a study piece: the bar fills while you work, and it is logged when it ends. |
 
 Already there: the hour-by-hour day, exams and deadlines with the days left, tasks for every day, the timetable with semesters and
 days off, planned against done.

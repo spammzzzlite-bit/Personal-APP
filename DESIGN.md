@@ -23,13 +23,14 @@ day, and the light from the last door falls on what is now or next. It answers t
 each area is going. Anything that answers none of them doesn't belong there.
 
 ## The Calendar
-A wall with windows. Classes are the wall, free time is open sky with its length written in it, and the sun crosses it. What you plan is a dashed
-arch; doing it turns it into coloured glass. Exams are the only round windows, so they stand out without a warning colour. The week is seven of the
-same walls. Free time is the largest and brightest thing on the page, because that is what you look for.
+The one part that is meant to look professional: it may be used for internships, clients and meetings later. The ground is neutral and flat, lines are hair-thin, and colour belongs only to
+what is on the day, one quiet colour per area. Planned is a light tint with an outline, done is the full colour. Classes are grey and stay in the background; exams are the darkest thing
+there is, so they stand out without a warning colour. The page is light by day and dark from 8 PM, because that is when it is used most. No pictures, no faces, no confetti here.
 
-Everything you can put up lies above the day as a piece of glass with its name, so nobody has to guess what can be done or type in a certain way. Whatever
-you click opens one small box right beside it, with only what is needed: its name, when, how long, and Done, Move, Delete. Every other choice stays folded away until it is asked for. The day is mostly written down at night, so roughly is always enough. Looking back, a day gets
-a sky, from storm to gold: a picture of how it was, never a score.
+The whole day is always there, from 6 AM to 6 AM, and nothing counts free time. Whatever is moved, drawn or pointed at says its time, at the pointer and on the hours. Everything you can add
+stands above the day with its name. Whatever you click opens one small box right beside it, with only what is needed: its name, when, how long, and Done, Move, Delete. Every other
+choice stays folded away until it is asked for. A day is picked from a month, never from a row of near days. Switches slide. The day is mostly written down at night, so roughly is always
+enough.
 
 ## Health module: signature interactions
 All of them are built; how they work is in `CLAUDE.md`. The sun is a different thing in each.

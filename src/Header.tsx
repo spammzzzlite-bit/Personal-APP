@@ -4,6 +4,7 @@ import type { AreaId } from './data/sample'
 import type { Day } from './day/useDay'
 import { places, type Place } from './health/sides'
 import { modules } from './modules'
+import { Thumb } from './Thumb'
 
 export type Page = AreaId | 'home'
 const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
@@ -25,6 +26,7 @@ export function Header({ page, place, day, onGo, view, onView, backups, onBackup
   return (
     <header>
       <nav aria-label="Pages">
+        <Thumb at={page} />
         {pages.map((p) => (
           <button key={p.id} type="button" data-page={p.id} aria-current={p.id === page ? 'page' : undefined} onClick={() => onGo(p.id)}>
             {p.name}
@@ -34,6 +36,7 @@ export function Header({ page, place, day, onGo, view, onView, backups, onBackup
       <span className="sample">{samples[page]}</span>
       {page === 'health' && (
         <div className="places" role="group" aria-label="In Health">
+          <Thumb at={place} />
           {places.map((p) => (
             <button key={p.id} type="button" aria-pressed={place === p.id} onClick={() => onGo('health', p.id)}>{p.name}</button>
           ))}
@@ -41,6 +44,7 @@ export function Header({ page, place, day, onGo, view, onView, backups, onBackup
       )}
       {page === 'calendar' && (
         <div className="places" role="group" aria-label="In the Calendar">
+          <Thumb at={view} />
           {views.map((v) => (
             <button key={v.id} type="button" aria-pressed={view === v.id} onClick={() => onView(v.id)}>{v.name}</button>
           ))}

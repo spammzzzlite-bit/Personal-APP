@@ -7,7 +7,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## State of each part
 
 - **Health** is finished and real: Gym, Food, Weight, Steps, Supplements and Wall.
-- **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You put things up with pieces of glass, as a plan or as what you did.
+- **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
 - **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
   (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar. The real timetable is not shown in College yet.
 
@@ -18,6 +18,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   `LAST`), so it sorts and old data is unchanged. Use `todayKey()`, `minutesNow()`, `timeOf` and `clockText`, never the date or hour of a plain `Date`.
   A box for a time is `TimeField`, because the browser's own can't hold `25:30`.
 - The hours along every page (`from`, `to` on `Stage`, worked out in `src/day/hours.ts`) stretch to what is on the day and how late it is.
+  The Calendar has the whole day instead, always 6 AM to 6 AM.
 - **Roughly** (`rough: true` on a to-do, workout or meal): shown with a `~`. Morning, Afternoon and so on (`src/day/parts.ts`) are only ways to a time and are
   never saved. A time that is typed or dragged is exact again.
 - From 8 PM (`EVENING`) the Calendar asks what you did, and the main page has a button to it. From 9 PM (`NIGHT`) a workout, a meal from the shelf
@@ -50,8 +51,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Muscle ids in `src/health/muscles.ts` and drawing ids in `src/food/kinds.ts` and `src/supplements/kinds.tsx` are permanent. Rename the label, never the id.
 - Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
 - The other lists: `weights`, `steps`, `targets` (weight and steps, `value: null` means taken away), `supplements` (the list),
-  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit, and when the day starts and ends).
-- For the Calendar: `routines` (daily tasks), `semesters`, `classes`, `breaks` (days without classes), `days` (the sky and the line of a day; its id is its date). What they hold is in "The Calendar".
+  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit).
+- For the Calendar: `routines` (daily tasks), `semesters`, `classes`, `breaks` (days without classes), `days` (how a day was, as `sky`, and its line; its id is its date). What they hold is in "The Calendar".
 - New parts of the app are new lists beside these: add them to `Lists` in `format.ts` and saving, backups and restore cover them. An older file without a list is fine. Raise `VERSION` only if old files need converting.
 
 ## The gym
@@ -171,36 +172,46 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## The Calendar (`src/calendar/`)
 
-- **The day is a wall. Classes are the wall itself, and windows open where you are free.** So free time is open sky with its length in it, and the
-  timetable stays in the background. The sun or moon crosses today's windows as the clock. Don't turn it into a grid with boxes.
-- **One small box** (`Bubble.tsx` places it, `Boxes.tsx` has what is in it) opens right beside whatever you click: something there, a class, an empty spot, a sky, a class in the
+- **It looks professional.** The look before this one was called childish. A neutral ground, hairlines, and colour only on what is on the day (`deskAt` in
+  `theme.ts`: `--desk`, `--panel`, `--slot`, `--rule`, `--on-desk`, `--mute`, `--accent`, and `tint`, `line`, `full` per area). Light by day, dark from 8 PM to 6 AM. No drawings, no confetti,
+  no gradients, no green floor here. The rest of the app keeps its own look. It may later hold internships, freelancing and meeting slots: **keep that in mind, don't build it unasked.**
+- **The whole day is always there**, 6 AM to 6 AM, left to right, in the day and in the week (`calendarStage` in `shapes.ts`). No start or end of the day to set: `day-starts` and `day-ends`
+  in old settings are kept in the file and not read. **Never write how many hours are free.**
+- A day (`DayRow.tsx`): classes in a grey row of their own, below it everything with an hour as bars, below that what has no hour (`Tasks.tsx`), and at the bottom a line of Health's numbers, which open
+  that day there. A name stands in its bar, or beside it if it doesn't fit; `pack` gives everything a lane so that nothing covers anything, names included. A very full day gets thinner lanes.
+- **Planned is a light bar with an outline, done is filled**, standing at the time it really happened; if that differs, the dashed outline of the plan stays. A workout fills in the gym plan of
+  its day by itself. Exams are the one dark block. Exams and deadlines also stand at the top right with the days left. Study sessions count when they are made from the exam (`for`), or when the
+  subject's name is in the words.
+- **Whatever moves says its time**: sliding, stretching, drawing, pulling something new in, and pointing at an empty hour. It shows beside the pointer (`.in-hand`) and on the hours above, with lines down
+  (`RulerMark`). Hours near it make room. Keep this for anything new that can be dragged.
+- **One small box** (`Bubble.tsx` places it, `Boxes.tsx` has what is in it) opens right beside whatever you click: something there, a class, an empty spot, how the day was, a class in the
   timetable, and a to-do on the main page. It has the name, the day, time and length as one word each, and the buttons: Done, Move, Delete. The other answers only show when one of
   those words is clicked. **Never show all the questions at once again**: a grid of them was built, and it was too clumsy. Whatever is optional stays folded away.
-- The box never covers what it is about, stays where it is while you use it, and everything around it stays as it was. A click elsewhere only closes it and moves nothing.
-- **Move**: the box closes, the headline asks where it goes, and the next click puts it there, also on another day or in the week. `Escape` cancels. Sliding does the same, by the thing or by its name.
-- **Putting things up** (`Tray.tsx`, `pieces.ts`): a row of glass pieces above the day, always in the same place. Pull one onto a day, or click it, or click an empty spot and say what it is.
-  It stands in the window before it is saved and can be slid there. The answers are filled in already, so "Put it up" is enough. Typing still works everywhere and wins over what was
+- The box never covers what it is about, stays where it is while you use it (it only steps aside when a month opened in it would cover its thing), and everything around it stays as it was. A click elsewhere only closes it and moves nothing.
+- **A day is picked from a month** (`MonthGrid.tsx`), in the box, from the date at the top and for the dates of a semester. It opens on the month of the date it is about. No Today, Tomorrow, Fri
+  in front of it. Small dots are days with something on them. Arrow keys and PageUp, PageDown work in it.
+- At the top: `‹ ›`, the date, and what it is (Today, Tomorrow, This week) only when it is near. No names of the days before and after. Things can be dropped on `‹ ›` to go to that day.
+- **Move**: the box closes, the line at the top asks where it goes, and the next click puts it there, also on another day or in the week. `Escape` cancels. Sliding does the same, by the thing or by its name.
+- **Adding** (`Tray.tsx`, `pieces.ts`): a row of buttons above the day, always in the same place. Click one, or pull it onto a day, or click or draw an empty spot and say what it is.
+  It stands on the day before it is saved and can be slid there. The answers are filled in already, so "Add" is enough. Typing still works everywhere and wins over what was
   clicked. The drawing beside the name changes what it is.
-- **Plan and I did** is one switch in front of the pieces. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
+- **Plan and I did** is one switch in front of them. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
 - A rough answer finds a free place in that part of the day by itself (`freeIn`), never in the future for what you did. Plans that didn't happen take no room there.
 - Gym under "I did", with what you trained, is a real workout in Health. Without it, it is only a done to-do. Ticking a plan for the gym asks the same.
-- **Click a piece to open it; the circle on top of it says it happened.** The two are never the same click. Changes to what is there count at once, with undo.
-- **How the day was** (`skies.tsx`): five skies, from storm to gold, and one line if you like. The sky stays in that day's windows. The ids are permanent. No scores, no averages.
-- Planned is a dashed arch. Done is leaded glass, standing at the time it really happened; if that differs, the dashed outline of the plan stays.
-  A workout fills in the gym block of its day by itself.
-- Exams and deadlines are the only round windows, with the days left inside, larger as the day comes closer. Each study session for an exam is
-  one piece of its glass, coloured when done. Sessions count when they are made from the exam (`for`), or when the subject's name is in the words.
-- On the sill stands what has no hour, and right of it the small summary of meals, weight, steps and supplements, which opens that day in Health.
-- A week is seven of these walls, Monday to Sunday. Clicking a day grows it into the day view. Both use the same axis of hours, so only heights change.
-- Drag things to another time, onto the name of a day or onto the sill, and pull their edges. With one open, typing a new day or time moves it too.
-  Dragging in open air draws how long. A workout is moved this way too, never into the future. All of it can be undone.
-- "Find study time" in an exam's box lights up the free gaps before it; clicking one puts a session there. "Same as last week" shows last week's study and gym as
-  outlines to keep. "Plan tomorrow" is in the switch, at any hour.
+- **Click a thing to open it; the circle beside its name says it happened.** The two are never the same click. Changes to what is there count at once, with undo.
+- **Plan tomorrow** is tomorrow's own day, at any hour, with one row of suggestions under it (`ideas`): what is left from today, then what was done on that weekday last week and isn't planned yet.
+  A click adds one, it can be pulled to a time, "Add all" takes them all with one undo. Typing and the buttons go to tomorrow. "Done planning" goes back. Don't make it more than that.
+- **How the day was** (`skies.tsx`): five signs, from storm to gold, and one line if you like. It stands beside the date and in the week. The ids are permanent. No scores, no averages.
+- A week is seven of these rows, Monday to Sunday. Clicking a day grows it into the day view.
+- Drag things to another time, onto the name of a day or onto what has no hour, and pull their edges. With one open, typing a new day or time moves it too.
+  A workout is moved this way too, never into the future. All of it can be undone.
+- "Find study time" in an exam's box lights up where there is time before it; clicking there puts a session there. "Same as last week" shows last week's study and gym as
+  outlines to keep.
 - **The timetable:** a name, and its days, start and length clicked; or one line per class, typed or pasted. A class is `semester, name, place, days, start, minutes, from, until, off`. Changing or deleting one that
   has already taken place ends it (`until`) and starts a new one, so past weeks stay as they were. `off` are single dates it doesn't take place.
   A new semester takes over only the classes that are clicked. **No attendance, never ask whether a class was attended.**
 - `days.ts` works out what is on a day, `say.ts` has all the words, `shapes.ts` where everything stands, `useCalendar.ts` and `useTimetable.ts` what is
-  picked up and what a click does. `Wall.tsx` is one day. The views only draw.
+  picked up and what a click does. The views only draw.
 - One swipe or one step of a mouse wheel is one day (or week). What a trackpad adds after your fingers left is ignored (`useSwipe`).
 - A tick never changes the order of the tasks, so a second click can't hit another one.
 - Left out on purpose: reminders, a study timer, and letting Claude plan or read a timetable (only meals are ever sent).
@@ -215,6 +226,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   times of day.
 - The body is hand-drawn in `src/art/figureShapes.ts`, with no downloaded model or images.
 - `src/art/Gym.tsx` holds the footprint used in Steps, and a shaker and capsule from the first version that nothing uses.
+- A row of buttons where one is chosen has a filled part that slides to it (`Thumb.tsx`), in the header and in the Calendar. Never a line under it, also not on hover.
 - Animation never delays a click, and everything respects "reduce motion".
 
 ## Checking a change
@@ -234,9 +246,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,
   opening, ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
 - For the night, check at least: every page at 2 AM; writing down study, gym, backchodi and a meal roughly, all on the right day; planning for after midnight; the morning after.
-- For the Calendar, check at least: the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; each piece, clicked and pulled, as a plan and as what you did; the circle and the click; a sky, its line and undo; adding by typing, by clicking a gap and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
+- For the Calendar, check at least: the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; the time showing while sliding, stretching, drawing and pulling in; the month (another month, keys, a date far away, a click elsewhere); each button above the day, clicked and pulled, as a plan and as what you did; the circle and the click; how the day was, its line and undo; adding by typing, by clicking an empty hour and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
   session for it, a deadline; a daily task, ticked, moved for one day, stopped; a gym plan with a workout logged; a class added, pasted, changed, off for one day,
-  a break, a new semester with old weeks unchanged; planning tomorrow; same as last week; the next morning; past midnight while open; a swipe; a day with 20 things.
+  a break, a new semester with old weeks unchanged; planning tomorrow, with one suggestion, all of them, one pulled to a time, and none; same as last week; the next morning; past midnight while open; a swipe; a day with 20 things.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,
   undo the restore, the pictures being there after each of these, restoring a downloaded copy into an empty folder, and a
   damaged file being left alone.
