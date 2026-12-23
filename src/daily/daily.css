@@ -389,11 +389,10 @@ button.row-name:hover {
   gap: 10px;
   min-height: 42px;
   padding: 4px 8px;
-  border-radius: 9px;
   animation: fade 0.18s;
 }
 .parts li + li {
-  box-shadow: 0 -1px 0 var(--rule);
+  border-top: 1px solid var(--rule);
 }
 .parts li > i {
   flex: none;
@@ -455,7 +454,7 @@ button.row-name:hover {
   list-style: none;
 }
 .others li + li {
-  box-shadow: 0 -1px 0 var(--rule);
+  border-top: 1px solid var(--rule);
 }
 .others .lift-row span {
   width: auto;

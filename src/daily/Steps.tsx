@@ -18,7 +18,7 @@ export function StepsPath({ stage, habits, hour, box }: { stage: Stage; habits: 
   const [held, setHeld] = useState<number | null>(null)
   const most = held ?? roomFor(Math.max(value, (target ?? 0) * 1.05), STEPS)
   const each = most / 100
-  const height = box.height - HEADING - 26
+  const height = box.height - HEADING - 34
   const path = useMemo(() => pathIn(box.width, height, ROWS), [box.width, height])
   const canvas = useRef<HTMLCanvasElement>(null)
   const strides = useRef<Strides>(null)

@@ -100,8 +100,9 @@ export class Strides extends Moving {
     if (s.target !== null) {
       const p = s.spots[Math.min(s.spots.length - 1, Math.max(0, Math.round(s.target) - 1))]
       ctx.strokeStyle = s.ink
-      ctx.lineWidth = 2
-      line(p, s.high + 7)
+      ctx.lineWidth = 3
+      // In a low window the numbers of the row above stand right over it.
+      line(p, s.high + (s.high > 15 ? 7 : 1))
     }
   }
 }

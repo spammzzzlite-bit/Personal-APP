@@ -446,6 +446,8 @@ export function App() {
   const { near, ...unpointed } = gym
   /** The same for Food: what you point at, type or pull there shows only there. */
   const { near: _near, tryout: _tryout, hovered: _hovered, day: _day, shown: _shown, words: _words, draft: _draft, pulling: _pulling, lens: _lens, key: _key, back: _back, ...eaten } = food
+  /** And for Daily. */
+  const { hovered: _at, day: _on, dayName: _name, text: _text, parts: _parts, open: _open, pulling: _pull, amount: _amount, aimOn: _aimOn, editing: _editing, key: _keys, back: _from, grid: _grid, show: _show, ...kept } = daily
   const panelProps = { title, onBackups: () => setBackups(true) }
   const panels: Record<Place, React.ReactNode> = {
     gym: <Still on={[stage, ...Object.values(unpointed)]}><GymPanel stage={stage} gym={gym} {...panelProps} /></Still>,
@@ -458,7 +460,7 @@ export function App() {
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
     stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, course, coins, turning, backups, logged, held, peeking, problem,
-    ...Object.values(eaten), weight, daily, wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
+    ...Object.values(eaten), weight, ...Object.values(kept), wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
   return (

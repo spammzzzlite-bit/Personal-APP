@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { still } from '../calendar/Answers'
 import { fromKey } from '../data/dates'
 import type { Supplement } from '../data/format'
@@ -8,7 +8,7 @@ import type { Habits } from './useHabits'
 
 const DAYS = 14
 /** What you take, two weeks of it. A click fills a square; with the button held you go over several. */
-export function Grid({ habits, box }: { habits: Habits; box: Box }) {
+export const Grid = memo(function Grid({ habits, box }: { habits: Habits; box: Box }) {
   const { list, dosesBy, day, on, today, editing } = habits
   const days = habits.grid(DAYS)
   /** What is off your list now, but was taken in these days, still has its row. */
@@ -92,7 +92,10 @@ export function Grid({ habits, box }: { habits: Habits; box: Box }) {
       {editing && <Editor habits={habits} />}
     </section>
   )
-}
+}, (a, b) =>
+  // Pulling the glass or the path changes nothing here.
+  (['list', 'dosesBy', 'day', 'on', 'today', 'back', 'editing', 'mark', 'tookAll', 'keep', 'drop', 'edit'] as const).every((k) => a.habits[k] === b.habits[k]) &&
+  (['left', 'top', 'width', 'height'] as const).every((k) => a.box[k] === b.box[k]))
 
 function Editor({ habits }: { habits: Habits }) {
   const { editing } = habits
