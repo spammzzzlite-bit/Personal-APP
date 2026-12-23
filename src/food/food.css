@@ -1,0 +1,868 @@
+/* Food, in the new look. What it shares with the gym is in health/desk.css. */
+
+/* The bars: a day in three colours, or in one of them */
+@property --one {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+@property --two {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+/* The day you are on is as strong as its threads. The others stand back. */
+.bar-solid.three {
+  opacity: 0.58;
+  background: linear-gradient(to top, var(--flow-fat) calc(var(--one) * 100%), var(--flow-carbs) 0 calc(var(--two) * 100%), var(--flow-protein) 0);
+  transition:
+    height 0.32s var(--ease),
+    opacity 0.2s,
+    --one 0.32s var(--ease),
+    --two 0.32s var(--ease);
+}
+.bar-day[data-seen] .bar-solid.three,
+.bar-day:hover .bar-solid.three {
+  opacity: 1;
+}
+
+/* The threads */
+.flow {
+  position: absolute;
+  top: 0;
+}
+.flow canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.flow-touch {
+  position: absolute;
+  pointer-events: auto;
+}
+.flow-touch[data-on] {
+  cursor: pointer;
+}
+.flow-line,
+.flow-end {
+  position: absolute;
+  top: 0;
+  transition:
+    transform 0.42s var(--ease),
+    opacity 0.18s;
+}
+.flow-line {
+  left: 0;
+  animation: fade 0.3s;
+}
+.flow-line[data-held],
+.flow-line[data-held] ~ .flow-end {
+  transition: opacity 0.18s;
+}
+.flow-line[data-back],
+.flow-end[data-back] {
+  opacity: 0.38;
+}
+.flow-name {
+  position: absolute;
+  right: auto;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  text-align: right;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: auto;
+}
+.flow-name b {
+  max-width: 100%;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--on-desk);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  transition: background 0.14s;
+}
+.flow-line[data-near] .flow-name b {
+  background: var(--slot);
+}
+.flow-line[data-ghost] {
+  pointer-events: none;
+}
+.flow-line[data-ghost] b {
+  font-weight: 500;
+}
+/* The lower edge of a bundle, to pull at */
+.flow-edge {
+  position: absolute;
+  width: 24px;
+  cursor: ns-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+.flow-edge i {
+  position: absolute;
+  bottom: 3px;
+  left: 7px;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--on-desk);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity 0.15s,
+    transform 0.2s var(--ease);
+}
+.flow-line[data-near] .flow-edge i,
+.flow-edge:focus-visible i {
+  opacity: 1;
+  transform: none;
+}
+.flow-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 152px;
+  height: 0;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.flow-end:disabled {
+  opacity: 1;
+}
+.flow-end[data-back]:disabled {
+  opacity: 0.38;
+}
+.flow-end > * {
+  flex: none;
+  position: relative;
+  top: -33px;
+}
+.flow-end > span:first-child {
+  margin: 0 -7px;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: var(--on-desk);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    background 0.14s,
+    color 0.14s;
+}
+.flow-end:not(:disabled):hover > span:first-child {
+  background: var(--slot);
+}
+.flow-end[aria-pressed='true'] > span:first-child {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.flow-end b {
+  color: var(--on-desk);
+  font-size: 27px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 32px;
+}
+.flow[data-empty] .flow-end b {
+  color: var(--mute);
+  opacity: 0.6;
+}
+.flow-empty {
+  position: absolute;
+  margin: 0;
+  color: var(--mute);
+  font-size: 15px;
+  text-align: center;
+  animation: fade 0.4s;
+}
+
+/* What the page shows, and a target if you set one */
+.food-look {
+  z-index: 6;
+}
+.aim {
+  display: block;
+  font-size: 14px;
+  pointer-events: auto;
+}
+.food-look > * {
+  pointer-events: auto;
+}
+.aim > .quiet {
+  color: var(--mute);
+  font-size: 14px;
+}
+.aim > .quiet:hover {
+  color: var(--on-desk);
+}
+.aim .drop {
+  right: 0;
+  left: auto;
+  width: auto;
+  white-space: nowrap;
+}
+.aim .choices {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.aim .room-field {
+  width: 84px;
+}
+.bar-goal {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 1.5px dashed color-mix(in oklab, var(--on-desk) 55%, transparent);
+  transition: bottom 0.32s var(--ease);
+  pointer-events: none;
+}
+[data-held] .bar-goal {
+  transition: none;
+}
+.goal-grip {
+  position: absolute;
+  z-index: 3;
+  width: 22px;
+  height: 24px;
+  margin-top: -12px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.goal-grip i {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--on-desk);
+  transition: transform 0.15s;
+}
+.goal-grip:hover i {
+  transform: scale(1.35);
+}
+.goal-grip b {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* The line to write in */
+.write {
+  position: relative;
+  z-index: 5;
+}
+.write .lift-line {
+  padding-right: 4px;
+}
+.write-for {
+  height: 27px;
+  margin: 0 8px 0 -6px;
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14px;
+  font-weight: 650;
+}
+.desk-words .tool {
+  width: 33px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--mute);
+}
+.desk-words .tool:hover,
+.desk-words .tool[aria-pressed='true'] {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.desk-words .tool svg {
+  stroke-width: 2.2;
+}
+.under-line {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  left: 0;
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  list-style: none;
+  animation: fade 0.14s;
+}
+.under-line[role='alert'] {
+  padding: 12px 15px 15px;
+}
+.desk-words .under-line p {
+  margin: 0;
+  color: var(--on-desk);
+}
+.own-meals li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.own-meals li[aria-selected='true'],
+.own-meals .by-hand:hover {
+  background: var(--slot);
+}
+.own-meals b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.own-meals span {
+  flex: none;
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 13.5px;
+}
+.own-meals .by-hand b {
+  color: var(--mute);
+  font-weight: 550;
+}
+
+/* Breakfast, lunch, snacks, dinner */
+.food-column[data-day] .desk-head {
+  min-height: 104px;
+  margin-bottom: 14px;
+}
+.slots {
+  display: flex;
+  flex: 1 1 auto !important;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  max-height: 420px;
+  margin-top: 15px;
+  transition: opacity 0.15s;
+}
+.slots[data-away] {
+  opacity: 0.45;
+}
+.slots h2 {
+  margin: 0 0 5px;
+  color: var(--mute);
+  font: 600 13.5px/18px 'Instrument Sans Variable', sans-serif;
+}
+.slots [data-ahead] {
+  opacity: 0.45;
+}
+.slot {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 30px;
+  gap: 7px;
+}
+.chip-spot {
+  position: relative;
+  min-width: 0;
+}
+.chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: 62px;
+  overflow: hidden;
+  padding: 7px 10px 0;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  text-align: left;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.15s,
+    transform 0.2s var(--ease, ease-out);
+}
+.chip b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.chip > span {
+  position: absolute;
+  bottom: 6px;
+  left: 10px;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+.chip:not(:disabled):hover,
+.chip[data-near] {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.chip:not(:disabled):active {
+  transform: scale(0.97);
+}
+.chip[data-had] {
+  background: var(--on-desk);
+  box-shadow: none;
+  color: var(--desk);
+}
+.chip[data-had] > span {
+  color: color-mix(in oklab, var(--desk) 72%, var(--on-desk));
+}
+.chip[data-had][data-near],
+.chip[data-had]:hover {
+  background: color-mix(in oklab, var(--on-desk) 88%, var(--desk));
+}
+.chip:focus-visible {
+  outline-offset: 1px;
+}
+/* Where its calories come from */
+.split {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  height: 3px;
+  opacity: 0.55;
+  transition:
+    height 0.18s var(--ease, ease-out),
+    opacity 0.18s;
+}
+.chip:hover .split,
+.chip[data-had] .split {
+  height: 4px;
+  opacity: 1;
+}
+.split i {
+  flex: 0 1 0;
+  transition: flex-grow 0.3s;
+}
+.split .protein {
+  background: var(--flow-protein);
+}
+.split .carbs {
+  background: var(--flow-carbs);
+}
+.split .fat {
+  background: var(--flow-fat);
+}
+.split .other {
+  background: var(--flow-other);
+}
+.chip-open {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--slot);
+  color: var(--on-desk);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.chip-spot:hover .chip-open,
+.chip-open:focus-visible {
+  opacity: 1;
+}
+.chip-open:hover {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.chip-open path,
+.slot-more path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slot-more {
+  display: grid;
+  place-items: center;
+  height: 62px;
+  border-radius: 10px;
+  color: var(--mute);
+}
+/* Where a usual meal would stand */
+.slot-more[data-wide] {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.slot-more:not(:disabled):hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+
+/* A meal that is open */
+.desk-words h1.name {
+  height: 40px;
+}
+.name input {
+  width: calc(100% + 16px);
+  height: 40px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-overflow: ellipsis;
+  outline: none;
+  user-select: text;
+}
+.name input[data-size='long'] {
+  font-size: 27px;
+}
+.name input[data-size='small'] {
+  font-size: 20px;
+}
+.name input:hover {
+  background: color-mix(in oklab, var(--slot) 55%, transparent);
+}
+.name input:focus {
+  background: var(--slot);
+}
+.name ::placeholder {
+  color: var(--mute);
+}
+.asked {
+  white-space: nowrap;
+}
+.thinking {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 6px;
+}
+.thinking i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: thinking 1.1s infinite;
+}
+.thinking i + i {
+  animation-delay: 0.16s;
+}
+.thinking i + i + i {
+  animation-delay: 0.32s;
+}
+@keyframes thinking {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.desk-column > .table {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.table > * {
+  flex: none;
+}
+.table-head,
+.table li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 50px 50px 50px 22px;
+  align-items: center;
+}
+.table-head {
+  height: 42px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--edge);
+  color: var(--mute);
+  font-size: 13px;
+  text-align: right;
+}
+.table-head > span:first-child {
+  align-self: end;
+  text-align: left;
+}
+.table-head small,
+.table-head b {
+  display: block;
+  padding-right: 6px;
+  font-size: 12.5px;
+  line-height: 16px;
+}
+.table-head b {
+  color: var(--on-desk);
+  font-size: 15.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.table ul {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
+  animation: more 1s linear;
+  animation-timeline: scroll(self);
+}
+.table li {
+  position: relative;
+  height: 45px;
+  padding: 0 8px;
+  border-radius: 9px;
+  animation: fade 0.25s;
+  transition: background 0.12s;
+}
+.table li + li::before {
+  content: '';
+  position: absolute;
+  top: -0.5px;
+  right: 8px;
+  left: 8px;
+  height: 1px;
+  background: var(--rule);
+}
+.table li[data-near] {
+  background: color-mix(in oklab, var(--slot) 60%, transparent);
+}
+.food-name input {
+  display: block;
+  width: 100%;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 600 15px/21px 'Instrument Sans Variable', sans-serif;
+  text-overflow: ellipsis;
+  outline: none;
+  user-select: text;
+}
+.food-name input:focus {
+  box-shadow: 0 1.5px 0 var(--on-desk);
+}
+.food-name ::placeholder {
+  color: var(--mute);
+}
+.food-name span {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  width: 100%;
+  height: 28px;
+  padding: 0 6px 0 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--on-desk);
+  font: 550 15px 'Instrument Sans Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.count[data-guess] {
+  color: var(--mute);
+}
+.count[data-what='calories'] {
+  font-weight: 700;
+}
+.count:hover {
+  background: var(--slot);
+}
+.count:focus {
+  background: var(--slot);
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+  cursor: text;
+}
+.table .lift-drop {
+  width: 24px;
+  height: 24px;
+  margin: 0 -4px 0 2px;
+  opacity: 0;
+}
+.table li:hover .lift-drop,
+.table .lift-drop:focus-visible {
+  opacity: 1;
+}
+.table .tell {
+  height: 38px;
+  margin-top: 10px;
+}
+.desk-words .table-asking {
+  margin: 14px 0 0;
+}
+.table-foot {
+  height: 24px;
+  margin-top: 9px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.table-foot .quiet {
+  font-size: 14px;
+}
+.usual {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  cursor: pointer;
+}
+.usual:hover {
+  color: var(--on-desk);
+}
+.usual input {
+  position: absolute;
+  opacity: 0;
+}
+.usual i {
+  position: relative;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  transition: background 0.15s;
+}
+.usual input:checked + i {
+  background: var(--on-desk);
+  box-shadow: none;
+}
+.usual input:checked + i::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--desk);
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+.usual input:focus-visible + i {
+  outline: 2px solid var(--on-desk);
+  outline-offset: 2px;
+}
+
+/* A photo of a meal, and the camera */
+.meal-photo {
+  position: absolute;
+  z-index: 4;
+  height: 64px;
+  max-width: 150px;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--edge);
+  transform-origin: 0 0;
+  transition:
+    transform 0.4s var(--ease),
+    box-shadow 0.2s;
+  animation: fade 0.25s;
+  pointer-events: auto;
+}
+.meal-photo[data-big],
+.meal-photo:hover {
+  transform: scale(3.4);
+  box-shadow:
+    0 0 0 0.3px var(--edge),
+    0 5px 14px rgb(0 0 0 / var(--lift));
+}
+.lens {
+  position: absolute;
+  z-index: 7;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--slot);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 20px 60px rgb(0 0 0 / var(--lift));
+  animation: fade 0.2s;
+  pointer-events: auto;
+}
+.lens video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shutter {
+  position: absolute;
+  bottom: 18px;
+  left: calc(50% - 29px);
+  width: 58px;
+  height: 58px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+}
+.shutter i {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.shutter:hover i {
+  transform: scale(0.88);
+}
+.shutter:disabled {
+  opacity: 0.4;
+}
+.drop-here {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--on-desk);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--desk) 88%, transparent);
+  font-size: 24px;
+  font-weight: 650;
+  animation: fade 0.12s;
+}

@@ -29,7 +29,7 @@ interface Props {
 export const Row = memo(function Row({ stage, entries, area, place, picked, onPick, onOpen }: Props) {
   const list = [...entries].sort((a, b) => (a.plan ?? a.did)![0] - (b.plan ?? b.did)![0])
   /** Whether it is what the place you are in is about. */
-  const own = (x: Live) => (place === 'food' ? !!x.meal : place === 'weight' ? !!x.weight : place === 'supplements' ? !!x.doses : false)
+  const own = (x: Live) => (place === 'weight' ? !!x.weight : place === 'supplements' ? !!x.doses : false)
   // Moments close together stand beside each other instead of on top of each other.
   const middle = new Map<string, number>()
   let edge = -Infinity

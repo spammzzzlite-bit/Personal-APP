@@ -1,11 +1,13 @@
 import type { MotionValue } from 'motion/react'
 import type { Pose, Stage } from '../layout'
-import { foodPlaces } from '../food/places'
 import { stepsPlaces, walkAt } from '../steps/path'
 import { supplementPlaces } from '../supplements/places'
 import { wallPlaces } from '../wall/places'
 import { weightPlaces } from '../weight/places'
 import { bodyPlaces, gymPlaces } from './places'
+
+/** The places in which you aren't there yourself. */
+export const without: Place[] = ['food']
 
 /** The places in Health, in the order they stand in the header. */
 export const places = [
@@ -42,16 +44,16 @@ export type Stands = Record<Place, { figure: () => Pose; disc: () => Disc }>
 
 export function standsFor(s: Stage, moving: Moving): Stands {
   const gym = gymPlaces(s)
-  const food = foodPlaces(s)
   const weight = weightPlaces(s)
   const steps = stepsPlaces(s)
   const supplements = supplementPlaces(s)
   const wall = wallPlaces(s)
   const still = <T,>(x: T) => () => x
   return {
-    // The gym has no sun any more. This is only where it comes from, for the places that still have one.
+    // The new places have no sun any more. This is only where it comes from, for the places that still have one.
     gym: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
-    food: { figure: still(food.figure), disc: still(food.sun) },
+    // In Food you aren't there. This is where you fade, and where you come from.
+    food: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
     weight: {
       figure: () => ({ x: moving.balloon.x.get(), y: moving.balloon.y.get() + weight.basket.h * 0.42, scale: weight.scale }),
       disc: () => ({ x: moving.balloon.x.get(), y: moving.balloon.y.get() - weight.hang, r: weight.r }),

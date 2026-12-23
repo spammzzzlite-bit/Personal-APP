@@ -39,7 +39,7 @@ through all places: always the last four weeks, always the same gestures, only w
 
 Because it is filled in afterwards, a page asks what you did, not what you are doing. The usual answer is there already, roughly is enough, and nothing asks twice.
 
-It comes one place at a time (`PLAN.md`). Gym has it.
+It comes one place at a time (`PLAN.md`). Gym and Food have it.
 
 ## Health: signature interactions
 How they work is in `CLAUDE.md`. In the places with the old look the sun is a different thing in each.
@@ -47,7 +47,7 @@ How they work is in `CLAUDE.md`. In the places with the old look the sun is a di
 | Part | Interaction |
 |---|---|
 | Gym (new look) | The body as a chart, front and back. Paint the muscles you trained; run along the days and watch the red move over the body |
-| Macros | The sun is a plate. Meals land on it food by food and pour into three jars as beads |
+| Food (new look) | The day as threads: every meal runs to its protein, carbs and fat. Run over them and they swing; pull a meal for more of it; point at a usual one and it runs in as dashes |
 | Weight | The sun is a hot-air balloon with you in it. It flies as high as the number, and its path is the trend line |
 | Steps | You walk up a mountain to a flag, leaving footprints. The days before are the mountains behind |
 | Supplements | They float around you. A tap sends one to you, and its share of the sun's rays lights up |

@@ -10,6 +10,8 @@ export interface Bar {
   value: number
   /** Its colour class. Without one it is the full colour. */
   tone?: string
+  /** For a bar of three colours: where the second and the third begin, from below, as shares of it. */
+  parts?: [number, number]
   /** What was done, for the note above it. Empty when nothing was. */
   words: string
   /** Steps back while something else is pointed at. */
@@ -26,7 +28,17 @@ export interface Pulled {
   words: string
   onPull: (value: number) => void
 }
-interface Props {
+/** A line at the height you want to get to. It can be pulled. */
+export interface Line {
+  on: (date: string) => number | null
+  step: number
+  least: number
+  most: number
+  words: (value: number) => string
+  /** `done` is when you let go. */
+  onPull: (value: number, done: boolean) => void
+}
+export interface BarsProps {
   stage: Stage
   today: string
   /** How many days ago the last bar is. */
@@ -38,6 +50,7 @@ interface Props {
   /** The least the highest bar stands for, so that one short day doesn't fill the screen. */
   floor: number
   pulled?: Pulled | null
+  line?: Line | null
   burst?: { key: number; date: string } | null
   onHover: (date: string | null) => void
   onChoose: (date: string) => void
@@ -51,14 +64,15 @@ interface Props {
  * The last 28 days, one bar each, along the bottom of every place. The bars stay and only change what they stand for.
  * Point at one, or run along them, and the whole page is as it was on that day. A click stays there.
  */
-export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, burst, onHover, onChoose, onRun, onBack, label }: Props) {
+export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line, burst, onHover, onChoose, onRun, onBack, label }: BarsProps) {
   const { top, base, height } = deskPlaces(stage)
   const width = (stage.w - 2 * MARGIN) / DAYS
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i - DAYS + 1 - back))
   const all = days.map(bar)
   /** The scale stands still while a bar is being pulled, or it would run away from your hand. */
   const [held, setHeld] = useState<number | null>(null)
-  const most = Math.max(...all.map((b, i) => b.value + (pulled?.date === days[i] ? pulled.value : 0)))
+  const wanted = days.map((date) => line?.on(date) ?? null)
+  const most = Math.max(...all.map((b, i) => Math.max(b.value + (pulled?.date === days[i] ? pulled.value : 0), wanted[i] ?? 0)))
   // Pulled up to the top, its bar stays there and the others give way. So it never covers what stands above.
   const high = Math.max(held ?? floor, most)
   const tall = (value: number) => (value > 0 ? Math.max(5, (value / high) * height) : 0)
@@ -77,8 +91,38 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, burs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [burst?.key])
 
-  const latest = useRef({ pulled, onChoose })
-  latest.current = { pulled, onChoose }
+  const latest = useRef({ pulled, onChoose, line })
+  latest.current = { pulled, onChoose, line }
+  /** While the line is in your hand it says what it is at. */
+  const [aiming, setAiming] = useState(false)
+  const goal = wanted.at(-1) ?? null
+  const grabLine = (e: React.PointerEvent) => {
+    if (e.button || goal === null) return
+    e.preventDefault()
+    e.stopPropagation()
+    const from = e.clientY
+    let value = goal
+    setHeld(high)
+    setAiming(true)
+    document.documentElement.classList.add('stretching')
+    const move = (ev: PointerEvent) => {
+      const { step, least, most: top } = line!
+      value = clamp(Math.round((goal + ((from - ev.clientY) / stage.k / height) * high) / step) * step, least, top)
+      latest.current.line?.onPull(value, false)
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      document.documentElement.classList.remove('stretching')
+      setHeld(null)
+      setAiming(false)
+      latest.current.line?.onPull(value, true)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
   const grab = (e: React.PointerEvent) => {
     if (e.button || !pulled) return
     e.preventDefault()
@@ -152,7 +196,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, burs
       <i className="bars-base" style={{ top: base - top, left: MARGIN, right: MARGIN }} />
       <button type="button" className="bars-more" style={{ left: 10, top: base - top + 9 }} ref={earlier} aria-label="Earlier days" onClick={() => onBack((b) => b + 14)}><Way /></button>
       {days.map((date, i) => {
-        const { value, tone, words: what, dim } = all[i]
+        const { value, tone, parts, words: what, dim } = all[i]
         const d = fromKey(date)
         const named = i === 0 || d.getDate() === 1
         const year = i === 0 && date.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined
@@ -161,11 +205,13 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, burs
             key={i} type="button" className="bar-day" data-date={date} style={{ left: MARGIN + i * width, width, '--nth': i } as React.CSSProperties}
             data-here={(pulled?.date ?? pinned ?? today) === date || undefined} data-seen={day === date || undefined} data-dim={dim || undefined} data-monday={(d.getDay() === 1 && i > 0) || undefined} data-later={date > day || undefined}
             aria-label={`${dayText(date, today)}${what ? `, ${what}` : ''}`} aria-pressed={pinned === date}
-            onPointerEnter={() => onHover(date)} onPointerDown={(e) => e.preventDefault()}
+            // Only when you move: bars that come up under your hand, like on the way in from the Calendar, don't change the day.
+            onPointerMove={(e) => day !== date && (e.movementX || e.movementY) && onHover(date)} onPointerDown={(e) => e.preventDefault()}
             // Running along the bars ends in a click too, which must not let go of the day again.
             onClick={() => (ran.current ? (ran.current = false) : onChoose(date))}
           >
-            <i className={`bar-solid ${tone ?? 'c0'}`} style={{ height: tall(value), bottom: stage.h - base }} />
+            <i className={`bar-solid ${parts ? 'three' : tone ?? 'c0'}`} style={{ height: tall(value), bottom: stage.h - base, ...(parts ? { '--one': parts[0], '--two': parts[1] } : {}) } as React.CSSProperties} />
+            {wanted[i] !== null && <i className="bar-goal" data-first={(wanted[i - 1] ?? null) === null || undefined} style={{ bottom: stage.h - base + tall(wanted[i]!) }} />}
             <span className="bar-date" style={{ top: base - top + 9 }}>{named ? d.toLocaleDateString(undefined, { month: 'short', ...(year ? { year } : { day: 'numeric' }) }) : d.getDate()}</span>
           </button>
         )
@@ -174,7 +220,19 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, burs
       {pulled && noted >= 0 && (
         <i className="bar-own" style={{ left: MARGIN + noted * width + 5, width: width - 10, height: tall(pulled.value), bottom: stage.h - base + (all[noted].value ? tall(all[noted].value) + 3 : 0) }} onPointerDown={grab}><i /></i>
       )}
-      {noted >= 0 && (
+      {line && goal !== null && back === 0 && (
+        <span
+          className="goal-grip" role="slider" tabIndex={0} data-arrows aria-label="Target" aria-valuemin={line.least} aria-valuemax={line.most} aria-valuenow={goal} aria-valuetext={line.words(goal)}
+          style={{ left: stage.w - MARGIN + 2, top: base - top - tall(goal) }} onPointerDown={grabLine}
+          onKeyDown={(e) => {
+            const by = { ArrowUp: line.step, ArrowDown: -line.step }[e.key]
+            if (!by) return
+            e.preventDefault()
+            line.onPull(clamp(goal + by, line.least, line.most), true)
+          }}
+        ><i />{aiming && <b>{line.words(goal)}</b>}</span>
+      )}
+      {noted >= 0 && !aiming && (
         <div className="bar-note" data-end={end} style={{ ...(end === 'left' ? { left: MARGIN } : end === 'right' ? { right: MARGIN } : { left: MARGIN + (noted + 0.5) * width }), top: base - top - stands - (pulled ? 20 : 8) }} aria-hidden="true">
           <b>{title}</b>{words && <span>{words}</span>}
         </div>

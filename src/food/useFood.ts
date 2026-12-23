@@ -1,97 +1,169 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import type { Food, Macro, Meal, Usual } from '../data/format'
-import { MOST } from '../data/format'
-import { removeMeal, removeUsual, saveMeal, saveUsual, useStore } from '../data/store'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Aim, Count, Food, Meal, Target, Usual } from '../data/format'
+import { LIMITS, MOST } from '../data/format'
+import { minutesNow } from '../data/dates'
+import { remove as removeOne, removeMeal, removeUsual, save as saveOne, saveMeal, saveUsual, useStore } from '../data/store'
 import { byTab, useDays, useToday } from '../health/useDays'
 import { useUndo } from '../health/useUndo'
-import { minutesNow } from '../data/dates'
 import { latestStart, minutesOf, NIGHT, timeOf } from '../health/workouts'
+import { targetOn } from '../weight/trend'
 import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
-import { eaten, itemsOf, type Item, type Ready } from './meals'
+import { eaten, itemsOf, mealsOn, type Item, type Ready } from './meals'
 import type { Photo } from './photo'
+import { offersFor, slotOf, slots, type SlotId } from './slots'
 
-/** What is on the plate and not yet saved. */
+/** What you are writing down, or looking into, and is not saved like this yet. */
 export interface Draft {
-  /** A meal for a day, or one for the shelf. */
-  kind: 'meal' | 'usual'
-  /** The one being changed, or null for a new one. */
-  of: Meal | Usual | null
-  /** The shelf meal it started from. */
+  /** The meal being changed, or null for a new one. */
+  of: Meal | null
+  /** The usual meal it is. */
   usual?: string
   date: string
   time: string
   /** You only know roughly when it was. */
   rough: boolean
+  /** The time you gave. Without one it is the usual time, which another day may change. */
+  given: { time: string; rough: boolean } | null
   name: string
   items: Item[]
-  /** Put it on the shelf as well. */
+  /** Keep it as a usual meal, or let the usual one change with it. */
   keep: boolean
-  /** The food last thrown off, to put back. */
-  gone: { item: Item; at: number } | null
+}
+/** What the page shows of every food and every day. */
+export type Lens = Count
+/** How much of something you can pull it to. */
+export const PORTION = { least: 0.25, most: 4 }
+const quarters = (times: number) => Math.min(PORTION.most, Math.max(PORTION.least, Math.round(times * 4) / 4))
+
+const nowTime = () => timeOf(Math.floor(minutesNow() / 5) * 5)
+const listOf = (foods: Food[]) => foods.map((f) => f.name).join(', ').slice(0, 60)
+const short = (name: string) => (name.length > 26 ? `${name.slice(0, 24).trimEnd()}…` : name)
+const emptyFood = (name: string): Food => ({ name, amount: '', protein: 0, carbs: 0, fat: 0, estimated: [], drawing: kindOf(name) })
+const foodsOf = (d: Draft) => d.items.map(eaten).map((f) => ({ ...f, name: f.name.trim() || 'Food' }))
+const opened = (m: Meal): Draft => {
+  const time = { time: m.time, rough: !!m.rough }
+  return { of: m, usual: m.usual, date: m.date, ...time, given: time, name: m.name, items: itemsOf(m.foods), keep: false }
+}
+/** Whether there is anything to save. A new meal always has. */
+export function changed(d: Draft): boolean {
+  const { of } = d
+  if (!of) return true
+  return d.keep || d.date !== of.date || d.time !== of.time || d.rough !== !!of.rough || d.name.trim() !== of.name || JSON.stringify(d.items.map(eaten)) !== JSON.stringify(itemsOf(of.foods).map(eaten))
 }
 
-const inThePast = (d: Draft): Draft => ({ ...d, time: timeOf(Math.min(minutesOf(d.time), latestStart(d.date))) })
-const nowTime = () => timeOf(Math.floor(minutesNow() / 5) * 5)
 /** The hour you mostly have this meal at, once you had it before. */
-function usualTime(meals: Meal[], r: Ready): string | null {
+function usualTime(meals: Meal[], r: Pick<Ready, 'name' | 'usual'>): string | null {
   const times = meals.filter((m) => (r.usual ? m.usual === r.usual : m.name === r.name)).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7).map((m) => m.time).sort()
   return times[Math.floor(times.length / 2)] ?? null
 }
-const listOf = (foods: Food[]) => foods.map((f) => f.name).join(', ').slice(0, 60)
-const short = (name: string) => (name.length > 26 ? `${name.slice(0, 24).trimEnd()}…` : name)
-const PORTION = { least: 0.25, most: 4 }
+/**
+ * When a meal was, if you don't say. During the day that is now. At night and for another day it is the hour you usually
+ * have it at, or else the first time of the day that has nothing yet.
+ */
+function timeFor(meals: Meal[], date: string, today: string, { slot, r, at }: { slot?: SlotId | null; r?: Pick<Ready, 'name' | 'usual'>; at?: string } = {}): { time: string; rough: boolean } {
+  const live = date === today && minutesNow() < NIGHT * 60
+  if (live && (!slot || slotOf(nowTime()) === slot)) return { time: nowTime(), rough: false }
+  const latest = latestStart(date)
+  const had = mealsOn(meals, date)
+  const free = slots.find((s) => !had.some((m) => slotOf(m.time) === s.id) && s.from * 60 < latest) ?? slots.filter((s) => s.from * 60 < latest).at(-1) ?? slots[0]
+  const usual = at ?? (slot || !r ? null : usualTime(meals, r))
+  const time = usual ? minutesOf(usual) : (slots.find((s) => s.id === slot) ?? free).at * 60
+  return { time: timeOf(Math.min(time, latest)), rough: true }
+}
 
 /** Everything Food remembers while you use it. What it saves lives in data/store.ts. */
 export function useFood() {
   const store = useStore()
-  const { meals, usuals } = store
+  const { meals, usuals, targets } = store
   const today = useToday()
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.kind === 'meal' ? draft.date : undefined)
+  const [draft, showDraft] = useState<Draft | null>(null)
+  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date)
   const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
 
-  /** What stands in the box, and whether it is for the day or for the shelf. */
   const [words, setWords] = useState('')
-  const [forShelf, setForShelf] = useState(false)
+  /** The time of day you are typing for, if you said so. */
+  const [slot, setSlot] = useState<SlotId | null>(null)
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [camera, setCamera] = useState(false)
   /** Claude is working: on a new meal, or on putting this one right. */
   const [asking, setAsking] = useState<'new' | 'fix' | null>(null)
   const [trouble, setTrouble] = useState<string | null>(null)
-  /** The food or meal you are pointing at, and the meal you clicked. */
+  /** The meal or food you are pointing at. */
   const [near, setNear] = useState<string | null>(null)
-  const [chosen, setChosen] = useState<string | null>(null)
-  /** A meal you point at on the shelf or in the list, tried out in the jars. */
-  const [tryout, setTryout] = useState<Ready | null>(null)
-  /** The latest meal logged here, for the beads. */
-  const [burst, setBurst] = useState<{ key: number; meal: Meal; from: { x: number; y: number }[] } | null>(null)
-  /** Where things lie on the stage, so beads can start from them. */
-  const spots = useRef(new Map<string, { x: number; y: number }>())
+  /** A usual meal you point at, tried out among the others. */
+  const [tryout, setTryout] = useState<(Ready & { time: string }) | null>(null)
+  const [lens, setLens] = useState<Lens>('calories')
+  /** A meal that is being pulled for more or less of it. */
+  const [pulling, setPulling] = useState<{ id: string; times: number } | null>(null)
+  /** A target that is being pulled. */
+  const [aiming, setAiming] = useState<{ what: Aim; value: number } | null>(null)
+  /** The day something was logged on last, so that its bar shows it. */
+  const [burst, setBurst] = useState<{ key: number; date: string } | null>(null)
   const stop = useRef<() => void>(() => undefined)
+
+  /** The draft as it is right now, and how it was before each change. A row of small changes of one kind is one step to take back. */
+  const now = useRef<Draft | null>(null)
+  const steps = useRef<{ was: Draft; kind: string; at: number }[]>([])
+  const setDraft = useCallback((next: Draft | null | ((d: Draft | null) => Draft | null), kind: string | null = '') => {
+    const was = now.current
+    const to = typeof next === 'function' ? next(was) : next
+    if (to === was) return
+    const last = steps.current.at(-1)
+    if (!to || !was) steps.current = []
+    // What comes in from Claude is no step of yours.
+    else if (kind === null) void 0
+    else if (kind && last?.kind === kind && performance.now() - last.at < 800) last.at = performance.now()
+    else steps.current.push({ was, kind, at: performance.now() })
+    now.current = to
+    showDraft(to)
+  }, [])
 
   const quiet = useCallback(() => {
     setSaid(null)
     setTrouble(null)
   }, [setSaid])
-
-  const blank = useCallback(
-    (kind: Draft['kind']): Draft =>
-      inThePast({ kind, of: null, date: pinned ?? today, time: nowTime(), rough: false, name: '', items: [], keep: false, gone: null }),
-    [pinned, today],
-  )
-  /** The kitchen is empty again. */
+  /** Nothing is being written any more. */
   const clear = useCallback(() => {
     stop.current()
     setAsking(null)
     setDraft(null)
     setPhoto(null)
     setCamera(false)
-    setForShelf(false)
     setNear(null)
     setTryout(null)
-  }, [])
+    setSlot(null)
+  }, [setDraft])
+
+  // The meal you are looking into may be changed somewhere else meanwhile, like in the Calendar.
+  useEffect(() => {
+    const d = now.current
+    if (!d?.of) return
+    const is = meals.find((m) => m.id === d.of!.id)
+    if (!is) return setDraft(null)
+    if (is === d.of || is.changed === d.of.changed) return
+    if (!changed(d)) steps.current = []
+    now.current = changed(d) ? { ...d, of: is } : opened(is)
+    showDraft(now.current)
+  }, [meals, setDraft, draft?.of])
+
+  /** Something half written makes room. It isn't lost: undo brings it back. */
+  const putAside = useCallback(
+    (words: string) => {
+      const was = now.current
+      if (was?.items.length && changed(was)) did(words, 'Here it is again.', () => setDraft(was))
+    },
+    [did, setDraft],
+  )
+  const blank = useCallback(
+    (r?: Ready, at?: string): Draft => {
+      const date = pinned ?? today
+      const time = timeFor(meals, date, today, { slot, r, at })
+      return { of: null, usual: r?.usual, date, ...time, given: slot || at ? time : null, name: r?.name ?? '', items: itemsOf(r?.foods ?? []), keep: false }
+    },
+    [meals, pinned, today, slot],
+  )
 
   const ask = useCallback(
     (text: string, picture: Photo | null) => {
@@ -102,18 +174,18 @@ export function useFood() {
       stop.current = () => control.abort()
       quiet()
       setCamera(false)
-      setChosen(null)
       setTryout(null)
       setPhoto(picture)
       setWords(text)
       setAsking('new')
-      setDraft({ ...blank(forShelf ? 'usual' : 'meal'), name: text })
+      setDraft(null)
+      setDraft({ ...blank(), name: text })
       void estimate({ text, photo: picture?.data }, control.signal, (told) => {
-        if ('name' in told) setDraft((d) => d && { ...d, name: told.name || d.name })
-        else if ('food' in told) setDraft((d) => d && { ...d, items: [...d.items, ...itemsOf([told.food])] })
+        if ('name' in told) setDraft((d) => d && { ...d, name: told.name || d.name }, null)
+        else if ('food' in told) setDraft((d) => d && { ...d, items: [...d.items, ...itemsOf([told.food])] }, null)
         else if ('done' in told) {
-          // The foods are on the plate already; only what differs is changed.
-          setDraft((d) => d && { ...d, name: told.done.name, items: told.done.foods.map((food, i) => (d.items[i]?.food.name === food.name ? { ...d.items[i], food } : itemsOf([food])[0])) })
+          // The foods are there already; only what differs is changed.
+          setDraft((d) => d && { ...d, name: told.done.name, items: told.done.foods.map((food, i) => (d.items[i]?.food.name === food.name ? { ...d.items[i], food: d.items[i].times === 1 ? food : d.items[i].food } : itemsOf([food])[0])) }, null)
           setAsking(null)
           setWords('')
         } else {
@@ -123,27 +195,28 @@ export function useFood() {
         }
       })
     },
-    [blank, forShelf, quiet],
+    [blank, quiet, setDraft],
   )
   const fix = useCallback(
     (what: string) => {
-      if (!draft || !what.trim()) return
+      const was = now.current
+      if (!was || !what.trim()) return
       stop.current()
       const control = new AbortController()
       stop.current = () => control.abort()
       quiet()
       setAsking('fix')
-      void estimate({ text: draft.name, photo: photo?.data, before: draft.items.map(eaten), fix: what }, control.signal, (told) => {
+      void estimate({ text: was.name, photo: photo?.data, before: was.items.map(eaten), fix: what }, control.signal, (told) => {
         if ('done' in told) {
           setDraft((d) => {
             if (!d) return d
-            // What stays on the plate stays where it is.
+            // What stays keeps its place.
             const left = [...d.items]
             const items = told.done.foods.map((food) => {
               const at = left.findIndex((i) => i.food.name.toLowerCase() === food.name.toLowerCase())
               return at < 0 ? itemsOf([food])[0] : { key: left.splice(at, 1)[0].key, food, times: 1 }
             })
-            return { ...d, name: told.done.name, items, gone: null }
+            return { ...d, name: d.of ? d.name : told.done.name, items }
           })
           setAsking(null)
         } else if ('trouble' in told) {
@@ -152,7 +225,7 @@ export function useFood() {
         }
       })
     },
-    [draft, photo, quiet],
+    [photo, quiet, setDraft],
   )
   const cancel = useCallback(() => {
     // Stopping a question keeps the words; stopping a correction keeps the meal.
@@ -160,11 +233,11 @@ export function useFood() {
       stop.current()
       return setAsking(null)
     }
+    if (asking !== 'new') putAside(now.current?.of ? 'Left as it was.' : 'Not logged.')
     clear()
     setTrouble(null)
-  }, [asking, clear])
+  }, [asking, clear, putAside])
 
-  const emptyFood = (name: string): Food => ({ name, amount: '', protein: 0, carbs: 0, fat: 0, estimated: [], drawing: kindOf(name) })
   /** You know the numbers, or Claude can't be reached. */
   const byHand = useCallback(() => {
     stop.current()
@@ -172,283 +245,311 @@ export function useFood() {
     setCamera(false)
     quiet()
     const name = words.trim()
-    setDraft((d) => ({ ...(d && !d.of ? d : blank(forShelf ? 'usual' : 'meal')), name, items: itemsOf([emptyFood(name)]) }))
+    setDraft((d) => ({ ...(d && !d.of ? d : blank()), name, items: itemsOf([emptyFood(name)]) }))
     setWords('')
-    setTimeout(() => document.querySelector<HTMLElement>(name ? '[data-grams]' : '[data-food-name]')?.focus())
-  }, [words, blank, forShelf, quiet])
+    setTimeout(() => document.querySelector<HTMLElement>(name ? '[data-count]' : '[data-food-name]')?.focus())
+  }, [words, blank, quiet, setDraft])
 
-  /** Opens something you logged or keep, to change it or to log it with changes. */
-  const open = useCallback(
-    (kind: Draft['kind'], from: Meal | Usual | Ready, of: Meal | Usual | null) => {
+  /** Opens a meal you logged: its foods, and everything about it. */
+  const edit = useCallback(
+    (m: Meal) => {
+      if (now.current?.of?.id === m.id) return
+      putAside('What you were writing was put aside.')
+      const aside = !!now.current && changed(now.current)
+      clear()
+      setTrouble(null)
+      if (!aside) setSaid(null)
+      setHovered(null)
+      setDraft(opened(m))
+    },
+    [clear, putAside, setDraft, setHovered, setSaid],
+  )
+  /** A usual meal, to change something about it before it is logged. */
+  const prepare = useCallback(
+    (r: Ready, at?: string) => {
+      const next = blank(r, at)
       clear()
       quiet()
-      setHovered(null)
-      setChosen(null)
-      const base = blank(kind)
-      const usual = 'usual' in from ? from.usual : undefined
-      setDraft({ ...base, of, usual, name: from.name, items: itemsOf(from.foods), ...(of && 'date' in of ? { date: of.date, time: of.time, rough: !!of.rough } : {}) })
+      setDraft(next)
     },
-    [blank, clear, quiet, setHovered],
+    [blank, clear, quiet, setDraft],
   )
-  const edit = useCallback((m: Meal) => open('meal', m, m), [open])
-  const editUsual = useCallback((u: Usual) => open('usual', u, u), [open])
-  /** Puts a meal's foods beside what is on the plate, as far as there is room. */
-  const join = useCallback((r: Ready) => {
-    setTryout(null)
-    setDraft((d) => d && { ...d, items: [...d.items, ...itemsOf(r.foods)].slice(0, MOST_FOODS), name: d.name && !d.of ? `${d.name}, ${r.name}`.slice(0, 120) : d.name })
-  }, [])
-  const checking = !!draft?.items.length && !asking
-  const plateUp = useCallback((r: Ready) => (checking ? join(r) : open('meal', r, null)), [checking, join, open])
-  const newUsual = useCallback(() => {
-    clear()
+  /** What is typed next is for that time of day. */
+  const writeFor = useCallback((id: SlotId) => {
+    setSlot(id)
     quiet()
-    setForShelf(true)
     setTimeout(() => document.querySelector<HTMLElement>('[data-box]')?.focus())
-  }, [clear, quiet])
+  }, [quiet])
 
-  const adjust = useCallback((by: Partial<Pick<Draft, 'date' | 'time' | 'rough' | 'name' | 'keep'>>) => setDraft((d) => d && inThePast({ ...d, ...(by.time ? { rough: false } : {}), ...by })), [])
-  const change = useCallback((key: string, to: (item: Item) => Item) => setDraft((d) => d && { ...d, items: d.items.map((i) => (i.key === key ? to(i) : i)) }), [])
-  /** How much of it you had. Its grams follow. */
-  const portion = useCallback(
-    (key: string, times: number) => change(key, (i) => ({ ...i, times: Math.min(PORTION.most, Math.max(PORTION.least, Math.round(times * 4) / 4)) })),
-    [change],
+  const adjust = useCallback(
+    ({ time, rough = false, ...by }: Partial<Pick<Draft, 'date' | 'time' | 'rough' | 'name' | 'keep'>>) =>
+      setDraft((d) => {
+        if (!d) return d
+        const next = { ...d, ...by, ...(time ? { given: { time, rough } } : {}) }
+        const at = next.given ?? timeFor(meals, next.date, today, { r: next })
+        const latest = latestStart(next.date)
+        return minutesOf(at.time) > latest ? { ...next, time: timeOf(latest), rough: true } : { ...next, ...at }
+      }, time ? 'time' : Object.keys(by).join()),
+    [meals, today, setDraft],
   )
-  /** A number you typed is yours, no longer a guess. */
+  const change = useCallback((key: string, to: (item: Item) => Item, kind = '') => setDraft((d) => d && { ...d, items: d.items.map((i) => (i.key === key ? to(i) : i)) }, kind && `${kind} ${key}`), [setDraft])
+  /** How much of it you had. Its numbers follow. */
+  const portion = useCallback((key: string, times: number) => change(key, (i) => (i.times === quarters(times) ? i : { ...i, times: quarters(times) }), 'portion'), [change])
+  /** How much of the whole meal you had. */
+  const helping = useCallback((times: number) => setDraft((d) => d && { ...d, items: d.items.map((i) => ({ ...i, times: quarters(times) })) }, 'helping'), [setDraft])
+  /** A number you typed is yours, no longer a guess. null takes your calories away, and they are worked out again. */
   const type = useCallback(
-    (key: string, macro: Macro, grams: number) =>
-      change(key, (i) => ({ ...i, food: { ...i.food, [macro]: Math.min(MOST, Math.max(0, grams)) / i.times, estimated: i.food.estimated.filter((m) => m !== macro) } })),
+    (key: string, what: Count, value: number | null) =>
+      change(key, (i) => {
+        const { calories, ...rest } = i.food
+        const estimated = i.food.estimated.filter((m) => m !== what)
+        if (what === 'calories') return { ...i, food: value === null ? { ...rest, estimated } : { ...rest, estimated, calories: Math.min(LIMITS.calories, Math.max(0, value)) / i.times } }
+        // Claude's calories were for Claude's numbers. Without them they are worked out from yours.
+        const stale = calories === undefined || estimated.includes('calories')
+        return { ...i, food: { ...rest, ...(stale ? {} : { calories }), [what]: Math.min(MOST, Math.max(0, value ?? 0)) / i.times, estimated: estimated.filter((m) => m !== 'calories') } }
+      }, what),
     [change],
   )
   const rename = useCallback(
     (key: string, name: string) =>
-      change(key, (i) => ({ ...i, food: { ...i.food, name, drawing: i.food.estimated.length || kindOf(name) === 'other' ? i.food.drawing : kindOf(name) } })),
+      change(key, (i) => ({ ...i, food: { ...i.food, name, drawing: i.food.estimated.length || kindOf(name) === 'other' ? i.food.drawing : kindOf(name) } }), 'name'),
     [change],
   )
   const add = useCallback(() => {
-    setDraft((d) => d && d.items.length < MOST_FOODS ? { ...d, items: [...d.items, ...itemsOf([emptyFood('')])] } : d)
+    setDraft((d) => (d && d.items.length < MOST_FOODS ? { ...d, items: [...d.items, ...itemsOf([emptyFood('')])] } : d))
     setTimeout(() => [...document.querySelectorAll<HTMLElement>('[data-food-name]')].at(-1)?.focus())
-  }, [])
+  }, [setDraft])
   const throwOff = useCallback((key: string) => {
     setNear(null)
-    setDraft((d) => {
-      const at = d ? d.items.findIndex((i) => i.key === key) : -1
-      return d && at >= 0 ? { ...d, items: d.items.filter((i) => i.key !== key), gone: { item: d.items[at], at } } : d
-    })
-  }, [])
-  const putBack = useCallback(() => setDraft((d) => (d?.gone ? { ...d, items: [...d.items.slice(0, d.gone.at), d.gone.item, ...d.items.slice(d.gone.at)], gone: null } : d)), [])
+    setDraft((d) => d && { ...d, items: d.items.filter((i) => i.key !== key) })
+  }, [setDraft])
 
   const land = useCallback(
-    (meal: Meal, from: { x: number; y: number }[]) => {
-      setBurst({ key: Date.now(), meal, from })
-      setPinned(meal.date === today ? null : meal.date)
-      setChosen(null)
+    (date: string) => {
+      setBurst({ key: Date.now(), date })
+      setPinned(date === today ? null : date)
     },
     [setPinned, today],
   )
   const save = useCallback(() => {
-    if (!draft?.items.length || asking) return
-    const now = new Date().toISOString()
-    const { of, kind, date, time, rough, keep } = draft
-    const foods = draft.items.map(eaten).map((f) => ({ ...f, name: f.name.trim() || 'Food' }))
-    const name = draft.name.trim() || listOf(foods)
-    const from = draft.items.map((i) => spots.current.get(i.key)).filter((x) => x !== undefined)
-    if (kind === 'usual') {
-      const was = of as Usual | null
-      const usual: Usual = was ? { ...was, name, foods, changed: now } : { id: crypto.randomUUID(), name, foods, created: now, changed: now }
-      saveUsual(usual)
-      if (was) did(`${short(name)} changed on the shelf.`, 'Changed back.', () => saveUsual(was))
-      else did(`${short(name)} is on the shelf.`, `${short(name)} taken off again.`, () => removeUsual(usual.id))
-    } else {
-      const was = of as Meal | null
-      const kept: Usual | null = keep ? { id: crypto.randomUUID(), name, foods, created: now, changed: now } : null
-      const usual = kept?.id ?? draft.usual
-      const { rough: _, ...rest } = was ?? {}
-      const about = rough ? { rough } : {}
-      const meal: Meal = was
-        ? { ...(rest as Meal), ...about, date, time, name, foods, changed: now }
-        : { id: crypto.randomUUID(), date, time, ...about, name, foods, ...(usual ? { usual } : {}), created: now, changed: now }
-      if (kept) saveUsual(kept)
-      saveMeal(meal)
-      if (was) did('Changed.', 'Changed back.', () => saveMeal(was))
-      else {
-        did(kept ? 'Logged, and on the shelf.' : 'Logged.', `${short(name)} taken back.`, () => {
-          removeMeal(meal.id)
-          if (kept) removeUsual(kept.id)
-        })
-      }
-      land(meal, from)
-    }
+    const d = now.current
+    if (!d?.items.length || asking) return
+    if (!changed(d)) return clear()
+    const at = new Date().toISOString()
+    const { of, date, time, rough } = d
+    const foods = foodsOf(d)
+    const name = d.name.trim() || listOf(foods)
+    const was = usuals.find((u) => u.id === d.usual)
+    const kept: Usual | null = d.keep ? (was ? { ...was, name, foods, changed: at } : { id: crypto.randomUUID(), name, foods, created: at, changed: at }) : null
+    const usual = kept?.id ?? d.usual
+    const { rough: _, ...rest } = of ?? {}
+    const about = { date, time, ...(rough ? { rough } : {}), name, foods, ...(usual ? { usual } : {}), changed: at }
+    const meal: Meal = of ? { ...(rest as Meal), ...about } : { id: crypto.randomUUID(), created: at, ...about }
+    if (kept) saveUsual(kept)
+    saveMeal(meal)
+    const unkeep = () => void (kept && (was ? saveUsual(was) : removeUsual(kept.id)))
+    if (of) did(kept && !was ? 'Changed, and kept as a usual meal.' : 'Changed.', 'Changed back.', () => { saveMeal(of); unkeep() })
+    else did(kept && !was ? 'Logged, and kept as a usual meal.' : 'Logged.', `${short(name)} taken back.`, () => { removeMeal(meal.id); unkeep() })
+    land(date)
     clear()
     setTrouble(null)
-  }, [draft, asking, did, land, clear])
+  }, [asking, usuals, did, land, clear])
 
-  /**
-   * One click: a meal you had before, now or at the time you dropped it on. If you are checking
-   * another meal it joins that one, so nothing on the plate is ever lost.
-   */
+  /** One click: a meal you had before. What you are writing stays as it is. */
   const logAgain = useCallback(
-    (r: Ready, from: { x: number; y: number }, when: { date?: string; time?: string } = {}) => {
-      if (checking && !when.date && !when.time) return join(r)
-      const now = new Date().toISOString()
+    (r: Ready, when: { date?: string; slot?: SlotId; at?: string } = {}) => {
+      const at = new Date().toISOString()
       const date = when.date ?? pinned ?? today
-      // Late at night, or on another day, it was at the hour you usually have it.
-      const usual = !when.time && (date !== today || minutesNow() >= NIGHT * 60) ? usualTime(meals, r) : null
-      const rough = usual !== null && minutesOf(usual) <= latestStart(date)
-      const time = timeOf(Math.min(minutesOf(when.time ?? (rough ? usual : nowTime())), latestStart(date)))
-      const meal: Meal = { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: r.name, foods: r.foods, ...(r.usual ? { usual: r.usual } : {}), created: now, changed: now }
-      if (!checking) {
-        clear()
-        setWords('')
-      }
+      const { time, rough } = timeFor(meals, date, today, { slot: when.slot, r, at: when.at })
+      const meal: Meal = { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: r.name, foods: r.foods, ...(r.usual ? { usual: r.usual } : {}), created: at, changed: at }
       setTrouble(null)
+      setTryout(null)
       saveMeal(meal)
       did(`${short(r.name)} logged.`, `${short(r.name)} taken back.`, () => removeMeal(meal.id))
-      if (checking) setBurst({ key: Date.now(), meal, from: [from] })
-      else land(meal, [from])
+      if (!now.current) {
+        setWords('')
+        setSlot(null)
+        land(date)
+      } else setBurst({ key: Date.now(), date })
     },
-    [meals, pinned, today, checking, join, clear, did, land],
-  )
-  const keepIt = useCallback(
-    (m: Meal) => {
-      const now = new Date().toISOString()
-      const usual: Usual = { id: crypto.randomUUID(), name: m.name, foods: m.foods, created: now, changed: now }
-      saveUsual(usual)
-      // From now on this log counts for the shelf's order too.
-      saveMeal({ ...m, usual: usual.id })
-      did(`${short(m.name)} is on the shelf.`, `${short(m.name)} taken off again.`, () => {
-        removeUsual(usual.id)
-        saveMeal(m)
-      })
-    },
-    [did],
+    [meals, pinned, today, did, land],
   )
   const remove = useCallback(
     (m: Meal) => {
       removeMeal(m.id)
       clear()
-      setChosen(null)
       did(`${short(m.name)} deleted.`, `${short(m.name)} is back.`, () => saveMeal(m))
     },
     [clear, did],
   )
-  const takeOff = useCallback(
+  const unkeep = useCallback(
     (u: Usual) => {
       removeUsual(u.id)
-      clear()
-      did(`${short(u.name)} taken off the shelf.`, `${short(u.name)} is back on the shelf.`, () => saveUsual(u))
+      did(`${short(u.name)} isn’t a usual meal any more.`, `${short(u.name)} is a usual meal again.`, () => saveUsual(u))
     },
-    [clear, did],
+    [did],
+  )
+
+  /** Pulling a meal of the day for more or less of it. It is saved when you let go. */
+  const stretch = useCallback((m: Meal, times: number) => setPulling({ id: m.id, times: quarters(times) }), [])
+  const release = useCallback(
+    (m: Meal, times: number | null) => {
+      setPulling(null)
+      const by = times === null ? 1 : quarters(times)
+      if (by === 1) return
+      saveMeal({ ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: by })), changed: new Date().toISOString() })
+      did(`${by > 1 ? 'More' : 'Less'} ${short(m.name)}.`, 'Changed back.', () => saveMeal(m))
+      setBurst({ key: Date.now(), date: m.date })
+    },
+    [did],
+  )
+  /** The meals of the day you look at, as they are while one of them is pulled. */
+  const shown = useMemo(
+    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: pulling.times })) } : m)),
+    [meals, day, pulling],
+  )
+  const offers = useMemo(() => offersFor(usuals, meals, today), [usuals, meals, today])
+
+  /** Targets are there only once you set one, for calories and for protein, and count from that day on. */
+  const aimOn = useCallback(
+    (what: Aim, date: string) => (aiming?.what === what && date >= today ? aiming.value : targetOn(targets, what, date)?.value ?? null),
+    [targets, aiming, today],
+  )
+  const aim = useCallback(
+    (what: Aim, value: number | null, done = true) => {
+      if (!done) return setAiming({ what, value: value! })
+      setAiming(null)
+      const id = `${what}-${today}`
+      const was = targets.find((t) => t.id === id) ?? null
+      const is = targetOn(targets, what, today)?.value ?? null
+      if (value === is) return
+      const at = new Date().toISOString()
+      saveOne('targets', { ...(was ?? { id, created: at }), what, date: today, value, changed: at } as Target)
+      did(value === null ? 'Target taken away.' : 'Target set.', value === null ? 'Target is back.' : 'Target changed back.', () => (was ? saveOne('targets', was) : removeOne('targets', id)))
+    },
+    [targets, today, did],
   )
 
   const undo = useCallback(() => {
-    clear()
-    setChosen(null)
-    takeBack()
+    // While something is being written it takes back the last change to that, and never what was saved before.
+    if (!now.current) {
+      clear()
+      return takeBack()
+    }
+    const step = steps.current.pop()
+    if (!step) return
+    now.current = step.was
+    showDraft(step.was)
   }, [clear, takeBack])
   const forget = useCallback(() => {
     clear()
-    setChosen(null)
     setPinned(null)
     forgetSteps()
   }, [clear, forgetSteps, setPinned])
 
-  /** A click on a day opens it, or moves the meal you are writing to it. */
+  /** A click on a day looks at it, or moves the meal you are writing to it. One you only look into is closed. */
   const choose = useCallback(
     (date: string) => {
       if (date > today) return
-      if (draft?.kind === 'meal') return adjust({ date })
-      setPinned((now) => (now === date || date === today ? null : date))
-      setChosen(null)
+      const d = now.current
+      if (d && changed(d)) return asking === 'new' ? undefined : adjust({ date })
+      if (d) clear()
+      setPinned((was) => (was === date || date === today ? null : date))
       setSaid(null)
     },
-    [draft?.kind, today, adjust, setPinned, setSaid],
+    [today, asking, adjust, clear, setPinned, setSaid],
   )
-  const pick = useCallback((id: string | null) => {
-    setChosen((now) => (now === id ? null : id))
-    setSaid(null)
-  }, [setSaid])
   /** Leaving the page keeps what you were writing. */
   const leave = useCallback(() => {
+    if (now.current && !changed(now.current)) clear()
     setPinned(null)
     setHovered(null)
     setNear(null)
-    setChosen(null)
     setTryout(null)
     setCamera(false)
+    setSlot(null)
     setBack(0)
     setSaid(null)
-  }, [setPinned, setHovered, setBack, setSaid])
-  /** Arriving from a meal on another page. */
+  }, [clear, setPinned, setHovered, setBack, setSaid])
+  /** Going to a day, or to a meal on it: arriving from another page, or running along the bars. */
   const look = useCallback(
-    (m: { id: string; date: string }) => {
-      setPinned(m.date === today ? null : m.date)
-      setChosen(m.id)
+    (date: string, id?: string) => {
+      const m = id && meals.find((x) => x.id === id)
+      if (m) edit(m)
+      else if (now.current) {
+        putAside('What you were writing was put aside.')
+        clear()
+      }
+      setPinned(date === today ? null : date)
     },
-    [today, setPinned],
+    [today, meals, edit, putAside, clear, setPinned],
   )
 
   const use = useCallback(
     (p: Photo | null) => {
-      quiet()
       setCamera(false)
-      if (p) ask(words, p)
+      if (!p) return quiet()
+      putAside('What you were writing was put aside.')
+      setDraft(null)
+      ask(words, p)
     },
-    [ask, words, quiet],
+    [ask, words, quiet, putAside, setDraft],
   )
 
   /** Keys that belong to Food. True when it used one. */
   const key = useCallback(
     (e: KeyboardEvent): boolean => {
       const target = e.target as HTMLElement
-      const typing = /^(INPUT|TEXTAREA)$/.test(target.tagName)
-      const dialog = !!target.closest('[role="dialog"]')
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) {
-        if (draft?.gone) putBack()
-        else undo()
+      const typing = target.tagName === 'INPUT'
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(typing && (target as HTMLInputElement).value)) {
+        undo()
         return true
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return false
-      if (dialog) return true
+      if (e.key === 'Enter' && e.repeat) return true
+      if (e.key === 'Enter' && target.closest('[role="dialog"]')) return false
       if (e.key === 'Escape') {
-        if (typing) target.blur()
+        // One thing at a time.
         if (camera) setCamera(false)
-        else if (draft) cancel()
+        else if (typing && (draft || !words)) {
+          target.blur()
+          setSlot(null)
+        } else if (draft) cancel()
         else if (trouble || words) {
           setTrouble(null)
           setWords('')
-        }
-        else if (forShelf) setForShelf(false)
-        else if (chosen) setChosen(null)
+          if (typing) target.blur()
+        } else if (slot) setSlot(null)
+        else if (lens !== 'calories') setLens('calories')
         else if (pinned) setPinned(null)
-        else return typing
+        else return false
+        return true
+      }
+      // Enter logs, unless you walked to a button with Tab and mean that one.
+      if (e.key === 'Enter' && draft && !asking && (typing || !byTab() || target.tagName !== 'BUTTON')) {
+        // Leaving the field also takes the number that was typed.
+        target.blur()
+        setTimeout(() => document.querySelector<HTMLButtonElement>('[data-save]')?.click())
         return true
       }
       if (typing) return true
-      // Enter logs, unless you walked to a button with Tab and mean that one.
-      if (e.key === 'Enter' && draft && !asking && (!byTab() || target.tagName !== 'BUTTON')) {
-        save()
-        return true
-      }
-      // Whatever you start typing is a meal.
-      if (e.key.length === 1 && e.key !== ' ' && !camera) {
-        document.querySelector<HTMLElement>('[data-box]')?.focus()
-        return true
-      }
+      // Whatever you start typing is a meal, or what to change about the one that is open.
+      if (e.key.length === 1 && e.key !== ' ' && !camera && !target.closest('[role="dialog"]')) document.querySelector<HTMLElement>(draft ? '[data-tell]' : '[data-box]')?.focus()
       return !!target.closest('[data-arrows]')
     },
-    [draft, camera, words, trouble, forShelf, chosen, pinned, asking, putBack, undo, cancel, setPinned, save],
+    [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned],
   )
 
   return useMemo(
     () => ({
-      store, meals, usuals, today, day, draft, pinned, hovered, back, said, undoable, words, forShelf, photo, camera, asking, trouble, near, chosen, tryout, burst, spots,
-      setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, ask, fix, use, cancel, byHand, edit, editUsual, plateUp, newUsual, adjust, portion, type, rename,
-      add, throwOff, putBack, save, logAgain, keepIt, remove, takeOff, undo, forget, choose, pick, leave, look, key,
+      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst,
+      setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, setLens, setSlot, ask, fix, use, cancel, byHand, edit, prepare, writeFor, adjust, portion, helping, type, rename,
+      add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     }),
     [
-      store, meals, usuals, today, day, draft, pinned, hovered, back, said, undoable, words, forShelf, photo, camera, asking, trouble, near, chosen, tryout, burst,
-      setHovered, setBack, ask, fix, use, cancel, byHand, edit, editUsual, plateUp, newUsual, adjust, portion, type, rename,
-      add, throwOff, putBack, save, logAgain, keepIt, remove, takeOff, undo, forget, choose, pick, leave, look, key,
+      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst,
+      setHovered, setBack, ask, fix, use, cancel, byHand, edit, prepare, writeFor, adjust, portion, helping, type, rename,
+      add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     ],
   )
 }

@@ -2,7 +2,6 @@ import { useRef, type ReactNode } from 'react'
 import type { Stage } from '../layout'
 import { progress, useFrame } from '../motion'
 import { Envelope } from '../weight/Balloon'
-import { foodPlaces } from '../food/places'
 import { gymPlaces } from './places'
 import { Sides } from './SideBySide'
 import { placeIds, type At, type Place, type Stands } from './sides'
@@ -30,11 +29,10 @@ interface Props {
 
 /**
  * What stands behind you: the sun, and ridges that slide past each other as you move. The sun is
- * something else in every place, your plate or a balloon, and rolls or flies there as you go.
+ * something else in every place, like a balloon, and rolls or flies there as you go.
  */
 export function HealthScene({ stage, place, at, stands, under, onSun, behind }: Props) {
   const { scale, days } = gymPlaces(stage)
-  const { sun, plate } = foodPlaces(stage)
   const disc = useRef<HTMLDivElement>(null)
   const flat = useRef<HTMLDivElement>(null)
   const ridges = useRef<(SVGSVGElement | null)[]>([])
@@ -56,7 +54,7 @@ export function HealthScene({ stage, place, at, stands, under, onSun, behind }: 
     }
     const set: Record<string, string> = {
       '--x': `${(to.x / all - r).toFixed(2)}px`, '--y': `${(to.y / all - r).toFixed(2)}px`, '--s': Math.max(0.02, to.r / all / r).toFixed(4),
-      '--flip': at.food.get().toFixed(4), '--air': at.weight.get().toFixed(4), '--room': at.wall.get().toFixed(4),
+      '--air': at.weight.get().toFixed(4), '--room': at.wall.get().toFixed(4),
     }
     const key = Object.values(set).join()
     if (key === last.current) return
@@ -71,11 +69,6 @@ export function HealthScene({ stage, place, at, stands, under, onSun, behind }: 
       <Sides place={place} at={at} of={under} className="behind" from={0.3} to={0.9} />
       <div ref={disc} className="disc" style={{ width: 2 * r, height: 2 * r }}>
         <i className="core" />
-        <svg className="dinner" viewBox={`${-sun.r} ${-sun.r} ${2 * sun.r} ${2 * sun.r}`} aria-hidden="true">
-          <circle r={sun.r} fill="var(--health-disc)" />
-          <circle r={plate.r} fill="var(--paper)" stroke="var(--ink)" strokeWidth={7} />
-          <circle className="well" r={plate.r * 0.76} />
-        </svg>
       </div>
       {/* What never turns over lies flat, which keeps its lines sharp. */}
       <div ref={flat} className="disc flat" style={{ width: 2 * r, height: 2 * r }}>

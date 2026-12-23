@@ -20,3 +20,4 @@ export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const progress = (v: number, from: number, to: number) =>
   from === to ? 1 : clamp((v - from) / (to - from))
 export const smooth = (t: number) => t * t * (3 - 2 * t)
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches

@@ -3,7 +3,7 @@ import type { Stage } from '../layout'
 import { daysBetween } from '../data/dates'
 import { Figure } from '../art/Figure'
 import { Thumb } from '../Thumb'
-import { Bars } from './Bars'
+import type { BarsProps } from './Bars'
 import { muscleName } from './muscles'
 import { bodyPlaces, deskPlaces, labelSpots } from './places'
 import { DAYS } from './useDays'
@@ -15,20 +15,11 @@ const keep = (e: React.PointerEvent) => e.preventDefault()
 
 /** The gym: you from the front and from behind, the names of the muscles on both sides, and the days below. You from the front are in home/HealthLayer.tsx. */
 export function GymWorld({ stage, gym }: { stage: Stage; gym: Gym }) {
-  const { draft, near, day, today, workouts, last, times, seen, tones, pinned, hovered, burst } = gym
+  const { draft, near, day, today, last, times, seen, tones } = gym
   const { front, back: twin, labels } = bodyPlaces(stage)
   const { free } = deskPlaces(stage)
   const spots = useMemo(() => labelSpots(stage), [stage])
   const past = day !== today
-  /** Pointing at a day somewhere else on the page, like in the curve of a lift, brings its bar along. */
-  const ago = hovered ? daysBetween(hovered, today) : gym.back
-  const back = ago < gym.back || ago >= gym.back + DAYS ? Math.max(0, ago - DAYS / 2) : gym.back
-  const first = useMemo(() => workouts.reduce((most, w) => Math.max(most, daysBetween(w.date, today)), 0), [workouts, today])
-  const byDate = useMemo(() => {
-    const list = draft?.of ? workouts.filter((w) => w.id !== draft.of!.id) : workouts
-    return new Map([...new Set(list.map((w) => w.date))].map((date) => [date, on(list, date)]))
-  }, [workouts, draft?.of])
-
   return (
     <div className="fill on-desk" inert={!!gym.store.problem}>
       <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
@@ -76,29 +67,43 @@ export function GymWorld({ stage, gym }: { stage: Stage; gym: Gym }) {
         </div>
       </div>
 
-      <Bars
-        stage={stage} today={today} back={back} day={day} pinned={pinned} floor={90} burst={burst} label="The last 28 days"
-        bar={(date) => {
-          const done = byDate.get(date) ?? []
-          // While you look at a day in the past, the colours are the ones it had then.
-          const age = daysBetween(date, day)
-          return {
-            value: done.reduce((sum, w) => sum + w.minutes, 0),
-            tone: seen === 'recent' ? toneOf(age) : age >= 0 && age < WEEKS ? 'c0' : 'rest',
-            words: done.map((w) => `${nameFor(musclesOf(w), 2)}, ${durationText(w.minutes)}`).join(' and '),
-            // Pointing at a muscle shows the days it was trained on.
-            dim: !!near && !done.some((w) => w.muscles.includes(near)),
-          }
-        }}
-        pulled={draft && {
-          date: draft.date, value: draft.minutes, step: 5, least: 10, most: LONGEST,
-          words: `${aboutTime(draft.start, draft.rough)}, ${durationText(draft.minutes)}`, onPull: (minutes) => gym.adjust({ minutes }),
-        }}
-        onHover={(date) => (!draft || !date) && gym.setHovered(date)} onChoose={gym.choose}
-        onRun={(date) => (draft ? gym.choose(date) : gym.look(date))}
-        // Before the first workout there is nothing to go back to.
-        onBack={(to) => gym.setBack((b) => Math.min(to(b), Math.max(b, first)))}
-      />
     </div>
   )
+}
+
+/** What the 28 bars are in the gym: how long you trained, in the colours of the body. */
+export function useGymBars(stage: Stage, gym: Gym): BarsProps {
+  const { draft, near, day, today, workouts, seen, pinned, hovered, burst } = gym
+  /** Pointing at a day somewhere else on the page, like in the curve of a lift, brings its bar along. */
+  const ago = hovered ? daysBetween(hovered, today) : gym.back
+  const back = ago < gym.back || ago >= gym.back + DAYS ? Math.max(0, ago - DAYS / 2) : gym.back
+  const first = useMemo(() => workouts.reduce((most, w) => Math.max(most, daysBetween(w.date, today)), 0), [workouts, today])
+  const byDate = useMemo(() => {
+    const list = draft?.of ? workouts.filter((w) => w.id !== draft.of!.id) : workouts
+    return new Map([...new Set(list.map((w) => w.date))].map((date) => [date, on(list, date)]))
+  }, [workouts, draft?.of])
+  return {
+    stage, today, back, day, pinned, floor: 90, burst, label: 'The last 28 days',
+    bar: (date) => {
+      const done = byDate.get(date) ?? []
+      // While you look at a day in the past, the colours are the ones it had then.
+      const age = daysBetween(date, day)
+      return {
+        value: done.reduce((sum, w) => sum + w.minutes, 0),
+        tone: seen === 'recent' ? toneOf(age) : age >= 0 && age < WEEKS ? 'c0' : 'rest',
+        words: done.map((w) => `${nameFor(musclesOf(w), 2)}, ${durationText(w.minutes)}`).join(' and '),
+        // Pointing at a muscle shows the days it was trained on.
+        dim: !!near && !done.some((w) => w.muscles.includes(near)),
+      }
+    },
+    pulled: draft && {
+      date: draft.date, value: draft.minutes, step: 5, least: 10, most: LONGEST,
+      words: `${aboutTime(draft.start, draft.rough)}, ${durationText(draft.minutes)}`, onPull: (minutes) => gym.adjust({ minutes }),
+    },
+    onHover: (date) => (!draft || !date) && gym.setHovered(date),
+    onChoose: gym.choose,
+    onRun: (date) => (draft ? gym.choose(date) : gym.look(date)),
+    // Before the first workout there is nothing to go back to.
+    onBack: (to) => gym.setBack((b) => Math.min(to(b), Math.max(b, first))),
+  }
 }

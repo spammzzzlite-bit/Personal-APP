@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { MotionValue } from 'motion/react'
 import { lerp, progress, useFrame } from '../motion'
 import { axis, ground, hourX, named, type Stage } from '../layout'
@@ -24,8 +24,6 @@ interface Props {
   away: () => number
   /** That it is, or will be in a moment. */
   gone: boolean
-  /** The meal being changed, which is shown by what lies on the line. */
-  hide?: string
   picked: string | null
   /** The height your feet are at. The ground is in front of you once you stand behind it. */
   feet: MotionValue<number>
@@ -36,8 +34,6 @@ interface Props {
   /** The day shown along the ground, 0 for today. In Health you can look at others. */
   offset: number
   dayName: string
-  /** Lies on the line of the day. */
-  children?: ReactNode
   onGrab: (e: React.PointerEvent) => void
   onNudge: (by: number) => void
 }
@@ -110,7 +106,7 @@ export function Ground(props: Props) {
     onFocus: () => props.onFocus(true),
     onBlur: () => props.onFocus(false),
   }
-  const entries = useMemo(() => data.live.filter((x) => x.day === offset && x.id !== props.hide), [data.live, offset, props.hide])
+  const entries = useMemo(() => data.live.filter((x) => x.day === offset), [data.live, offset])
 
   return (
     <div className="layer ground" style={{ color: 'var(--on-calendar)' }}>
@@ -128,7 +124,6 @@ export function Ground(props: Props) {
         <i ref={ahead} className="line ahead" style={{ left: x0, width: x1 - x0 }} />
         <i ref={past} className="line" style={{ left: x0 }} />
         {lined && !isOpen && <Row stage={stage} picked={picked} onPick={onPick} onOpen={openEntry} area={props.area} place={props.place} entries={entries} />}
-        {props.children}
         <div
           ref={knob}
           className="knob"

@@ -3,7 +3,7 @@ import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
 import { isCalm, veil } from '../health/Desk'
 import type { Muscle } from '../health/muscles'
-import { placeIds, type At, type Place, type Stands } from '../health/sides'
+import { placeIds, without, type At, type Place, type Stands } from '../health/sides'
 import type { Pose, Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import { doorPath, mix, nicheBox, type Doors, type Frames } from './doors'
@@ -128,9 +128,12 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
     // Pointed at, you start to turn.
     const turn = Math.max(progress(o, 0.1, 0.6), walk.toward.health.get() * 0.13)
     const quiet = Math.round(veil(open.health, at) * 100)
-    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), quiet].join()
+    const there = 1 - smooth(progress(without.reduce((sum, id) => sum + at[id].get(), 0), 0, 0.55)) * smooth(progress(o, 0.25, 0.8))
+    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), quiet, there.toFixed(3)].join()
     if (key === last.current) return
     last.current = key
+    mark.current!.style.opacity = there === 1 ? '' : String(there)
+    mark.current!.style.visibility = there ? '' : 'hidden'
     mark.current!.style.setProperty('--quiet', `${quiet}%`)
     feet.set(p.y)
     mark.current!.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${p.scale.toFixed(4)})`)
