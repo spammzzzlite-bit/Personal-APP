@@ -95,7 +95,7 @@ export function Sill({ stage, day, today, y, left, exams, sums, ghost, held, pic
             </button>
             {!exam && !left && day.off <= 0 && small > 0.75 && <Tick done={done} title={todo.text} x={0} y={-H * small} onTick={() => hands.tick(block)} />}
             {(small === 1 || left) && (
-              <button type="button" className="task-name" onClick={() => hands.pick(todo, day.date)} {...point} aria-label={`Change ${todo.text}`}>
+              <button type="button" className="task-name" onPointerDown={(e) => hands.grab(e, { id: key, todo, date: day.date }, 'move')} onClick={() => hands.pick(todo, day.date)} {...point} aria-label={`Change ${todo.text}`}>
                 <b>{todo.text}</b>
                 {left ? <span>{again ? 'again tomorrow?' : 'comes along'}</span> : exam ? <span>{examNote(exam)}</span> : days && <span>{daysText(days)}</span>}
               </button>

@@ -158,7 +158,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Typing anywhere on the main page or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
   Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
   `every` makes a daily task. `tonight at 1` and `fri 1am` belong to the night before. Kinds are permanent ids (`fun` is Backchodi); a kind the app doesn't know belongs to the Calendar.
-- On the main page a click is done, drag moves it, dragging it out through the last door (or `Delete`) deletes it. All of it can be undone.
+- On the main page it is the same as in the Calendar: a click opens the box, the circle on top says it is done, drag moves it. Dragging it out through the last door (or `Delete`) deletes it too.
+  All of it can be undone.
 - **What isn't done** (`placeOf` in `when.ts`, worked out and never saved): a task goes on to the next day until it is done, without its hour if it
   had one. Study, gym and walks stay on their day as an outline, and are offered again when planning tomorrow. Meetings, appointments, meals, exams and
   deadlines stay on their day. **Never "missed", "late" or a count of what is left over.**
@@ -172,9 +173,14 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 - **The day is a wall. Classes are the wall itself, and windows open where you are free.** So free time is open sky with its length in it, and the
   timetable stays in the background. The sun or moon crosses today's windows as the clock. Don't turn it into a grid with boxes.
-- **Putting things up** (`Tray.tsx`, `pieces.ts`, `Compose.tsx`): a row of glass pieces above the day, always in the same place. Pull one onto a day, or click it. Then a few
-  questions stand beside its name, all at once, each answered with one click, and the piece shows in the window before it is saved. Typing still works
-  everywhere and wins over what was clicked. Nobody has to know a format. Classes and days off are asked the same way in the timetable.
+- **One small box** (`Bubble.tsx` places it, `Boxes.tsx` has what is in it) opens right beside whatever you click: something there, a class, an empty spot, a sky, a class in the
+  timetable, and a to-do on the main page. It has the name, the day, time and length as one word each, and the buttons: Done, Move, Delete. The other answers only show when one of
+  those words is clicked. **Never show all the questions at once again**: a grid of them was built, and it was too clumsy. Whatever is optional stays folded away.
+- The box never covers what it is about, stays where it is while you use it, and everything around it stays as it was. A click elsewhere only closes it and moves nothing.
+- **Move**: the box closes, the headline asks where it goes, and the next click puts it there, also on another day or in the week. `Escape` cancels. Sliding does the same, by the thing or by its name.
+- **Putting things up** (`Tray.tsx`, `pieces.ts`): a row of glass pieces above the day, always in the same place. Pull one onto a day, or click it, or click an empty spot and say what it is.
+  It stands in the window before it is saved and can be slid there. The answers are filled in already, so "Put it up" is enough. Typing still works everywhere and wins over what was
+  clicked. The drawing beside the name changes what it is.
 - **Plan and I did** is one switch in front of the pieces. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
 - A rough answer finds a free place in that part of the day by itself (`freeIn`), never in the future for what you did. Plans that didn't happen take no room there.
 - Gym under "I did", with what you trained, is a real workout in Health. Without it, it is only a done to-do. Ticking a plan for the gym asks the same.
@@ -186,9 +192,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   one piece of its glass, coloured when done. Sessions count when they are made from the exam (`for`), or when the subject's name is in the words.
 - On the sill stands what has no hour, and right of it the small summary of meals, weight, steps and supplements, which opens that day in Health.
 - A week is seven of these walls, Monday to Sunday. Clicking a day grows it into the day view. Both use the same axis of hours, so only heights change.
-- With one open, click another gap or type a new day or time to move it. Or drag it, also onto the name of a day, and pull its edges.
+- Drag things to another time, onto the name of a day or onto the sill, and pull their edges. With one open, typing a new day or time moves it too.
   Dragging in open air draws how long. A workout is moved this way too, never into the future. All of it can be undone.
-- Clicking an exam lights up the free gaps before it; clicking one puts a session there. "Same as last week" shows last week's study and gym as
+- "Find study time" in an exam's box lights up the free gaps before it; clicking one puts a session there. "Same as last week" shows last week's study and gym as
   outlines to keep. "Plan tomorrow" is in the switch, at any hour.
 - **The timetable:** a name, and its days, start and length clicked; or one line per class, typed or pasted. A class is `semester, name, place, days, start, minutes, from, until, off`. Changing or deleting one that
   has already taken place ends it (`until`) and starts a new one, so past weeks stay as they were. `off` are single dates it doesn't take place.
@@ -226,9 +232,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   and a picture, reaching a target, the 3-day question on the main page, and going from each place to another.
 - For food, check at least: estimate, change a number, log, undo; the shelf; each kind of trouble; entering by hand offline.
 - For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,
-  ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
+  opening, ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
 - For the night, check at least: every page at 2 AM; writing down study, gym, backchodi and a meal roughly, all on the right day; planning for after midnight; the morning after.
-- For the Calendar, check at least: each piece, clicked and pulled, as a plan and as what you did; the circle and the click; a sky, its line and undo; adding by typing, by clicking a gap and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
+- For the Calendar, check at least: the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; each piece, clicked and pulled, as a plan and as what you did; the circle and the click; a sky, its line and undo; adding by typing, by clicking a gap and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
   session for it, a deadline; a daily task, ticked, moved for one day, stopped; a gym plan with a workout logged; a class added, pasted, changed, off for one day,
   a break, a new semester with old weeks unchanged; planning tomorrow; same as last week; the next morning; past midnight while open; a swipe; a day with 20 things.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,

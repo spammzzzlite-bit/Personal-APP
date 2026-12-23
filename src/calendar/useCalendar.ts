@@ -8,10 +8,10 @@ import { latestStart, minutesOf, musclesOf, nameFor, timeOf } from '../health/wo
 import { clamp } from '../motion'
 import { whenText, type TodoState } from '../todos/useTodos'
 import { standing } from '../todos/when'
-import type { Aim } from '../todos/words'
+import { roleOf, type Aim } from '../todos/words'
 import { examSpan, examsOf, fit, lastWeek, makeDays, sessionName, usualMinutes, weekOf, type Offer } from './days'
 import { freeIn, parts, possible, roughly, type Limits, type PartId } from '../day/parts'
-import { musclesIn, pieceOf, usualPart, type Mode, type PieceId, type What } from './pieces'
+import { musclesIn, pieceOf, pieces, usualPart, type Mode, type PieceId, type What } from './pieces'
 import { skyOf } from './skies'
 import { onDay } from './say'
 import { useTimetable } from './useTimetable'
@@ -68,6 +68,8 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const [ticking, setTicking] = useState<Todo | null>(null)
   /** The day you are writing a line about. */
   const [noting, setNoting] = useState<string | null>(null)
+  /** What the next click on the days does with what you picked up: it goes there, or a study session for it does. */
+  const [hold, setHold] = useState<'move' | 'study' | null>(null)
   /** What the pointer is on, in words. */
   const [pointed, setPointed] = useState<string | null>(null)
   const timetable = useTimetable(todos)
@@ -80,12 +82,15 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const everyExam = useMemo(() => examsOf(store, today, hour), [store, today, hour])
   const exams = useMemo(() => everyExam.filter((e) => !e.over), [everyExam])
   /** The exam you are finding time for. */
-  const finding = (here && todos.picked && exams.find((e) => e.todo.id === todos.picked!.id)) || null
+  const finding = (here && hold === 'study' && todos.picked && exams.find((e) => e.todo.id === todos.picked!.id)) || null
 
   // While you type "fri", Friday comes into view. What you add stays in view for a moment.
   const [added, setAdded] = useState<string | null>(null)
   const [followed, setFollowed] = useState<string | null>(null)
-  const target = !here || planning ? null : added ?? (text !== null && draft && !finding ? draft.date : null)
+  // What you open stays where you clicked it. Only a new day for it is gone to.
+  const opened = useRef<{ id: string; date: string } | null>(null)
+  if (opened.current?.id !== todos.picked?.id) opened.current = todos.picked && { id: todos.picked.id, date: todos.picked.date }
+  const target = !here || planning ? null : added ?? (text !== null && draft && !hold && draft.date !== opened.current?.date ? draft.date : null)
   useEffect(() => {
     if (!target) return setFollowed(null)
     const timer = setTimeout(() => setFollowed(target), 280)
@@ -118,6 +123,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setPicked(null)
     setPointed(null)
     setNoting(null)
+    setHold(null)
   }, [cancelTodo])
   // Nothing is being written any more.
   useEffect(() => {
@@ -127,23 +133,29 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setMuscles(null)
     setTicking(null)
   }, [text])
+  // Put down some other way, it isn't on its way any more either.
+  const holding = !!picked || !!todos.picked
+  useEffect(() => {
+    if (!holding) setHold(null)
+  }, [holding])
   const look = useCallback((to: string, how?: View) => {
-    drop()
+    // On its way, it comes along to the other day.
+    if (!hold) drop()
     setPlanning(false)
     setOffering(false)
     setAdded(null)
     setAt(to === today ? null : to)
     if (how) setView(how)
-  }, [drop, today])
+  }, [drop, hold, today])
   const show = useCallback((to: View) => {
-    drop()
+    if (!hold || to === 'timetable') drop()
     timetable.cancel()
     setPlanning(false)
     setOffering(false)
     // "Day" while you are on a day goes back to today.
     if (to === view) setAt(null)
     setView(to)
-  }, [drop, timetable, view])
+  }, [drop, hold, timetable, view])
   const by = useCallback((n: number) => {
     setPointed(null)
     setAdded(null)
@@ -318,6 +330,22 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     })
   }, [around, part, today, todos])
 
+  /** It is something else after all: an exam and not a to-do. */
+  const turn = useCallback((id: PieceId) => {
+    const p = pieceOf(id)
+    const { draft: d, aim: a, facing: f, text: typed } = todos
+    const now = d ?? a ?? f ?? { date: today }
+    const plain = !typed?.trim() || pieces.some((x) => x.text && x.text === typed)
+    const words = plain ? p.text : d?.text ?? typed!
+    const long = p.role || id === 'todo' || id === 'other' ? undefined : usualMinutes(store, p.kind)
+    setTaken(id)
+    setMuscles(null)
+    todos.start({
+      text: words, kind: p.kind, role: p.role ?? (roleOf({ text: words }) ? 'plain' : null),
+      aim: { date: now.date, time: now.time ?? null, ...(p.role ? {} : now.minutes || long ? { minutes: now.minutes ?? long } : {}), done: !p.role && !!(a ?? f)?.done, ...(now.rough ? { rough: true } : {}) },
+    })
+  }, [store, today, todos])
+
   /** The same about something that is there already: it changes at once. */
   const change = useCallback((c: Change) => {
     const w = picked?.what === 'workout' ? store.workouts.find((x) => x.id === picked.workout.id) ?? picked.workout : null
@@ -329,7 +357,8 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     const x = w ? { date: w.date, time: w.start as string | null, minutes: w.minutes as number | undefined, rough: w.rough, id: w.id } : t && { date: t.date, time: t.did?.start ?? t.time, minutes: t.did?.minutes ?? t.minutes, rough: t.rough, id: t.id }
     if (!x) return
     const did = !!w || !!t?.done
-    const date = c.date ?? x.date
+    // Between today and tomorrow, an answer is about tomorrow.
+    const date = c.date ?? (t && planning && left.some((l) => l.todo.id === t.id) ? tomorrow : x.date)
     const minutes = c.minutes ?? x.minutes
     let from = x.time ? minutesOf(x.time) / 60 : null
     let rough = !!x.rough && c.hour === undefined
@@ -339,7 +368,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (w) return moveWorkout(w, { date, from: from!, minutes, rough })
     put(todos.picked!, { date, from, minutes, rough })
     if (planning) cancelTodo()
-  }, [act, around, cancelTodo, moveWorkout, picked, planning, put, store.workouts, today, todos.picked])
+  }, [act, around, cancelTodo, left, moveWorkout, picked, planning, put, store.workouts, today, todos.picked, tomorrow])
 
   /** Saves what you were writing. A workout you did goes to Health like any other. */
   const logGym = useCallback((of: { date: string; time: string; minutes?: number; rough?: boolean }, list: Muscle[]) => {
@@ -424,11 +453,12 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const click = useCallback((spot: Spot, minutes?: number) => {
     const to = landing(spot, minutes ?? lasts)
     if (finding) return to ? session(finding.todo, to.date, to.from, to.long) : undefined
+    // Beside an open box, a click only closes it.
+    if ((picked || todos.picked || noting) && hold !== 'move') return drop()
     if (picked?.what === 'workout') {
       if (to) moveWorkout(picked.workout, { date: to.date, from: to.from })
       return setPicked(null)
     }
-    setPicked(null)
     if (todos.picked) {
       put(todos.picked, to ? { date: to.date, from: to.from } : { date: spot.date, from: null })
       return cancelTodo()
@@ -439,7 +469,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     const now = minutesNow() / 60
     const done = spot.date < today || (spot.date === today && mode === 'did' && (!to || to.from < now))
     todos.begin('', to ? { date: to.date, time: timeOf(Math.round(to.from * 60)), minutes: Math.max(5, Math.round(to.long * 60)), done } : { date: spot.date, time: null, done })
-  }, [landing, lasts, finding, session, picked, moveWorkout, put, todos, cancelTodo, refine, mode, today])
+  }, [landing, lasts, finding, session, picked, noting, hold, drop, moveWorkout, put, todos, cancelTodo, refine, mode, today])
 
   const pickUp = useCallback((x: Todo | Picked) => {
     drop()
@@ -482,10 +512,14 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       return true
     }
     if (view === 'timetable') return timetable.key(e)
+    if (hold) {
+      if (e.key === 'Escape') return drop(), true
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return true
+    }
     if (e.key === 'Enter' && el.matches('[data-todo]')) return putUp(), true
     if (e.ctrlKey || e.metaKey || e.altKey || el.tagName === 'INPUT') return false
     if (e.key === 'Escape' && text === null) {
-      if (picked) return setPicked(null), true
+      if (picked) return drop(), true
       if (noting) return setNoting(null), true
       if (offering) return setOffering(false), true
       if (planning) return setPlanning(false), true
@@ -499,14 +533,14 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (week) return by(view === 'day' ? week : week / 7), true
     if (e.key === 'Home') return setAt(null), true
     return false
-  }, [todos, timetable, view, text, picked, offering, noting, planning, at, by, putUp])
+  }, [todos, timetable, view, text, picked, hold, drop, offering, noting, planning, at, by, putUp])
 
   return useMemo(
     () => ({
-      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, facing,
-      point: setPointed, look, show, by, plan, offer: setOffering, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, setAwake, putUp, start, refine, change, tick, limits, setMode, setSky, setLine, clearSky, setNoting, key,
+      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing,
+      point: setPointed, look, show, by, plan, offer: setOffering, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, setAwake, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, setNoting, setHold, key,
     }),
-    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, facing, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, setAwake, putUp, start, refine, change, tick, limits, setMode, setSky, setLine, clearSky, key],
+    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, setAwake, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, key],
   )
 }
 export type Calendar = ReturnType<typeof useCalendar>

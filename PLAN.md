@@ -37,6 +37,12 @@ so a week shows at a glance how it went. One line about the day if you feel like
 
 Not in this step: anything on the pages of College and Money, and nothing on the main page moves.
 
+## Step 1b: one small box (built)
+
+After using step 1: it was not clear how to delete or slide something, and the grid of questions was too clumsy. So the grid is gone. Clicking anything opens one small box right
+beside it with its name, when, how long, and Done, Move, Delete. Everything optional is folded away. It is the same on the main page and in the timetable. Things can be slid by
+their name too, and what stands at the very start of the day can be clicked again.
+
 ## Next steps, from your list
 
 | Step | From the list | What it would be here |

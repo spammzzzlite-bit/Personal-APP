@@ -141,7 +141,7 @@ export const Wall = memo(function Wall(props: Props) {
         const size = big ? Math.min(18, Math.max(13.5, ((w - 8) / s.lesson.name.length) * 1.92)) : Math.min(15, Math.max(13, ((w - 6) / s.lesson.name.length) * 1.9))
         return (
           <button
-            key={s.lesson.id} type="button" className="lesson" data-off={s.off || undefined} data-over={(over || beside) || undefined} data-picked={picked === s.lesson.id || undefined}
+            key={s.lesson.id} type="button" className="lesson" data-id={s.lesson.id} data-off={s.off || undefined} data-over={(over || beside) || undefined} data-picked={picked === s.lesson.id || undefined}
             style={{ left: a + (w < 30 ? w / 2 - 15 : 0), width: Math.max(30, w), height: s.off ? 44 : h }} aria-label={aboutSlot(s)}
             onClick={() => hands.pick(s, day.date)} onPointerEnter={() => hands.point(aboutSlot(s))} onPointerLeave={() => hands.point(null)} onFocus={() => hands.point(aboutSlot(s))} onBlur={() => hands.point(null)}
           >
@@ -187,7 +187,7 @@ export const Wall = memo(function Wall(props: Props) {
         const r = big ? Math.min(74, h * 0.27) : Math.min(29, h * 0.6)
         return (
           <button
-            key={todo.id} type="button" className="round" data-picked={picked === todo.id || undefined} style={{ transform: `translate(${X((at![0] + at![1]) / 2) - r - 7}px, ${(big ? h * 0.52 : h * 0.46) - r - 7}px)` }}
+            key={todo.id} type="button" className="round" data-id={todo.id} data-picked={picked === todo.id || undefined} style={{ transform: `translate(${X((at![0] + at![1]) / 2) - r - 7}px, ${(big ? h * 0.52 : h * 0.46) - r - 7}px)` }}
             aria-label={`${todo.text}, ${examWhen(todo, today)}, ${examNote(exam!)}`} onPointerDown={(e) => hands.grab(e, { id: todo.id, todo, date: day.date }, 'move')} onClick={() => hands.pick(todo, day.date)}
           >
             <Rose exam={exam!} r={r} />
@@ -231,7 +231,7 @@ export const Wall = memo(function Wall(props: Props) {
         return (
           <button
             key={n.key} type="button" className="stand-name" data-held={mine || undefined} data-picked={picked === (n.block?.todo?.id ?? n.key) || undefined} style={style} aria-label={`Change ${n.title}`}
-            onClick={() => hands.pick(n.block ?? n.exam!, day.date)} onPointerEnter={() => hands.point(n.block ? `${n.title}, ${n.time}. Click to change or move it.` : null)} onPointerLeave={() => hands.point(null)}
+            onPointerDown={(e) => hands.grab(e, n.block ? { id: n.block.id, block: n.block, date: day.date } : { id: n.key, todo: n.exam!, date: day.date }, 'move')} onClick={() => hands.pick(n.block ?? n.exam!, day.date)} onPointerEnter={() => hands.point(n.block ? `${n.title}, ${n.time}. Click it to change or delete it, or slide it.` : null)} onPointerLeave={() => hands.point(null)}
           >
             {inside}
           </button>

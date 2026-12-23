@@ -57,7 +57,7 @@ export function TimetableWorld({ stage, tt }: { stage: Stage; tt: Timetable }) {
         )
       })}
 
-      <div className="terms" data-away={tt.text !== null || undefined} inert={tt.text !== null}>
+      <div className="terms">
         {current && (
           <p>
             {current.from > today ? 'Next semester, from' : 'Semester from'}{' '}
@@ -66,7 +66,7 @@ export function TimetableWorld({ stage, tt }: { stage: Stage; tt: Timetable }) {
           </p>
         )}
         <p>
-          {tt.free.length > 0 && <>No classes: {tt.free.map((b) => <button key={b.id} type="button" className="quiet" onClick={() => tt.pickBreak(b)}>{b.text}, {breakDates(b, today)}</button>)}</>}
+          {tt.free.length > 0 && <>No classes: {tt.free.map((b) => <button key={b.id} type="button" className="quiet" data-picked={tt.rest?.id === b.id || undefined} onClick={() => tt.pickBreak(b)}>{b.text}, {breakDates(b, today)}</button>)}</>}
         </p>
         <p>
           {tt.all.map((s, i) => s.id !== current?.id && <button key={s.id} type="button" className="quiet" onClick={() => { tt.cancel(); tt.choose(s.id) }}>{tt.all.indexOf(current!) > i ? '‹ ' : ''}The one from {monthDay(s.from, today)}{tt.all.indexOf(current!) < i ? ' ›' : ''}</button>)}
