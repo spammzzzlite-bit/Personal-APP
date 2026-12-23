@@ -1,0 +1,124 @@
+import { useMemo, type Ref } from 'react'
+import { still } from '../calendar/Answers'
+import { mealParts } from '../day/parts'
+import { gramsOf, kcalText, mealsOn, sumGrams } from '../food/meals'
+import { deskPlaces } from '../health/places'
+import { Said, Unreadable } from '../health/Said'
+import type { Place } from '../health/sides'
+import { useSomewhere } from '../health/useDays'
+import { aboutTime, clockText, durationText, musclesOf, nameFor, on as workoutsOn } from '../health/workouts'
+import type { Stage } from '../layout'
+import { amountText } from '../supplements/kinds'
+import { partName, type Part } from './line'
+import { PillList } from './PillList'
+import { longText, spanText } from './sleep'
+import { mlText, type Habits } from './useHabits'
+import { Thumb } from '../Thumb'
+import { valueIn, weightText } from '../weight/trend'
+
+interface Props {
+  stage: Stage
+  habits: Habits
+  title: Ref<HTMLHeadingElement>
+  onBackups: () => void
+  /** To what else the day holds, in its own place. */
+  onOpen: (place: Place, date: string) => void
+}
+
+/** The left of Daily: one line for the whole day, what it was read as, and what the day holds in the other places. */
+export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
+  const { store, day, today, pinned, hovered, text, parts, asking, open, trouble, stuck } = habits
+  useSomewhere('.daily-column h1')
+  if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
+  const steps = habits.amount('steps', day)
+  const water = habits.amount('water', day)
+  const night = habits.slept(day)
+  const heavy = habits.heavy(day)
+  const taken = habits.dosesBy.get(day)?.size ?? 0
+  const facts = [
+    night && `${longText(night.to - night.from)} of sleep`, heavy !== null && `${weightText(heavy)} ${habits.unit}`, steps && `${steps.toLocaleString()} steps`,
+    water && `${mlText(water)} of water`, taken && `${taken} supplement${taken > 1 ? 's' : ''}`,
+  ].filter(Boolean) as string[]
+  const steady = !hovered || hovered === (pinned ?? today)
+  const puzzled = parts.some((p) => p.is === 'puzzle')
+  const button = asking ? 'Stop' : open.length ? `Estimate ${open.length > 1 ? `${open.length} meals` : 'the meal'}` : parts.length > 1 ? 'Log all of it' : 'Log it'
+  return (
+    <div className="desk-column daily-column" data-weeks={habits.weeks || undefined} style={{ height: deskPlaces(stage).free.bottom - 82 }}>
+      <div className="desk-head">
+        <h1 ref={title} tabIndex={-1}>{habits.dayName}</h1>
+        <div className="switch small mode" role="group" aria-label="How much of it">
+          <Thumb at={String(habits.weeks)} />
+          <button type="button" aria-pressed={!habits.weeks} {...still} onClick={() => habits.setWeeks(false)}>Day</button>
+          <button type="button" aria-pressed={habits.weeks} {...still} onClick={() => habits.setWeeks(true)}>Weeks</button>
+        </div>
+        <p>{habits.weeks ? (steady && habits.said ? '' : 'Click any day to write in it. Over the squares you can also pull.') : facts.length ? `${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.` : day === today ? 'What was today like? One line is enough.' : pinned === day ? 'What you write now goes to this day.' : 'Nothing written down.'}</p>
+        {steady && <Said store={store} said={habits.said} undoable={habits.undoable} undo={habits.undo} />}
+      </div>
+      {!habits.weeks && <>
+      <div className="lift-line" data-puzzled={(stuck && puzzled) || undefined}>
+        <input
+          data-line value={text} maxLength={600} autoComplete="off" spellCheck={false} placeholder="slept 1 to 9, 72.4 kg, 8200 steps, dal rice" aria-label="The whole day in one line"
+          onChange={(e) => habits.write(e.target.value)} onFocus={() => habits.setHovered(null)}
+        />
+      </div>
+      {parts.length > 0 ? (
+        <>
+          <ul className="parts" aria-label="What it was read as">{parts.map((p, i) => <PartRow key={`${p.is} ${p.words} ${i}`} part={p} habits={habits} />)}</ul>
+          {trouble && <p className="parts-note" role="alert">{trouble} The rest can be logged without it: take the meal out with its cross.</p>}
+          {stuck && puzzled && <p className="parts-note" role="alert">Put right what is marked, or take it out.</p>}
+          <div className="acts">
+            <button type="button" className="solid" {...still} onClick={asking ? habits.cancelAsk : habits.enter}>{button}</button>
+            {!asking && <button type="button" className="act" {...still} onClick={() => habits.write('')}>Clear</button>}
+          </div>
+          {open.length > 0 && !asking && !trouble && <p className="parts-note">Only the words of {open.length > 1 ? 'these meals' : 'this meal'} go to Claude. Then you check, and log.</p>}
+        </>
+      ) : <><PillList habits={habits} />{!habits.editing && habits.list.length < 7 && <Others habits={habits} onOpen={onOpen} />}</>}
+      </>}
+    </div>
+  )
+}
+
+/** What is there already is replaced, and that is said before it happens. */
+const instead = (was: number | undefined, is: number, say: (n: number) => string) => (was && was !== is ? `instead of ${say(was)}` : '')
+const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', water: 'Water', weight: 'Weight', sleep: 'Sleep', dose: 'Supplement', meal: 'Meal', puzzle: '?' }
+function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
+  const guess = p.is === 'meal' ? habits.foodsOf(p) : null
+  const thinking = p.is === 'meal' && habits.asking === p.name
+  const weighed = habits.weighed.get(habits.on)
+  const [big, small] =
+    p.is === 'gym' ? [nameFor(p.muscles), [p.time ? clockText(p.time) : p.part ? `~ ${partName(p.part)}` : '', p.minutes ? durationText(p.minutes) : '', ...p.lifts.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`)].filter(Boolean).join(', ') || 'at your usual time']
+      : p.is === 'steps' ? [`${p.count.toLocaleString()} steps`, instead(habits.stepsBy.get(habits.on)?.count, p.count, (n) => n.toLocaleString())]
+        : p.is === 'water' ? [mlText(p.ml), instead(habits.waterBy.get(habits.on)?.ml, p.ml, mlText)]
+          : p.is === 'weight' ? [`${weightText(p.value)} ${habits.unit}`, instead(weighed && valueIn(weighed, habits.unit), p.value, weightText)]
+            : p.is === 'sleep' ? [longText(p.night.to - p.night.from), spanText(p.night)]
+            : p.is === 'dose' ? [p.of.name, [amountText({ amount: p.amount, unit: p.of.unit }), habits.dosesBy.get(habits.on)?.has(p.of.id) && 'once more that day'].filter(Boolean).join(', ')]
+              : p.is === 'meal' ? [guess?.name ?? p.name, `${p.slot ? `${mealParts.find((s) => s.id === p.slot)!.name}, ` : ''}${guess?.foods.length ? `${kcalText(guess.foods)}, ${sumGrams(gramsOf(guess.foods).protein)} g protein` : thinking ? 'Claude is thinking…' : 'not estimated yet'}`]
+                : [p.words, p.why]
+  return (
+    <li data-is={p.is} data-thinking={thinking || undefined}>
+      <i>{NAMES[p.is]}</i>
+      <span><b>{big}</b>{small && <small>{small}</small>}</span>
+      <button type="button" className="lift-drop" aria-label={`Take ${p.words} out of the line`} {...still} onClick={() => habits.without(p)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>
+    </li>
+  )
+}
+
+/** What the day holds in the other places. A click goes there. What isn't there isn't mentioned. */
+function Others({ habits, onOpen }: { habits: Habits; onOpen: Props['onOpen'] }) {
+  const { store, day } = habits
+  const rows = useMemo(() => {
+    const meals = mealsOn(store.meals, day)
+    const foods = meals.flatMap((m) => m.foods)
+    return [
+      ...workoutsOn(store.workouts, day).map((w) => ({ key: w.id, place: 'gym' as Place, big: nameFor(musclesOf(w)), small: `${aboutTime(w.start, w.rough)}, ${durationText(w.minutes)}` })),
+      ...(meals.length ? [{ key: 'food', place: 'food' as Place, big: kcalText(foods), small: `${meals.length} meal${meals.length > 1 ? 's' : ''}, ${sumGrams(gramsOf(foods).protein)} g protein` }] : []),
+    ]
+  }, [store.meals, store.workouts, day])
+  if (!rows.length) return null
+  return (
+    <div className="others">
+      <h2>Also on this day</h2>
+      <div className="pours">{rows.slice(0, 3).map((r) => <button key={r.key} type="button" className="pour" title={r.small} {...still} onClick={() => onOpen(r.place, day)}>{r.big}</button>)}</div>
+    </div>
+  )
+}

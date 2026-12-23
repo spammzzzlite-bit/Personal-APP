@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import type { Stage } from '../layout'
 import { progress, useFrame } from '../motion'
-import { Envelope } from '../weight/Balloon'
 import { gymPlaces } from './places'
 import { Sides } from './SideBySide'
 import { placeIds, type At, type Place, type Stands } from './sides'
@@ -54,7 +53,7 @@ export function HealthScene({ stage, place, at, stands, under, onSun, behind }: 
     }
     const set: Record<string, string> = {
       '--x': `${(to.x / all - r).toFixed(2)}px`, '--y': `${(to.y / all - r).toFixed(2)}px`, '--s': Math.max(0.02, to.r / all / r).toFixed(4),
-      '--air': at.weight.get().toFixed(4), '--room': at.wall.get().toFixed(4),
+      '--room': at.wall.get().toFixed(4),
     }
     const key = Object.values(set).join()
     if (key === last.current) return
@@ -73,7 +72,6 @@ export function HealthScene({ stage, place, at, stands, under, onSun, behind }: 
       {/* What never turns over lies flat, which keeps its lines sharp. */}
       <div ref={flat} className="disc flat" style={{ width: 2 * r, height: 2 * r }}>
         <Sides place={place} at={at} of={onSun} className="on-sun" from={0.45} to={0.95} />
-        <Envelope />
       </div>
       <svg ref={(el) => void (ridges.current[0] = el)} className="ridge far" style={{ top: days.top - 76 }} width={stage.w} height={h} aria-hidden="true">
         <path d={wave(stage.w, 100, [0.42, 0.1, 0.55, 0.36, 0.5, 0.08, 0.4], h)} fill="var(--health-ridge)" />

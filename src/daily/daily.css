@@ -1,0 +1,876 @@
+/* Daily: weight, sleep, steps, water and what you take. What it shares with the other places is in health/desk.css and food/food.css. */
+/* The day as one line */
+.one-line {
+  transition:
+    opacity 0.3s,
+    transform 0.45s var(--ease);
+}
+.one-line[data-away] {
+  opacity: 0;
+  transform: scaleY(0.94);
+}
+.line-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.line-field {
+  position: absolute;
+  pointer-events: auto;
+}
+.one-line[data-away] .line-field {
+  pointer-events: none;
+}
+.line-field > section {
+  position: absolute;
+}
+[aria-label='Sleep'] > .figure-line .big,
+[aria-label='Sleep'] > .figure-line .typing {
+  grid-row: 2;
+}
+.figure-line .figure-aim {
+  justify-self: end;
+  white-space: nowrap;
+}
+.figure-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  height: 58px;
+}
+.figure-line h2 {
+  margin: 0;
+  color: var(--mute);
+  font: 600 14.5px/20px 'Instrument Sans Variable', sans-serif;
+}
+.figure-line .figure-aim .quiet {
+  color: var(--mute);
+  font-size: 14px;
+}
+.figure-line .figure-aim .quiet:hover {
+  color: var(--on-desk);
+}
+.figure-line .big {
+  justify-self: start;
+  width: auto;
+  height: 38px;
+  margin: 0 0 0 -7px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--on-desk);
+  font: 650 31px/38px 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
+  text-align: left;
+  white-space: nowrap;
+  outline-offset: 0;
+}
+.figure-line button.big:not(:disabled):hover {
+  background: var(--slot);
+}
+.figure-line .big[data-none] {
+  color: var(--mute);
+  opacity: 0.55;
+}
+.figure-line button.big:disabled:not([data-none]) {
+  opacity: 1;
+}
+.figure-line .typing {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  white-space: nowrap;
+}
+.figure-line .typing .quiet {
+  color: var(--mute);
+  font-size: 14px;
+}
+.figure-line input.big {
+  width: 186px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+  outline: none;
+  user-select: text;
+}
+.figure-line input.big[data-puzzled] {
+  box-shadow: inset 0 0 0 2px var(--health-accent);
+}
+.figure-line .typing em {
+  position: absolute;
+  top: 62px;
+  left: -7px;
+  z-index: 4;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 8px 24px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  font-size: 14px;
+  font-style: normal;
+}
+.figure-line .beside {
+  align-self: center;
+  justify-self: end;
+}
+[aria-label='Sleep'] > [aria-label='Sleep'] > .figure-line .big,
+[aria-label='Sleep'] > .figure-line .typing {
+  grid-row: 2;
+}
+.figure-line .figure-aim {
+  justify-self: end;
+  white-space: nowrap;
+}
+.figure-line {
+  grid-template-columns: auto 1fr;
+}
+[aria-label='Sleep'] > .figure-line .beside {
+  justify-self: start;
+  margin-left: 12px;
+}
+.times {
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.line-note {
+  position: absolute;
+  left: 0;
+  margin: 0;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.hours,
+.miles {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+.hours i,
+.miles i {
+  position: absolute;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+/* Where your nights usually begin and end */
+.hours b {
+  position: absolute;
+  top: 19px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  opacity: 0.1;
+}
+.night-draw {
+  position: absolute;
+  right: 0;
+  left: 0;
+  cursor: crosshair;
+  touch-action: none;
+}
+.night-draw[data-off] {
+  pointer-events: none;
+}
+.night-belly {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.night-belly path {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 34;
+  cursor: grab;
+  pointer-events: stroke;
+  touch-action: none;
+}
+.grip {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  outline-offset: -6px;
+  touch-action: none;
+}
+.grip.across,
+.widening,
+.widening * {
+  cursor: ew-resize !important;
+}
+.grip.up,
+.scale-grip {
+  cursor: ns-resize;
+}
+.grip::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--on-desk);
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 0.15s,
+    transform 0.2s var(--ease);
+}
+.grip:hover::before,
+.line-field[data-held] .grip:active::before {
+  opacity: 0.16;
+  transform: none;
+}
+.scale-grip,
+.trend-look,
+.coil-grip,
+.glass {
+  position: absolute;
+  touch-action: none;
+}
+.trend-look {
+  cursor: pointer;
+}
+.coil-grip {
+  cursor: ew-resize;
+}
+.glass {
+  border-radius: 6px 6px 24px 24px;
+  cursor: ns-resize;
+}
+[data-off].coil-grip,
+[data-off].glass {
+  cursor: default;
+}
+.pours {
+  display: flex;
+  gap: 5px;
+}
+.pours .pour {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 13.5px;
+}
+.switch.small button {
+  height: 28px;
+  padding: 0 11px;
+  font-size: 13.5px;
+}
+
+.at-hand {
+  font-style: normal;
+  position: absolute;
+  z-index: 3;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 20px));
+  pointer-events: none;
+}
+.at-hand[data-side] {
+  transform: translateY(-50%);
+}
+.trip {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.trip > i {
+  width: 130px;
+  height: 3px;
+  margin-left: -6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--edge);
+}
+.trip i i {
+  display: block;
+  height: 100%;
+  background: var(--m0);
+  transition: width 0.5s var(--ease);
+}
+
+.pour {
+  text-align: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--on-desk);
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    box-shadow 0.15s,
+    transform 0.12s;
+}
+.pour:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.pour:active {
+  transform: scale(0.96);
+}
+.bar-solid.wet {
+  background: var(--water);
+}
+
+
+/* What you take, as pills beside the glass */
+.pill-list {
+  display: flex;
+  flex: 0 1 auto !important;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 16px;
+}
+.pill-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+}
+.pill-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.pill-head h2 span {
+  margin-left: 9px;
+  color: var(--mute);
+  font-weight: 500;
+}
+.pill-head .pour {
+  height: 30px;
+  font-size: 14px;
+}
+.pill-head .add {
+  width: 30px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 28px;
+}
+.pill-list ul {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 4px -8px 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.pill-list li {
+  position: relative;
+}
+.pill-take {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  height: var(--tall, 40px);
+  padding: 0 12px 0 6px;
+  border-radius: 11px;
+  color: var(--on-desk);
+  text-align: left;
+  touch-action: none;
+}
+.pill-take:not(:disabled) {
+  cursor: grab;
+}
+.pill-take:not(:disabled):hover {
+  background: var(--slot);
+}
+.pill-take b {
+  flex: 1;
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pill-take > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
+  transition: transform 0.18s var(--ease);
+}
+.pill-list li:hover .pill-edit ~ *,
+.pill-list li:has(.pill-edit):hover .pill-take > span:last-child {
+  transform: translateX(-26px);
+}
+/* The dent it lies in. It stays when the pill is in the glass. */
+.seat {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: min(30px, calc(var(--tall, 40px) - 4px));
+  border-radius: 15px;
+  background: var(--slot);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / var(--lift));
+}
+.pill-take:hover .seat {
+  background: var(--panel);
+}
+.seat svg {
+  position: absolute;
+  top: calc(50% - 15px);
+  left: 2px;
+  transition: transform 0.3s var(--ease);
+}
+.pill-take:not(:disabled):hover .seat svg {
+  transform: rotate(-14deg) translateY(-2px);
+}
+[data-taken] .seat svg,
+[data-held] .seat svg {
+  opacity: 0;
+  transform: scale(0.6);
+  transition: none;
+}
+.pill-tint {
+  fill: var(--tint);
+  stroke: var(--mute);
+  stroke-opacity: 0.4;
+}
+.pill-pale {
+  fill: var(--pill-pale);
+}
+.pill-dark {
+  fill: #000;
+}
+.pill-shine {
+  fill: #fff;
+}
+[class^='pill-'][data-stroke] {
+  fill: none;
+  stroke-linecap: round;
+}
+.pill-dark[data-stroke] {
+  stroke: #000;
+}
+.pill-shine[data-stroke] {
+  stroke: #fff;
+}
+.pill-tick {
+  flex: none;
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pill-edit {
+  position: absolute;
+  top: calc((var(--tall, 40px) - min(30px, var(--tall, 40px))) / 2);
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: min(30px, var(--tall, 40px));
+  border-radius: 8px;
+  color: var(--mute);
+  opacity: 0;
+}
+.pill-edit svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+li:hover > .pill-edit,
+.pill-edit:focus-visible {
+  opacity: 1;
+}
+.pill-edit:hover {
+  background: var(--panel);
+  color: var(--on-desk);
+}
+.pill-list .line-note {
+  position: static;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.pill-flying {
+  position: absolute;
+  z-index: 9;
+  margin: -15px 0 0 -19px;
+  pointer-events: none;
+}
+.row-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  animation: fade 0.14s;
+}
+.row-editor .room-field {
+  width: 84px;
+  height: 38px;
+}
+.row-editor .room-field.wide {
+  flex: 1;
+  min-width: 0;
+}
+.row-editor .acts {
+  flex: 1 0 100%;
+  margin-top: 4px;
+}
+
+/* The last four weeks of everything */
+.weeks {
+  position: absolute;
+  pointer-events: auto;
+}
+.week-at {
+  position: absolute;
+  top: -6px;
+  bottom: -40px;
+  border-radius: 9px;
+  background: var(--slot);
+  transition: left 0.18s var(--ease);
+}
+.week-band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  animation: unfold 0.5s calc(var(--row) * 45ms) var(--ease) backwards;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+.week-band h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  height: 30px;
+  margin: 0;
+  color: var(--on-desk);
+  font: 650 15px/24px 'Instrument Sans Variable', sans-serif;
+  white-space: nowrap;
+}
+.week-band h2 span {
+  color: var(--mute);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.week-band h2 button {
+  margin: 0 -7px;
+  padding: 0 7px;
+  border-radius: 7px;
+}
+.week-band h2 button:hover {
+  background: var(--slot);
+}
+.week-body {
+  position: relative;
+  border-bottom: 1px solid var(--rule);
+}
+.week-body svg {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.week-body em {
+  position: absolute;
+  left: -40px;
+  color: var(--mute);
+  font-size: 11.5px;
+  font-style: normal;
+  line-height: 12px;
+  transform: translateY(-50%);
+}
+.week-cell,
+.week-square {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+.week-cell::after {
+  content: '';
+  position: absolute;
+  inset: -4px 3px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  opacity: 0;
+}
+.week-cell:hover::after {
+  opacity: 1;
+}
+.week-cell > i {
+  position: absolute;
+}
+.week-night {
+  left: 50%;
+  width: 11px;
+  margin-left: -5.5px;
+  border-radius: 6px;
+  background: var(--on-desk);
+  opacity: 0.78;
+  animation: grow-y 0.5s calc(var(--nth) * 12ms) var(--ease) backwards;
+}
+.week-night[data-rough] {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.week-usual {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--on-desk);
+  opacity: 0.07;
+}
+.week-dot {
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: var(--mute);
+}
+.week-line {
+  fill: none;
+  stroke: var(--m0);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.week-aim {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 5;
+  opacity: 0.6;
+}
+.week-bar {
+  right: 9px;
+  bottom: 0;
+  left: 9px;
+  border-radius: 4px 4px 0 0;
+  background: var(--m0);
+  transform-origin: bottom;
+  animation: grow-y 0.5s calc(var(--nth) * 12ms) var(--ease) backwards;
+}
+.week-bar.wet {
+  background: var(--water);
+}
+.week-goal {
+  right: 0;
+  left: 0;
+  border-top: 1.4px dashed var(--on-desk);
+  opacity: 0.6;
+}
+.week-square {
+  touch-action: none;
+}
+.week-square i {
+  position: absolute;
+  inset: 1.5px 9px;
+  border-radius: 4px;
+  background: var(--slot);
+  transition: background 0.15s;
+}
+.week-square[data-at]:not([data-on]) i {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.week-pill {
+  position: absolute;
+  left: -41px;
+  transform: scale(0.52);
+}
+.week-square[data-on] i {
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.week-square:not(:disabled):hover i {
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+}
+.week-edit {
+  position: absolute;
+  z-index: 5;
+  width: 126px;
+}
+.week-edit input {
+  width: 100%;
+  height: 38px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  outline: none;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 2px var(--on-desk),
+    0 8px 24px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  font: 650 17px/38px 'Instrument Sans Variable', sans-serif;
+  text-align: center;
+  user-select: text;
+}
+.week-edit input[data-puzzled] {
+  box-shadow:
+    inset 0 0 0 2px var(--health-accent),
+    0 8px 24px rgb(0 0 0 / var(--lift));
+}
+.week-edit small {
+  position: absolute;
+  top: 43px;
+  left: 50%;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The line for the whole day, and what it was read as */
+.daily-column .desk-head {
+  position: relative;
+  min-height: 122px;
+  margin-bottom: 8px;
+}
+.daily-column .mode {
+  position: absolute;
+  top: 6px;
+  right: 0;
+}
+.daily-column[data-weeks],
+.daily-column[data-weeks] .desk-head {
+  min-height: 0;
+  pointer-events: none;
+}
+.daily-column[data-weeks] .desk-head > * {
+  pointer-events: auto;
+}
+.daily-column[data-weeks] .desk-head > :not(h1, .mode) {
+  position: absolute;
+  top: 9px;
+  left: 428px;
+  margin: 0;
+  white-space: nowrap;
+}
+.parts {
+  position: relative;
+  flex: 0 1 auto !important;
+  min-height: 0;
+  margin: 8px -8px 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.parts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 4px 8px;
+  animation: fade 0.18s;
+}
+.parts li + li {
+  border-top: 1px solid var(--rule);
+}
+.parts li > i {
+  flex: none;
+  width: 78px;
+  color: var(--mute);
+  font-size: 13px;
+  font-style: normal;
+}
+.parts li > span {
+  flex: 1;
+  min-width: 0;
+}
+.parts b,
+.parts small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.parts b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.parts small {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+}
+.parts [data-is='puzzle'] > i,
+.parts [data-is='puzzle'] small {
+  color: var(--health-accent);
+  font-weight: 600;
+  white-space: normal;
+}
+.parts [data-thinking] small {
+  animation: think 1.3s ease-in-out infinite alternate;
+}
+@keyframes think {
+  to {
+    opacity: 0.45;
+  }
+}
+.desk-words .parts-note {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 19px;
+}
+.others {
+  margin-top: 12px;
+}
+.others h2 {
+  margin: 0 0 5px;
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.bars-switch {
+  position: absolute;
+  pointer-events: auto;
+}
+/* In its niche on the main page */
+.niche-stride {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+.niche-stride[data-done] {
+  stroke-width: 3.4;
+  opacity: 1;
+}

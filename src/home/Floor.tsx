@@ -14,7 +14,7 @@ import { Pill } from '../supplements/kinds'
 import { signOf } from '../todos/signs'
 import type { TodoState } from '../todos/useTodos'
 import { areaOf } from '../todos/words'
-import { Balloon } from '../weight/Balloon'
+import { ScaleArt } from '../weight/ScaleArt'
 import { floorHour, type Doors } from './doors'
 import { lineOf } from './Land'
 import type { Standing } from './today'
@@ -204,7 +204,7 @@ export function Floor(props: Props) {
 /** A meal, a weigh-in or what you took: a small drawing, without a doorway of its own. */
 function Moment({ x }: { x: Live }) {
   if (x.meal) return <g transform="translate(0 -24)"><Dish foods={x.meal.foods} r={19} plate /></g>
-  if (x.weight) return <g transform="translate(0 -38) scale(0.17)"><Balloon line={13} /></g>
+  if (x.weight) return <g transform="translate(0 -38) scale(0.17)"><ScaleArt line={13} /></g>
   const all = x.doses!.slice(0, 3)
   return <g transform="translate(0 -22)">{all.map((d, i) => <g key={d.id} transform={`translate(${(i - (all.length - 1) / 2) * 13} ${i % 2 ? -9 : 0}) scale(0.34)`}><Pill drawing={d.drawing} tint={d.tint} line={7} /></g>)}</g>
 }

@@ -63,12 +63,38 @@ day or later, never during the thing itself. Professional doesn't mean plain: it
 | --- | --- | --- |
 | H1 (built) | The look, and Gym | The body front and back as a chart. Click or paint muscles, or Push, Pull, Legs. Recent or 4 weeks. Optional best lifts like `bench 70x8`, and how they changed. |
 | H2 (built) | Food, with calories | The day as one long bar became the day as threads: each meal as thick as its calories, running to its protein, carbs and fat. Pull a meal's edge for more or less. Breakfast, lunch, snacks and dinner each offer your usual meals in one click. Old meals got their calories from protein, carbs and fat, and Claude guesses them too. |
-| H3 | Daily: steps, water and supplements in one place | Steps typed or slid. A glass you pull, or 250 ml, 500 ml, 1 L. Supplements as a grid of 14 days, click a square or "Took all". And **one line for the whole day**: `push day 1h evening, dal rice, 8200 steps, 2.5 l water, creatine`. It is taken apart, you check, one Enter saves all of it. Only the words of the meals go to Claude. |
-| H4 | Weight | A large, clean chart of the trend. A fine scale you slide, a target line you pull. |
-| H5 | Wall | A quiet gallery, without pins and lamp. |
+| H3 (built) | Daily: weight, sleep, steps, water and supplements in one place | One line that runs through the whole day. See "Daily, one line" below. |
+| H4 | Wall | A quiet gallery, without pins and lamp. |
 
 **Goes, with each step:** the sun and hills, the plate and jars, the balloon, the mountain, the green day line in Health. **Stays:** all data, undo, backups, photo estimates, the long walks as one thin line.
 Targets for calories, protein or water only once you set one; the app never suggests a number. The main page keeps its room.
+
+## Daily, one line (asked for 23 December 2026)
+
+Weight, steps, supplements, water and sleep in one place. 35 to 40 percent professional, the rest creative, interactive and fun. Not a spreadsheet, not a fitness dashboard. Three ideas were compared after
+looking at other apps and at research: a round dial (built as a test, and it looks like every fitness ring), a strip of days (the best history, but it reads as a table), and one line. **One line it is, with the strip's rows as its history.**
+
+**The day.** One line, like a cord you can pluck, runs through the page and becomes each thing in turn:
+
+| Part | What the line does there | How you write it down |
+| --- | --- | --- |
+| Sleep | Hangs between going to bed and getting up, on a scale of hours. Longer sleep hangs deeper. Your last 28 nights hang behind it, faintly: where they lie on top of each other you are regular. | One click takes your usual night. Or pull either end, slide the whole night, draw it, or type `1 to 9`. |
+| Weight | Becomes your trend and ends in a bead on a fine scale. 4 weeks, 3 months or a year. | Slide the bead and the line bends with it, or type. |
+| Water | Drops into a glass and is the surface of the water. | Pour 250 ml, 500 ml or 1 l, pull the surface, or type. |
+| Supplements | Small solid pills beside the glass, with their dose. | Click one, or throw it: it splashes and floats there for the day. "Took all" rains them in. |
+| Steps | Winds into a coil, one loop for every 500 steps. A target is a mark on its way. | Pull the end, or type. |
+
+And one line of words for everything: `slept 1 to 9, 72.4 kg, 8200 steps, 2.5 l water, creatine, dal rice`.
+
+**4 weeks.** A switch folds the day into rows over the same 28 dates as the bars along the bottom: nights as floating bars, the weight as a line, steps, water, and a square per supplement and day. Point at a day and it is
+marked in all of them. Every square can be written in, so several days are caught up in one go: click, type, Tab to the next day.
+
+**Sleep, the rules.** A night belongs to the day you got up. Getting up from 4 AM on counts as that morning. How regular you are is said in plain words, "about 1:30 to 9:15, give or take 45 min", from four nights on, worked out so
+that one odd night or a gap hardly changes it. No sleep score, no stages, no target, no advice.
+
+**Changes:** the Weight page goes, everything it had is in Daily. The balloon goes with it. **Stays:** all data, targets only once you set one, up and down in weight look equally good, every change can be undone.
+
+**Only if you want them, not built:** naps beside the night; reading the export file of a phone or watch for steps and sleep; pulling a line on the sleep row to light up all days with more sleep than that.
 
 ## Next steps, from your list
 
@@ -81,4 +107,4 @@ Targets for calories, protein or water only once you set one; the app never sugg
 Already there: the hour-by-hour day, exams and deadlines with the days left, tasks for every day, the timetable with semesters and
 days off, planned against done.
 
-Not planned: streaks, scores for days, "you missed". Sleep only if you ask for it: it would be one more thing to fill in every night.
+Not planned: streaks, scores for days, "you missed".

@@ -6,8 +6,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## State of each part
 
-- **Health** is real: Gym, Food, Weight, Steps, Supplements and Wall. It is getting a professional look, one place at a time ("The new look of Health", and
-  `PLAN.md` for what comes next). Gym and Food have it. The other four keep their old look until it is their turn.
+- **Health** is real: Gym, Food, Daily (sleep, weight, water, steps and supplements in one) and Wall. It is getting a professional look, one place at a time ("The new look of Health", and
+  `PLAN.md` for what comes next). Gym, Food and Daily have it. The Wall keeps its old look until it is its turn.
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
 - **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
   (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar. The real timetable is not shown in College yet.
@@ -52,6 +52,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - `usuals` are the meals you have often. A logged meal holds a copy of the foods, so changing a usual meal never changes a log.
 - Muscle ids in `src/health/muscles.ts` and drawing ids in `src/food/kinds.ts` and `src/supplements/kinds.tsx` are permanent. Rename the label, never the id.
 - Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
+- A night (`sleeps`) is `id, date, bed, up, created, changed`, and `rough`. **Its day is the one you got up on**, and `bed` can be after midnight or before it. `water` is one number a day, `ml`.
 - The other lists: `weights`, `steps`, `targets` (`AIMS` in `format.ts`, `value: null` means taken away), `supplements` (the list),
   `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit).
 - For the Calendar: `routines` (daily tasks), `semesters`, `classes`, `breaks` (days without classes), `days` (how a day was, as `sky`, and its line; its id is its date). What they hold is in "The Calendar".
@@ -60,12 +61,13 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## The new look of Health (`Desk.tsx`, `Bars.tsx`, `desk.css`)
 
 - The user called the old look childish. **Professional and calm, still personal, and fun in how it moves.** The same family as the Calendar: `deskAt` in `theme.ts`, neutral ground,
-  hairlines, light by day and dark from 8 PM. One red, stronger or weaker, never a rainbow. No confetti, no faces, no drawings that only decorate.
+  hairlines, light by day and dark from 8 PM. **About 35 to 40 % professional, the rest creative, interactive and fun** (their words): never a health spreadsheet, a row of cards or a generic fitness dashboard with rings. One red, stronger or weaker, never a rainbow. No confetti, no faces, no drawings that only decorate.
+- What moves on a canvas extends `Moving` (`src/daily/canvas.ts`): springs that sleep as soon as nothing moves.
 - `calm` in `Desk.tsx` lists the places that have it. Adding a place there takes the sun, the hills and the green day line away from it. `veil` is how much of the quiet ground is
   there, and everything that changes on the way (the ground, the body's outline) follows it, so nothing jumps.
 - **It is filled in afterwards**: at night, or days later, never during the thing itself. No timers, nothing live, no exact time needed.
 - **28 bars along the bottom, one per day** (`Bars.tsx`), are the same thing in every new place; only what they measure differs. There is one row of them (`DayBars.tsx`), which stays when you go from one
-  new place to another and grows into what it stands for there. Each place says what its bars are in a hook (`useGymBars`, `useFoodBars`). Run along them with the button down and the page goes back in
+  new place to another and grows into what it stands for there. Each place says what its bars are in a hook (`useGymBars`, `useFoodBars`, `useDailyBars`). Run along them with the button down and the page goes back in
   time, click one for that day, `‹ ›` or the wheel for earlier. What is being written is a bar too: pull it up for longer, or along to another day.
 - On the left, always in the same places: the name of what it is about, day, time and length as one button each (`Drop.tsx` opens the answers under it), then the buttons.
   Under that what you can pick. Nothing below moves when something is started or logged.
@@ -114,43 +116,33 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Each thing that can go wrong has its own plain sentence with what to do, and the typed words stay in the box.
 - The estimator never touches the data file.
 
-## The six places of Health
+## The four places of Health
 
-- Gym, Food, Weight, Steps, Supplements and Wall stand side by side in the header, each a full screen. `#health/weight`,
-  `/steps`, `/supplements`, `/wall`. The up and down arrows go from one to the next.
-- In those with the old look **the sun becomes something else in each**: a balloon, the sun behind a mountain, a sun with
-  rays, a lamp. The figure travels with it, in Gym it is the front of the chart, and in Food it isn't there (`without`). `src/health/sides.ts` says where both are in each place, and everything
-  between two places is a mix of the two, so any place can go straight to any other.
-- Weight and Steps are both one number a day with a target, and share `useDaily.ts`. Only what differs is in their own hooks.
-- Targets exist only for weight, steps, calories and protein, and only once the person sets one. Workouts and supplements have none.
+- Gym, Food, Daily and Wall stand side by side in the header, each a full screen. The up and down arrows go from one to the next. The old links `#health/weight`, `/steps` and `/supplements` lead to Daily (`placeCalled`).
+- The figure and the sun are only in Gym and Wall (`without` in `sides.ts`). Everything between two places is a mix of the two, so any place can go straight to any other.
+- Targets exist only for weight, steps, water, calories and protein, and only once the person sets one. Workouts, sleep and supplements have none.
 - A target counts from the day it was set (`targets` keeps every one), so past days stay as they were.
-- Left out on purpose, don't add: streaks, BMI, forecast dates, counting how much of a supplement is left, dimming the app
+- Left out on purpose, don't add: streaks, scores, BMI, sleep stages, sleep advice, forecast dates, counting how much of a supplement is left, dimming the app
   for rest days, small extras that only decorate. The drawn body never changes with weight.
-- In the old places a log gets a small puff, reaching a target a big one (`cheer` in `party.tsx`). None of it blocks a click. In the new ones the thing itself answers: the bar grows, the number rolls.
 
-## Weight
+## Daily (`src/daily/`)
 
-- Height is weight, for the balloon, the dots and the line. The line is a smoothed trend (`trend.ts`), not the raw dots.
-  Up and down look equally good, and nothing says a change was good or bad.
-- One weigh-in a day; a second one replaces it, with undo. Each keeps the unit it was typed in, kg or lb.
-- The big celebration is the trend line reaching the target. One light morning only gets the small one.
-- The clouds between here and the target are at whole numbers and fade once the line has passed them.
-- After 3 days without a weigh-in the main page asks once a day. "Not today" puts it away until tomorrow. It never says how
-  long it has been. Someone who has never weighed in is not asked.
-
-## Steps
-
-- What is typed is the day's total so far. `+1500` adds. 7,000 is offered on a dashed flag until a target is set.
-- The mountains are the last 28 days, a flag on each that reached its target. Five flags in 7 days are a full week.
-- Steps add up to real walks (`walks.ts`). A finished one hangs a postcard on the Wall, and undoing the log takes it down.
-  Walk ids are permanent. Distances are rounded, and the app says "about".
-
-## Supplements
-
-- The list is the person's own, with their usual amount. **The app never suggests a supplement or a dose.**
-- One tap logs one with its usual amount, at the time it is now (late at night, at its usual one). A log keeps its own copy of name, amount and drawing, so
-  changing or removing something from the list never changes a log.
-- Each has its share of the sun's rays. A day without some is just a sun with fewer rays.
+- **The day is one line** (`thread.ts` works it out and draws it, `OneLine.tsx` has what you can take hold of): it hangs from the hours as your night, runs along your weight, goes down into a glass where it is the surface
+  of the water (`pool.ts`), and winds up into a coil, a loop for every 500 steps. Everything on it answers the hand: run over it and it swings, and another day sends a wave through it.
+- Each part has its name, its number and its picture in the same place every day. **Three ways to write anything:** click the number and type it, pull it, or write it in the one line at the top left. Always with undo.
+- **The one line** (`line.ts`) takes a whole day: `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine, push day 1h, dal rice`. All of it is read on the laptop; only a meal nobody knows yet goes to Claude, and only when they ask.
+  It says what it understood first, also that a number replaces one that is there ("instead of 8,769"). `+1500 steps` adds. What can't be read is said and never guessed, and never sent as a meal. No word gets lost.
+- **Sleep** (`sleep.ts`): the day you got up is its day. "As usual" offers your usual night, as a dotted line, roughly (`~`). The nights before hang there faintly, so how alike they are is something you see. From 4 nights on it says
+  "Usually about 1:40 to 9:20, give or take 30 min" (medians, round the clock). That is all it says: no score, no target, no too late or too little.
+- **Weight**: the line is a smoothed trend (`trend.ts`), each weigh-in hangs on it as a dot. Up and down look equally good, and nothing says a change was good or bad. One weigh-in a day; a second one replaces it. Each keeps the unit it
+  was typed in, kg or lb. 4 weeks, 3 months and a year are only offered once there is that much. Before the first weigh-in the line is faint, because nothing is known there.
+- **Water**: +250, +500 and +1 l pour, or pull the surface. A number is the day's total. **Steps**: the day's total too. Steps add up to real walks (`steps/walks.ts`). A finished one hangs a postcard on the Wall, and undoing the log takes it
+  down. Walk ids are permanent. Distances are rounded, and the app says "about". The scale is the same for neighbouring days, so that a loop is always as long.
+- **Supplements** are pills beside the glass (`PillList.tsx`, shapes in `pills.ts`). Click one, or pull or throw it, and it falls in and floats there for the day. "Took all" throws in the rest. A click on one that is in takes it out.
+  The list is the person's own, with their usual amount. **The app never suggests a supplement or a dose.** A log keeps its own copy of name, amount and drawing, so changing the list never changes a log. How many there are to take counts
+  the list as it was that day.
+- **Weeks** (`Weeks.tsx`) is the same day line laid out over the 28 columns of the bars: a row each, except what the bars show already. Pointing at a day marks it in every row. Click a cell to write in it, `Tab` goes to the next day, and
+  over the squares of the supplements you can pull. What is typical is a median and says from how many days. An empty day is just empty.
 
 ## The wall
 
@@ -168,9 +160,11 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   0 on the main page and 1 inside, and everything between is a mix of the two. So the way back is the same way in reverse,
   and it can turn round halfway. Gym: you turn round, the room goes and your back steps out beside you. Calendar: the floor tips up.
 - Scrolling walks through the doors: main page, College, Money. Slow scrolling counts too.
-- Five niches beside you (`Niches.tsx`): weight, food, steps, supplements, wall. Each shows one number of today, opens when pointed at,
-  and grows into its place in Health when clicked. **One that was never used is not shown.** Weighing in, steps, a usual meal and
+- Four niches beside you (`Niches.tsx`): weight, food, daily, wall. Each shows one number of today, opens when pointed at,
+  and leads to its place in Health when clicked (weight to Daily). **One that was never used is not shown.** Weighing in, steps, a usual meal and
   a supplement work there without leaving the page, with undo.
+- After 3 days without a weigh-in the weight niche asks once a day. "Not today" puts it away until tomorrow. It never says how
+  long it has been. Someone who has never weighed in is not asked.
 - The floor is your day from left to right (`today.ts` places things, `Floor.tsx` draws them). Solid is done, dashed is to come, and what is
   now or next stands large in the light. Nothing overlaps, also with 15 things.
 - One headline, one line under it, one line beside each area. No lists, no cards, nothing that only decorates.
@@ -253,7 +247,6 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Colours are worked out from the hour in `src/day/theme.ts`. Don't write colours into components; add them there for all four
   times of day.
 - The body is hand-drawn in `src/art/figureShapes.ts`, with no downloaded model or images. It has no face.
-- `src/art/Gym.tsx` holds the footprint used in Steps, and a shaker and capsule from the first version that nothing uses.
 - A row of buttons where one is chosen has a filled part that slides to it (`Thumb.tsx`), in the header and in the Calendar. Never a line under it, also not on hover.
 - Animation never delays a click, and everything respects "reduce motion".
 
@@ -271,8 +264,10 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For the gym, check at least: writing one down at 2 AM, a day later and a week later; muscles by click, by name, by going over several, by a pick; each of the three buttons, typed (then Enter, a click elsewhere, Escape) and clicked; pulling the
   bar up and along; a lift typed, offered, changed, taken away, and one that can't be read; edit, delete, undo, also `Ctrl+Z` while writing; changing the same workout in the Calendar meanwhile; four workouts in a day, and six lifts; the keyboard alone; Recent and 4 weeks; running along the bars; a gym plan in the
   Calendar being done by it; the way in, out and to the other places, also turning round halfway.
-- For the rest of Health, check at least: log, edit, delete and undo in each place, a past day, dragging the balloon, yourself
-  and a picture, reaching a target, the 3-day question on the main page, and going from each place to another.
+- For Daily, check at least: each of the five typed, pulled, by keys, taken away and undone; the night drawn, both ends, all of it, "As usual", across midnight and at 2 AM; the glass pulled and poured; a pill clicked, pulled in, let go
+  elsewhere, taken out, "Took all"; the list added to, changed, taken off; the one line with everything in it, with `+1500 steps`, and with nonsense; Weeks: a cell, `Tab`, `Escape`, several squares, each choice of the bars; a target for each of
+  the three; kg and lb; a past day; an empty folder; reduced motion; that the canvas sleeps when nothing moves; the 3-day question on the main page.
+- For the Wall, check at least: adding, moving, deleting and undoing a picture and a line, dragging the lamp, and going from each place to another.
 - For food, check at least: estimate, change a number, tell Claude, log, undo; a usual meal clicked, changed first, and on a past day; the `+` of a time of day; each kind of trouble; entering by hand offline and while Claude thinks; a photo chosen,
   pasted, dropped and taken; a bundle pulled, on the day and in an open meal; a meal moved along the bars; each of the four views; a target set, pulled and taken away; beer; 2 AM; a day with 12 meals and one with none; Tab through the numbers.
 - For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,

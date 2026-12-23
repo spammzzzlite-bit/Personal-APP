@@ -3,10 +3,10 @@ import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
 import { isCalm, veil } from '../health/Desk'
 import type { Muscle } from '../health/muscles'
-import { placeIds, without, type At, type Place, type Stands } from '../health/sides'
+import { placeIds, without, type At, type Stands } from '../health/sides'
 import type { Pose, Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
-import { doorPath, mix, nicheBox, type Doors, type Frames } from './doors'
+import { doorPath, mix, nicheBox, type Doors, type Frames, type NicheId } from './doors'
 import { goneOf, type Open, type Walk } from './useWalk'
 
 interface Shared {
@@ -17,7 +17,7 @@ interface Shared {
   walk: Walk
   at: At
   /** The places on the wall, from the top, as they are now. */
-  niches: Place[]
+  niches: NicheId[]
 }
 /** The place you are in most. */
 const mostly = (at: At) => placeIds.reduce((a, b) => (at[b].get() > at[a].get() ? b : a))
@@ -54,7 +54,7 @@ export function HealthScenery({ stage, doors, open, walk, at, niches, inside, ch
       return
     }
     if (isCalm(main)) return void (style.opacity = '0')
-    const nth = slots.current.indexOf(main)
+    const nth = slots.current.indexOf(main as NicheId)
     const box = nicheBox(doors, Math.max(0, nth))
     const by = Math.max(box.w / stage.w, box.h / stage.h)
     const s = lerp(by, 1, o)

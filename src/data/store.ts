@@ -78,8 +78,10 @@ function apply<L extends List>(list: L, items: Lists[L][]): Lists[L][] {
 }
 const withWaiting = (from: { [L in List]: Lists[L][] }) =>
   Object.fromEntries(lists.map((list) => [list, apply(list, from[list] as Lists[typeof list][])])) as { [L in List]: Lists[L][] }
+/** The server didn't answer. Things that are only on their way, one after the other, are no reason to say so. */
+let cutOff = false
 const take = (s: Snapshot) =>
-  set({ ready: true, ...withWaiting(s.saved.health), backups: s.backups, file: s.file, problem: s.problem, waiting: waiting.size })
+  set({ ready: true, ...withWaiting(s.saved.health), backups: s.backups, file: s.file, problem: s.problem, waiting: cutOff ? waiting.size : 0 })
 
 let sending = false
 let retry = 0
@@ -94,6 +96,7 @@ async function send() {
         const got = await (x ? ask('PUT', `/health/${at}`, x) : ask('DELETE', `/health/${at}`))
         // It may have been changed again while this was being written.
         if (waiting.get(at) === x) release(at)
+        cutOff = false
         take(got)
       } catch (e) {
         if (!(e instanceof Refused)) throw e
@@ -103,6 +106,7 @@ async function send() {
       }
     }
   } catch {
+    cutOff = true
     set({ waiting: waiting.size })
     retry = window.setTimeout(send, 2000)
   } finally {

@@ -1,4 +1,4 @@
-import type { Steps } from '../data/format'
+import { LIMITS, type Steps } from '../data/format'
 
 /** Metres in one step, about. */
 const STEP = 0.75
@@ -32,3 +32,13 @@ export function journey(steps: Steps[]): { done: Walk[]; now: Walk | null; km: n
   return { done, now: null, km: left, all }
 }
 export const kmText = (km: number) => (km < 10 ? (Math.round(km * 10) / 10).toString() : Math.round(km).toLocaleString())
+
+/** Reads "6200", "6,200", "6.2k", and "+1500" on top of what is there. */
+export function readSteps(text: string, now: number): number | null {
+  const found = text.trim().match(/^(\+)?\s*(\d[\d.,\s]*)(k)?$/i)
+  if (!found) return null
+  const [, plus, digits, k] = found
+  const count = Math.round(k ? Number(digits.replace(',', '.')) * 1000 : Number(digits.replace(/[.,\s]/g, '')))
+  const sum = count + (plus ? now : 0)
+  return Number.isFinite(sum) && sum >= 0 && sum <= LIMITS.steps ? sum : null
+}
