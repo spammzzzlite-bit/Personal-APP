@@ -5,14 +5,14 @@ import type { Habits } from '../daily/useHabits'
 import type { FoodState } from '../food/useFood'
 import { useFoodBars } from '../food/foodBars'
 import type { Stage } from '../layout'
-import { useFrame } from '../motion'
+import { progress, smooth, useFrame } from '../motion'
 import { Bars } from './Bars'
-import { isCalm, veil } from './Desk'
+import { veil } from './Desk'
 import { useGymBars } from './GymWorld'
 import type { At, Place } from './sides'
 import type { Gym } from './useGym'
 
-/** The bars along the bottom stay when you go from one of the new places to another, and grow into what they stand for there. */
+/** The bars along the bottom stay when you go from one place to another, and grow into what they stand for there. The Wall has none. */
 export function DayBars({ stage, place, open, at, gym, food, habits }: { stage: Stage; place: Place; open: MotionValue<number>; at: At; gym: Gym; food: FoodState; habits: Habits }) {
   const el = useRef<HTMLDivElement>(null)
   const all = { gym: useGymBars(stage, gym), food: useFoodBars(stage, food), daily: useDailyBars(stage, habits) }
@@ -24,8 +24,8 @@ export function DayBars({ stage, place, open, at, gym, food, habits }: { stage: 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const bars = useMemo(() => <Bars {...all[last.current]} />, [stage, last.current, gym, habits, ...Object.values(eaten)])
   useFrame(() => {
-    const v = String(veil(open, at))
+    const v = String(veil(open) * (1 - smooth(progress(at.wall.get(), 0, 0.6))))
     if (el.current && el.current.style.opacity !== v) el.current.style.opacity = v
   })
-  return <div ref={el} className="fill on-desk" inert={!isCalm(place) || !!gym.store.problem}>{bars}</div>
+  return <div ref={el} className="fill on-desk" inert={!(place in all) || !!gym.store.problem}>{bars}</div>
 }

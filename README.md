@@ -65,8 +65,8 @@ numbers yourself and use your saved meals.
   - Click a supplement, or throw it into the glass. `+` puts something on your list, the pencil changes it. "Took all" does the rest of the list.
   - "Set a target" is there for weight, water and steps, if you want one. Finished walks send a postcard to your wall. While you type a weight you can switch between kg and lb.
   - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one. After 3 days without a weigh-in the main page asks; "Not today" puts it away.
-- **Wall**: drop, paste or choose pictures, or type a line. Drag them around, pull a corner to resize, click one for more.
-  One is lit each day and hangs on the main page. Drag the lamp to pick another.
+- **Wall**: drop, paste or choose pictures, or type a line. One piece stands in front: throw it away (or scroll, or `← →`) and the next comes forward. Click it to turn it over and write on its back
+  or take it down. Click one behind it to bring it forward, or drag it to hang it elsewhere. Run along the small row at the bottom to go through all of them. A different one is today's each day, and hangs on the main page.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
 - `Ctrl+Z` takes back the last thing you did, in every place.
 - Colours and content follow the clock. Drag the sun, the moon or the light on the floor to peek at another time.
@@ -98,7 +98,7 @@ it is one file with your pictures inside.
 | `src/food/` | Food: the threads, calories, your usual meals, checking an estimate. |
 | `src/daily/` | Daily: the one line, the glass, the pills, the weeks, and reading what you type. |
 | `src/weight/`, `src/steps/`, `src/supplements/` | The trend of the weight, the long walks and their postcards, and the drawings of supplements. |
-| `src/wall/` | The wall: pictures, lines, the lamp. |
+| `src/wall/` | The wall: pictures and lines, one behind the other. |
 | `src/data/copy.ts` | The sentences. |
 | `src/day/theme.ts` | The four palettes and the blending between them. |
 | `src/day/` | The line of today inside every area, its hours, the parts of the day, and the clock. |

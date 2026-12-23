@@ -1,12 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
-import { isCalm, veil } from '../health/Desk'
+import { veil } from '../health/Desk'
 import type { Muscle } from '../health/muscles'
 import { placeIds, without, type At, type Stands } from '../health/sides'
 import type { Pose, Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
-import { doorPath, mix, nicheBox, type Doors, type Frames, type NicheId } from './doors'
+import { mix, type Doors, type Frames } from './doors'
 import { goneOf, type Open, type Walk } from './useWalk'
 
 interface Shared {
@@ -16,68 +16,7 @@ interface Shared {
   open: Open
   walk: Walk
   at: At
-  /** The places on the wall, from the top, as they are now. */
-  niches: NicheId[]
 }
-/** The place you are in most. */
-const mostly = (at: At) => placeIds.reduce((a, b) => (at[b].get() > at[a].get() ? b : a))
-
-/**
- * What is behind you in Health, in the places that still have the old scenery. Each is in its niche, small, and
- * grows out of it until it is the whole screen. The new ones have a quiet ground instead (health/Desk.tsx).
- */
-export function HealthScenery({ stage, doors, open, walk, at, niches, inside, children }: Shared & { inside: boolean; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null)
-  const rim = useRef<SVGPathElement>(null)
-  const last = useRef('')
-  const [mounted, setMounted] = useState(inside)
-  if (inside && !mounted) setMounted(true)
-  const slots = useRef(niches)
-  slots.current = niches
-
-  useFrame(() => {
-    const o = clamp(open.health.get())
-    if (mounted && !inside && o < 0.004) setMounted(false)
-    if (!root.current || !rim.current) return
-    const main = mostly(at)
-    const gone = { ...goneOf(open, walk), health: 0 }
-    const key = [o.toFixed(4), main, gone.college.toFixed(4), gone.money.toFixed(4), gone.calendar.toFixed(4), stage.w, stage.h, slots.current.join()].join()
-    if (key === last.current) return
-    last.current = key
-    const { style } = root.current
-    // In a niche everything is already in its place, only small.
-    style.setProperty('--rise', '1')
-    rim.current.style.visibility = 'hidden'
-    if (o > 0.995) {
-      style.opacity = '1'
-      style.clipPath = style.transform = ''
-      return
-    }
-    if (isCalm(main)) return void (style.opacity = '0')
-    const nth = slots.current.indexOf(main as NicheId)
-    const box = nicheBox(doors, Math.max(0, nth))
-    const by = Math.max(box.w / stage.w, box.h / stage.h)
-    const s = lerp(by, 1, o)
-    const x = lerp(box.x + box.w / 2 - (by * stage.w) / 2, 0, o)
-    const y = lerp(box.y + box.h / 2 - (by * stage.h) / 2, 0, o)
-    const side = lerp((stage.w - box.w / by) / 2, 0, o)
-    const over = lerp((stage.h - box.h / by) / 2, 0, o)
-    const curve = lerp((box.h * 0.5) / by, 0, o)
-    style.opacity = String(progress(o, 0, 0.07))
-    style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`
-    style.clipPath = `inset(${over.toFixed(1)}px ${side.toFixed(1)}px round ${((stage.w - 2 * side) / 2).toFixed(1)}px ${((stage.w - 2 * side) / 2).toFixed(1)}px 0 0 / ${curve.toFixed(1)}px ${curve.toFixed(1)}px 0 0)`
-    rim.current.style.visibility = 'visible'
-    rim.current.style.opacity = String(progress(o, 0, 0.07))
-    rim.current.setAttribute('d', doorPath({ x0: x + side * s, x1: x + (stage.w - side) * s, top: y + over * s, foot: y + (stage.h - over) * s, curve: Math.max(0.1, curve * s) }))
-  })
-  return mounted && (
-    <>
-      <div ref={root} className="scenery health-scenery" data-area="health" style={{ opacity: 0, transformOrigin: '0 0' }}>{children}</div>
-      <svg className="fill layer" width={stage.w} height={stage.h} aria-hidden="true"><path ref={rim} className="room-line" fill="none" /></svg>
-    </>
-  )
-}
-
 interface You extends Shared {
   stands: Stands
   inside: boolean
@@ -127,7 +66,7 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
     }
     // Pointed at, you start to turn.
     const turn = Math.max(progress(o, 0.1, 0.6), walk.toward.health.get() * 0.13)
-    const quiet = Math.round(veil(open.health, at) * 100)
+    const quiet = Math.round(veil(open.health) * 100)
     const there = 1 - smooth(progress(without.reduce((sum, id) => sum + at[id].get(), 0), 0, 0.55)) * smooth(progress(o, 0.25, 0.8))
     const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), quiet, there.toFixed(3)].join()
     if (key === last.current) return

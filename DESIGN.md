@@ -41,17 +41,17 @@ Because it is filled in afterwards, a page asks what you did, not what you are d
 
 It is about 35 to 40 % professional. The rest is creative and fun: no health spreadsheet, no row of cards, no fitness rings.
 
-It comes one place at a time (`PLAN.md`). Gym, Food and Daily have it.
+All four places have it: Gym, Food, Daily and Wall.
 
 ## Health: signature interactions
-How they work is in `CLAUDE.md`. The Wall still has the old look: there the sun is a lamp.
+How they work is in `CLAUDE.md`.
 
 | Part | Interaction |
 |---|---|
 | Gym (new look) | The body as a chart, front and back. Paint the muscles you trained; run along the days and watch the red move over the body |
 | Food (new look) | The day as threads: every meal runs to its protein, carbs and fat. Run over them and they swing; pull a meal for more of it; point at a usual one and it runs in as dashes |
 | Daily (new look) | The day as one line: it hangs as your night, runs along your weight, is the surface of your water and winds up into your steps. Every part can be pulled, and what you take is thrown into the glass and floats |
-| Wall | The sun is a lamp on a rail, shining on today's picture or line. Pictures swing when you drag them |
+| Wall | A room with depth. One piece stands in front, the others hang behind it. Throw it away and the next comes forward, turn it over and write on its back. Your pointer is the light: shadows fall away from it, and what is far back clears up where it goes |
 
 ## References (borrow the idea, do not copy the look)
 | App | Borrow | Note |

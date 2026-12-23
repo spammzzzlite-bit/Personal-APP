@@ -1,19 +1,22 @@
-import { gymPlaces } from '../health/places'
-import type { Pose, Stage } from '../layout'
+import type { Stage } from '../layout'
+import { COLUMN } from '../health/places'
+import { MARGIN } from '../layout'
 
-/** The wall, the lamp above it, and you looking at it. */
+/** The room of the Wall: what stands in front, where the others hang behind it, and the row of all of them. */
 export function wallPlaces(s: Stage) {
-  const { days } = gymPlaces(s)
-  const floor = days.top + 3
+  const row = { base: s.h - 40, height: 46 }
+  const top = 92
+  /** The words under the piece in front end here. */
+  const bottom = row.base - row.height - 26
+  const h = bottom - 62 - top
+  const x = s.w * 0.625
   return {
-    floor,
-    /** Pins go anywhere in here, under the lamp. */
-    area: { x: 40, y: 152, w: s.w - 80, h: floor - 152 },
-    /** What the lamp slides along, under the header so it never runs through the words there. */
-    rail: 65,
-    /** The lamp stays clear of the words at the top left. */
-    lamp: { y: 114, r: 30, from: 520, to: s.w - 60 },
-    figure: { x: s.w - 82, y: floor + 6, scale: 0.29 } as Pose,
+    front: { x, y: top + h / 2, w: Math.min(s.w * 0.36, 640), h },
+    /** Where the middle of a piece can hang. */
+    area: { x: 90, y: top + 30, w: s.w - 180, h: bottom - top - 90 },
+    /** The words at the top left. No piece hangs behind them. */
+    words: { right: MARGIN + COLUMN - 6, bottom: 330 },
+    row,
   }
 }
 export type WallPlaces = ReturnType<typeof wallPlaces>

@@ -76,8 +76,7 @@ button {
 }
 .fill,
 .layer,
-.world,
-.scenery {
+.world {
   position: absolute;
   inset: 0;
 }
@@ -86,8 +85,7 @@ button {
   overflow: visible;
 }
 .layer,
-.world,
-.scenery {
+.world {
   pointer-events: none;
 }
 .layer button,
@@ -117,15 +115,9 @@ button {
 .top[data-turning='in'] {
   transition-delay: 0.27s;
 }
-.top[data-turning='across'] {
-  transition-delay: 0.2s;
-}
 /* The name of the page you are on takes the new colour with it, and doesn't lag behind. */
 .top[data-turning] nav button[aria-current] {
   transition-duration: 0.08s;
-}
-.top[data-turning='across'] nav button[aria-current] {
-  transition-duration: 0s;
 }
 header {
   display: flex;
@@ -640,61 +632,13 @@ header .backups-open {
   fill: var(--light);
 }
 
-/* The gym: scenery */
-.disc,
-.disc i,
-.ridge {
-  position: absolute;
-}
-.disc {
-  top: 0;
-  left: 0;
-  transform-style: preserve-3d;
-  /* HealthScene says where it is: --x, --y and --s. */
-  transform: perspective(1500px)
-    translate(var(--x), calc((1 - var(--rise)) * 300px + var(--y)))
-    scale(calc((0.45 + 0.55 * var(--rise)) * var(--s)));
-}
-.disc i {
-  inset: 0;
-  border-radius: 50%;
-}
-.core {
-  background: var(--health-disc);
-  backface-visibility: hidden;
-}
-.ridge {
-  left: 0;
-  overflow: visible;
-}
-.ridge.far {
-  transform: translate(calc(var(--lean, 0) * -18px), calc((1 - var(--rise)) * 150px));
-}
-.ridge.near {
-  transform: translate(calc(var(--lean, 0) * -32px), calc((1 - var(--rise)) * 90px));
-}
 /* The top left of Health */
-.weight,
-.steps,
-.supplements,
 .wall {
   width: 460px;
   pointer-events: none;
 }
-.weight > *,
-.steps > *,
-.supplements > *,
 .wall > * {
   pointer-events: auto;
-}
-.weight h1,
-.steps h1,
-.supplements h1,
-.wall h1 {
-  font-size: 46px;
-  line-height: 1.04;
-  white-space: normal;
-  text-wrap: balance;
 }
 .when {
   display: flex;
@@ -912,38 +856,6 @@ button.token {
 }
 
 /* The line to write in, and what else stands in it */
-.box-line {
-  display: flex;
-  align-items: center;
-  height: 50px;
-  padding: 0 8px 0 17px;
-  border: 3px solid currentColor;
-  border-radius: 25px;
-}
-.box-line:focus-within {
-  background: var(--paper);
-  color: var(--on-paper);
-}
-.box-line input {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  outline: none;
-  user-select: text;
-}
-.box-line ::placeholder {
-  color: inherit;
-  opacity: 0.72;
-}
-.box-line input {
-  flex: 1;
-  height: 100%;
-  font-size: 17.5px;
-}
 .tool {
   flex: none;
   display: grid;
