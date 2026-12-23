@@ -1,13 +1,6 @@
-import { ground, MARGIN, type Stage } from '../layout'
+import { MARGIN, type Stage } from '../layout'
 import { shoulder } from '../art/figureShapes'
 import type { Muscle } from './muscles'
-
-/** The row of days and the sun behind it, in the places that still have the old scenery. */
-export function gymPlaces(s: Stage) {
-  const days = { top: ground(s).inside - 45, height: 34 }
-  const scale = (days.top - 87) / 806
-  return { days, scale, disc: { x: s.w * 0.405, y: days.top + 3 - 432 * scale, r: scale * 392 } }
-}
 
 /** How wide the column of words on the left is. */
 export const COLUMN = 400

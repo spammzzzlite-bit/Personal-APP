@@ -1,16 +1,4 @@
 /* The Wall and the postcards of the long walks. What it shares with the other places is in styles.css. */
-.behind {
-  position: absolute;
-  inset: 0;
-}
-.on-sun {
-  position: absolute;
-  inset: 0;
-}
-.disc.flat {
-  transform-style: flat;
-  transform: translate(var(--x), calc((1 - var(--rise)) * 300px + var(--y))) scale(calc((0.45 + 0.55 * var(--rise)) * var(--s)));
-}
 .places {
   white-space: nowrap;
 }
@@ -26,10 +14,6 @@
 .grabbing,
 .grabbing * {
   cursor: grabbing !important;
-}
-.resizing,
-.resizing * {
-  cursor: nwse-resize !important;
 }
 
 .you {
@@ -57,19 +41,6 @@
   transition: transform 1.2s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
-.wall {
-  width: 420px;
-  padding-right: 0;
-}
-.wall p {
-  max-width: 352px;
-  text-wrap: pretty;
-}
-.add-one {
-  position: relative;
-  width: 330px;
-  margin-top: 16px;
-}
 .tool:disabled {
   opacity: 0.35;
   background: none;
@@ -80,78 +51,6 @@ h1.long {
   text-overflow: ellipsis;
 }
 
-/* The Wall: the sun is a lamp */
-.room {
-  fill: var(--health-soft);
-}
-.bulb {
-  fill: var(--heat);
-}
-.cone {
-  fill: var(--heat);
-  opacity: 0.4;
-}
-.skirting {
-  fill: var(--health-deep);
-}
-.boards {
-  fill: var(--health-ridge2);
-}
-.rail,
-.cord {
-  stroke: var(--ink);
-  stroke-width: 4;
-}
-.lampshade {
-  fill: var(--ink);
-}
-.lamp {
-  position: absolute;
-  left: -46px;
-  width: 92px;
-  height: 84px;
-  border-radius: 40px;
-  cursor: grab;
-}
-.wall-room {
-  position: absolute;
-  inset: 0;
-}
-.wall-room[data-over]::after {
-  content: 'Drop it where it should hang';
-  position: absolute;
-  z-index: 100000;
-  inset: 80px 24px 176px;
-  display: grid;
-  place-items: center;
-  border: 4px dashed var(--on-health-soft);
-  border-radius: 26px;
-  background: color-mix(in srgb, var(--health-soft) 72%, transparent);
-  color: var(--on-health-soft);
-  pointer-events: none;
-  font: 700 34px 'Bricolage Grotesque Variable', sans-serif;
-}
-.piece {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-  outline: none;
-  pointer-events: auto;
-}
-.hangs {
-  position: absolute;
-  width: max-content;
-  cursor: grab;
-  transform: translateX(-50%) scale(var(--grow, 1));
-  transform-origin: 50% 0;
-  filter: drop-shadow(5px 7px 0 color-mix(in srgb, var(--ink) 24%, transparent));
-}
-.piece:focus-visible .hangs {
-  outline: 3px solid var(--on-health-soft);
-  outline-offset: 5px;
-}
 .photo {
   display: flex;
   flex-direction: column;
@@ -195,99 +94,10 @@ h1.long {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-top: calc(10px * var(--k));
-  color: var(--ink);
   font-family: 'Bricolage Grotesque Variable', sans-serif;
   font-weight: 700;
   font-stretch: 90%;
   line-height: 1.14;
   letter-spacing: -0.01em;
   white-space: nowrap;
-}
-.tack {
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  width: 17px;
-  height: 17px;
-  margin-left: -8.5px;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
-  background: var(--c2);
-}
-.corner {
-  position: absolute;
-  right: -8px;
-  bottom: -8px;
-  width: 26px;
-  height: 26px;
-  cursor: nwse-resize;
-}
-.corner::after {
-  content: '';
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  width: 0;
-  height: 0;
-  border: solid transparent;
-  border-width: 0 0 18px 18px;
-  border-bottom-color: var(--ink);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.piece:hover .corner::after,
-.piece[data-picked] .corner::after {
-  opacity: 0.8;
-}
-.piece-acts {
-  position: absolute;
-  display: flex;
-  overflow: hidden;
-  border-radius: 13px;
-  background: var(--ink);
-  color: var(--light);
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 38px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  animation: arrive 0.18s;
-}
-.piece-acts button {
-  padding: 0 14px;
-}
-.piece-acts button:hover {
-  background: var(--light);
-  color: var(--ink);
-}
-
-@keyframes burn {
-  0%,
-  100% {
-    opacity: 0;
-    transform: scaleY(0.4);
-  }
-  20% {
-    opacity: 1;
-    transform: scaleY(1.5);
-  }
-  45% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-  60% {
-    opacity: 1;
-    transform: scaleY(1.35);
-  }
-}
-@keyframes wave {
-  50% {
-    transform: skewY(3.5deg) scaleX(0.97);
-  }
-}
-@keyframes hover {
-  50% {
-    transform: translateY(-7px);
-  }
 }

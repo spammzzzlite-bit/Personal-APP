@@ -1,10 +1,9 @@
 import type { MotionValue } from 'motion/react'
 import type { Pose, Stage } from '../layout'
-import { wallPlaces } from '../wall/places'
-import { bodyPlaces, gymPlaces } from './places'
+import { bodyPlaces } from './places'
 
 /** The places in which you aren't there yourself. */
-export const without: Place[] = ['food', 'daily']
+export const without: Place[] = ['food', 'daily', 'wall']
 
 /** The places in Health, in the order they stand in the header. */
 export const places = [
@@ -21,30 +20,10 @@ export const placeCalled = (name: string | undefined): Place => placeIds.find((p
 /** How far you are in each place: 1 in the one you are in, 0 in the others. They move together, so they always add up to 1. */
 export type At = Record<Place, MotionValue<number>>
 
-/** What moves by itself inside a place, and takes the light along. */
-export interface Moving {
-  /** Where the lamp on the wall hangs. */
-  lamp: MotionValue<number>
-}
+/** Where you stand in each place. In all but the gym you aren't there: this is where you fade, and where you come from. */
+export type Stands = Record<Place, { figure: () => Pose }>
 
-export interface Disc {
-  x: number
-  y: number
-  r: number
-}
-/** Where you stand and where the sun is, in each place. Asked again every frame. */
-export type Stands = Record<Place, { figure: () => Pose; disc: () => Disc }>
-
-export function standsFor(s: Stage, moving: Moving): Stands {
-  const gym = gymPlaces(s)
-  const wall = wallPlaces(s)
-  const still = <T,>(x: T) => () => x
-  return {
-    // The new places have no sun any more. This is only where it comes from, for the places that still have one.
-    gym: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
-    // In Food and Daily you aren't there. This is where you fade, and where you come from.
-    food: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
-    daily: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
-    wall: { figure: still(wall.figure), disc: () => ({ x: moving.lamp.get(), y: wall.lamp.y, r: wall.lamp.r }) },
-  }
+export function standsFor(s: Stage): Stands {
+  const front = { figure: () => bodyPlaces(s).front }
+  return { gym: front, food: front, daily: front, wall: front }
 }

@@ -6,8 +6,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## State of each part
 
-- **Health** is real: Gym, Food, Daily (sleep, weight, water, steps and supplements in one) and Wall. It is getting a professional look, one place at a time ("The new look of Health", and
-  `PLAN.md` for what comes next). Gym, Food and Daily have it. The Wall keeps its old look until it is its turn.
+- **Health** is real: Gym, Food, Daily (sleep, weight, water, steps and supplements in one) and Wall. All four have the professional look
+  ("The new look of Health"). The Wall is a first version: the user said they will change details of it later.
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
 - **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
   (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar. The real timetable is not shown in College yet.
@@ -63,10 +63,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - The user called the old look childish. **Professional and calm, still personal, and fun in how it moves.** The same family as the Calendar: `deskAt` in `theme.ts`, neutral ground,
   hairlines, light by day and dark from 8 PM. **About 35 to 40 % professional, the rest creative, interactive and fun** (their words): never a health spreadsheet, a row of cards or a generic fitness dashboard with rings. One red, stronger or weaker, never a rainbow. No confetti, no faces, no drawings that only decorate.
 - What moves on a canvas extends `Moving` (`src/daily/canvas.ts`): springs that sleep as soon as nothing moves.
-- `calm` in `Desk.tsx` lists the places that have it. Adding a place there takes the sun, the hills and the green day line away from it. `veil` is how much of the quiet ground is
-  there, and everything that changes on the way (the ground, the body's outline) follows it, so nothing jumps.
+- `veil` in `Desk.tsx` is how much of the quiet ground is there on the way in and out, and everything that changes on the way (the ground, the body's outline) follows it, so nothing jumps.
 - **It is filled in afterwards**: at night, or days later, never during the thing itself. No timers, nothing live, no exact time needed.
-- **28 bars along the bottom, one per day** (`Bars.tsx`), are the same thing in every new place; only what they measure differs. There is one row of them (`DayBars.tsx`), which stays when you go from one
+- **28 bars along the bottom, one per day** (`Bars.tsx`), are the same thing in Gym, Food and Daily; only what they measure differs. The Wall has its own small row there instead. There is one row of them (`DayBars.tsx`), which stays when you go from one
   new place to another and grows into what it stands for there. Each place says what its bars are in a hook (`useGymBars`, `useFoodBars`, `useDailyBars`). Run along them with the button down and the page goes back in
   time, click one for that day, `‹ ›` or the wheel for earlier. What is being written is a bar too: pull it up for longer, or along to another day.
 - On the left, always in the same places: the name of what it is about, day, time and length as one button each (`Drop.tsx` opens the answers under it), then the buttons.
@@ -119,7 +118,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## The four places of Health
 
 - Gym, Food, Daily and Wall stand side by side in the header, each a full screen. The up and down arrows go from one to the next. The old links `#health/weight`, `/steps` and `/supplements` lead to Daily (`placeCalled`).
-- The figure and the sun are only in Gym and Wall (`without` in `sides.ts`). Everything between two places is a mix of the two, so any place can go straight to any other.
+- The figure is only in Gym (`without` in `sides.ts`). Everything between two places is a mix of the two, so any place can go straight to any other.
 - Targets exist only for weight, steps, water, calories and protein, and only once the person sets one. Workouts, sleep and supplements have none.
 - A target counts from the day it was set (`targets` keeps every one), so past days stay as they were.
 - Left out on purpose, don't add: streaks, scores, BMI, sleep stages, sleep advice, forecast dates, counting how much of a supplement is left, dimming the app
@@ -146,9 +145,16 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## The wall
 
-- One piece is lit each day. Every piece gets its day before one comes again (`inTurn` in `wall/pieces.ts`), and the day is
-  saved on the piece (`shown`), so it stays the same all day and in every browser.
-- Positions are shares of the wall, so they hold in every window size.
+- **A room with depth** (`WallWorld.tsx`): one piece stands in front, large, the others hang behind it, one behind the other, paler the further back. No pins, no lamp, no bars.
+- **What it does:** pull the front one and throw it, in any direction, and the next comes forward; pulled a little, it swings back. Scrolling and `← →` do the same. Click it and it turns over: its words are on the back, to write over, and
+  "Take down". Click one behind it to bring it forward, drag it to hang it elsewhere. A turned one stays nearly still, or its button moves away under a click.
+- **The light is the pointer:** shadows fall away from it, and what is far back clears up near it.
+- The row at the bottom has all of them, in the order they were hung (`inOrder`). Run along it with the button down and they riffle past.
+- `c` in `WallWorld.tsx` is a number that runs on, also halfway between two pieces; where a piece stands is worked out from it, and each eases to that. So everything can turn round halfway. Nothing is written while nothing moves.
+- Each piece is drawn as large as it is in front and made smaller behind, so it stays sharp. `size` is kept in the data and only counts behind. It can't be changed by hand any more.
+- One piece is today's: it is in front when you come in, and on the main page. Every piece gets its day before one comes again (`pieceOn` in `wall/pieces.ts`), and the day is saved on the piece (`shown`), so it stays the same all day
+  and in every browser. Going through them changes nothing; "Make it today's" does.
+- Positions are shares of the wall, for the middle of a piece, so they hold in every window size. What hangs behind the front piece or the words is shown beside them.
 - Notes like "8th workout this month" come from `src/health/notes.ts`. They count what was done. Never write one about a gap, a
   drop, or something missed; if there is nothing good to say, say nothing.
 
@@ -267,7 +273,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For Daily, check at least: each of the five typed, pulled, by keys, taken away and undone; the night drawn, both ends, all of it, "As usual", across midnight and at 2 AM; the glass pulled and poured; a pill clicked, pulled in, let go
   elsewhere, taken out, "Took all"; the list added to, changed, taken off; the one line with everything in it, with `+1500 steps`, and with nonsense; Weeks: a cell, `Tab`, `Escape`, several squares, each choice of the bars; a target for each of
   the three; kg and lb; a past day; an empty folder; reduced motion; that the canvas sleeps when nothing moves; the 3-day question on the main page.
-- For the Wall, check at least: adding, moving, deleting and undoing a picture and a line, dragging the lamp, and going from each place to another.
+- For the Wall, check at least: adding a picture and a line, also as the very first; throwing, pulling a little, scrolling, keys, running along the row; the back written on, left with Escape, and undone; taking down and undoing ten times in a row; moving one; making one today's; one piece alone, and twenty; reduced motion; that nothing is written while nothing moves; going from each place to another.
 - For food, check at least: estimate, change a number, tell Claude, log, undo; a usual meal clicked, changed first, and on a past day; the `+` of a time of day; each kind of trouble; entering by hand offline and while Claude thinks; a photo chosen,
   pasted, dropped and taken; a bundle pulled, on the day and in an open meal; a meal moved along the bars; each of the four views; a target set, pulled and taken away; beer; 2 AM; a day with 12 meals and one with none; Tab through the numbers.
 - For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,

@@ -1,133 +1,227 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { animate, useReducedMotion, type MotionValue } from 'motion/react'
+import './wall.css'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useReducedMotion } from 'motion/react'
+import { dateKey, fromKey } from '../data/dates'
 import type { Piece } from '../data/format'
+import { pictureUrl } from '../data/store'
 import type { Stage } from '../layout'
-import { clamp, useFrame } from '../motion'
-import { cheer } from '../health/party'
-import { PieceArt, Tack } from './PieceArt'
-import { boxOf, inTurn, leanOf } from './pieces'
+import { clamp, lerp, progress, smooth, useFrame } from '../motion'
+import { View } from '../steps/Postcard'
+import { walkOf } from '../steps/walks'
+import { useSwipe } from '../useSwipe'
+import { PieceArt, posterOf } from './PieceArt'
+import { boxOf } from './pieces'
 import { wallPlaces } from './places'
 import type { WallState } from './useWall'
 
-/** The room: the wall, the floor, and the light of the lamp on today's piece. */
-export function Room({ stage, lamp }: { stage: Stage; lamp: MotionValue<number> }) {
-  const p = wallPlaces(stage)
-  const cone = useRef<SVGPathElement>(null)
-  const cord = useRef<SVGPathElement>(null)
-  const last = useRef('')
-  useFrame(() => {
-    const x = lamp.get()
-    const box = document.querySelector<HTMLElement>('.piece[data-lit]')?.dataset.at ?? ''
-    const key = `${x.toFixed(1)}|${box}|${stage.w}|${stage.h}`
-    if (key === last.current) return
-    last.current = key
-    cord.current?.setAttribute('d', `M${x} ${p.rail}V${p.lamp.y - 34}M${x - 13} ${p.rail + 2}H${x + 13}`)
-    if (!cone.current) return
-    if (!box) return cone.current.setAttribute('d', '')
-    const [bx, by, bw, bh] = box.split(',').map(Number)
-    // Two edges of light that just take in the piece, and end on the floor or below it.
-    const end = Math.min(p.floor - 8, by + bh + 46)
-    cone.current.setAttribute('d', `M${x - 24} ${p.lamp.y + 8}L${bx - bw / 2 - 40} ${end}Q${bx} ${end + 34} ${bx + bw / 2 + 40} ${end}L${x + 24} ${p.lamp.y + 8}Z`)
-  })
-  return (
-    <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
-      <rect className="room" x={-60} width={stage.w + 120} height={stage.h} />
-      <path ref={cone} className="cone" />
-      <path className="skirting" d={`M-60 ${p.floor - 16}H${stage.w + 60}V${p.floor + 2}H-60Z`} />
-      <rect className="boards" x={-60} y={p.floor} width={stage.w + 120} height={stage.h - p.floor} />
-      <path className="rail" d={`M-60 ${p.rail}H${stage.w + 60}`} />
-      <path ref={cord} className="cord" />
-    </svg>
-  )
-}
+const mod = (a: number, n: number) => ((a % n) + n) % n
+/** The words of a picture stand under it and on its back, not in its border. */
+const bare = (p: Piece): Piece => (p.kind === 'picture' ? { ...p, text: '' } : p)
+const said = (key: string) => fromKey(key).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+const nameOf = (p: Piece) => p.text || (p.kind === 'picture' ? 'Picture' : p.kind === 'line' ? 'Line' : 'Postcard')
 
-/** The shade sits on the sun, so it is drawn after it. */
-export function Shade({ stage, lamp }: { stage: Stage; lamp: MotionValue<number> }) {
-  const { y } = wallPlaces(stage).lamp
-  const shade = useRef<SVGGElement>(null)
-  useFrame(() => shade.current?.setAttribute('transform', `translate(${lamp.get().toFixed(1)} ${y})`))
-  return <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true"><g ref={shade}><circle className="bulb" r={30} /><path className="lampshade" d="M-13 -36H13L46 4Q0 -14 -46 4Z" /></g></svg>
-}
+/** How a piece stands at this moment. It is always a little on its way to where it should be. */
+interface Now { x: number; y: number; s: number; o: number; fog: number; rx: number; ry: number; rz: number }
+interface Hand { id: string; x: number; y: number; vx: number; vy: number; held: boolean }
 
-interface Hung {
-  /** Where the pin is, on the stage, and how the piece swings under it. */
-  x: number
-  y: number
-  angle: number
-  speed: number
-  /** The pin's own speed, a moment ago. */
-  pull: number
-  size: number
-}
-
-/** Your pictures and lines. Drag one and it swings from its pin; pull its corner to resize it. */
-export function WallWorld({ stage, wall, lamp, active }: { stage: Stage; wall: WallState; lamp: MotionValue<number>; active: boolean }) {
-  const { lit, picked, burst } = wall
+/**
+ * A room with your pieces in it, one behind the other. One stands in front; flick it away and the next comes forward.
+ * Turn it over to write on its back. The light is in your hand: shadows fall away from the pointer.
+ */
+export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallState; active: boolean }) {
+  const { pieces, front, turned, lit } = wall
   const p = useMemo(() => wallPlaces(stage), [stage])
   const reduced = useReducedMotion() ?? false
-  const els = useRef(new Map<string, HTMLDivElement>())
-  const hung = useRef(new Map<string, Hung>())
-  const held = useRef<string | null>(null)
-  /** The piece the lamp points at while you drag it. */
-  const [aim, setAim] = useState<string | null>(null)
+  const n = pieces.length
   const [over, setOver] = useState(false)
-  const shown = aim ?? lit?.id ?? null
+  const els = useRef(new Map<string, HTMLDivElement>())
+  const thumbs = useRef(new Map<string, HTMLButtonElement>())
+  const now = useRef(new Map<string, Now>())
+  const glow = useRef<HTMLDivElement>(null)
+  /** Which one is in front, as a number that runs on, also halfway between two. */
+  const c = useRef({ at: 0, speed: 0, id: null as string | null })
+  const light = useRef({ x: p.front.x, y: 60, tx: p.front.x, ty: 60, row: -1 })
+  const hand = useRef<Hand | null>(null)
+  /** Which way the last one went out. */
+  const out = useRef({ x: -1, y: -0.25 })
+  const flip = useRef({ at: 0, speed: 0 })
 
-  const pin = (x: Piece) => ({ x: p.area.x + x.x * p.area.w, y: p.area.y + x.y * p.area.h })
-  const share = (x: number, y: number) => ({ x: clamp((x - p.area.x) / p.area.w), y: clamp((y - p.area.y) / p.area.h) })
-  const pieces = useMemo(() => [...wall.wall].sort((a, b) => a.created.localeCompare(b.created)), [wall.wall])
+  /** How big each one is drawn: as it is in front. Behind it is made smaller, so it is always sharp. */
+  const sizes = useMemo(() => new Map(pieces.map((x) => {
+    const one = boxOf({ ...bare(x), size: 1 })
+    const k = Math.min(p.front.w / one.w, p.front.h / one.h, 2.7)
+    return [x.id, { k, w: one.w * k, h: one.h * k }]
+  })), [pieces, p])
 
-  useLayoutEffect(() => {
-    const there = new Set(pieces.map((x) => x.id))
-    for (const id of [...hung.current.keys()]) if (!there.has(id)) hung.current.delete(id)
-    for (const x of pieces) {
-      const at = pin(x)
-      const now = hung.current.get(x.id)
-      if (!now) hung.current.set(x.id, { ...at, angle: leanOf(x.id) + (burst?.id === x.id && !reduced ? 24 : 0), speed: 0, pull: 0, size: x.size })
-      else if (held.current !== x.id) Object.assign(now, at, { size: x.size })
-    }
-  })
+  /** Where it hangs when it isn't in front: where you put it, but beside the one in front and not behind the words. */
+  const spot = (x: Piece, half: number, tall: number) => {
+    let [px, py] = [p.area.x + x.x * p.area.w, p.area.y + x.y * p.area.h]
+    const clear = p.front.w * 0.5 + half * 0.6
+    if (Math.abs(px - p.front.x) < clear) px = p.front.x + (px < p.front.x ? -clear : clear)
+    if (px - half < p.words.right) py = Math.max(py, p.words.bottom + half * 0.5)
+    return { x: clamp(px, 70, stage.w - 60), y: clamp(py, 84 + tall, Math.max(84 + tall, p.area.y + p.area.h + 40 - tall)) }
+  }
+  const slot = useMemo(() => {
+    const step = Math.min(50, (stage.w - 120) / Math.max(1, n))
+    const x0 = clamp(p.front.x - ((n - 1) * step) / 2, 60 + step / 2, stage.w)
+    return { step, x: (i: number) => Math.max(60 + step / 2, Math.min(x0, stage.w - 60 - (n - 1) * step)) + i * step }
+  }, [stage, n, p])
+
+  // One that is new or gone doesn't change what is in front, only its number.
+  const ids = pieces.map((x) => x.id).join()
+  const known = useRef('')
+  if (known.current !== ids) {
+    known.current = ids
+    const at = pieces.findIndex((x) => x.id === c.current.id)
+    if (at >= 0) c.current.at = at
+    else c.current.at = Math.max(0, front ? pieces.indexOf(front) : 0)
+    for (const id of [...now.current.keys()]) if (!pieces.some((x) => x.id === id)) now.current.delete(id)
+  }
+
   useFrame((dt) => {
-    for (const x of pieces) {
-      const h = hung.current.get(x.id)
-      const el = els.current.get(x.id)
-      if (!h || !el) continue
-      const { h: tall, w: wide } = boxOf({ ...x, size: h.size })
-      if (!reduced && (Math.abs(h.angle - leanOf(x.id)) > 0.02 || Math.abs(h.speed) > 0.02 || h.pull)) {
-        // A pendulum: pulling the pin sideways throws it the other way.
-        const rest = leanOf(x.id)
-        h.speed += (-(h.angle - rest) * (9000 / (tall + 60)) - h.speed * 2.4) * dt + (h.pull * 46) / (tall + 90)
-        h.angle = clamp(h.angle + h.speed * dt, -70, 70)
-        h.pull = 0
-      } else {
-        h.angle = leanOf(x.id)
-        h.speed = 0
-      }
-      const set = `translate(${h.x.toFixed(1)}px, ${h.y.toFixed(1)}px) rotate(${h.angle.toFixed(2)}deg)`
-      if (el.style.transform !== set) el.style.transform = set
-      const at = `${h.x.toFixed(0)},${h.y.toFixed(0)},${wide.toFixed(0)},${tall.toFixed(0)}`
-      if (el.dataset.at !== at) el.dataset.at = at
+    if (!front || !glow.current) return
+    // To the one that should be in front, the short way round.
+    const s = c.current
+    const goal = pieces.indexOf(front)
+    let gap = goal - s.at
+    gap -= Math.round(gap / n) * n
+    if (reduced || (Math.abs(gap) < 0.0006 && Math.abs(s.speed) < 0.004)) [s.at, s.speed] = [goal, 0]
+    else {
+      s.speed += (gap * 95 - s.speed * 17.5) * dt
+      s.at = mod(s.at + s.speed * dt, n)
     }
+    s.id = front.id
+    const l = light.current
+    const soft = 1 - Math.exp(-dt * 9)
+    l.x += (l.tx - l.x) * soft
+    l.y += (l.ty - l.y) * soft
+    const f = flip.current
+    if (reduced) f.at = turned ? 1 : 0
+    else {
+      f.speed += (((turned ? 1 : 0) - f.at) * 120 - f.speed * 15) * dt
+      f.at += f.speed * dt
+    }
+    const h = hand.current
+    if (h && !h.held) {
+      // Let go without a throw: it swings back.
+      h.vx += (-h.x * 190 - h.vx * 15) * dt
+      h.vy += (-h.y * 190 - h.vy * 15) * dt
+      h.x += h.vx * dt
+      h.y += h.vy * dt
+      if (Math.hypot(h.x, h.y) < 0.3 && Math.hypot(h.vx, h.vy) < 4) hand.current = null
+    }
+    const [mx, my] = reduced ? [0, 0] : [(l.x - stage.w / 2) / (stage.w / 2), (l.y - stage.h / 2) / (stage.h / 2)]
+    glow.current.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`
+
+    // With its back to you it stays nearly still, so that you can write on it and hit its button.
+    const calm = 1 - clamp(f.at) * 0.85
+    pieces.forEach((x, i) => {
+      const el = els.current.get(x.id)
+      const size = sizes.get(x.id)
+      if (!el || !size) return
+      let d = mod(i - s.at, n)
+      if (d > n - 0.0005) d = 0
+      let leaving = 0
+      if (n > 1 && d > n - 1) {
+        // On its way out: first it goes past you, then it is the last one again.
+        leaving = n - d
+        if (leaving >= 0.55) leaving = 0
+      }
+      const mine = hand.current?.id === x.id ? hand.current : null
+      const to: Now = { x: p.front.x, y: p.front.y, s: 1, o: 1, fog: 0, rx: -my * 5 * calm, ry: mx * 9 * calm, rz: 0 }
+      if (leaving) {
+        const t = leaving / 0.55
+        Object.assign(to, { x: to.x + out.current.x * t * stage.w * 0.55, y: to.y + out.current.y * t * stage.h * 0.6, s: 1 + t * 0.16, o: 1 - smooth(progress(t, 0.35, 1)), rz: out.current.x * t * 16, ry: out.current.x * t * 40 })
+      } else if (d > 0) {
+        const e = smooth(Math.min(1, d))
+        const deep = Math.max(0, d - 1)
+        const small = (boxOf(bare(x)).w * 0.94) / size.w / (1 + deep * 0.085)
+        const at = spot(x, (size.w * small) / 2, (size.h * small) / 2)
+        // What is further away moves less when you look around.
+        const away = 26 / (1 + deep * 0.3)
+        const near = 1 - progress(Math.hypot(at.x - l.x, at.y - l.y), 60, 430)
+        Object.assign(to, {
+          x: lerp(to.x, at.x - mx * away, e), y: lerp(to.y, at.y - my * away * 0.6, e), s: lerp(1, small * (1 + near * 0.07), e),
+          o: (1 - progress(d, 14, 16)) * (d > n - 1 ? 1 - progress(d, n - 0.45, n) : 1), fog: e * clamp(0.1 + deep * 0.1 - near * 0.6, 0, 0.8),
+          rx: -my * 6, ry: lerp(to.ry, (at.x < p.front.x ? 15 : -15) + mx * 8, e),
+        })
+      }
+      if (mine) {
+        to.x += mine.x
+        to.y += mine.y
+        to.ry += clamp(mine.vx * 0.018, -32, 32)
+        to.rx -= clamp(mine.vy * 0.018, -26, 26)
+        to.rz += clamp(mine.x * 0.018, -9, 9)
+        to.o = 1
+        to.fog = 0
+      }
+      let was = now.current.get(x.id)
+      // They are dealt out from the middle when you come in.
+      if (!was) now.current.set(x.id, (was = reduced ? { ...to } : { ...to, x: p.front.x, y: p.front.y + 60, s: to.s * 0.6, o: 0, rz: (i % 2 ? 1 : -1) * 14 }))
+      const quick = reduced ? 1 : 1 - Math.exp(-dt * (mine?.held ? 40 : 13))
+      const turnBy = reduced ? 1 : 1 - Math.exp(-dt * 12)
+      for (const k of ['x', 'y', 's', 'o', 'fog'] as const) was[k] += (to[k] - was[k]) * quick
+      for (const k of ['rx', 'ry', 'rz'] as const) was[k] += (to[k] - was[k]) * turnBy
+      const first = x.id === front.id
+      const spin = first ? f.at * 180 : 0
+      const lift = d < 1 ? 1 - d : 0
+      const set = `translate(${was.x.toFixed(1)}px, ${was.y.toFixed(1)}px) scale(${was.s.toFixed(4)})`
+      if (el.style.transform !== set) el.style.transform = set
+      const o = clamp(was.o).toFixed(3)
+      if (el.style.opacity !== o) {
+        el.style.opacity = o
+        el.style.visibility = +o < 0.01 ? 'hidden' : ''
+      }
+      const z = String(mine ? 900 : leaving ? 800 : 700 - Math.round(d * 10))
+      if (el.style.zIndex !== z) el.style.zIndex = z
+      const card = el.children[1] as HTMLElement
+      const tilt = `perspective(1300px) rotateX(${was.rx.toFixed(2)}deg) rotateY(${(was.ry + spin).toFixed(2)}deg) rotateZ(${was.rz.toFixed(2)}deg)`
+      if (card.style.transform !== tilt) card.style.transform = tilt
+      // The shadow falls away from the light, and further from what is further in front.
+      const far = (mine?.held ? 0.1 : 0.03 + lift * 0.035) / was.s
+      const shade = `translate(${clamp((was.x - l.x) * far, -90, 90).toFixed(1)}px, ${(clamp((was.y - l.y) * far, -50, 60) + 12).toFixed(1)}px)`
+      const shadow = el.children[0] as HTMLElement
+      if (shadow.style.transform !== shade) shadow.style.transform = shade
+      // What is further back is paler, until the light comes near.
+      const fog = clamp(was.fog).toFixed(3)
+      const mist = card.lastElementChild as HTMLElement
+      if (mist.style.opacity !== fog) {
+        mist.style.opacity = fog
+        shadow.style.opacity = String(0.34 * (1 - +fog))
+      }
+      // Along the row they make room for the pointer.
+      const thumb = thumbs.current.get(x.id)
+      if (thumb) {
+        const close = l.row < 0 || reduced ? 0 : smooth(1 - clamp(Math.abs(slot.x(i) - l.row) / 130))
+        const up = Math.max(close, first ? 0.55 : 0)
+        const was = +(thumb.dataset.up ?? 0)
+        const next = Math.abs(up - was) < 0.004 ? up : was + (up - was) * (reduced ? 1 : 1 - Math.exp(-dt * 16))
+        if (next !== was || !thumb.style.transform) {
+          thumb.dataset.up = String(next)
+          thumb.style.transform = `translateX(${(slot.x(i) + (l.row < 0 ? 0 : clamp(slot.x(i) - l.row, -60, 60) * 0.22 * close)).toFixed(1)}px) scale(${(1 + next * 0.8).toFixed(3)})`
+          thumb.style.zIndex = String(Math.round(next * 100))
+        }
+      }
+    })
   })
 
-  // The lamp goes to the piece of the day.
-  const target = pieces.find((x) => x.id === shown)
-  const to = target ? clamp(pin(target).x, p.lamp.from, p.lamp.to) : p.lamp.from + (p.lamp.to - p.lamp.from) * 0.4
-  const settled = useRef(false)
-  useLayoutEffect(() => {
-    if (aim) return
-    if (reduced || !settled.current) lamp.jump(to)
-    else animate(lamp, to, { type: 'spring', stiffness: 55, damping: 12 })
-    settled.current = true
-  }, [to, aim, reduced, lamp])
-
-  const seen = useRef(burst?.key)
   useEffect(() => {
-    if (!burst || burst.key === seen.current) return
-    seen.current = burst.key
-    const h = hung.current.get(burst.id)
-    if (h) cheer({ x: h.x, y: h.y + 6, size: 'puff' })
-  }, [burst])
+    if (!active) return
+    const move = (e: PointerEvent) => {
+      const [x, y] = [e.clientX / stage.k, e.clientY / stage.k]
+      Object.assign(light.current, { tx: x, ty: y, row: y > p.row.base - p.row.height - 14 ? x : -1 })
+    }
+    window.addEventListener('pointermove', move)
+    return () => window.removeEventListener('pointermove', move)
+  }, [active, stage, p])
+  useSwipe(active && n > 1 && !turned, (by) => {
+    out.current = { x: -1, y: -0.2 }
+    wall.step(by)
+  })
+  // Once it is turned over you can write on it.
+  useEffect(() => {
+    if (turned) document.querySelector<HTMLInputElement>('[data-back]')?.focus({ preventScroll: true })
+  }, [turned])
 
   // Pictures come in by dropping or pasting them anywhere.
   const { addPictures, addLine, setSaid } = wall
@@ -155,7 +249,7 @@ export function WallWorld({ stage, wall, lamp, active }: { stage: Stage; wall: W
     const onDrop = (e: DragEvent) => {
       e.preventDefault()
       setOver(false)
-      take(e.dataTransfer, share(e.clientX / stage.k, e.clientY / stage.k - 40))
+      take(e.dataTransfer, { x: clamp((e.clientX / stage.k - p.area.x) / p.area.w), y: clamp((e.clientY / stage.k - p.area.y) / p.area.h) })
     }
     window.addEventListener('paste', onPaste)
     window.addEventListener('dragover', onOver)
@@ -169,126 +263,141 @@ export function WallWorld({ stage, wall, lamp, active }: { stage: Stage; wall: W
     }
   }, [active, addPictures, addLine, setSaid, stage, p])
 
-  const follow = (move: (e: PointerEvent) => void, end: (e: PointerEvent) => void, look: string) => {
+  const follow = (move: (e: PointerEvent) => void, end: (e: PointerEvent) => void) => {
     const stop = (e: PointerEvent) => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', stop)
       window.removeEventListener('pointercancel', stop)
-      document.documentElement.classList.remove(look)
+      document.documentElement.classList.remove('grabbing')
       end(e)
     }
-    document.documentElement.classList.add(look)
+    document.documentElement.classList.add('grabbing')
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stop)
     window.addEventListener('pointercancel', stop)
   }
   const drag = (x: Piece) => (e: React.PointerEvent) => {
-    if (e.button || (e.target as HTMLElement).closest('button')) return
+    if (e.button || (e.target as HTMLElement).closest('button, input')) return
     e.preventDefault()
-    const h = hung.current.get(x.id)!
-    const from = { x: h.x, y: h.y, px: e.clientX, py: e.clientY }
+    const first = x.id === front?.id
+    const from = { x: e.clientX, y: e.clientY }
+    let last = { ...from, t: e.timeStamp }
     let moved = false
+    const h: Hand = { id: x.id, x: 0, y: 0, vx: 0, vy: 0, held: true }
     follow((ev) => {
-      const [dx, dy] = [(ev.clientX - from.px) / stage.k, (ev.clientY - from.py) / stage.k]
-      if (!moved && Math.hypot(dx, dy) < 4) return
+      const [dx, dy] = [(ev.clientX - from.x) / stage.k, (ev.clientY - from.y) / stage.k]
+      if (!moved && Math.hypot(dx, dy) < 5) return
       moved = true
-      held.current = x.id
-      const was = h.x
-      h.x = clamp(from.x + dx, p.area.x, p.area.x + p.area.w)
-      h.y = clamp(from.y + dy, p.area.y, p.area.y + p.area.h)
-      h.pull += h.x - was
-    }, () => {
-      held.current = null
-      if (moved) wall.move(x, share(h.x, h.y))
-      else wall.setPicked(picked === x.id ? null : x.id)
-    }, 'grabbing')
+      hand.current = h
+      const t = Math.max(6, ev.timeStamp - last.t) / 1000
+      h.vx = lerp(h.vx, (ev.clientX - last.x) / stage.k / t, 0.4)
+      h.vy = lerp(h.vy, (ev.clientY - last.y) / stage.k / t, 0.4)
+      last = { x: ev.clientX, y: ev.clientY, t: ev.timeStamp }
+      ;[h.x, h.y] = [dx, dy]
+    }, (ev) => {
+      if (!moved) return first ? wall.turn() : wall.show(x.id)
+      // Held still before letting go isn't a throw.
+      if (ev.timeStamp - last.t > 90) h.vx = h.vy = 0
+      if (first) {
+        const way = { x: h.x + h.vx * 0.18, y: h.y + h.vy * 0.18 }
+        const far = Math.hypot(way.x, way.y)
+        if (far > 190 && n > 1) {
+          out.current = { x: way.x / far, y: way.y / far }
+          hand.current = null
+          wall.step(1)
+        } else h.held = false
+        return
+      }
+      hand.current = null
+      const at = now.current.get(x.id)!
+      wall.move(x, { x: clamp((at.x - p.area.x) / p.area.w), y: clamp((at.y - p.area.y) / p.area.h) })
+    })
   }
-  const resize = (x: Piece) => (e: React.PointerEvent) => {
+  /** Run along the row with the button down and the pieces riffle past. */
+  const run = (e: React.PointerEvent) => {
     if (e.button) return
     e.preventDefault()
-    e.stopPropagation()
-    const h = hung.current.get(x.id)!
-    const el = els.current.get(x.id)!
-    const one = boxOf({ ...x, size: 1 })
-    const full = Math.hypot(one.w / 2, one.h)
-    const start = Math.hypot(e.clientX / stage.k - h.x, e.clientY / stage.k - h.y)
-    held.current = x.id
-    follow((ev) => {
-      const now = Math.hypot(ev.clientX / stage.k - h.x, ev.clientY / stage.k - h.y)
-      h.size = clamp(x.size + (now - start) / full, 0.45, 2.6)
-      el.style.setProperty('--grow', String(h.size / x.size))
-    }, () => {
-      held.current = null
-      el.style.removeProperty('--grow')
-      if (Math.abs(h.size - x.size) > 0.01) wall.move(x, { size: h.size })
-    }, 'resizing')
+    const pick = (px: number) => {
+      const x = pieces[clamp(Math.round((px / stage.k - slot.x(0)) / slot.step), 0, n - 1)]
+      out.current = { x: -1, y: -0.2 }
+      if (x) wall.show(x.id)
+    }
+    pick(e.clientX)
+    follow((ev) => pick(ev.clientX), () => undefined)
   }
-  const swingLamp = (e: React.PointerEvent) => {
-    if (e.button) return
-    e.preventDefault()
-    let now: string | null = null
-    follow((ev) => {
-      const [x, y] = [ev.clientX / stage.k, ev.clientY / stage.k]
-      lamp.jump(clamp(x, p.lamp.from - 60, p.lamp.to))
-      // The light falls on whatever is nearest to where you point.
-      const near = inTurn(pieces).map((o) => {
-        const h = hung.current.get(o.id)!
-        return { id: o.id, d: Math.hypot(h.x - x, (h.y + boxOf(o).h / 2 - Math.max(y, 200)) * 0.5) }
-      }).sort((a, b) => a.d - b.d)[0]
-      now = near?.id ?? null
-      setAim(now)
-    }, () => {
-      const chosen = pieces.find((o) => o.id === now)
-      if (chosen) wall.light(chosen)
-      setAim(null)
-    }, 'grabbing')
-  }
-  const lampAt = useRef<HTMLButtonElement>(null)
-  useFrame(() => {
-    const set = `translateX(${lamp.get().toFixed(1)}px)`
-    if (lampAt.current && lampAt.current.style.transform !== set) lampAt.current.style.transform = set
-  })
 
+  if (wall.store.problem) return null
+  const size = front && sizes.get(front.id)
   return (
-    <div className="wall-room" data-over={over || undefined} onPointerDown={(e) => e.target === e.currentTarget && wall.setPicked(null)}>
+    <div className="wall-room on-desk" data-over={over || undefined}>
+      <div ref={glow} className="wall-glow" />
+      {!front && (
+        <button type="button" className="wall-empty" style={{ left: p.front.x, top: p.front.y }} onClick={() => document.querySelector<HTMLElement>('[data-chooser]')?.click()}>
+          <b>Hang something here</b><span>Drop a picture, paste one, click to choose one, or just type a line.</span>
+        </button>
+      )}
       {pieces.map((x) => {
-        const { h } = boxOf(x)
-        const on = picked === x.id
+        const { k, w, h } = sizes.get(x.id)!
+        const first = x.id === front?.id
         return (
-          <div
-            key={x.id} ref={(el) => void (el ? els.current.set(x.id, el) : els.current.delete(x.id))}
-            className="piece" data-lit={shown === x.id || undefined} data-picked={on || undefined} style={{ zIndex: on ? 99_999 : Math.min(99_998, 1 + pieces.filter((o) => o.top < x.top).length) }}
-            tabIndex={0} role="group" data-arrows aria-label={x.kind === 'picture' ? `Picture${x.text ? `: ${x.text}` : ''}` : x.text}
-            onPointerDown={drag(x)}
-            onKeyDown={(e) => {
-              if (e.target !== e.currentTarget) return
-              const by = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.03], ArrowDown: [0, 0.03] }[e.key]
-              const grow = { '+': 0.1, '=': 0.1, '-': -0.1 }[e.key]
-              if (by) wall.move(x, { x: clamp(x.x + by[0]), y: clamp(x.y + by[1]) })
-              else if (grow) wall.move(x, { size: clamp(x.size + grow, 0.45, 2.6) })
-              else if (e.key === 'Enter' || e.key === ' ') wall.setPicked(on ? null : x.id)
-              else if (e.key === 'Delete') wall.takeDown(x)
-              else return
-              e.preventDefault()
-              e.stopPropagation()
-            }}
-          >
-            <div className="hangs">
-              <PieceArt piece={x} />
-              <Tack />
-              <i className="corner" onPointerDown={resize(x)} />
+          <div key={x.id} ref={(el) => void (el ? els.current.set(x.id, el) : els.current.delete(x.id))} className="piece" data-front={first || undefined}>
+            <i className="piece-shadow" style={{ width: w, height: h, left: -w / 2, top: -h / 2 }} />
+            <div
+              className="piece-card" style={{ width: w, height: h, left: -w / 2, top: -h / 2 }} onPointerDown={drag(x)}
+              role="button" tabIndex={first ? 0 : -1} aria-label={first ? `${nameOf(x)}. Turn it over` : nameOf(x)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                e.preventDefault()
+                e.stopPropagation()
+                wall.turn()
+              }}
+            >
+              <div className="face" inert={first && turned}><PieceArt piece={{ ...bare(x), size: k }} /></div>
+              {first && <div className="face back" inert={!turned}><Back key={x.id + x.text} piece={x} wall={wall} /></div>}
+              <i className="face mist" />
             </div>
-            {on && (
-              <div className="piece-acts" style={{ top: Math.min(h + 10, p.floor - pin(x).y - 6) }}>
-                {x.kind !== 'postcard' && x.id !== lit?.id && <button type="button" onClick={() => { wall.light(x); wall.setPicked(null) }}>Light it</button>}
-                {x.kind !== 'postcard' && <button type="button" onClick={() => wall.rewrite(x)}>{x.kind === 'line' ? 'Change words' : x.text ? 'Change words' : 'Add words'}</button>}
-                <button type="button" onClick={() => wall.takeDown(x)}>Take down</button>
-              </div>
-            )}
           </div>
         )
       })}
-      {inTurn(pieces).length > 0 && <button ref={lampAt} type="button" className="lamp" style={{ top: p.lamp.y - 44 }} aria-label="Light another piece" onPointerDown={swingLamp} onClick={(e) => e.detail === 0 && wall.another()} />}
+      {front && size && (
+        <div key={front.id} className="wall-label" data-away={turned || undefined} style={{ left: p.front.x, top: p.front.y + size.h / 2 + 20 }}>
+          {front.kind === 'picture' && front.text && <b>{front.text}</b>}
+          <span>{lit?.id === front.id ? 'Today’s piece' : `Hung ${said(dateKey(new Date(front.created)))}`}</span>
+          {lit?.id !== front.id && front.kind !== 'postcard' && <button type="button" onClick={() => wall.light(front)}>Make it today’s</button>}
+          <button type="button" onClick={wall.turn}>Turn over</button>
+        </div>
+      )}
+      {n > 1 && (
+        <div className="wall-row" style={{ top: p.row.base - p.row.height, height: p.row.height }} onPointerDown={run}>
+          {pieces.map((x) => (
+            <button
+              key={x.id} ref={(el) => void (el ? thumbs.current.set(x.id, el) : thumbs.current.delete(x.id))} type="button" tabIndex={-1} className="mini"
+              data-today={lit?.id === x.id || undefined} aria-pressed={front?.id === x.id} aria-label={nameOf(x)} style={{ width: slot.step - 6, left: -(slot.step - 6) / 2, ...(x.kind === 'line' ? posterOf(x.id) : {}) }}
+            >
+              {x.kind === 'picture' ? <img src={pictureUrl(x.picture!)} alt="" draggable={false} /> : x.kind === 'postcard' ? <View id={x.card!} /> : <span>{x.text}</span>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+  )
+}
+
+/** The back of a piece: its words, to write over, and where it comes from. */
+function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
+  const walk = piece.kind === 'postcard' ? walkOf(piece.card) : null
+  return (
+    <>
+      {piece.kind === 'postcard' ? <p className="back-words">{piece.text}{walk ? `, ${walk.where}` : ''}</p> : (
+        <input
+          data-back className="back-words" defaultValue={piece.text} maxLength={400} autoComplete="off" aria-label="Its words" placeholder="Write on the back"
+          onBlur={(e) => wall.reword(piece, e.target.value)}
+        />
+      )}
+      <div>
+        <span>Hung {said(dateKey(new Date(piece.created)))}</span>
+        <button type="button" onClick={() => wall.takeDown(piece)}>Take down</button>
+      </div>
+    </>
   )
 }

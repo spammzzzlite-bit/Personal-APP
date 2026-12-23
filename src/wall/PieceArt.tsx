@@ -7,9 +7,14 @@ import { walkOf } from '../steps/walks'
 import { hashOf } from './hash'
 import { boxOf, lettering } from './pieces'
 
-const papers = ['paper', 'food-straw', 'food-pink', 'food-water', 'food-cream']
+/** The colours of a poster: its ground, and the letters on it. */
+const posters = [['health-accent', 'on-health-accent'], ['on-desk', 'desk'], ['panel', 'on-desk'], ['panel', 'health-accent']]
+export const posterOf = (id: string) => {
+  const [ground, letters] = posters[hashOf(id) % posters.length]
+  return { background: `var(--${ground})`, color: `var(--${letters})` }
+}
 
-/** A piece as it hangs, at its full size: a photo in its border, a line on paper, or a postcard. */
+/** A piece as it hangs: a photo in its border, a line as a poster, or a postcard. */
 export function PieceArt({ piece }: { piece: Piece }) {
   const [gone, setGone] = useState(false)
   const { w, h } = boxOf(piece)
@@ -18,7 +23,7 @@ export function PieceArt({ piece }: { piece: Piece }) {
   if (piece.kind === 'line') {
     const { size: letters, lines } = lettering(piece.text)
     return (
-      <div className="sheet" style={{ ...size, background: `var(--${papers[hashOf(piece.id) % papers.length]})`, fontSize: letters * k }}>
+      <div className="sheet" style={{ ...size, ...posterOf(piece.id), fontSize: letters * k }}>
         {lines.map((l, i) => <span key={i}>{l || ' '}</span>)}
       </div>
     )
@@ -39,4 +44,3 @@ export function PieceArt({ piece }: { piece: Piece }) {
     </div>
   )
 }
-export const Tack = () => <i className="tack" aria-hidden="true" />

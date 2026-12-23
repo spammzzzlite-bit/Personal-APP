@@ -24,20 +24,18 @@ import { FoodPanel } from './food/FoodPanel'
 import { FoodWorld } from './food/FoodWorld'
 import { useFood } from './food/useFood'
 import { DayBars } from './health/DayBars'
-import { Desk, isCalm, veil } from './health/Desk'
+import { Desk, veil } from './health/Desk'
 import { GymPanel } from './health/GymPanel'
-import { HealthScene } from './health/HealthScene'
 import { GymWorld } from './health/GymWorld'
 import { Party } from './health/party'
 import { Said } from './health/Said'
 import { Sides } from './health/SideBySide'
-import { placeCalled, placeIds, standsFor, type At, type Moving, type Place } from './health/sides'
+import { placeCalled, placeIds, standsFor, type At, type Place } from './health/sides'
 import { useGym } from './health/useGym'
-import { useLean } from './health/useLean'
 import { tones as tonesOf, trained } from './health/workouts'
 import { doorsOf, framesOf, FLOOR, floorAxis, floorX, nicheIds, placeOfNiche } from './home/doors'
 import { Floor, type Held } from './home/Floor'
-import { HealthScenery, You } from './home/HealthLayer'
+import { You } from './home/HealthLayer'
 import { Land } from './home/Land'
 import { Niches } from './home/Niches'
 import { Room as Walls } from './home/Room'
@@ -55,7 +53,7 @@ import { AddLine } from './todos/AddLine'
 import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
 import { WallPanel } from './wall/WallPanel'
-import { Room, Shade, WallWorld } from './wall/WallWorld'
+import { WallWorld } from './wall/WallWorld'
 
 const SPRING = { type: 'spring', stiffness: 95, damping: 19.5, mass: 1, restDelta: 0.0005 } as const
 /** "#college", or "#health" for the gym and "#health/food" and so on for the other places. */
@@ -83,7 +81,7 @@ export function App() {
   const [course, setCourse] = useState<CourseId | null>(null)
   const [coins, setCoins] = useState<number | null>(null)
   /** Set briefly while one page turns into another. */
-  const [turning, setTurning] = useState<'in' | 'out' | 'across' | null>(null)
+  const [turning, setTurning] = useState<'in' | 'out' | null>(null)
   const [backups, setBackups] = useState(false)
   /** Where something logged from the main page went, and until when it says so. */
   const [logged, setLogged] = useState<{ place: Logged; key: number; fresh: boolean } | null>(null)
@@ -106,13 +104,9 @@ export function App() {
   /** What can be undone from the main page. */
   const undoes = { ...health, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
-  const [moving] = useState<Moving>(() => ({ lamp: motionValue(0) }))
-  const stands = useMemo(() => standsFor(stage, moving), [stage, moving])
-  useLean(page === 'health', reduced)
+  const stands = useMemo(() => standsFor(stage), [stage])
   const inside = page === 'health' ? place : null
   const inGym = inside === 'gym'
-  /** In a place with the new look. */
-  const calm = isCalm(inside)
   const pushed = useRef(false)
   const keys = useRef(false)
   const title = useRef<HTMLHeadingElement>(null)
@@ -192,8 +186,6 @@ export function App() {
     clear()
     if (now === to) {
       window.history.replaceState(null, '', hashOf(to, side))
-      // The header has another colour on the quiet ground.
-      if (isCalm(side) !== isCalm(there)) setTurning('across')
       return setPlace(side)
     }
     if (to === 'home' && pushed.current) {
@@ -419,7 +411,7 @@ export function App() {
           ? aboutSpending(coins, data)
           : null
   const plans = page === 'home'
-  const surface = page === 'home' ? 'health' : inside === 'wall' ? 'health-soft' : page === 'calendar' || calm ? 'desk' : page
+  const surface = page === 'home' ? 'health' : page === 'calendar' || page === 'health' ? 'desk' : page
   // Inside a module the day strip points out that module's entries.
   const emphasis = page === 'home' || page === 'calendar' ? null : page
   /** From the Calendar to a day in Health. */
@@ -432,7 +424,7 @@ export function App() {
     college: <CollegeWorld stage={stage} data={data} picked={course} onPick={setCourse} />,
     money: <MoneyWorld stage={stage} data={data} picked={coins} />,
   }
-  const shared = { stage, doors, frames, open, walk, at, niches }
+  const shared = { stage, doors, frames, open, walk, at }
   const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
   /** The muscle you point at changes nothing in the words. */
@@ -478,17 +470,9 @@ export function App() {
               <b>Gym</b><span>{status('health', data)}</span>
             </button>
           </Walls>
-          <HealthScenery {...shared} inside={page === 'health'}>
-            <HealthScene
-              stage={stage} place={place} at={at} stands={stands}
-              under={{ wall: <Room stage={stage} lamp={moving.lamp} /> }}
-              onSun={{}}
-              behind={{ wall: <Shade stage={stage} lamp={moving.lamp} /> }}
-            />
-          </HealthScenery>
           <Land stage={stage} doors={doors} frames={frames} open={open} walk={walk} light={light} to={lightAt} held={peeking} reduced={reduced} home={page === 'home'} onGrab={grab} onOpen={() => go('calendar')} onFocus={(on) => pointAt('calendar', on)} />
         </Still>
-        <Desk open={open.health} at={at} />
+        <Desk open={open.health} />
         <You
           {...shared} stands={stands} inside={page === 'health'} home={page === 'home'} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
@@ -501,7 +485,7 @@ export function App() {
                 gym: <GymWorld stage={stage} gym={gym} />,
                 food: <FoodWorld stage={stage} food={food} hour={day.hour} active={inside === 'food'} here={() => open.health.get() * at.food.get()} />,
                 daily: <DailyWorld stage={stage} habits={daily} hour={day.hour} />,
-                wall: <WallWorld stage={stage} wall={wall} lamp={moving.lamp} active={inside === 'wall'} />,
+                wall: <WallWorld stage={stage} wall={wall} active={inside === 'wall'} />,
               }}
             /></>
           )}
@@ -521,8 +505,8 @@ export function App() {
             onPick={onPick}
             onOpen={openEntry}
             place={inside ?? undefined}
-            away={() => veil(open.health, at)}
-            gone={calm}
+            away={() => veil(open.health)}
+            gone={page === 'health'}
             offset={0}
             dayName={dayText(today, today)}
             onGrab={grab}
@@ -537,7 +521,7 @@ export function App() {
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} view={calendar.view} onView={calendar.show} backups={backups} onBackups={() => setBackups((b) => !b)} /></Still>
-        <Words className={page === 'health' ? `headline ${place}${calm ? ' desk-words' : ''}` : 'headline'} key={page === 'health' ? place : page}>
+        <Words className={page === 'health' ? `headline ${place} desk-words` : 'headline'} key={page === 'health' ? place : page}>
           {words ? (
             <>
               {plans && problem ? (

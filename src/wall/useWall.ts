@@ -5,38 +5,58 @@ import { PRINT, readPhoto } from '../food/photo'
 import { notesFor } from '../health/notes'
 import { useToday } from '../health/useDays'
 import { useUndo } from '../health/useUndo'
-import { inTurn, newPiece, pieceOn } from './pieces'
+import { inOrder, newPiece, pieceOn } from './pieces'
 
 const called = (p: Piece) => (p.kind === 'picture' ? 'Picture' : p.kind === 'line' ? 'Line' : 'Postcard')
+
+/** The words on the back of the piece in front. */
+const onBack = () => document.querySelector<HTMLInputElement>('[data-back]')
 
 /** Everything the Wall remembers while you use it. */
 export function useWall() {
   const store = useStore()
   const { wall, problem, ready } = store
   const today = useToday()
-  /** The piece you are holding or changing. */
-  const [picked, setPicked] = useState<string | null>(null)
-  /** What is typed, and the piece it is for. */
+  /** The piece that stands in front. Without one it is today's. */
+  const [chosen, setChosen] = useState<string | null>(null)
+  /** You see its back. */
+  const [turned, setTurned] = useState(false)
+  /** The line you are typing. */
   const [text, setText] = useState('')
-  const [writing, setWriting] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [burst, setBurst] = useState<{ key: number; id: string } | null>(null)
   const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
 
   const lit = useMemo(() => pieceOn(wall, today), [wall, today])
+  const pieces = useMemo(() => inOrder(wall), [wall])
+  const front = pieces.find((p) => p.id === chosen) ?? lit ?? pieces.at(-1) ?? null
   const notes = useMemo(() => notesFor(store, today), [store, today])
   // The day has its piece now. The next one gets its turn tomorrow.
   useEffect(() => {
     if (ready && !problem && lit && lit.shown !== today) saveOne('wall', { ...lit, shown: today })
   }, [ready, problem, lit, today])
 
+  /** What is written on the back counts before anything else happens. */
+  const show = useCallback((id: string | null) => {
+    onBack()?.blur()
+    setTurned(false)
+    setChosen(id)
+  }, [])
+  const step = useCallback((by: number) => {
+    if (!front || pieces.length < 2) return
+    show(pieces[(pieces.indexOf(front) + by + pieces.length) % pieces.length].id)
+  }, [front, pieces, show])
+  const turn = useCallback(() => {
+    if (turned) onBack()?.blur()
+    setTurned(!turned)
+  }, [turned])
+
   const put = useCallback(
     (made: Piece[], words: string) => {
       made.forEach((p) => saveOne('wall', p))
       did(words, made.length > 1 ? 'They’re down again.' : 'It’s down again.', () => made.forEach((p) => removeOne('wall', p.id)))
-      setBurst({ key: Date.now(), id: made.at(-1)!.id })
+      show(made.at(-1)!.id)
     },
-    [did],
+    [did, show],
   )
   const addPictures = useCallback(
     async (files: Blob[], at?: { x: number; y: number }) => {
@@ -73,62 +93,47 @@ export function useWall() {
     },
     [put, wall],
   )
-  /** Hangs the line you typed, or gives a piece its new words. */
+  /** Hangs the line you typed. */
   const write = useCallback(() => {
-    const words = text.trim()
-    const of = writing ? wall.find((p) => p.id === writing) : null
-    if (of) {
-      if (words || of.kind === 'picture') change(of, { text: words }, 'Changed.')
-    } else addLine(words)
+    addLine(text)
     setText('')
-    setWriting(null)
-    setPicked(null)
-  }, [text, writing, wall, change, addLine])
-  const rewrite = useCallback((p: Piece) => {
-    setSaid(null)
-    setText(p.text)
-    setWriting(p.id)
-    setTimeout(() => {
-      const el = document.querySelector<HTMLInputElement>('[data-line]')
-      el?.focus()
-      el?.select()
-    })
-  }, [setSaid])
-  const stopWriting = useCallback(() => {
-    setText('')
-    setWriting(null)
-  }, [])
+  }, [text, addLine])
+  /** Other words on a piece. A line can't be left without any. */
+  const reword = useCallback((p: Piece, words: string) => {
+    const now = words.trim()
+    if (now !== p.text && (now || p.kind === 'picture')) change(p, { text: now }, 'Changed.')
+  }, [change])
 
-  const move = useCallback((was: Piece, by: Pick<Partial<Piece>, 'x' | 'y' | 'size'>) => change(was, { ...by, top: Math.max(...wall.map((p) => p.top)) + 1 }, by.size ? 'Resized.' : 'Moved.'), [change, wall])
+  const move = useCallback((was: Piece, by: Pick<Piece, 'x' | 'y'>) => change(was, { ...by, top: Math.max(...wall.map((p) => p.top)) + 1 }, 'Moved.'), [change, wall])
   const takeDown = useCallback((p: Piece) => {
+    const at = pieces.indexOf(p)
+    show(pieces[at + 1]?.id ?? pieces[at - 1]?.id ?? null)
     removeOne('wall', p.id)
-    setPicked(null)
-    stopWriting()
-    did(`${called(p)} taken down.`, `${called(p)} is up again.`, () => saveOne('wall', p))
-  }, [did, stopWriting])
+    did(`${called(p)} taken down.`, `${called(p)} is up again.`, () => {
+      saveOne('wall', p)
+      setChosen(p.id)
+    })
+  }, [did, pieces, show])
   /** Makes a piece the one of today. */
   const light = useCallback((p: Piece) => {
     if (p.id === lit?.id) return
     change(p, { shown: today }, 'That’s today’s now.')
   }, [change, lit, today])
-  const another = useCallback(() => {
-    const next = inTurn(wall).filter((p) => p.id !== lit?.id).sort((a, b) => (a.shown ?? '').localeCompare(b.shown ?? '') || a.changed.localeCompare(b.changed))[0]
-    if (next) light(next)
-  }, [wall, lit, light])
 
   const undo = useCallback(() => {
-    setPicked(null)
+    setTurned(false)
     takeBack()
   }, [takeBack])
   const forget = useCallback(() => {
     forgetSteps()
-    setPicked(null)
-    stopWriting()
-  }, [forgetSteps, stopWriting])
+    setTurned(false)
+    setChosen(null)
+    setText('')
+  }, [forgetSteps])
   const leave = useCallback(() => {
-    setPicked(null)
+    show(null)
     setSaid(null)
-  }, [setSaid])
+  }, [setSaid, show])
 
   const key = useCallback((e: KeyboardEvent): boolean => {
     const target = e.target as HTMLElement
@@ -139,18 +144,37 @@ export function useWall() {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return false
     if (target.closest('[role="dialog"]')) return true
-    if (e.key === 'Escape' && (text || writing || picked)) {
-      if (typing) target.blur()
-      if (text || writing) stopWriting()
-      else setPicked(null)
+    if (e.key === 'Escape' && (text || turned)) {
+      if (turned) {
+        // The words on the back stay what they were.
+        const back = onBack()
+        if (back) back.value = back.defaultValue
+        turn()
+      } else {
+        if (typing) target.blur()
+        setText('')
+      }
       return true
     }
     if (e.key === 'Enter' && typing) {
-      target.blur()
-      write()
+      if (target === onBack()) turn()
+      else {
+        target.blur()
+        write()
+      }
       return true
     }
-    if (!typing && e.key.length === 1 && /[\p{L}\p{N}“"']/u.test(e.key)) {
+    if (typing) return true
+    if (front && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && pieces.length > 1) {
+      step(e.key === 'ArrowRight' ? 1 : -1)
+      return true
+    }
+    if (front && e.key === 'Delete') {
+      takeDown(front)
+      return true
+    }
+    if (e.key.length === 1 && /[\p{L}\p{N}“"']/u.test(e.key)) {
+      setTurned(false)
       setText((t) => t + e.key)
       setTimeout(() => {
         const el = document.querySelector<HTMLInputElement>('[data-line]')
@@ -159,17 +183,17 @@ export function useWall() {
       })
       return true
     }
-    return typing || !!target.closest('[data-arrows]')
-  }, [text, writing, picked, undo, write, stopWriting])
+    return false
+  }, [text, turned, front, pieces, undo, write, turn, step, takeDown])
 
   return useMemo(
     () => ({
-      store, wall, today, lit, notes, picked, text, writing, busy, burst, said, undoable,
-      setSaid, setPicked, setText, addPictures, addLine, write, rewrite, stopWriting, move, takeDown, light, another, undo, forget, leave, key,
+      store, wall, pieces, front, turned, today, lit, notes, text, busy, said, undoable,
+      setSaid, setText, show, step, turn, addPictures, addLine, write, reword, move, takeDown, light, undo, forget, leave, key,
     }),
     [
-      store, wall, today, lit, notes, picked, text, writing, busy, burst, said, undoable,
-      setSaid, addPictures, addLine, write, rewrite, stopWriting, move, takeDown, light, another, undo, forget, leave, key,
+      store, wall, pieces, front, turned, today, lit, notes, text, busy, said, undoable,
+      setSaid, show, step, turn, addPictures, addLine, write, reword, move, takeDown, light, undo, forget, leave, key,
     ],
   )
 }

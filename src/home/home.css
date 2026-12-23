@@ -11,11 +11,6 @@
   transition: none;
 }
 
-/* Seen through a niche, Health has its own wall behind it. */
-.health-scenery {
-  background: var(--health);
-}
-
 /* The name of an area on its wall, and how it is going */
 .door-name {
   position: absolute;

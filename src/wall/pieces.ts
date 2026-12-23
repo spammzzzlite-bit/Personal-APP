@@ -1,7 +1,7 @@
 import type { Piece } from '../data/format'
 import { hashOf } from './hash'
 
-/** How big a piece is at size 1, on a wall this wide. The pin is in the middle of its top edge. */
+/** How big a piece is at size 1, on a wall this wide. */
 export function boxOf(p: Pick<Piece, 'kind' | 'text' | 'shape' | 'size'>) {
   if (p.kind === 'postcard') return { w: 216 * p.size, h: 166 * p.size }
   if (p.kind === 'picture') {
@@ -34,22 +34,19 @@ export function lettering(text: string): { size: number; lines: string[] } {
   return { size, lines }
 }
 
-/** How a piece leans on its pin when nobody touches it. Always the same for the same piece. */
-export const leanOf = (id: string) => ((hashOf(id) % 1000) / 1000 - 0.5) * 7
-
 /** The wall as it is measured for finding room, about what it is on any screen. */
-const ROOM = { w: 1456, h: 476 }
+const ROOM = { w: 1400, h: 430 }
 /** Where a new piece hangs best: on nothing else if it can, and with the most air around it. */
 export function freeSpot(made: Parameters<typeof boxOf>[0], wall: Piece[]): { x: number; y: number } {
   const one = boxOf(made)
-  const box = (at: { x: number; y: number }, of: { w: number; h: number }) => ({ l: at.x * ROOM.w - of.w / 2, r: at.x * ROOM.w + of.w / 2, t: at.y * ROOM.h, b: at.y * ROOM.h + of.h })
-  // The words at the top left and you at the right stay clear.
-  const taken = [{ l: -60, r: 400, t: -100, b: 226 }, { l: 1330, r: 1600, t: 170, b: 600 }, ...wall.map((p) => box(p, boxOf(p)))]
+  const box = (at: { x: number; y: number }, of: { w: number; h: number }) => ({ l: at.x * ROOM.w - of.w / 2, r: at.x * ROOM.w + of.w / 2, t: at.y * ROOM.h - of.h / 2, b: at.y * ROOM.h + of.h / 2 })
+  // The words at the top left and the piece in front stay clear.
+  const taken = [{ l: -60, r: 352, t: -100, b: 212 }, { l: 690, r: 1190, t: -60, b: 520 }, ...wall.map((p) => box(p, boxOf(p)))]
   let best = { x: 0.5, y: 0.1, worth: -Infinity }
-  for (let y = 0; y <= 0.72; y += 0.04) {
-    for (let x = 0.08; x <= 0.93; x += 0.02) {
+  for (let y = 0.1; y <= 0.95; y += 0.05) {
+    for (let x = 0.04; x <= 0.96; x += 0.02) {
       const at = box({ x, y }, one)
-      let worth = -Math.max(0, at.b - ROOM.h - 20) * 400 - Math.max(0, -at.l) * 400 - Math.max(0, at.r - ROOM.w) * 400
+      let worth = -Math.max(0, at.b - ROOM.h - 20) * 400 - Math.max(0, -at.l) * 400 - Math.max(0, -40 - at.t) * 400 - Math.max(0, at.r - ROOM.w - 40) * 400
       let air = 90
       for (const o of taken) {
         const [dx, dy] = [Math.max(o.l - at.r, at.l - o.r), Math.max(o.t - at.b, at.t - o.b)]
@@ -78,3 +75,6 @@ export function pieceOn(wall: Piece[], today: string): Piece | null {
   if (now) return now
   return [...mine].sort((a, b) => (a.shown ?? '').localeCompare(b.shown ?? '') || hashOf(a.id) - hashOf(b.id))[0] ?? null
 }
+
+/** All of them, in the order they were hung. */
+export const inOrder = (wall: Piece[]) => [...wall].sort((a, b) => a.created.localeCompare(b.created) || a.top - b.top)
