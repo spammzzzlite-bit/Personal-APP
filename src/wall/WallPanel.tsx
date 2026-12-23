@@ -1,5 +1,5 @@
 import { useRef, type Ref } from 'react'
-import { Said, Unreadable } from '../health/GymPanel'
+import { Said, Unreadable } from '../health/Said'
 import { inTurn } from './pieces'
 import type { WallState } from './useWall'
 

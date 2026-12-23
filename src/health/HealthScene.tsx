@@ -22,7 +22,6 @@ interface Props {
   place: Place
   at: At
   stands: Stands
-  burst?: number
   /** Scenery a place has behind you: under the sun, on it, and in front of it. */
   under: Partial<Record<Place, ReactNode>>
   onSun: Partial<Record<Place, ReactNode>>
@@ -33,7 +32,7 @@ interface Props {
  * What stands behind you: the sun, and ridges that slide past each other as you move. The sun is
  * something else in every place, your plate or a balloon, and rolls or flies there as you go.
  */
-export function HealthScene({ stage, place, at, stands, burst, under, onSun, behind }: Props) {
+export function HealthScene({ stage, place, at, stands, under, onSun, behind }: Props) {
   const { scale, days } = gymPlaces(stage)
   const { sun, plate } = foodPlaces(stage)
   const disc = useRef<HTMLDivElement>(null)
@@ -57,7 +56,7 @@ export function HealthScene({ stage, place, at, stands, burst, under, onSun, beh
     }
     const set: Record<string, string> = {
       '--x': `${(to.x / all - r).toFixed(2)}px`, '--y': `${(to.y / all - r).toFixed(2)}px`, '--s': Math.max(0.02, to.r / all / r).toFixed(4),
-      '--flip': at.food.get().toFixed(4), '--gym': at.gym.get().toFixed(4), '--air': at.weight.get().toFixed(4), '--room': at.wall.get().toFixed(4),
+      '--flip': at.food.get().toFixed(4), '--air': at.weight.get().toFixed(4), '--room': at.wall.get().toFixed(4),
     }
     const key = Object.values(set).join()
     if (key === last.current) return
@@ -71,7 +70,6 @@ export function HealthScene({ stage, place, at, stands, burst, under, onSun, beh
     <>
       <Sides place={place} at={at} of={under} className="behind" from={0.3} to={0.9} />
       <div ref={disc} className="disc" style={{ width: 2 * r, height: 2 * r }}>
-        {burst && <i key={burst} className="ring" />}
         <i className="core" />
         <svg className="dinner" viewBox={`${-sun.r} ${-sun.r} ${2 * sun.r} ${2 * sun.r}`} aria-hidden="true">
           <circle r={sun.r} fill="var(--health-disc)" />

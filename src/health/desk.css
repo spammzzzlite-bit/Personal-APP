@@ -1,0 +1,831 @@
+/* The new look of Health: the quiet ground of the Calendar, one red, and what moves. */
+.health-desk {
+  /* A little over the edge, or a line of the old scenery shows there in some window sizes. */
+  inset: -2px;
+  background: var(--desk);
+  visibility: hidden;
+}
+.on-desk {
+  --ease: cubic-bezier(0.3, 0.9, 0.25, 1);
+  color: var(--on-desk);
+  color-scheme: var(--scheme);
+}
+
+/* You, as an anatomy chart. What shows between the muscles is the ground you stand on. */
+.figure {
+  --gap: var(--seam);
+  fill: var(--gap);
+}
+/* Among the colours of the main page and the old places it is ink. HealthLayer says how much of the quiet ground is there. */
+.you .figure,
+.floor .figure {
+  --gap: color-mix(in oklab, var(--seam) var(--quiet, 0%), var(--ink));
+}
+.figure .plate {
+  --c: var(--body);
+}
+.figure .joint {
+  --c: var(--limb);
+}
+.c0,
+.c1,
+.c2,
+.c3,
+.c4,
+.rest,
+.hot {
+  --m: var(--body);
+}
+.c0 {
+  --m: var(--m0);
+}
+.c1 {
+  --m: var(--m1);
+}
+.c2 {
+  --m: var(--m2);
+}
+.c3 {
+  --m: var(--m3);
+}
+.c4 {
+  --m: var(--m4);
+}
+.hot {
+  --m: var(--on-desk);
+}
+.figure .plate:not(.joint) {
+  --c: var(--m);
+}
+.plate .lit,
+.plain .base {
+  transition: fill 0.25s;
+}
+.plate .base {
+  fill: color-mix(in oklab, var(--c) 84%, var(--gap));
+}
+/* The light comes from the side the sun is on. */
+.plate .lit {
+  fill: var(--c);
+  transform: translate(calc(var(--sun-side) * var(--side) * 5px), -4px);
+}
+.plain .base {
+  fill: var(--c);
+}
+.limb {
+  fill: var(--limb);
+}
+.limb.edge {
+  stroke: var(--gap);
+  stroke-width: 5;
+  paint-order: stroke;
+}
+.figure .hand-line,
+.figure .hand {
+  fill: none;
+  stroke-linecap: round;
+}
+.hand-line {
+  stroke: var(--gap);
+  stroke-width: 9.5;
+}
+.hand {
+  stroke: var(--limb);
+  stroke-width: 5;
+}
+.plate.live {
+  cursor: pointer;
+}
+.layer[data-inside] .plate.live {
+  pointer-events: auto;
+}
+.plate.live[data-near] .lit,
+.plate.live[data-near] .base {
+  fill: color-mix(in oklab, var(--c) 78%, var(--on-desk));
+}
+.plate.live.hot[data-near] .lit,
+.plate.live.hot[data-near] .base {
+  fill: color-mix(in oklab, var(--c) 86%, var(--desk));
+}
+/* From behind, you step out of yourself. */
+.twin {
+  transform: translateX(calc((1 - var(--rise, 1)) * var(--from)));
+}
+
+/* The names of the muscles */
+.leaders {
+  pointer-events: none;
+}
+.leaders path {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1;
+  transition: stroke 0.15s;
+}
+.leaders circle {
+  fill: var(--on-desk);
+  stroke: var(--desk);
+  stroke-width: 1.5;
+  opacity: 0.75;
+}
+.leaders [data-near] path {
+  stroke: var(--on-desk);
+  stroke-width: 1.5;
+}
+.leaders [data-near] circle {
+  opacity: 1;
+}
+.label {
+  position: absolute;
+  height: 40px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 17px;
+}
+.label::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
+}
+.label b,
+.label span {
+  position: relative;
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+}
+.label b {
+  margin: 0 -7px;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--on-desk);
+  font-size: 16.5px;
+  font-weight: 600;
+  line-height: 22px;
+  transition:
+    background 0.14s,
+    color 0.14s;
+}
+.label[data-side='left'] {
+  text-align: right;
+}
+.label[data-side='left'] b,
+.label[data-side='left'] span {
+  margin-left: auto;
+}
+.label[data-near] b {
+  background: var(--slot);
+}
+.label[aria-pressed='true'] b {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+
+/* What the colours show */
+.look {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-end;
+}
+.switch {
+  position: relative;
+  display: flex;
+  border-radius: 9px;
+  background: var(--slot);
+}
+.switch .thumb {
+  top: 2px;
+  bottom: 2px;
+  border-radius: 7px;
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgb(0 0 0 / var(--lift));
+}
+.switch button {
+  position: relative;
+  height: 32px;
+  padding: 0 14px;
+  color: var(--mute);
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+.switch button:hover,
+.switch [aria-pressed='true'] {
+  color: var(--on-desk);
+}
+.ramp {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--mute);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ramp i {
+  width: 18px;
+  height: 8px;
+  background: var(--m);
+}
+.ramp i:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+.ramp i:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+.ramp span:first-child {
+  margin-right: 6px;
+}
+.ramp span:last-child {
+  margin-left: 6px;
+}
+
+/* One bar a day, along the bottom */
+.bars {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.bars-base {
+  position: absolute;
+  height: 1px;
+  background: var(--edge);
+}
+.bar-day {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.bar-day::before {
+  content: '';
+  position: absolute;
+  inset: 0 1.5px 8px;
+  border-radius: 7px;
+  transition: background 0.12s;
+}
+.bar-day[data-seen]::before {
+  background: color-mix(in oklab, var(--slot) 55%, transparent);
+}
+.bar-day[data-monday]::after {
+  content: '';
+  position: absolute;
+  bottom: 40px;
+  left: -0.5px;
+  width: 1px;
+  height: 12px;
+  background: var(--edge);
+}
+.bar-own {
+  position: absolute;
+}
+.bar-solid {
+  position: absolute;
+  right: 5px;
+  left: 5px;
+  border-radius: 4px 4px 0 0;
+  transition:
+    height 0.32s var(--ease),
+    background 0.25s,
+    opacity 0.2s;
+}
+.bar-solid {
+  background: var(--m);
+  transform-origin: 50% 100%;
+  animation: bar-up 0.5s calc(var(--nth) * 9ms) var(--ease) backwards;
+}
+.bar-solid.rest {
+  background: color-mix(in oklab, var(--mute) 34%, var(--desk));
+}
+@keyframes bar-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+.bar-day[data-later] .bar-solid,
+.bar-day[data-dim] .bar-solid {
+  opacity: 0.28;
+}
+.bar-date {
+  position: absolute;
+  right: -10px;
+  left: -10px;
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.bar-day[data-here] .bar-date {
+  color: var(--health-accent);
+  font-weight: 700;
+}
+.bar-day:focus-visible {
+  outline-offset: -3px;
+}
+.bar-own {
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--on-desk);
+  cursor: ns-resize;
+  animation: bar-up 0.3s var(--ease);
+  transform-origin: 50% 100%;
+  transition:
+    left 0.14s var(--ease),
+    height 0.32s var(--ease),
+    bottom 0.2s var(--ease);
+  touch-action: none;
+  pointer-events: auto;
+}
+/* A little more to take hold of than what you see. */
+.bar-own::before {
+  content: '';
+  position: absolute;
+  inset: -12px -6px 0;
+}
+.bar-own i {
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 1px;
+  background: var(--desk);
+  opacity: 0.7;
+}
+[data-held] .bar-own {
+  transition: left 0.1s var(--ease);
+}
+[data-held] .bar-solid {
+  transition: none;
+}
+.bar-note {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.bar-note[data-end] {
+  transform: translateY(-100%);
+}
+.bar-note b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.bars-more {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 20px;
+  color: var(--mute);
+}
+.bars-more:hover {
+  color: var(--on-desk);
+}
+.bars-more path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bars-more.later svg {
+  transform: scaleX(-1);
+}
+.stretching,
+.stretching * {
+  cursor: ns-resize !important;
+}
+
+/* The column of words */
+.gym {
+  width: 448px;
+  padding: 10px 0 0 48px;
+  color: var(--on-desk);
+  color-scheme: var(--scheme);
+  --pill: var(--health-accent);
+  --pill-text: var(--on-health-accent);
+}
+.gym > *,
+.gym-column > * {
+  pointer-events: auto;
+}
+.gym-column {
+  display: flex;
+  flex-direction: column;
+}
+.gym > .gym-column {
+  pointer-events: none;
+}
+.gym-column > * {
+  flex: none;
+}
+.gym-head {
+  min-height: 157px;
+  margin-bottom: 11px;
+}
+.gym h1 {
+  font-size: 35px;
+  font-weight: 650;
+  font-stretch: 96%;
+  letter-spacing: -0.012em;
+  line-height: 40px;
+}
+/* A long name stays on its line, so that nothing below it moves. */
+.gym h1.long {
+  overflow: hidden;
+  font-size: 28px;
+  text-overflow: ellipsis;
+}
+.gym p {
+  margin-top: 7px;
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 22px;
+}
+.gym .said {
+  margin-top: 12px;
+  color: var(--on-desk);
+  font-size: 15.5px;
+}
+.gym .facts {
+  margin-top: 12px;
+}
+.gym .acts {
+  gap: 8px;
+  margin-top: 14px;
+}
+.gym .solid {
+  height: 38px;
+  padding: 0 17px;
+  border-radius: 10px;
+  font: 650 15.5px/38px 'Instrument Sans Variable', sans-serif;
+}
+.gym .solid:not(:disabled):hover {
+  transform: none;
+  filter: brightness(1.08);
+}
+.gym .act {
+  height: 38px;
+  line-height: 38px;
+}
+.gym .fact[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.gym .month-days {
+  --accent: var(--health-accent);
+  --on-accent: var(--on-health-accent);
+}
+.gym .month-today {
+  color: var(--health-accent);
+}
+/* More workouts than anyone does in a day still leave room for what is below. */
+.gym .several {
+  max-height: 150px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.gym .several li > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gym .several li {
+  color: var(--mute);
+  font-size: 15px;
+}
+.gym .several b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.gym .several .quiet {
+  color: var(--on-desk);
+}
+.answer {
+  position: relative;
+}
+/* The other answers to one word */
+.drop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: 316px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  animation: fade 0.14s;
+}
+.room-field.length {
+  width: 92px;
+  height: 32px;
+}
+
+/* The workouts you do most */
+.picks {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 128px;
+  overflow: hidden;
+  padding: 10px 4px 0;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  transition: box-shadow 0.15s;
+}
+.pick svg {
+  flex: none;
+}
+.pick .figure {
+  --gap: var(--panel);
+}
+/* Here the red says which muscles, and the frame that they are picked. */
+.pick .hot {
+  --m: var(--m1);
+}
+.pick:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.pick[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+
+/* Best lifts */
+.gym-column > .lifts {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 18px;
+}
+.lifts > * {
+  flex: none;
+}
+/* While there is more below, the last row fades. */
+@property --more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes more {
+  from {
+    --more: 30px;
+  }
+}
+.lifts h2 {
+  margin: 0 0 4px;
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.lifts ul {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -10px;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
+  animation: more 1s linear;
+  animation-timeline: scroll(self);
+}
+.lift-row,
+.lifts li:not(.offered):not(:has(.lift-row)),
+.offered button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.lift-row:hover,
+.offered button:hover {
+  background: var(--slot);
+}
+.lift-row b,
+.lifts li b {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.lift-row span {
+  width: 118px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.lift-row[data-now] span {
+  color: var(--health-accent);
+  font-weight: 650;
+}
+.lifts li:has(.lift-row) + li:has(.lift-row) {
+  box-shadow: 0 -1px 0 var(--rule);
+}
+.spark path,
+.curve .way {
+  fill: none;
+  stroke: var(--health-line);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.spark circle,
+.curve circle {
+  fill: var(--health-accent);
+}
+.lift-line {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 5px 0 13px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.lift-line:focus-within {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.lift-line[data-puzzled] {
+  box-shadow: inset 0 0 0 2px var(--health-accent);
+}
+.lift-line input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 15.5px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.lift-line input::placeholder {
+  color: var(--mute);
+}
+.lift-add {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: var(--slot);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.gym .lift-hint {
+  margin-top: 18px;
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.gym .lifts .lift-hint {
+  margin-top: 7px;
+}
+.lift-line + ul,
+.lift-hint + ul {
+  margin-top: 6px;
+}
+.set {
+  display: flex;
+  align-items: baseline;
+  color: var(--mute);
+}
+.set i {
+  margin: 0 3px;
+  font-style: normal;
+}
+.dial {
+  height: 28px;
+  margin: 0 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--slot);
+  color: var(--on-desk);
+  font: 650 15px/28px 'Instrument Sans Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  outline: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.dial:focus {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+  cursor: text;
+}
+.lift-drop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 -6px 0 6px;
+  border-radius: 50%;
+  color: var(--mute);
+}
+.lift-drop:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.lift-drop path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.offered button {
+  gap: 10px;
+}
+.offered b {
+  flex: 0 1 auto !important;
+}
+.offered span {
+  flex: 1;
+  color: var(--mute);
+  font-size: 14px;
+}
+.offered i {
+  color: var(--mute);
+  font: 500 19px/1 'Instrument Sans Variable', sans-serif;
+}
+.curve h2 button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-left: -8px;
+  padding: 0 8px;
+  border-radius: 7px;
+}
+.curve h2 button:hover {
+  background: var(--slot);
+}
+.curve h2 path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gym .curve p {
+  margin: 0;
+  font-size: 15px;
+}
+.curve p b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.curve svg[role='img'] {
+  display: block;
+  margin: 6px 0 0;
+  overflow: visible;
+  cursor: pointer;
+}
+.curve .way {
+  stroke-dasharray: 1;
+  animation: draw 0.7s var(--ease, ease-out) backwards;
+}
+.curve .under,
+.curve line {
+  stroke: var(--edge);
+}
+.curve .now {
+  stroke: var(--desk);
+  stroke-width: 2.5;
+}
+.gym .curve .ends[data-one] {
+  justify-content: center;
+}
+.gym .curve .ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}

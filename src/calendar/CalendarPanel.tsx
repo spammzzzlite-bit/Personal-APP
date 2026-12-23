@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type Ref } from 'react'
 import { addDays } from '../data/dates'
-import { Said } from '../health/GymPanel'
+import { Said } from '../health/Said'
 import type { Stage } from '../layout'
 import { weekOf } from './days'
 import { Arrow } from './Icon'

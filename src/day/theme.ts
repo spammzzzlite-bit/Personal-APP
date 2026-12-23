@@ -20,16 +20,14 @@ interface Palette {
   money: Lch
   /** A small warm accent. */
   heat: Lch
-  /** Health's own scenery: the disc behind the body, two ridges, and the mirror. */
+  /** Health's old scenery: the sun and two ridges. */
   disc: Lch
   ridge: Lch
   ridge2: Lch
-  glass: Lch
-  /** The body: resting muscle, skin, and the ink around them. */
+  /** A day at rest, and the ink around everything drawn. */
   flesh: Lch
-  skin: Lch
   ink: Lch
-  /** How a trained muscle cools: today, yesterday, and so on to four days ago. */
+  /** How a day cools in the old places: today, yesterday, and so on to four days ago. */
   c0: Lch
   c1: Lch
   c2: Lch
@@ -56,8 +54,8 @@ const palettes: Record<Period, Palette> = {
     paper: [0.985, 0.008, 150], dark: [0.22, 0.035, 200], light: [0.99, 0.005, 150],
     health: [0.75, 0.125, 32], college: [0.74, 0.095, 262], calendar: [0.81, 0.095, 165], money: [0.88, 0.125, 94],
     heat: [0.89, 0.12, 82], step: 0.085,
-    disc: [0.9, 0.09, 75], ridge: [0.7, 0.15, 8], ridge2: [0.62, 0.16, 356], glass: [0.93, 0.045, 195],
-    flesh: [0.5, 0.085, 340], skin: [0.68, 0.075, 350], ink: [0.25, 0.055, 335],
+    disc: [0.9, 0.09, 75], ridge: [0.7, 0.15, 8], ridge2: [0.62, 0.16, 356],
+    flesh: [0.5, 0.085, 340], ink: [0.25, 0.055, 335],
     c0: [0.93, 0.15, 98], c1: [0.83, 0.15, 66], c2: [0.73, 0.17, 18], c3: [0.64, 0.17, 352], c4: [0.57, 0.14, 325],
     jar: [0.36, 0.075, 350], protein: [0.78, 0.13, 24], carbs: [0.87, 0.13, 88], fat: [0.77, 0.13, 130],
     range: [0.68, 0.125, 338], knoll: [0.55, 0.13, 318],
@@ -68,8 +66,8 @@ const palettes: Record<Period, Palette> = {
     paper: [0.985, 0.008, 95], dark: [0.2, 0.035, 230], light: [0.985, 0.006, 95],
     health: [0.68, 0.19, 33], college: [0.472, 0.2, 264], calendar: [0.74, 0.15, 158], money: [0.86, 0.17, 88],
     heat: [0.88, 0.145, 82], step: 0.09,
-    disc: [0.82, 0.135, 55], ridge: [0.62, 0.21, 14], ridge2: [0.54, 0.195, 0], glass: [0.92, 0.055, 225],
-    flesh: [0.43, 0.095, 345], skin: [0.62, 0.085, 352], ink: [0.21, 0.055, 340],
+    disc: [0.82, 0.135, 55], ridge: [0.62, 0.21, 14], ridge2: [0.54, 0.195, 0],
+    flesh: [0.43, 0.095, 345], ink: [0.21, 0.055, 340],
     c0: [0.91, 0.17, 95], c1: [0.79, 0.17, 62], c2: [0.69, 0.21, 15], c3: [0.58, 0.19, 350], c4: [0.5, 0.15, 325],
     jar: [0.3, 0.085, 352], protein: [0.77, 0.15, 24], carbs: [0.86, 0.155, 85], fat: [0.76, 0.16, 130],
     range: [0.58, 0.18, 350], knoll: [0.45, 0.16, 325],
@@ -80,8 +78,8 @@ const palettes: Record<Period, Palette> = {
     paper: [0.95, 0.03, 75], dark: [0.2, 0.045, 15], light: [0.97, 0.022, 78],
     health: [0.5, 0.17, 20], college: [0.41, 0.13, 288], calendar: [0.44, 0.075, 165], money: [0.77, 0.145, 72],
     heat: [0.84, 0.14, 70], step: 0.075,
-    disc: [0.72, 0.17, 48], ridge: [0.42, 0.15, 5], ridge2: [0.35, 0.125, 345], glass: [0.8, 0.095, 50],
-    flesh: [0.4, 0.09, 335], skin: [0.6, 0.085, 350], ink: [0.19, 0.055, 335],
+    disc: [0.72, 0.17, 48], ridge: [0.42, 0.15, 5], ridge2: [0.35, 0.125, 345],
+    flesh: [0.4, 0.09, 335], ink: [0.19, 0.055, 335],
     c0: [0.9, 0.16, 90], c1: [0.78, 0.165, 58], c2: [0.67, 0.2, 14], c3: [0.56, 0.18, 348], c4: [0.48, 0.14, 322],
     jar: [0.27, 0.075, 0], protein: [0.76, 0.14, 26], carbs: [0.84, 0.14, 82], fat: [0.74, 0.13, 124],
     range: [0.42, 0.14, 345], knoll: [0.33, 0.12, 322],
@@ -92,8 +90,8 @@ const palettes: Record<Period, Palette> = {
     paper: [0.8, 0.02, 85], dark: [0.15, 0.025, 265], light: [0.93, 0.014, 90],
     health: [0.37, 0.115, 8], college: [0.37, 0.095, 272], calendar: [0.32, 0.048, 172], money: [0.455, 0.098, 74],
     heat: [0.79, 0.11, 72], step: 0.06,
-    disc: [0.47, 0.135, 0], ridge: [0.31, 0.105, 345], ridge2: [0.27, 0.08, 335], glass: [0.36, 0.065, 268],
-    flesh: [0.38, 0.07, 325], skin: [0.52, 0.06, 335], ink: [0.16, 0.035, 325],
+    disc: [0.47, 0.135, 0], ridge: [0.31, 0.105, 345], ridge2: [0.27, 0.08, 335],
+    flesh: [0.38, 0.07, 325], ink: [0.16, 0.035, 325],
     c0: [0.88, 0.15, 88], c1: [0.75, 0.165, 58], c2: [0.65, 0.185, 18], c3: [0.54, 0.16, 350], c4: [0.45, 0.12, 325],
     jar: [0.2, 0.05, 345], protein: [0.68, 0.125, 22], carbs: [0.77, 0.12, 82], fat: [0.65, 0.105, 128],
     range: [0.32, 0.1, 335], knoll: [0.25, 0.075, 318],
@@ -191,8 +189,9 @@ function foodAt(hour: number): Record<string, string> {
 const AREAS = ['health', 'college', 'calendar', 'money'] as const
 
 /**
- * The Calendar is a desk: one quiet ground, and colour only on what stands on it. It has a light and a dark
- * look and nothing in between, so its text is always easy to read. By day the light one goes from cool to warm.
+ * The Calendar and the finished parts of Health are a desk: one quiet ground, and colour only on what stands on it.
+ * It has a light and a dark look and nothing in between, so its text is always easy to read. By day the light one goes
+ * from cool to warm.
  */
 const DARK_FROM = 20
 const isDark = (hour: number) => hour >= DARK_FROM || hour < TURN
@@ -208,10 +207,17 @@ function deskAt(hour: number): Record<string, string> {
     ? {
         desk: ground, panel: at(0.25), slot: at(0.292), rule: at(0.285), edge: at(0.4), 'on-desk': [0.94, 0.006, 200], mute: [0.74, 0.012, 215],
         accent: [0.8, 0.105, 168], 'on-accent': [0.2, 0.03, 168],
+        'health-accent': [0.735, 0.145, 30], 'on-health-accent': [0.19, 0.03, 30],
+        // The body: muscle at rest, hands, head and feet, and what shows between them. Then one red, from today to four days ago.
+        body: [0.345, 0.016, 215], limb: [0.3, 0.014, 215], seam: at(0.175),
+        m0: [0.69, 0.185, 30], m1: [0.585, 0.16, 29], m2: [0.495, 0.125, 28], m3: [0.42, 0.085, 26], m4: [0.375, 0.05, 24],
       }
     : {
         desk: ground, panel: at(0.994, 0.002), slot: at(l - 0.055), rule: at(l - 0.06), edge: at(l - 0.17), 'on-desk': [0.24, 0.022, 215], mute: [0.475, 0.02, 215],
         accent: [0.44, 0.085, 168], 'on-accent': [0.985, 0.008, 168],
+        'health-accent': [0.515, 0.17, 29], 'on-health-accent': [0.99, 0.006, 30],
+        body: [0.825, 0.014, 215], limb: [0.875, 0.01, 215], seam: at(0.985, 0.003),
+        m0: [0.56, 0.19, 29], m1: [0.655, 0.165, 30], m2: [0.735, 0.125, 32], m3: [0.795, 0.085, 34], m4: [0.835, 0.05, 38],
       }
   for (const area of AREAS) {
     const [hue, k] = HUES[area]
@@ -229,14 +235,13 @@ export function themeAt(hour: number): Record<string, string> {
   const out: Record<string, string> = {
     sky: css(p.sky), haze: css(p.haze), sun: css(p.sun), paper: css(p.paper),
     'on-sky': css(on(p.sky)), 'on-paper': css(p.dark), dark: css(p.dark), light: css(p.light),
-    heat: css(p.heat), flesh: css(p.flesh), skin: css(p.skin), ink: css(p.ink),
-    'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2), 'health-glass': css(p.glass),
-    'on-ridge2': css(on(p.ridge2)), 'on-glass': css(on(p.glass)),
+    heat: css(p.heat), flesh: css(p.flesh), ink: css(p.ink),
+    'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2),
+    'on-ridge2': css(on(p.ridge2)),
     range: css(p.range), knoll: css(p.knoll), jar: css(p.jar), protein: css(p.protein), carbs: css(p.carbs), fat: css(p.fat), ...foodAt(hour),
     c0: css(p.c0), c1: css(p.c1), c2: css(p.c2), c3: css(p.c3), c4: css(p.c4),
     // The light comes from the sun's side of the sky: -1 is the left.
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
-    'shade-side': hour < 13.5 ? '1' : '-1',
     line: css([p.dark[0], 0.02, 20]),
     // On the main page the floor is darker further in, and light falls on it through the last door.
     'floor-2': css(shade(p.calendar, -p.step * 0.8)), 'floor-3': css(shade(p.calendar, -p.step * 1.5)),

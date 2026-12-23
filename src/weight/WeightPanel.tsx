@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { Said, Unreadable } from '../health/GymPanel'
+import { Said, Unreadable } from '../health/Said'
 import { NumberBox, When } from '../health/NumberBox'
 import { clockText } from '../health/workouts'
 import { daysBetween } from '../data/dates'

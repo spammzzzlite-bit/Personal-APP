@@ -1,113 +1,104 @@
 import { useMemo } from 'react'
 import type { Stage } from '../layout'
+import { daysBetween } from '../data/dates'
 import { Figure } from '../art/Figure'
-import { Days } from './Days'
-import { muscleName, type Muscle } from './muscles'
-import { gymPlaces, labelSpots } from './places'
-import { Sparks } from './Sparks'
-import type { Gym } from './useGym'
-import { agoText, beforeText, quickPicks, toneOf } from './workouts'
+import { Thumb } from '../Thumb'
+import { Bars } from './Bars'
+import { muscleName } from './muscles'
+import { bodyPlaces, deskPlaces, labelSpots } from './places'
+import { DAYS } from './useDays'
+import { LONGEST, type Gym } from './useGym'
+import { aboutTime, agoText, beforeText, durationText, musclesOf, nameFor, on, toneOf, WEEKS } from './workouts'
 
-/** The side a set of muscles is best seen from. */
-const behind: Muscle[] = ['traps', 'upper-back', 'lower-back', 'triceps', 'glutes', 'hamstrings']
-const ahead: Muscle[] = ['chest', 'biceps', 'abs', 'obliques', 'quads']
-const viewOf = (list: Muscle[]) => (list.filter((m) => behind.includes(m)).length > list.filter((m) => ahead.includes(m)).length ? 'back' : 'front')
 /** Clicking with the mouse leaves the keyboard where it was, so Enter still logs. */
 const keep = (e: React.PointerEvent) => e.preventDefault()
 
-interface Props {
-  stage: Stage
-  gym: Gym
-  tones: Partial<Record<Muscle, string>>
-}
-
-/** The gym. You stand in the middle; the mirror, the labels and the days are around you. */
-export function GymWorld({ stage, gym, tones }: Props) {
-  const { draft, near, day, today, workouts, last } = gym
-  const { mirror, labels } = gymPlaces(stage)
+/** The gym: you from the front and from behind, the names of the muscles on both sides, and the days below. You from the front are in home/HealthLayer.tsx. */
+export function GymWorld({ stage, gym }: { stage: Stage; gym: Gym }) {
+  const { draft, near, day, today, workouts, last, times, seen, tones, pinned, hovered, burst } = gym
+  const { front, back: twin, labels } = bodyPlaces(stage)
+  const { free } = deskPlaces(stage)
   const spots = useMemo(() => labelSpots(stage), [stage])
-  const picks = useMemo(() => quickPicks(workouts, today), [workouts, today])
-  const arch = (r: number, top: number) => `M${-r} ${mirror.y}V${top + r}A${r} ${r} 0 0 1 ${r} ${top + r}V${mirror.y}Z`
   const past = day !== today
+  /** Pointing at a day somewhere else on the page, like in the curve of a lift, brings its bar along. */
+  const ago = hovered ? daysBetween(hovered, today) : gym.back
+  const back = ago < gym.back || ago >= gym.back + DAYS ? Math.max(0, ago - DAYS / 2) : gym.back
+  const first = useMemo(() => workouts.reduce((most, w) => Math.max(most, daysBetween(w.date, today)), 0), [workouts, today])
+  const byDate = useMemo(() => {
+    const list = draft?.of ? workouts.filter((w) => w.id !== draft.of!.id) : workouts
+    return new Map([...new Set(list.map((w) => w.date))].map((date) => [date, on(list, date)]))
+  }, [workouts, draft?.of])
 
   return (
-    <>
-      <svg className="fill mirror" width={stage.w} height={stage.h} aria-hidden="true">
-        <clipPath id="mirror-glass"><path d={arch(mirror.half, mirror.top)} /></clipPath>
-        <g transform={`translate(${mirror.x} 0)`}>
-          <path d={arch(mirror.half, mirror.top)} fill="var(--health-glass)" stroke="var(--ink)" strokeWidth={13} strokeLinejoin="round" />
-          <g clipPath="url(#mirror-glass)">
-            <circle className="orb-back" cx={mirror.half * 0.42} cy={mirror.top + 126} r={46} fill="var(--sun)" />
-            <path className="ground-back" d={`M${-mirror.half - 30} ${mirror.y - 66}Q${-mirror.half * 0.3} ${mirror.y - 104} ${mirror.half + 30} ${mirror.y - 52}V${mirror.y + 9}H${-mirror.half - 30}Z`} fill="var(--health)" />
-            <path className="shine" d={`M${-mirror.half + 26} ${mirror.top + 168}L${-mirror.half + 70} ${mirror.top + 82}M${-mirror.half + 26} ${mirror.top + 212}L${-mirror.half + 48} ${mirror.top + 169}`} />
+    <div className="fill on-desk" inert={!!gym.store.problem}>
+      <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
+        <g className="twin" style={{ '--from': `${front.x - twin.x}px` } as React.CSSProperties}>
+          <g transform={`translate(${twin.x} ${twin.y}) scale(${twin.scale}) translate(0 -800)`}>
+            <Figure view="back" tones={tones} near={near} onNear={gym.setNear} onPress={gym.press} onStroke={gym.stroke} />
           </g>
-          <g transform={`translate(0 ${mirror.foot}) scale(${mirror.scale}) translate(0 -800)`}>
-            <Figure view="back" tones={tones} near={near} onNear={gym.setNear} onPick={gym.toggle} />
-          </g>
-          <path d={arch(mirror.half, mirror.top)} fill="none" stroke="var(--ink)" strokeWidth={5} />
+        </g>
+        <g className="leaders">
+          {spots.map((s) => (
+            <g key={s.muscle} data-near={near === s.muscle || undefined}>
+              <path d={s.line} />
+              <circle cx={s.at[0]} cy={s.at[1]} r={3} />
+            </g>
+          ))}
         </g>
       </svg>
-
-      <svg className="fill leaders" width={stage.w} height={stage.h} aria-hidden="true">
-        {spots.map((s) => {
-          const tone = draft?.muscles.includes(s.muscle) ? 'hot' : last[s.muscle] ? toneOf(last[s.muscle]!.days) : 'rest'
-          return (
-            <g key={s.muscle} className={tone} data-near={near === s.muscle || undefined}>
-              <path d={s.line} pathLength={1} />
-              <circle className="there" cx={s.at[0]} cy={s.at[1]} r={8} />
-              <circle className="here" cx={s.side === 'left' ? labels.left + 13 : labels.right - 13} cy={s.y} r={5.5} />
-            </g>
-          )
-        })}
-      </svg>
       {spots.map((s) => {
-        const seen = last[s.muscle]
-        const on = !!draft?.muscles.includes(s.muscle)
+        const ago = last[s.muscle]
+        const often = times[s.muscle]
+        const picked = !!draft?.muscles.includes(s.muscle)
         return (
           <button
-            key={s.muscle}
-            type="button"
-            className="label"
-            data-side={s.side}
-            data-near={near === s.muscle || undefined}
-            data-on={on || undefined}
-            style={{ top: s.y - 14, ...(s.side === 'left' ? { right: stage.w - labels.left } : { left: labels.right }) }}
-            aria-pressed={on}
-            onPointerDown={keep}
-            onPointerEnter={() => gym.setNear(s.muscle)}
-            onPointerLeave={() => gym.setNear(null)}
-            onFocus={() => gym.setNear(s.muscle)}
-            onBlur={() => gym.setNear(null)}
-            onClick={() => gym.toggle(s.muscle)}
+            key={s.muscle} type="button" className="label" data-side={s.side} data-near={near === s.muscle || undefined}
+            style={{ top: s.y - 20, ...(s.side === 'left' ? { right: stage.w - labels.left } : { left: labels.right }) }} aria-pressed={picked}
+            onPointerDown={keep} onPointerEnter={() => gym.setNear(s.muscle)} onPointerLeave={() => gym.setNear(null)}
+            onFocus={() => gym.setNear(s.muscle)} onBlur={() => gym.setNear(null)} onClick={() => gym.toggle(s.muscle)}
           >
             <b>{muscleName(s.muscle)}</b>
-            <span>{seen ? (past ? beforeText(seen.days) : agoText(seen.days, seen.date, today)) : ' '}</span>
+            <span>{seen === 'weeks' ? (often ? (often === 1 ? 'once' : `${often} times`) : ' ') : ago ? (past ? beforeText(ago.days) : agoText(ago.days, ago.date, today)) : ' '}</span>
           </button>
         )
       })}
 
-      <div className="picks" role="group" aria-label="Quick picks">
-        {picks.map((p) => {
-          const on = !!draft && p.muscles.length === draft.muscles.length && p.muscles.every((m) => draft.muscles.includes(m))
-          return <Pick key={p.muscles.join()} {...p} on={on} onPick={gym.pick} />
-        })}
+      <div className="look" style={{ right: stage.w - free.right, top: free.top - 4 }}>
+        <div className="switch" role="group" aria-label="What the colours show">
+          <Thumb at={seen} />
+          <button type="button" aria-pressed={seen === 'recent'} onPointerDown={keep} onClick={() => gym.setSeen('recent')}>Recent</button>
+          <button type="button" aria-pressed={seen === 'weeks'} onPointerDown={keep} onClick={() => gym.setSeen('weeks')}>4 weeks</button>
+        </div>
+        <div className="ramp">
+          <span>{seen === 'recent' ? (past ? 'That day' : 'Today') : 'Most'}</span>
+          {[0, 1, 2, 3, 4].map((n) => <i key={n} className={`c${n}`} />)}<i className="rest" />
+          <span>{seen === 'recent' ? '5 days' : 'Not yet'}</span>
+        </div>
       </div>
 
-      <Days stage={stage} gym={gym} />
-      <Sparks stage={stage} gym={gym} />
-    </>
-  )
-}
-
-/** A set of muscles, drawn as a small you. */
-function Pick({ name, muscles, on, onPick }: { name: string; muscles: Muscle[]; on: boolean; onPick: (m: Muscle[]) => void }) {
-  const tones = useMemo(() => Object.fromEntries(muscles.map((m) => [m, 'hot'])), [muscles])
-  return (
-    <button type="button" className="pick" aria-pressed={on} onPointerDown={keep} onClick={() => onPick(muscles)}>
-      <svg width="62" height="112" viewBox="-222 -20 444 836" aria-hidden="true">
-        <Figure view={viewOf(muscles)} tones={tones} plain />
-      </svg>
-      <span>{name}</span>
-    </button>
+      <Bars
+        stage={stage} today={today} back={back} day={day} pinned={pinned} floor={90} burst={burst} label="The last 28 days"
+        bar={(date) => {
+          const done = byDate.get(date) ?? []
+          // While you look at a day in the past, the colours are the ones it had then.
+          const age = daysBetween(date, day)
+          return {
+            value: done.reduce((sum, w) => sum + w.minutes, 0),
+            tone: seen === 'recent' ? toneOf(age) : age >= 0 && age < WEEKS ? 'c0' : 'rest',
+            words: done.map((w) => `${nameFor(musclesOf(w), 2)}, ${durationText(w.minutes)}`).join(' and '),
+            // Pointing at a muscle shows the days it was trained on.
+            dim: !!near && !done.some((w) => w.muscles.includes(near)),
+          }
+        }}
+        pulled={draft && {
+          date: draft.date, value: draft.minutes, step: 5, least: 10, most: LONGEST,
+          words: `${aboutTime(draft.start, draft.rough)}, ${durationText(draft.minutes)}`, onPull: (minutes) => gym.adjust({ minutes }),
+        }}
+        onHover={(date) => (!draft || !date) && gym.setHovered(date)} onChoose={gym.choose}
+        onRun={(date) => (draft ? gym.choose(date) : gym.look(date))}
+        // Before the first workout there is nothing to go back to.
+        onBack={(to) => gym.setBack((b) => Math.min(to(b), Math.max(b, first)))}
+      />
+    </div>
   )
 }

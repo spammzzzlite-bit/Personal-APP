@@ -1,32 +1,57 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
-import { dayText } from '../data/dates'
+import { useEffect, useMemo, useState, type Ref } from 'react'
+import { dayText, daysBetween, minutesNow } from '../data/dates'
 import type { Workout } from '../data/format'
-import type { Store } from '../data/store'
-import type { Gym } from './useGym'
-import { parts } from '../day/parts'
-import { Roughly } from './Roughly'
-import { TimeField } from './TimeField'
-import { aboutTime, agoText, durationText, lastOf, musclesOf, nameFor, on, parseDuration } from './workouts'
-import { daysBetween } from '../data/dates'
+import type { Stage } from '../layout'
+import { Figure } from '../art/Figure'
+import { Choice, Exact, Fact, long } from '../calendar/Answers'
+import { MonthGrid } from '../calendar/MonthGrid'
+import { partOf, parts, possible, roughly } from '../day/parts'
+import { Drop } from './Drop'
+import { Duration } from './Duration'
+import { LiftEditor, LiftList } from './BestLifts'
+import type { Muscle } from './muscles'
+import { Said, Unreadable } from './Said'
+import { deskPlaces } from './places'
+import { byTab } from './useDays'
+import { savable, type Gym } from './useGym'
+import { aboutTime, agoText, clockText, durationText, inWeeks, lastOf, minutesOf, musclesOf, nameFor, on, quickPicks, timeOf } from './workouts'
 
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const whenText = (w: Workout) => `${aboutTime(w.start, w.rough)} for ${durationText(w.minutes)}`
+const sized = (name: string) => (name.length > 22 ? 'long' : undefined)
+/** As many of the muscles as fit on one line. */
+const named = (list: Muscle[]) => [3, 2].map((room) => nameFor(list, room)).find((name, i) => i || name.length <= 28)!
+/** The lengths to click. Any other can be typed, or pulled out of the day's bar. */
+const LENGTHS = [30, 45, 60, 75, 90, 120]
 
-/** The top left of the gym: what you are writing down, or what the day holds. */
-export function GymPanel({ gym, title, onBackups }: { gym: Gym; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
-  const { draft, day, today, pinned, hovered, workouts, store } = gym
+/** The left of the gym: what you are writing down, or what the day holds; the usual workouts; and your best lifts. */
+export function GymPanel({ stage, gym, title, onBackups }: { stage: Stage; gym: Gym; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
+  // With the keyboard you never end up nowhere because the button you were on is gone.
+  useEffect(() => {
+    if (byTab() && document.activeElement === document.body) (document.querySelector<HTMLElement>('.gym-column [data-lift]') ?? document.querySelector<HTMLElement>('.gym-column h1'))?.focus({ preventScroll: true })
+  })
+  if (gym.store.problem) return <Unreadable store={gym.store} title={title} onBackups={onBackups} />
+  return (
+    // It ends above the bars, and the list of lifts takes what is left.
+    <div className="gym-column" style={{ height: deskPlaces(stage).free.bottom - 82 }}>
+      <div className="gym-head">{gym.draft ? <Composer gym={gym} title={title} /> : <About gym={gym} title={title} />}</div>
+      <Picks gym={gym} />
+      {gym.draft ? <LiftEditor gym={gym} /> : <LiftList gym={gym} />}
+    </div>
+  )
+}
+
+function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
+  const { day, today, pinned, hovered, workouts, store, seen } = gym
   const done = on(workouts, day)
   const dayName = day === today ? 'Today' : dayText(day, today)
   // Buttons only for a day that stays put when the pointer moves to them.
   const steady = !hovered || hovered === (pinned ?? today)
-
-  if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
-  if (draft) return <Composer gym={gym} title={title} />
-
   const last = lastOf(workouts, today)
+  const weeks = seen === 'weeks' ? inWeeks(workouts, day) : []
   const [heading, note] =
     done.length === 1
-      ? [nameFor(musclesOf(done[0])), `${dayName} at ${whenText(done[0])}`]
+      ? [named(musclesOf(done[0])), `${dayName}, ${whenText(done[0])}.`]
       : done.length
         ? [`${done.length} workouts`, dayName]
         : day !== today
@@ -35,114 +60,114 @@ export function GymPanel({ gym, title, onBackups }: { gym: Gym; title: Ref<HTMLH
               'What did you train?',
               last
                 ? `Click the muscles. Last time was ${lower(nameFor(musclesOf(last)))}, ${agoText(daysBetween(last.date, today), last.date, today)}.`
-                : 'Click the muscles, then log it.',
+                : 'Click the muscles, or one of these.',
             ]
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>{heading}</h1>
-      <p>{note}</p>
+      <h1 ref={title} tabIndex={-1} className={sized(heading)}>{heading}</h1>
+      {weeks.length > 0 && !done.length ? <p>{weeks.length === 1 ? 'One workout' : `${weeks.length} workouts`} in these four weeks, {durationText(weeks.reduce((sum, w) => sum + w.minutes, 0))} in all.</p> : <p>{note}</p>}
       {done.length > 1 ? (
         <ul className="several">
           {done.map((w) => (
             <li key={w.id}>
-              <span><b>{nameFor(musclesOf(w), 2)}</b> {whenText(w)}</span>
+              <span><b>{nameFor(musclesOf(w), 2)}</b> {aboutTime(w.start, w.rough)}, {durationText(w.minutes)}</span>
               {steady && <Acts gym={gym} workout={w} />}
             </li>
           ))}
         </ul>
       ) : (
-        done.length === 1 && steady && <div className="acts"><Acts gym={gym} workout={done[0]} /></div>
+        done.length === 1 && steady && <div className="acts"><Acts gym={gym} workout={done[0]} big /></div>
       )}
       {steady && <Said store={store} said={gym.said} undoable={gym.undoable} undo={gym.undo} />}
     </>
   )
 }
 
-const Acts = ({ gym, workout }: { gym: Gym; workout: Workout }) => (
+const Acts = ({ gym, workout, big }: { gym: Gym; workout: Workout; big?: boolean }) => (
   <>
-    <button type="button" className="quiet" onClick={() => gym.edit(workout)}>Edit</button>
-    <button type="button" className="quiet" onClick={() => gym.remove(workout)}>Delete</button>
+    <button type="button" className={big ? 'act' : 'quiet'} onClick={() => gym.edit(workout)}>Edit</button>
+    <button type="button" className={big ? 'act' : 'quiet'} onClick={() => gym.remove(workout)}>Delete</button>
   </>
 )
 
-export const Unreadable = ({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) => (
-  <>
-    <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-    <p>{store.problem} Nothing has been changed or overwritten.</p>
-    <div className="acts">
-      <button type="button" className="solid" onClick={onBackups}>Restore a backup</button>
-    </div>
-  </>
-)
-
-/** What just happened, and the way back. */
-export function Said({ store, said, undoable, undo }: { store: Store; said: string | null; undoable: number; undo: () => void }) {
-  const text = store.waiting
-    ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.'
-    : store.refused ?? said
-  return (
-    <p className="said" role="status">
-      {text && <span key={text}>{text}</span>}
-      {!store.waiting && text && undoable > 0 && <button type="button" className="quiet" onClick={undo}>Undo</button>}
-    </p>
-  )
-}
-
+/** A new workout, or one being changed: the day, when and how long, each as one word with its usual answer in it. */
 function Composer({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
   const draft = gym.draft!
-  const picker = useRef<HTMLInputElement>(null)
-  const { today } = gym
+  const { today, workouts } = gym
+  const [open, setOpen] = useState<string | null>(null)
+  const close = () => setOpen(null)
+  const hour = minutesOf(draft.start) / 60
+  const within = draft.date === today ? { before: minutesNow() / 60 } : {}
+  const day = draft.date === today ? 'Today' : dayText(draft.date, today)
+  const when = draft.rough ? parts.find((p) => p.id === partOf(hour))!.name : clockText(draft.start)
+  const f = { open, setOpen }
+  const busy = useMemo(() => new Set(workouts.map((w) => w.date)), [workouts])
+  const others = workouts.filter((w) => w.date === draft.date && w.id !== draft.of?.id).map((w) => [minutesOf(w.start) / 60, (minutesOf(w.start) + w.minutes) / 60] as [number, number])
+  const name = savable(draft) ? named(draft.muscles) : 'Pick a muscle'
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>{draft.muscles.length ? nameFor(draft.muscles) : 'Pick a muscle'}</h1>
-      <div className="when">
-        <span className="date">
-          <button type="button" className="token" onClick={() => picker.current?.showPicker()}>
-            {draft.date === today ? 'Today' : dayText(draft.date, today)}
-          </button>
-          <input
-            ref={picker} type="date" tabIndex={-1} aria-hidden="true" max={today} value={draft.date}
-            onChange={(e) => e.target.value && e.target.value <= today && gym.adjust({ date: e.target.value })}
-          />
+      <h1 ref={title} tabIndex={-1} className={sized(name)}>{name}</h1>
+      <div className="facts">
+        <span className="answer">
+          <Fact {...f} id="day" label={`Day: ${day}`}>{day}</Fact>
+          {open === 'day' && <Drop label="Which day" onClose={close}><MonthGrid value={draft.date} today={today} max={today} busy={(d) => busy.has(d)} focus onPick={(date) => { gym.adjust({ date }); close() }} /></Drop>}
         </span>
-        {draft.rough ? 'around' : 'at'}
-        <TimeField value={draft.start} label="Start time" onSet={(start) => gym.adjust({ start })} />
-        for
-        <Duration minutes={draft.minutes} onChange={(minutes) => gym.adjust({ minutes })} />
+        <span className="answer">
+          <Fact {...f} id="time" label={`Time: ${when}`}>{draft.rough ? '~ ' : ''}{when}</Fact>
+          {open === 'time' && (
+            <Drop label="When" onClose={close}>
+              <div className="choices">
+                {parts.map((p) => <Choice key={p.id} on={draft.rough && partOf(hour) === p.id} off={!possible(p.id, within)} onClick={() => { gym.adjust({ start: timeOf(roughly(p.id, draft.minutes, others, within) * 60), rough: true }); close() }}>{p.name}</Choice>)}
+                <Exact value={draft.start} label="Exact time" onSet={(start) => { gym.adjust({ start }); close() }} />
+              </div>
+            </Drop>
+          )}
+        </span>
+        <span className="answer">
+          <Fact {...f} id="length" label={`How long: ${durationText(draft.minutes)}`}>{long(draft.minutes)}</Fact>
+          {open === 'length' && (
+            <Drop label="How long" onClose={close}>
+              <div className="choices">
+                {LENGTHS.map((m) => <Choice key={m} on={draft.minutes === m} onClick={() => { gym.adjust({ minutes: m }); close() }}>{long(m)}</Choice>)}
+                <Duration minutes={draft.minutes} onChange={(minutes) => gym.adjust({ minutes })} />
+              </div>
+            </Drop>
+          )}
+        </span>
       </div>
-      <Roughly choices={parts} time={draft.start} rough={draft.rough} minutes={draft.minutes} isToday={draft.date === today} onSet={(start) => gym.adjust({ start, rough: true })} />
       <div className="acts">
-        <button type="button" className="solid" data-save disabled={!draft.muscles.length} onClick={gym.save}>
+        <button type="button" className="solid" data-save disabled={!savable(draft)} onClick={gym.save}>
           {draft.of ? 'Save changes' : 'Log workout'}
         </button>
-        {draft.of && <button type="button" className="quiet" onClick={() => gym.remove(draft.of!)}>Delete</button>}
-        <button type="button" className="quiet" onClick={gym.cancel}>Cancel</button>
+        {draft.of && <button type="button" className="act" onClick={() => gym.remove(draft.of!)}>Delete</button>}
+        <button type="button" className="act" onClick={gym.cancel}>Cancel</button>
       </div>
     </>
   )
 }
 
-/** Type "70", "1h 10" or "1:10"; the up and down keys step by five minutes. */
-function Duration({ minutes, onChange }: { minutes: number; onChange: (minutes: number) => void }) {
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => setText(null), [minutes])
-  const settle = () => {
-    const read = text === null ? null : parseDuration(text)
-    if (read) onChange(read)
-    setText(null)
-  }
+/** The side a set of muscles is best seen from. */
+const behind: Muscle[] = ['traps', 'upper-back', 'lower-back', 'triceps', 'glutes', 'hamstrings']
+const ahead: Muscle[] = ['chest', 'biceps', 'abs', 'obliques', 'quads']
+const viewOf = (list: Muscle[]) => (list.filter((m) => behind.includes(m)).length > list.filter((m) => ahead.includes(m)).length ? 'back' : 'front')
+
+/** The workouts you do most. One click picks all of their muscles. */
+function Picks({ gym }: { gym: Gym }) {
+  const { draft, workouts, today } = gym
+  const picks = useMemo(() => quickPicks(workouts, today), [workouts, today])
   return (
-    <input
-      className="token length" aria-label="Duration" value={text ?? durationText(minutes)}
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={settle}
-      onKeyDown={(e) => {
-        const by = { ArrowUp: 5, ArrowDown: -5 }[e.key]
-        if (!by) return
-        e.preventDefault()
-        onChange(Math.max(5, Math.min(1440, ((text === null ? null : parseDuration(text)) ?? minutes) + by)))
-      }}
-    />
+    <div className="picks" role="group" aria-label="Usual workouts">
+      {picks.map((p) => <Pick key={p.muscles.join()} {...p} on={!!draft && p.muscles.length === draft.muscles.length && p.muscles.every((m) => draft.muscles.includes(m))} onPick={gym.pick} />)}
+    </div>
+  )
+}
+function Pick({ name, muscles, on, onPick }: { name: string; muscles: Muscle[]; on: boolean; onPick: (m: Muscle[]) => void }) {
+  const tones = useMemo(() => Object.fromEntries(muscles.map((m) => [m, 'hot'])), [muscles])
+  return (
+    // Clicking with the mouse leaves the keyboard where it was, so Enter still logs.
+    <button type="button" className="pick" aria-pressed={on} onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(muscles)}>
+      <svg width="42" height="78" viewBox="-216 -8 432 816" aria-hidden="true"><Figure view={viewOf(muscles)} tones={tones} plain /></svg>
+      <span>{name.replace(' and ', ' & ')}</span>
+    </button>
   )
 }

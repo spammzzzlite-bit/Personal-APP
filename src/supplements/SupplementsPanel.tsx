@@ -1,6 +1,6 @@
 import type { Ref } from 'react'
 import { dayText } from '../data/dates'
-import { Said, Unreadable } from '../health/GymPanel'
+import { Said, Unreadable } from '../health/Said'
 import { TimeField } from '../health/TimeField'
 import { clockText } from '../health/workouts'
 import { amountText, drawingNames, drawings, Pill, tints } from './kinds'

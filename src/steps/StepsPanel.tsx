@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { Said, Unreadable } from '../health/GymPanel'
+import { Said, Unreadable } from '../health/Said'
 import { NumberBox, When } from '../health/NumberBox'
 import { OFFER, type StepsState } from './useSteps'
 import { kmOf, kmText } from './walks'

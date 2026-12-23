@@ -50,7 +50,10 @@ numbers yourself and use your saved meals.
   - **Timetable**: click "Add a class", type its name and click its days and hours. Or paste one line per class, like `Physics mon wed 10-11:30 room 204`. A break is `Winter break 24 dec to 2 jan`. Click a class
     in a day to cancel it once, change it or delete it. "New semester" keeps the classes you click, and past weeks stay as they were.
   - "Plan tomorrow" shows tomorrow, with suggestions below it: what is left from today, and what you did on that weekday last week. Click one to add it, pull it to a time, or "Add all". In a week, "Same as last week" offers last week's study and gym again.
-- In Health, click the muscles you trained, say roughly when or adjust the time on the day line, and press `Enter`. `Ctrl+Z` undoes.
+- **Gym**: click the muscles you trained, their names, or Push, Pull or Leg day. Holding the button and going over several works too. The day, the time and the length are filled in
+  already; click one to change it, or pull the bar at the bottom up for longer and along for another day. Then `Enter`.
+  - A best lift is optional: type `bench 70x8`, or click one from last time. Click an exercise in the list to see how it went.
+  - "Recent" shows what you trained in the last five days, "4 weeks" how often. Hold the button and run along the bars to go back in time.
 - Switch between the six places of Health at the top, or with the up and down arrows.
 - In Food, type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
   camera. Check the numbers, then press `Enter` again to log it. `~` means a guess; type over it to correct it.
@@ -91,7 +94,7 @@ it is one file with your pictures inside.
 | `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
 | `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
-| `src/health/` | The gym, and what the six places share: the scene, the strip of days, notes, celebrations. |
+| `src/health/` | The gym, the new look (`Desk`, `Bars`, `desk.css`), and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the plate, the jars, the shelf, checking an estimate. |
 | `src/weight/` | Weight: the balloon, the trend line, the target. |
 | `src/steps/` | Steps: the mountain, the path, the walks and their postcards. |

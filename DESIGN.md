@@ -32,12 +32,21 @@ stands above the day with its name. Whatever you click opens one small box right
 choice stays folded away until it is asked for. A day is picked from a month, never from a row of near days. Switches slide. The day is mostly written down at night, so roughly is always
 enough.
 
-## Health module: signature interactions
-All of them are built; how they work is in `CLAUDE.md`. The sun is a different thing in each.
+## Health: the new look
+Health is to look professional too: calm, but still yours and still fun. It stands on the Calendar's quiet ground, and the fun is in the hands: things are pulled, run along and painted, and they answer at
+once. One red carries everything, strong for today and weaker for what is longer ago; black by day and white at night is what you are picking right now. The 28 bars along the bottom are the thread
+through all places: always the last four weeks, always the same gestures, only what they measure changes.
+
+Because it is filled in afterwards, a page asks what you did, not what you are doing. The usual answer is there already, roughly is enough, and nothing asks twice.
+
+It comes one place at a time (`PLAN.md`). Gym has it.
+
+## Health: signature interactions
+How they work is in `CLAUDE.md`. In the places with the old look the sun is a different thing in each.
 
 | Part | Interaction |
 |---|---|
-| Gym | Front/back muscle map. Click muscles to log them; they glow, then fade over days |
+| Gym (new look) | The body as a chart, front and back. Paint the muscles you trained; run along the days and watch the red move over the body |
 | Macros | The sun is a plate. Meals land on it food by food and pour into three jars as beads |
 | Weight | The sun is a hot-air balloon with you in it. It flies as high as the number, and its path is the trend line |
 | Steps | You walk up a mountain to a flag, leaving footprints. The days before are the mountains behind |

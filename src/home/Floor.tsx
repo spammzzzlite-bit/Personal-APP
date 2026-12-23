@@ -146,7 +146,7 @@ export function Floor(props: Props) {
 
   if (!there) return null
   return (
-    <div ref={root} className="layer floor" inert={!here}>
+    <div ref={root} className="layer floor" style={{ opacity: 0 }} inert={!here}>
       {things.map((s) => {
         const mine = held?.id === s.id ? held : null
         const x = mine ? mine.x : s.x
