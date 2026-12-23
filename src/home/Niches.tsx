@@ -4,15 +4,13 @@ import { Dish } from '../food/Dish'
 import type { FoodState } from '../food/useFood'
 import { cheer } from '../health/party'
 import { minutesNow } from '../data/dates'
-import { nowTime } from '../health/workouts'
 import { mlText, type Habits } from '../daily/useHabits'
 import { readSteps } from '../steps/walks'
 import { PieceArt } from '../wall/PieceArt'
 import { boxOf } from '../wall/pieces'
 import type { WallState } from '../wall/useWall'
-import { Balloon } from '../weight/Balloon'
-import { valueIn, weightText } from '../weight/trend'
-import { readWeight, type WeightState } from '../weight/useWeight'
+import { readWeight, valueIn, weightText } from '../weight/trend'
+import { addDays } from '../data/dates'
 import { nicheBox, type Doors, type NicheId } from './doors'
 
 
@@ -21,7 +19,6 @@ interface Props {
   /** The places in use, from the top. */
   shown: NicheId[]
   food: FoodState
-  weight: WeightState
   habits: Habits
   wall: WallState
   go: (place: NicheId) => void
@@ -30,9 +27,9 @@ interface Props {
 }
 
 /** What you use of Health besides the gym, each in its own niche in the wall. */
-export function Niches({ doors, shown, food, weight, habits, wall, go, onLog }: Props) {
+export function Niches({ doors, shown, food, habits, wall, go, onLog }: Props) {
   const of = (id: NicheId, shell: Shell) => {
-    if (id === 'weight') return <WeightNiche key={id} {...shell} weight={weight} onLog={onLog} />
+    if (id === 'weight') return <WeightNiche key={id} {...shell} habits={habits} onLog={onLog} />
     if (id === 'food') return <FoodNiche key={id} {...shell} food={food} onLog={onLog} />
     if (id === 'daily') return <DailyNiche key={id} {...shell} habits={habits} onLog={onLog} />
     return <WallNiche key={id} {...shell} wall={wall} />
@@ -97,20 +94,26 @@ function NumberLine({ label, unit, hint, read, log }: { label: string; unit?: st
   )
 }
 
-function WeightNiche({ weight, onLog, ...shell }: Shell & { weight: WeightState; onLog: Props['onLog'] }) {
-  const { last, unit, asking, today } = weight
+function WeightNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLog: Props['onLog'] }) {
+  const { last, unit, missingWeight: asking, today } = habits
+  // The line of the last four weeks, as in Daily.
+  const line = Array.from({ length: 10 }, (_, i) => habits.trendOn(addDays(today, (i - 9) * 3)))
+  const seen = line.filter((v): v is number => v !== null)
+  const [low, high] = [Math.min(...seen), Math.max(...seen)]
+  const spot = (v: number, i: number) => `${-36 + i * 8} ${(((low + high) / 2 - v) / Math.max(1, high - low)) * 26 - 1}`
+  const path = line.map((v, i) => (v === null ? '' : `${line[i - 1] == null ? 'M' : 'L'}${spot(v, i)}`)).join('')
   const shown = weightText(valueIn(last!, unit))
   return (
     <Niche {...shell} out={asking ? 262 : 186} asking={!!asking}>
-      <Face name="Weight" value={`${shown} ${unit}`}><g transform="translate(0 -7) scale(0.16)"><Balloon line={13} /></g></Face>
+      <Face name="Weight" value={`${shown} ${unit}`}><path className="niche-stride" data-done d={path} strokeLinejoin="round" /><circle cx={36} cy={Number(spot(line[9] ?? low, 9).split(' ')[1])} r={5} fill="currentColor" /></Face>
       <div className="niche-tools">
         <b>Weigh in{asking ? '?' : ''}</b>
         <div className="niche-row">
           <NumberLine
             label={`Weight in ${unit}`} unit={unit} hint={shown} read={(text) => readWeight(text, unit)}
-            log={(value) => { weight.put(value, today, nowTime(), null); onLog('weight') }}
+            log={(value) => { habits.weigh(value, { date: today }); onLog('weight') }}
           />
-          {asking && <button type="button" className="quiet later" onClick={weight.later}>Not today</button>}
+          {asking && <button type="button" className="quiet later" onClick={habits.later}>Not today</button>}
         </div>
       </div>
     </Niche>

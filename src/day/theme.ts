@@ -237,13 +237,14 @@ export function flowAt(hour: number) {
     : { ink: at(0.24, 0.022, 215), start: at(0.72, 0.015, 215), ends: { protein: at(0.56, 0.19, 29), carbs: at(0.7, 0.155, 50), fat: at(0.79, 0.095, 76), other: at(0.6, 0.012, 215) } }
 }
 
-/** What is drawn on the canvases of Daily: the strokes of your steps in the one red, and water in the blue the quiet ground already has a trace of. */
+/** What is drawn in Daily: the line in the one red, water in the blue the quiet ground already has a trace of, and the pills in the colours of food. */
 export function dailyAt(hour: number) {
   const desk = deskAt(hour)
   const dark = isDark(hour)
   return {
-    ink: desk['on-desk'], mute: desk.mute, edge: desk.edge, full: desk.m0, quiet: desk.edge,
-    light: css(dark ? [0.5, 0.062, 228] : [0.79, 0.055, 226]), deep: css(dark ? [0.385, 0.055, 234] : [0.68, 0.075, 232]),
+    ink: desk['on-desk'], mute: desk.mute, edge: desk.edge, full: desk.m0, desk: desk.desk, dark,
+    pale: css(dark ? [0.9, 0.012, 220] : [0.97, 0.012, 220]), tints: foodAt(hour),
+    line: css(dark ? [0.68, 0.085, 226] : [0.56, 0.095, 232]), light: css(dark ? [0.5, 0.062, 228] : [0.79, 0.055, 226]), deep: css(dark ? [0.385, 0.055, 234] : [0.68, 0.075, 232]),
   }
 }
 
@@ -270,6 +271,7 @@ export function themeAt(hour: number): Record<string, string> {
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep
+  out['pill-pale'] = dailyAt(hour).pale
   out['peg-health'] = css(onGround(p.health, p.calendar))
   out['peg-college'] = css(onGround(p.college, p.calendar))
   out['peg-money'] = css([Math.max(p.money[0], p.calendar[0] + (p.calendar[0] > 0.6 ? 0.1 : 0.36)), Math.max(0.11, p.money[1]), p.money[2]])

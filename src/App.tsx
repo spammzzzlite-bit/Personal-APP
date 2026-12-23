@@ -15,7 +15,7 @@ import { Header, type Page } from './Header'
 import { Still } from './Still'
 import { Words } from './Words'
 import { BackupPanel } from './BackupPanel'
-import { daysBetween, dayText, minutesNow } from './data/dates'
+import { dayText, minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
 import { DailyWorld } from './daily/DailyWorld'
@@ -35,7 +35,7 @@ import { placeCalled, placeIds, standsFor, type At, type Moving, type Place } fr
 import { useGym } from './health/useGym'
 import { useLean } from './health/useLean'
 import { tones as tonesOf, trained } from './health/workouts'
-import { doorsOf, framesOf, FLOOR, floorAxis, floorX, nicheIds } from './home/doors'
+import { doorsOf, framesOf, FLOOR, floorAxis, floorX, nicheIds, placeOfNiche } from './home/doors'
 import { Floor, type Held } from './home/Floor'
 import { HealthScenery, You } from './home/HealthLayer'
 import { Land } from './home/Land'
@@ -56,9 +56,6 @@ import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
 import { WallPanel } from './wall/WallPanel'
 import { Room, Shade, WallWorld } from './wall/WallWorld'
-import { useWeight } from './weight/useWeight'
-import { WeightPanel } from './weight/WeightPanel'
-import { WeightWorld } from './weight/WeightWorld'
 
 const SPRING = { type: 'spring', stiffness: 95, damping: 19.5, mass: 1, restDelta: 0.0005 } as const
 /** "#college", or "#health" for the gym and "#health/food" and so on for the other places. */
@@ -96,7 +93,6 @@ export function App() {
   const [peeking, setPeeking] = useState(false)
   const gym = useGym()
   const food = useFood()
-  const weight = useWeight()
   const daily = useHabits()
   const wall = useWall()
   const todos = useTodos()
@@ -106,11 +102,11 @@ export function App() {
   /** The hours as they run along the page you are on. */
   const along = useMemo(() => (page === 'calendar' && calendar.view !== 'timetable' ? calendarStage(stage, calendar.view) : stage), [page, calendar.view, stage])
   /** Every place in Health, by name. */
-  const health = { gym, food, daily, weight, wall }
+  const health = { gym, food, daily, wall }
   /** What can be undone from the main page. */
   const undoes = { ...health, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
-  const [moving] = useState<Moving>(() => ({ balloon: { x: motionValue(0), y: motionValue(0) }, lamp: motionValue(0) }))
+  const [moving] = useState<Moving>(() => ({ lamp: motionValue(0) }))
   const stands = useMemo(() => standsFor(stage, moving), [stage, moving])
   useLean(page === 'health', reduced)
   const inside = page === 'health' ? place : null
@@ -385,15 +381,14 @@ export function App() {
   const tonesToday = useMemo(() => tonesOf(trained(workouts, today)), [workouts, today])
   const openEntry = useCallback(
     (to: AreaId, x?: Live) => {
-      const { gym, food, weight, daily } = latest.current
+      const { gym, food, daily } = latest.current
       if (!x || !(x.workout || isMoment(x))) return go(to)
-      const side: Place = x.workout ? 'gym' : x.meal ? 'food' : x.weight ? 'weight' : 'daily'
+      const side: Place = x.workout ? 'gym' : x.meal ? 'food' : 'daily'
       // Where it belongs, a click changes it. From anywhere else it leads there.
       if (inside !== side) go('health', side)
       if (x.workout) return inside === side ? gym.edit(gym.workouts.find((w) => w.id === x.id)!) : gym.look(x.workout.date)
       if (x.meal) return inside === side ? food.edit(x.meal) : food.look(x.meal.date, x.meal.id)
-      if (x.weight) return inside === side ? weight.edit(x.weight) : weight.look(x.weight.date)
-      daily.look(x.doses![0].date)
+      daily.look((x.weight ?? x.doses![0]).date)
     },
     [inside, go],
   )
@@ -408,7 +403,7 @@ export function App() {
   const lightAt = peeking ? floorX(stage, data.hour) : things.find((s) => s.as === 'lit')?.x ?? floorX(stage, data.hour)
   // What isn't used isn't shown: its place stays plain wall.
   const used = {
-    weight: !!weight.last, food: meals.length > 0 || food.usuals.length > 0, daily: daily.used, wall: !!wall.lit || wall.notes.length > 0,
+    weight: !!daily.last, food: meals.length > 0 || food.usuals.length > 0, daily: daily.used, wall: !!wall.lit || wall.notes.length > 0,
   }
   const niches = nicheIds.filter((id) => used[id])
 
@@ -440,19 +435,17 @@ export function App() {
   const shared = { stage, doors, frames, open, walk, at, niches }
   const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
-  /** The day you are looking at in Health. */
-  const looking = inside && inside !== 'wall' && inside !== 'gym' && inside !== 'food' && inside !== 'daily' ? health[inside].day : today
   /** The muscle you point at changes nothing in the words. */
   const { near, ...unpointed } = gym
   /** The same for Food: what you point at, type or pull there shows only there. */
   const { near: _near, tryout: _tryout, hovered: _hovered, day: _day, shown: _shown, words: _words, draft: _draft, pulling: _pulling, lens: _lens, key: _key, back: _back, ...eaten } = food
   /** And for Daily. */
-  const { hovered: _at, day: _on, dayName: _name, text: _text, parts: _parts, open: _open, pulling: _pull, amount: _amount, aimOn: _aimOn, editing: _editing, key: _keys, back: _from, grid: _grid, show: _show, ...kept } = daily
+  const { hovered: _at, day: _on, dayName: _name, text: _text, parts: _parts, open: _open, pulling: _pull, amount: _amount, aimOn: _aimOn, editing: _editing, key: _keys, back: _from, show: _show, weeks: _weeks, span: _span, sliding: _sliding, dreaming: _dreaming, spots: _spots, nights: _nights, usual: _usual, offer: _offer,
+    heavy: _heavy, trendOn: _trendOn, slept: _slept, latestOn: _latestOn, ...kept } = daily
   const panelProps = { title, onBackups: () => setBackups(true) }
   const panels: Record<Place, React.ReactNode> = {
     gym: <Still on={[stage, ...Object.values(unpointed)]}><GymPanel stage={stage} gym={gym} {...panelProps} /></Still>,
     food: <FoodPanel stage={stage} food={food} {...panelProps} />,
-    weight: <WeightPanel weight={weight} {...panelProps} />,
     daily: <DailyPanel stage={stage} habits={daily} {...panelProps} onOpen={toHealth} />,
     wall: <WallPanel wall={wall} {...panelProps} />,
   }
@@ -460,7 +453,7 @@ export function App() {
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
     stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, course, coins, turning, backups, logged, held, peeking, problem,
-    ...Object.values(eaten), weight, ...Object.values(kept), wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
   return (
@@ -476,7 +469,7 @@ export function App() {
             coins={<Coins stacks={data.spending} picked={page === 'money' ? coins : null} onPick={page === 'money' ? setCoins : undefined} lifted={page === 'home' && area === 'money'} />}
             worlds={worlds}
           >
-            <Niches doors={doors} shown={niches} food={food} weight={weight} habits={daily} wall={wall} go={(to) => go('health', to)} onLog={onLog} />
+            <Niches doors={doors} shown={niches} food={food} habits={daily} wall={wall} go={(to) => go('health', placeOfNiche(to))} onLog={(id) => onLog(placeOfNiche(id))} />
             <button
               type="button" className="door-name gym-name" data-door="health" style={{ top: doors.niches.y + 2 }}
               onPointerEnter={() => pointAt('health', true)} onPointerLeave={() => pointAt('health', false)} onFocus={() => pointAt('health', true)} onBlur={() => pointAt('health', false)}
@@ -507,7 +500,6 @@ export function App() {
               of={{
                 gym: <GymWorld stage={stage} gym={gym} />,
                 food: <FoodWorld stage={stage} food={food} hour={day.hour} active={inside === 'food'} here={() => open.health.get() * at.food.get()} />,
-                weight: <WeightWorld stage={stage} weight={weight} balloon={moving.balloon} active={inside === 'weight'} />,
                 daily: <DailyWorld stage={stage} habits={daily} hour={day.hour} />,
                 wall: <WallWorld stage={stage} wall={wall} lamp={moving.lamp} active={inside === 'wall'} />,
               }}
@@ -531,8 +523,8 @@ export function App() {
             place={inside ?? undefined}
             away={() => veil(open.health, at)}
             gone={calm}
-            offset={daysBetween(today, looking)}
-            dayName={dayText(looking, today)}
+            offset={0}
+            dayName={dayText(today, today)}
             onGrab={grab}
             onNudge={nudge}
           />

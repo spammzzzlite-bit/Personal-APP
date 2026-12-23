@@ -1,4 +1,4 @@
-import type { Target, Unit, Weight } from '../data/format'
+import { LIMITS, type Target, type Unit, type Weight } from '../data/format'
 import { daysBetween } from '../data/dates'
 
 export const tenth = (x: number) => Math.round(x * 10) / 10
@@ -6,6 +6,16 @@ export const weightText = (x: number) => tenth(x).toFixed(1)
 const LB = 2.2046226
 export const convert = (value: number, from: Unit, to: Unit) => (from === to ? value : from === 'kg' ? value * LB : value / LB)
 export const valueIn = (w: { value: number; unit: Unit }, unit: Unit) => (w.unit === unit ? w.value : tenth(convert(w.value, w.unit, unit)))
+
+/** Reads "72.4", "72,4" or "72.4 kg". */
+export function readWeight(text: string, unit: Unit): number | null {
+  const found = text.replace(',', '.').match(/^\s*(\d{1,3}(?:\.\d*)?)\s*(kg|lbs?)?\s*$/i)
+  if (!found) return null
+  const said = found[2]?.toLowerCase()
+  const value = tenth(convert(Number(found[1]), said ? (said === 'kg' ? 'kg' : 'lb') : unit, unit))
+  const [least, most] = LIMITS.weight[unit]
+  return value >= least && value <= most ? value : null
+}
 
 export const byDate = <T extends { date: string }>(a: T, b: T) => a.date.localeCompare(b.date)
 
@@ -60,28 +70,4 @@ export function reached(value: number, target: Target, unit: Unit): boolean {
   const goal = valueIn({ value: target.value!, unit: target.unit! }, unit)
   const from = target.from === undefined ? goal : valueIn({ value: target.from, unit: target.unit! }, unit)
   return from > goal ? value <= goal + 0.001 : from < goal ? value >= goal - 0.001 : Math.abs(value - goal) < 0.05
-}
-
-export interface Cloud {
-  value: number
-  /** You have been this far since you set the target. It never closes again. */
-  open: boolean
-  /** The day you came through it. */
-  date?: string
-}
-/** The way to the target in small pieces, six at most. */
-export function cloudsTo(target: Target, spots: Spot[], unit: Unit): Cloud[] {
-  if (target.from === undefined) return []
-  const goal = valueIn({ value: target.value!, unit: target.unit! }, unit)
-  const from = valueIn({ value: target.from, unit: target.unit! }, unit)
-  const way = Math.abs(goal - from)
-  const down = from > goal
-  const step = [1, 2, 5, 10, 20, 50].find((s) => way / s <= 6.5) ?? 100
-  const since = spots.filter((s) => s.date >= target.date)
-  const out: Cloud[] = []
-  for (let v = down ? Math.ceil(from / step - 1.0001) * step : Math.floor(from / step + 1.0001) * step; down ? v > goal + step * 0.2 : v < goal - step * 0.2; v += down ? -step : step) {
-    const through = since.find((s) => (down ? s.value <= v : s.value >= v))
-    out.push({ value: v, open: !!through, date: through?.date })
-  }
-  return out
 }

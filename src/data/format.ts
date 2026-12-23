@@ -154,6 +154,20 @@ export interface Dose {
 }
 
 /** What you drank on a day, all of it together. */
+/** One night. It belongs to the day you got up on. */
+export interface Sleep {
+  id: string
+  date: string
+  /** "01:30". When it is later than `up`, that was the evening before. A night is always shorter than a day, so there is only one way to read it. */
+  bed: string
+  /** From "04:00" on it is that day's morning. Up at two that night, still the same day for you, is "26:00". */
+  up: string
+  /** You only said roughly when. */
+  rough?: boolean
+  created: string
+  changed: string
+}
+
 export interface Water {
   id: string
   date: string
@@ -297,6 +311,7 @@ export interface Lists {
   weights: Weight
   steps: Steps
   water: Water
+  sleeps: Sleep
   targets: Target
   supplements: Supplement
   doses: Dose
@@ -310,7 +325,7 @@ export interface Lists {
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -437,6 +452,11 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isDate(x.date), 'its date is not valid'],
     [Number.isInteger(x.ml) && isNumber(x.ml, 0, LIMITS.water), 'its amount is not valid'],
   ]),
+  sleeps: rules('a night', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [isTime(x.bed) && (x.bed as string) < '24:00', 'when it began is not valid'],
+    [isTime(x.up) && x.up !== x.bed, 'when it ended is not valid'],
+  ]),
   targets: rules('a target', (x) => [
     [isDate(x.date), 'its date is not valid'],
     [AIMS.includes(x.what as Aim), 'it is not for anything'],
@@ -496,7 +516,7 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
-  workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', targets: 'target',
+  workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', sleeps: 'night', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
   routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day', settings: 'setting',
 }

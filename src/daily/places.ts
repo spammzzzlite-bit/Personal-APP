@@ -2,65 +2,34 @@ import type { Stage } from '../layout'
 import { deskPlaces } from '../health/places'
 
 export interface Box { left: number; top: number; width: number; height: number }
+/** How tall the name and the number over each part are. */
+export const HEADING = 60
 
-/** Daily, beside the words: the glass, and right of it the way you walked, with the grid of what you take under it. */
+/** Daily, beside the words: the night and the weight, and under them the glass and the steps. The line runs through all four. */
 export function dailyPlaces(s: Stage) {
   const { free } = deskPlaces(s)
-  const height = free.bottom - free.top
-  const glass: Box = { left: free.left, top: free.top, width: 216, height }
-  const left = glass.left + glass.width + 64
-  const width = free.right - left
-  const steps: Box = { left, top: free.top, width, height: Math.min(300, height * 0.49) }
-  const top = steps.top + steps.height + 24
-  return { glass, steps, grid: { left, top, width, height: free.bottom - top } satisfies Box }
+  const gap = 22
+  const height = (free.bottom - free.top - gap) / 2
+  const wide = free.right - free.left
+  const low = free.top + height + gap
+  const sleep: Box = { left: free.left + 16, top: free.top, width: wide * 0.46 - 16, height }
+  const from = sleep.left + sleep.width + 58
+  const weight: Box = { left: from, top: free.top, width: free.right - from, height }
+  const glass: Box = { left: free.left + 16, top: low, width: 292, height }
+  const walk = glass.left + glass.width + 66
+  const steps: Box = { left: walk, top: low, width: free.right - walk, height }
+  return { free, sleep, weight, glass, steps, /** What the night hangs from. */ peg: sleep.top + HEADING + 27, gutter: free.left - 6 }
 }
-
-/** How tall the name and the number over each of the three are. */
-export const HEADING = 66
-/** Room around a canvas, for what swings or splashes a little over its edge. */
-export const AIR = 24
+/** In 4 weeks: the rows over the bars, in the same columns. */
+export function weekPlaces(s: Stage) {
+  const { base, top: high } = deskPlaces(s)
+  const top = 136
+  return { top, height: Math.min(high, base) - 74 - top }
+}
 
 /** The first of some round numbers that is enough. */
 export const roomFor = (most: number, sizes: number[]) => sizes.find((s) => s >= most) ?? sizes.at(-1)!
 export const STEPS = [10_000, 15_000, 20_000, 30_000, 50_000, 100_000, 200_000]
 export const LITRES = [3000, 4000, 5000, 6000, 8000, 10_000, 20_000]
-
-export interface Spot { x: number; y: number; /** Which way the path goes here. */ dx: number; dy: number }
-/** A path that runs to and fro in rows, round at the turns. */
-export function pathIn(width: number, height: number, rows: number) {
-  const pitch = height / rows
-  const r = pitch / 2
-  // The turns stay inside.
-  const [x0, x1] = [2, width - r]
-  const row = (i: number) => (i === 0 ? x1 - x0 : i === rows - 1 ? x1 - x0 - r + 2 : x1 - x0 - r + 2)
-  const from = (i: number) => (i === 0 ? x0 : i % 2 ? x1 : x0 + r - 2)
-  const turn = Math.PI * r
-  const parts = Array.from({ length: rows }, (_, i) => row(i))
-  const length = parts.reduce((a, b) => a + b, 0) + turn * (rows - 1)
-  const at = (share: number): Spot => {
-    let left = Math.min(1, Math.max(0, share)) * length
-    for (let i = 0; i < rows; i++) {
-      const way = i % 2 ? -1 : 1
-      const y = r + i * pitch
-      if (left <= parts[i] || i === rows - 1) return { x: from(i) + way * Math.min(left, parts[i]), y, dx: way, dy: 0 }
-      left -= parts[i]
-      if (left < turn) {
-        const a = left / r
-        return { x: from(i) + way * (parts[i] + Math.sin(a) * r), y: y + r - Math.cos(a) * r, dx: way * Math.cos(a), dy: Math.sin(a) }
-      }
-      left -= turn
-    }
-    return { x: x0, y: r, dx: 1, dy: 0 }
-  }
-  /** The place on the path nearest to a point, as a share of it. */
-  const near = (x: number, y: number) => {
-    let best = [Infinity, 0]
-    for (let i = 0; i <= 600; i++) {
-      const p = at(i / 600)
-      const d = (p.x - x) ** 2 + ((p.y - y) * 1.4) ** 2
-      if (d < best[0]) best = [d, i / 600]
-    }
-    return { share: best[1], away: Math.sqrt(best[0]) }
-  }
-  return { at, near, length, pitch }
-}
+/** Steps in one loop of the coil. */
+export const loopFor = (most: number) => (most <= 15_000 ? 500 : most <= 30_000 ? 1000 : most <= 50_000 ? 2000 : 5000)

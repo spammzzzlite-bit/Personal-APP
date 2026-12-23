@@ -1,5 +1,6 @@
 import type { Supplement } from '../data/format'
 import { gramsOf, kcalText } from '../food/meals'
+import { longText, nightOf } from '../daily/sleep'
 import { mlText } from '../daily/useHabits'
 import type { Place } from '../health/sides'
 import { weightText } from '../weight/trend'
@@ -12,14 +13,15 @@ export interface Sum {
 }
 /** What was logged in Health on a day. What wasn't isn't mentioned. */
 export function sumsOf(day: Day, supplements: Supplement[]): Sum[] {
-  const { meals, weight, steps, water, doses } = day
+  const { meals, weight, sleep, steps, water, doses } = day
   const out: Sum[] = []
   if (steps) out.push({ place: 'daily', big: steps.count.toLocaleString(), small: 'steps' })
   if (meals.length) {
     const foods = meals.flatMap((m) => m.foods)
     out.push({ place: 'food', big: kcalText(foods), small: `${Math.round(gramsOf(foods).protein)} g protein` })
   }
-  if (weight) out.push({ place: 'weight', big: `${weightText(weight.value)} ${weight.unit}`, small: 'weight' })
+  if (weight) out.push({ place: 'daily', big: `${weightText(weight.value)} ${weight.unit}`, small: 'weight' })
+  if (sleep) { const n = nightOf(sleep); out.push({ place: 'daily', big: longText(n.to - n.from), small: 'sleep' }) }
   if (water) out.push({ place: 'daily', big: mlText(water.ml), small: 'water' })
   if (doses.length) {
     const kinds = new Set(doses.map((d) => d.supplement)).size

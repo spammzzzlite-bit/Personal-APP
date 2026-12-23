@@ -6,7 +6,7 @@ import type { AreaId } from '../data/sample'
 import type { Place } from '../health/sides'
 import { Dish } from '../food/Dish'
 import { Pill } from '../supplements/kinds'
-import { Balloon } from '../weight/Balloon'
+import { ScaleArt } from '../weight/ScaleArt'
 
 /** Half the width of a moment's drawing: a meal's small plate, a balloon, or what you took. */
 const R = 13
@@ -29,7 +29,7 @@ interface Props {
 export const Row = memo(function Row({ stage, entries, area, place, picked, onPick, onOpen }: Props) {
   const list = [...entries].sort((a, b) => (a.plan ?? a.did)![0] - (b.plan ?? b.did)![0])
   /** Whether it is what the place you are in is about. */
-  const own = (x: Live) => place === 'weight' && !!x.weight
+  const own = (x: Live) => place === 'daily' && !!x.weight
   // Moments close together stand beside each other instead of on top of each other.
   const middle = new Map<string, number>()
   let edge = -Infinity
@@ -91,7 +91,7 @@ export const Row = memo(function Row({ stage, entries, area, place, picked, onPi
           >
             {x.plan && <span className="socket" style={box(x.plan)} />}
             {x.meal && <svg className="ate" width={2 * R} height={2 * R} viewBox={`${-R} ${-R} ${2 * R} ${2 * R}`} aria-hidden="true"><Dish foods={x.meal.foods} r={R - 1} plate /></svg>}
-            {x.weight && <svg className="ate" width={2 * SMALL} height={2 * R} viewBox="-118 -112 236 340" aria-hidden="true"><Balloon line={16} /></svg>}
+            {x.weight && <svg className="ate" width={2 * SMALL} height={2 * R} viewBox="-118 -112 236 340" aria-hidden="true"><ScaleArt line={16} /></svg>}
             {x.doses && (
               <svg className="ate" width={2 * halfOf(x)} height={2 * R} viewBox={`${-halfOf(x)} ${-R} ${2 * halfOf(x)} ${2 * R}`} aria-hidden="true">
                 {x.doses.slice(0, 3).map((d, i, all) => <g key={d.id} transform={`translate(${(i - (all.length - 1) / 2) * 12} 0) scale(0.23)`}><Pill drawing={d.drawing} tint={d.tint} line={8} /></g>)}

@@ -8,7 +8,8 @@ import { parseDuration, timeOf } from '../health/workouts'
 import { readSteps } from '../steps/walks'
 import { readSupplement } from '../supplements/kinds'
 import { kindOf } from '../todos/words'
-import { readWeight } from '../weight/useWeight'
+import { readWeight } from '../weight/trend'
+import { readNight, type Habit, type Night } from './sleep'
 
 /** One thing out of the line for the whole day. `words` is what you typed for it. */
 export type Part = { words: string } & (
@@ -16,6 +17,7 @@ export type Part = { words: string } & (
   | { is: 'steps'; count: number }
   | { is: 'water'; ml: number }
   | { is: 'weight'; value: number }
+  | { is: 'sleep'; night: Night }
   | { is: 'dose'; of: Supplement; amount: number | null }
   /** Without `ready` its words are the only thing that goes to Claude. */
   | { is: 'meal'; name: string; slot: MealPart | null; ready: Ready | null }
@@ -29,6 +31,11 @@ export interface Known {
   meals: Meal[]
   workouts: Workout[]
   unit: Unit
+  /** When you usually sleep, and how far the day has come. */
+  usual: Habit | null
+  latest: number
+  /** The steps and the water that day already has, for "+1500 steps". */
+  has: { steps: number; water: number }
 }
 
 /** A glass, as on the button. */
@@ -50,11 +57,12 @@ const PARTS: Record<string, PartId> = { morning: 'morning', noon: 'afternoon', a
 /** What the Calendar is for. It never goes to Claude as if it were food. */
 const ELSEWHERE = new Set(['study', 'money', 'call', 'home', 'read', 'fun', 'care', 'shop', 'walk'])
 
-const tidy = (text: string) => text.replace(/^[\s,;:.+&-]+|[\s,;:+&-]+$/g, '').replace(/^(?:and|then|also|plus|i|had|ate|drank|took|did)\s+/i, '').replace(/\s+/g, ' ').trim()
+const tidy = (text: string) => text.replace(/^(?:[\s,;:.&-]|\+(?!\s*\d))+|[\s,;:+&-]+$/g, '').replace(/^(?:and|then|also|plus|i|had|ate|drank|took|did)\s+/i, '').replace(/\s+/g, ' ').trim()
 const number = (text: string) => Number(text.replace(/,(?=\d{3}(?!\d))/g, '').replace(',', '.'))
 
-function readWater(text: string): { ml: number } | { why: string } | null {
-  const t = text.toLowerCase().trim()
+function readWater(text: string, has: number): { ml: number } | { why: string } | null {
+  const more = /^\+/.test(text)
+  const t = text.toLowerCase().replace(/^\+\s*/, '').trim()
   const unit = '(l|lit(?:re|er)s?|ml|glass(?:es)?|bottles?)'
   const m = t.match(new RegExp(`^(${NUMBER}|an?|one|two|three|four|five|six|seven|eight)\\s*${unit}(?:\\s+(?:of\\s+)?(?:water|paani|pani))?$`))
     ?? t.match(new RegExp(`^(?:water|paani|pani)\\s*:?\\s*(${NUMBER}|an?|one|two|three|four|five|six|seven|eight)\\s*${unit}$`))
@@ -65,7 +73,7 @@ function readWater(text: string): { ml: number } | { why: string } | null {
   const plain = !/water|paani|pani/.test(t)
   if (m[2].startsWith('bottle')) return plain ? null : { why: 'How big is the bottle? Say it in litres or ml.' }
   if (m[2].startsWith('glass') && plain) return null
-  const ml = Math.round(n * (m[2] === 'ml' ? 1 : m[2].startsWith('glass') ? GLASS : 1000))
+  const ml = Math.round(n * (m[2] === 'ml' ? 1 : m[2].startsWith('glass') ? GLASS : 1000)) + (more ? has : 0)
   return ml > 0 && ml <= LIMITS.water ? { ml } : { why: 'That is more water than a day holds.' }
 }
 
@@ -135,12 +143,12 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
 
 /** What one piece of the line is, if it is anything but a meal. */
 function readOne(words: string, known: Known): Part[] | null {
-  const steps = words.match(/^(?:walked\s+)?(\d[\d.,]*\s*k?)\s*steps?(?:\s+walked)?$/i) ?? words.match(/^steps?\s*:?\s*(\d[\d.,]*\s*k?)$/i)
+  const steps = words.match(/^(?:walked\s+)?(\+?\s*\d[\d.,]*\s*k?)\s*steps?(?:\s+walked)?$/i) ?? words.match(/^steps?\s*:?\s*(\d[\d.,]*\s*k?)$/i)
   if (steps) {
-    const count = readSteps(steps[1].replace(/\s/g, ''), 0)
+    const count = readSteps(steps[1].replace(/\s/g, ''), known.has.steps)
     return [count === null ? { is: 'puzzle', words, why: 'That is more steps than a day holds.' } : { is: 'steps', words, count }]
   }
-  const water = readWater(words)
+  const water = readWater(words, known.has.water)
   if (water) return ['ml' in water ? { is: 'water', words, ml: water.ml } : { is: 'puzzle', words, why: water.why }]
   const heavy = words.match(/^(?:weight|weighed(?: in)?(?: at)?|weigh-?in)\s*:?\s*(.+)$/i)?.[1] ?? (/^\d{2,3}(?:[.,]\d+)?\s*(?:kg|lbs?)$/i.test(words) ? words : null)
   if (heavy) {
@@ -155,7 +163,10 @@ function readOne(words: string, known: Known): Part[] | null {
     const lift = readLift(words, known.unit)
     if (lift) return [{ is: 'gym', words, muscles: [], minutes: null, part: null, time: null, lifts: [lift] }]
   }
-  if (/\b(?:slept|sleep|nap(?:ped)?)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'Sleep isn’t kept here.' }]
+  const night = readNight(words, known)
+  if (night) return ['why' in night ? { is: 'puzzle', words, why: night.why } : { is: 'sleep', words, night: night.night }]
+  if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'What didn’t happen isn’t written down.' }]
+  if (/\b(?:steps?|water)$/i.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
   // Something with a length is something you did, not something you ate.
   if (ELSEWHERE.has(kindOf(words)) || /\b\d+(?:[.,]\d+)?\s*(?:h|hrs?|hours?|mins?|minutes|km)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in the Calendar.' }]
   return null
@@ -165,7 +176,9 @@ function readOne(words: string, known: Known): Part[] | null {
 export function readLine(text: string, known: Known): Part[] {
   const out: Part[] = []
   // A comma inside a number is no end of anything.
-  for (const piece of text.split(/(?<!\d),|,(?!\d)|[;\n]/).map(tidy).filter(Boolean)) {
+  // "bed 1:30, up 9:15" is one night.
+  const joined = text.replace(/(\bbed\b[^,;\n]*\d[^,;\n]*),(\s*(?:woke|got up|up)\b)/i, '$1 $2')
+  for (const piece of joined.split(/(?<!\d),|,(?!\d)|[;\n]/).map(tidy).filter(Boolean)) {
     const whole = readOne(piece, known)
     if (whole) {
       out.push(...whole)
@@ -207,7 +220,7 @@ function settle(found: Part[]): Part[] {
       else out.push({ is: 'puzzle', words: p.words, why: 'Say which day it was too, like push day.' })
       continue
     }
-    const one = p.is === 'steps' || p.is === 'water' || p.is === 'weight' ? p.is : p.is === 'dose' ? p.of.id : null
+    const one = p.is === 'steps' || p.is === 'water' || p.is === 'weight' || p.is === 'sleep' ? p.is : p.is === 'dose' ? p.of.id : null
     if (one && seen.has(one)) {
       out.push({ is: 'puzzle', words: p.words, why: 'This is in the line twice.' })
       continue
