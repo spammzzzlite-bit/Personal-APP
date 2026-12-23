@@ -1,7 +1,6 @@
 import { booksWidth } from '../art/Books'
 import { moneyPlaces } from '../areas/MoneyWorld'
 import { collegePlaces } from '../areas/CollegeWorld'
-import { gymPlaces } from '../health/places'
 import type { Place } from '../health/sides'
 import { ground, HOME_FLOOR, type Pose, type Stage } from '../layout'
 import { clamp } from '../motion'
@@ -97,12 +96,6 @@ export const doorPath = ({ x0, x1, top, foot, curve }: Door) =>
   curve ? `M${n(x0)} ${n(foot)}V${n(top + curve)}A${n((x1 - x0) / 2)} ${n(curve)} 0 0 1 ${n(x1)} ${n(top + curve)}V${n(foot)}Z` : `M${n(x0)} ${n(foot)}V${n(top)}H${n(x1)}V${n(foot)}Z`
 /** How thick the wall is, seen from where you stand: more of its left side than of its right. */
 export const inner = (d: Door, by: number): Door => ({ ...d, x0: d.x0 + 30 * by, x1: d.x1 - 9 * by, top: d.top + 17 * by })
-/** The doorway in Health, turned into the gym's mirror. */
-export function mirrorDoor(s: Stage): Door {
-  const { mirror } = gymPlaces(s)
-  return { x0: mirror.x - mirror.half, x1: mirror.x + mirror.half, top: mirror.top, foot: mirror.y, curve: mirror.half }
-}
-
 /** The day runs along the floor, from early morning until you go to sleep. */
 export const FLOOR = 6
 export const floorAxis = (s: Stage) => ({ x0: 352, x1: s.w - 78 })

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { dayText } from '../data/dates'
 import type { Food, Meal } from '../data/format'
-import { Said, Unreadable } from '../health/GymPanel'
+import { Said, Unreadable } from '../health/Said'
 import { mealParts } from '../day/parts'
 import { Roughly } from '../health/Roughly'
 import { TimeField } from '../health/TimeField'

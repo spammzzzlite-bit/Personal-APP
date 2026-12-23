@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Lesson, Workout } from '../data/format'
 import { addDays, fromKey } from '../data/dates'
 import { clock } from '../data/derive'
-import { TimeField } from '../health/TimeField'
 import { step } from '../health/useUndo'
-import { durationText, minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
+import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import type { Stage } from '../layout'
 import { listed, whenText } from '../todos/useTodos'
 import { standing } from '../todos/when'
 import { roleOf } from '../todos/words'
 import { partOf, parts, possible } from '../day/parts'
+import { Choice, Exact, Fact, long, still } from './Answers'
 import { Bubble } from './Bubble'
 import { inkOf } from './DayRow'
 import { Icon } from './Icon'
@@ -21,28 +21,9 @@ import type { Calendar, Change } from './useCalendar'
 /** What kind of thing it is, as a small tile in its colour. */
 const Tile = ({ id, kind }: { id: string; kind: string }) => <span className="tile" data-kind={id} style={inkOf(kind)}><Icon id={id} kind={kind} size={19} /></span>
 const upper = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
-const long = (m: number) => (m === 90 ? '1½ h' : durationText(m))
-/** Clicking an answer leaves you where you are typing. */
-const still = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() }
-
-function Choice({ on, off, onClick, children }: { on: boolean; off?: boolean; onClick: () => void; children: ReactNode }) {
-  return <button type="button" className="choice" aria-pressed={on} disabled={off} {...still} onClick={onClick}>{children}</button>
-}
-/** One answer as it is now. A click on it shows the others. */
-function Fact({ id, open, setOpen, label, children }: { id: string; open: string | null; setOpen: (id: string | null) => void; label: string; children: ReactNode }) {
-  return <button type="button" className="fact" data-fact={id} aria-label={label} aria-expanded={open === id} {...still} onClick={() => setOpen(open === id ? null : id)}>{children}<svg width={10} height={7} viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.2L5 5.4L9 1.2" /></svg></button>
-}
 const Close = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className="bubble-close" aria-label="Close" onClick={onClick}><svg width={14} height={14} viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" /></svg></button>
 )
-/** An exact time. It counts when you leave the field or press Enter, not with every digit. */
-function Exact({ value, label, onSet }: { value: string; label: string; onSet: (time: string) => void }) {
-  const [typed, setTyped] = useState(value)
-  useEffect(() => setTyped(value), [value])
-  const done = () => typed !== value && onSet(typed)
-  return <span className="exact" onBlur={done}><TimeField value={typed} label={label} onSet={setTyped} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); done() } }} /></span>
-}
-
 /** "Gym is then too." */
 function clash({ todos: { draft, picked }, days }: Calendar): string | undefined {
   if (!draft?.time || draft.every || draft.past) return

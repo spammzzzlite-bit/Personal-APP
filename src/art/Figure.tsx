@@ -1,4 +1,4 @@
-import { memo, type CSSProperties, type Ref } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { shape, type Pt } from './smooth'
 import * as F from './figureShapes'
 import type { Plate } from './figureShapes'
@@ -8,10 +8,8 @@ const cut = (list: Plate[], view: string) => list.map((p, i) => ({ ...p, d: shap
 const plates = { front: cut(F.front, 'front'), back: cut(F.back, 'back') }
 const part = (points: Pt[]) => shape(points)
 const d = {
-  torso: part(F.torso), arm: part(F.arm), seat: part(F.seat), palm: part(F.palm),
-  skull: part(F.skull), face: part(F.face), cheek: part(F.cheek), ears: part(F.ears), hair: part(F.hair),
-  brow: part(F.brow), eye: part(F.eye), nape: part(F.nape), neck: part(F.neck),
-  shoe: { front: part(F.shoe.front), back: part(F.shoe.back) },
+  torso: part(F.torso), arm: part(F.arm), seat: part(F.seat), palm: part(F.palm), head: part(F.head), neck: part(F.neck),
+  foot: { front: part(F.foot.front), back: part(F.foot.back) },
 }
 
 /** The outlines each muscle's light is cut to. Shared by every figure on the page. */
@@ -28,32 +26,33 @@ export const FigureCuts = memo(() => (
 export type View = 'front' | 'back'
 interface Props {
   view: View
-  /** The colour class of each muscle: 'c0' (today) to 'c4', or 'hot' while it is being picked. */
+  /** The colour class of each muscle: 'c0' (today, or most) to 'c4', or 'hot' while it is being picked. */
   tones: Partial<Record<Muscle, string>>
   /** Pointed at, here or in its label. */
   near?: Muscle | null
   onNear?: (muscle: Muscle | null) => void
-  onPick?: (muscle: Muscle) => void
-  /** The features that turn towards the pointer. */
-  gaze?: Ref<SVGGElement>
+  /** Pressed, and then every other one you go over without letting go. */
+  onPress?: (muscle: Muscle) => void
+  onStroke?: (muscle: Muscle) => void
   /** For tiny figures: flat colours, no light. */
   plain?: boolean
 }
 
-/** 800 units tall, feet at y = 800, centred on x = 0. */
-export const Figure = memo(function Figure({ view, tones, near = null, onNear, onPick, gaze, plain }: Props) {
+/** You, as an anatomy chart: 800 units tall, feet at y = 800, centred on x = 0. No face, so the muscles are all there is to see. */
+export const Figure = memo(function Figure({ view, tones, near = null, onNear, onPress, onStroke, plain }: Props) {
   const draw = (arm: boolean) =>
     plates[view].map((p) => {
       if (!!p.arm !== arm) return null
       const muscle = p.group === 'none' ? null : p.group
-      const live = muscle && onPick
+      const live = muscle && onPress
       return (
         <g
           key={p.id}
-          className={`plate ${(muscle && tones[muscle]) ?? 'rest'}${live ? ' live' : ''}`}
+          className={`plate ${muscle ? tones[muscle] ?? 'rest' : 'joint'}${live ? ' live' : ''}`}
+          data-muscle={muscle ?? undefined}
           data-near={(muscle && muscle === near) || undefined}
-          onPointerEnter={live ? () => onNear?.(muscle) : undefined}
-          onClick={live ? () => onPick(muscle) : undefined}
+          onPointerEnter={live ? (e) => { onNear?.(muscle); if (e.buttons & 1) onStroke?.(muscle) } : undefined}
+          onPointerDown={live ? (e) => { if (!e.button) { e.preventDefault(); onPress(muscle) } } : undefined}
         >
           <path className="base" d={p.d} />
           {!plain && (
@@ -72,58 +71,24 @@ export const Figure = memo(function Figure({ view, tones, near = null, onNear, o
     ))
 
   return (
-    <g className={plain ? 'figure plain' : 'figure'} onPointerLeave={onNear && (() => onNear(null))}>
+    <g className={plain ? 'figure plain' : 'figure'} data-near={near ? '' : undefined} onPointerLeave={onNear && (() => onNear(null))}>
       {both(() => (
         <>
           <path d={d.torso} />
           {view === 'back' && <path d={d.seat} />}
           {draw(false)}
-          <path className="shoe" d={d.shoe[view]} />
-          <path className="sole" d={view === 'front' ? F.shoe.sole : F.shoe.heel} />
-          <path className="lace" d={view === 'front' ? F.shoe.lace : F.shoe.tab} />
+          <path className="limb edge" d={d.foot[view]} />
           <g transform={`rotate(${F.shoulder.turn} ${F.shoulder.x} ${F.shoulder.y})`}>
             <path d={d.arm} />
             <path className="hand-line" d={F.fingers} />
             <path className="hand" d={F.fingers} />
-            <path className="skin" d={d.palm} />
+            <path className="limb" d={d.palm} />
             {draw(true)}
           </g>
         </>
       ))}
-      {view === 'front' ? (
-        <>
-          <path d={d.skull} />
-          <path className="skin-shade" d={d.ears} />
-          <path className="skin-shade" d={d.ears} transform="scale(-1 1)" />
-          <path className="skin" d={d.face} />
-          <g className="cheek">
-            <path className="skin-shade" d={d.cheek} />
-          </g>
-          <g ref={gaze}>
-            <path className="skin-shade" d={F.nose} />
-            {[1, -1].map((s) => (
-              <g key={s} transform={`scale(${s} 1)`}>
-                <path d={d.brow} />
-                <path d={d.eye} />
-              </g>
-            ))}
-            <path className="mouth" d={F.mouth} />
-            <path className="mouth soft" d={F.lip} />
-          </g>
-          <path d={d.hair} />
-          <path className="strands" d={F.strands} />
-        </>
-      ) : (
-        <>
-          <path d={d.neck} stroke="var(--ink)" strokeWidth={6} />
-          <path className="skin" d={d.neck} />
-          <path className="nape" d={F.napeLine} />
-          <path className="skin-shade" d={d.ears} />
-          <path className="skin-shade" d={d.ears} transform="scale(-1 1)" />
-          <path className="hair-back" d={d.nape} />
-          <path className="strands" d="M-20 20Q-6 4 16 4M-24 34Q-8 16 22 16M-24 50Q-4 32 26 32" />
-        </>
-      )}
+      {view === 'back' && <path className="limb edge" d={d.neck} />}
+      <path className="limb edge" d={d.head} />
     </g>
   )
 })

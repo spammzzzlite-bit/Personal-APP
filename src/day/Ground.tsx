@@ -20,6 +20,10 @@ interface Props {
   area: AreaId | null
   /** The place in Health you are in. */
   place?: Place
+  /** 1 where the quiet ground of the new places covers it, which have no hours along the bottom. */
+  away: () => number
+  /** That it is, or will be in a moment. */
+  gone: boolean
   /** The meal being changed, which is shown by what lies on the line. */
   hide?: string
   picked: string | null
@@ -63,16 +67,18 @@ export function Ground(props: Props) {
     const c = open.get()
     const h = hour.get()
     const behind = i > 0.9 || (i > 0.02 && props.feet.get() < lerp(g.home, g.inside, i) - 2)
-    const key = [i.toFixed(4), c.toFixed(4), h.toFixed(3), stage.w, stage.h, stage.from, stage.to, lined, offset, behind].join()
+    const there = 1 - props.away()
+    const key = [i.toFixed(4), c.toFixed(4), there.toFixed(4), h.toFixed(3), stage.w, stage.h, stage.from, stage.to, lined, offset, behind].join()
     if (key === last.current) return
     last.current = key
 
     const top = lerp(lerp(g.home, g.inside, i), -80, c)
     land.current!.setAttribute('d', `M-20 ${top}H${stage.w + 20}V${stage.h + 40}H-20Z`)
-    land.current!.style.visibility = behind ? 'visible' : 'hidden'
+    land.current!.style.visibility = behind && there ? 'visible' : 'hidden'
+    land.current!.style.opacity = String(there)
 
     // In the Calendar the day has windows of its own.
-    const shown = progress(i, 0.45, 0.85) * (1 - progress(c, 0, 0.35))
+    const shown = progress(i, 0.45, 0.85) * (1 - progress(c, 0, 0.35)) * there
     today.current!.style.transform = `translateY(${g.line}px)`
     hours.current!.style.transform = `translateY(${g.line - 40}px)`
     for (const el of [today.current!, hours.current!]) {
@@ -80,7 +86,7 @@ export function Ground(props: Props) {
       el.style.visibility = shown ? 'visible' : 'hidden'
     }
     label.current!.style.opacity = String(1 - progress(i, 0, 0.3))
-    small.current!.style.opacity = String(progress(i, 0.6, 1) * (1 - progress(c, 0, 0.4)))
+    small.current!.style.opacity = String(progress(i, 0.6, 1) * (1 - progress(c, 0, 0.4)) * there)
 
     const x = hourX(stage, h)
     // The marker takes the place of the hour label it stands on.
@@ -109,7 +115,7 @@ export function Ground(props: Props) {
   return (
     <div className="layer ground" style={{ color: 'var(--on-calendar)' }}>
       <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
-        <path ref={land} className="land" fill="var(--calendar)" style={{ pointerEvents: page === 'home' ? 'none' : 'auto' }} />
+        <path ref={land} className="land" fill="var(--calendar)" style={{ pointerEvents: page === 'home' || props.gone ? 'none' : 'auto' }} />
       </svg>
 
       <div ref={hours} className="hours" aria-hidden="true">
@@ -118,7 +124,7 @@ export function Ground(props: Props) {
         ))}
       </div>
 
-      <div ref={today} className="row today" inert={page === 'home' || isOpen}>
+      <div ref={today} className="row today" inert={page === 'home' || isOpen || props.gone}>
         <i ref={ahead} className="line ahead" style={{ left: x0, width: x1 - x0 }} />
         <i ref={past} className="line" style={{ left: x0 }} />
         {lined && !isOpen && <Row stage={stage} picked={picked} onPick={onPick} onOpen={openEntry} area={props.area} place={props.place} entries={entries} />}
@@ -149,7 +155,7 @@ export function Ground(props: Props) {
       <button ref={label} type="button" className="door-name ground-label" data-door="calendar" style={{ top: stage.h - 84 }} inert={page !== 'home'} {...focus} onClick={() => onOpen('calendar')}>
         <b>Calendar</b><span>{status('calendar', data)}</span>
       </button>
-      <button ref={small} type="button" className="strip-label" style={{ top: g.inside + 22 }} inert={page === 'home' || isOpen} onClick={() => onOpen('calendar')}>
+      <button ref={small} type="button" className="strip-label" style={{ top: g.inside + 22 }} inert={page === 'home' || isOpen || props.gone} onClick={() => onOpen('calendar')}>
         <b>{offset ? props.dayName : 'Today'}</b>
         <span>{offset ? 'Click for the calendar' : status('calendar', data)}</span>
       </button>

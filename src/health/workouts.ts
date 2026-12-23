@@ -1,5 +1,5 @@
 import type { Workout } from '../data/format'
-import { addDays, daysBetween, dayText, LAST, minutesNow, todayKey } from '../data/dates'
+import { addDays, daysBetween, dayText, LAST, minutesNow, todayKey, TURN } from '../data/dates'
 import { isMuscle, muscles, starters, type Muscle } from './muscles'
 
 /** Days a trained muscle takes to cool back to rest: today is 0, and from 5 on it is at rest. */
@@ -42,11 +42,14 @@ export const durationText = (minutes: number) => {
 }
 /** Reads "70", "1h 10", "1:10", "1.5h" or "45 min". */
 export function parseDuration(text: string): number | null {
-  const t = text.toLowerCase().replace(',', '.').trim()
+  const t = text.toLowerCase().replace(',', '.').replace(/(\d?)\s*½/, (_, n) => `${n || 0}.5`).replace(/\band\b/, ' ').trim()
   let m = t.match(/^(\d+):([0-5]?\d)$/)
   if (m) return valid(Number(m[1]) * 60 + Number(m[2]))
   m = t.match(/^(\d+(?:\.\d+)?)\s*h[a-z]*\s*(?:(\d+)\s*(?:m[a-z]*)?)?$/)
   if (m) return valid(Math.round(Number(m[1]) * 60) + Number(m[2] ?? 0))
+  // "1.5" on its own, or a number too small for minutes, is hours.
+  m = t.match(/^(\d+\.\d+|[1-4])$/)
+  if (m) return valid(Math.round(Number(m[1]) * 60))
   m = t.match(/^(\d+)\s*(?:m[a-z]*)?$/)
   return m ? valid(Number(m[1])) : null
 }
@@ -67,6 +70,23 @@ export function trained(workouts: Workout[], date: string) {
   return out
 }
 export type Trained = ReturnType<typeof trained>
+
+/** The two ways to look at the body: how long ago each muscle was trained, or how often in four weeks. */
+export type Look = 'recent' | 'weeks'
+export const WEEKS = 28
+/** The days of the four weeks that end on `date`. */
+export const inWeeks = (workouts: Workout[], date: string) => workouts.filter((w) => w.date <= date && w.date > addDays(date, -WEEKS))
+/** How many workouts in those four weeks had each muscle in them. */
+export function timesIn(workouts: Workout[], date: string): Partial<Record<Muscle, number>> {
+  const out: Partial<Record<Muscle, number>> = {}
+  for (const w of inWeeks(workouts, date)) for (const m of new Set(musclesOf(w))) out[m] = (out[m] ?? 0) + 1
+  return out
+}
+/** The most trained muscle has the full colour, and the others their share of it. */
+export function shares(times: Partial<Record<Muscle, number>>): Partial<Record<Muscle, string>> {
+  const most = Math.max(1, ...Object.values(times))
+  return Object.fromEntries(Object.entries(times).map(([m, n]) => [m, `c${Math.min(COOL - 1, Math.round((1 - n / most) * COOL))}`]))
+}
 
 export const toneOf = (days: number) => (days >= 0 && days < COOL ? `c${days}` : 'rest')
 export function tones(last: Trained): Partial<Record<Muscle, string>> {
@@ -106,15 +126,18 @@ export function latestStart(date: string, now = new Date()) {
 /** From this hour on you are more likely writing down the day than doing it. */
 export const NIGHT = 21
 
-/** A new log starts out as a workout of your usual length that has just ended. Late at night, or on another day, it is at your usual hour. */
-export function freshTimes(workouts: Workout[], date: string | null, now = new Date()): { date: string; start: string; minutes: number; rough: boolean } {
-  const latest = [...workouts].sort(byTime).at(-1)
-  const minutes = latest?.minutes ?? 60
-  const today = todayKey(now)
-  if (date && date !== today) return { date, start: latest?.start ?? '18:00', minutes, rough: true }
+/**
+ * A new log is at your usual hour, for your usual length: it is mostly written down later. Only before that hour, or while
+ * it could still be going on, is it a workout that has just ended.
+ */
+export function freshStart(workouts: Workout[], date: string, minutes: number, now = new Date()): { start: string; rough: boolean } {
+  const usual = lastOf(workouts, '9999')?.start ?? '18:00'
+  if (date !== todayKey(now)) return { start: usual, rough: true }
   // Rounded down, so it never ends in the future.
   const ended = Math.floor((minutesNow(now) - minutes) / 5) * 5
-  const usual = minutesOf(latest?.start ?? '18:00')
-  const rough = minutesNow(now) >= NIGHT * 60 && usual < ended
-  return { date: today, start: timeOf(rough ? usual : ended), minutes, rough }
+  if (minutesOf(usual) < ended) return { start: usual, rough: true }
+  // Early in the morning it can't have begun before the day did.
+  return ended < TURN * 60 ? { start: timeOf(TURN * 60), rough: true } : { start: timeOf(ended), rough: minutesNow(now) >= NIGHT * 60 }
 }
+/** Your usual length: that of the last one. */
+export const freshMinutes = (workouts: Workout[]) => lastOf(workouts, '9999')?.minutes ?? 60

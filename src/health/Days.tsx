@@ -1,11 +1,9 @@
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { Stage } from '../layout'
 import { MARGIN } from '../layout'
-import { addDays, dayText, daysBetween, fromKey } from '../data/dates'
+import { addDays, dayText, fromKey } from '../data/dates'
 import { gymPlaces } from './places'
-import type { Gym } from './useGym'
 import { DAYS } from './useDays'
-import { musclesOf, nameFor, on, toneOf } from './workouts'
 
 export function dayBox(stage: Stage, index: number) {
   const width = (stage.w - 2 * MARGIN) / DAYS
@@ -33,7 +31,7 @@ interface RowProps {
   board: (date: string) => { tone?: string; done: boolean; names: string; later?: boolean; children?: ReactNode }
 }
 
-/** The floor you stand on: one board per day. */
+/** The floor you stand on, in the places that still have the old look: one board per day. */
 export function DayRow({ stage, today, back, here, pinned, burst, setHovered, setBack, choose, board }: RowProps) {
   const { top, height } = gymPlaces(stage).days
   const end = addDays(today, -back)
@@ -88,31 +86,6 @@ export function DayRow({ stage, today, back, here, pinned, burst, setHovered, se
         </button>
       )}
     </div>
-  )
-}
-
-/** The gym's days, each in the colour your muscles have cooled to since. */
-export function Days({ stage, gym }: { stage: Stage; gym: Gym }) {
-  const { today, day, back, workouts, draft, pinned, burst } = gym
-  const byDate = useMemo(() => new Map([...new Set(workouts.map((w) => w.date))].map((date) => [date, on(workouts, date)])), [workouts])
-  return (
-    <DayRow
-      stage={stage} today={today} back={back} here={draft?.date ?? pinned ?? today} pinned={pinned}
-      burst={burst && { key: burst.key, date: burst.workout.date }}
-      setHovered={(date) => (!draft || !date) && gym.setHovered(date)} setBack={gym.setBack} choose={gym.choose}
-      board={(date) => {
-        const done = byDate.get(date) ?? []
-        // While you look at a day in the past, the colours are the ones it had then.
-        const age = daysBetween(date, day)
-        return {
-          tone: done.length ? toneOf(age) : undefined,
-          done: done.length > 0,
-          later: age < 0,
-          names: done.map((w) => nameFor(musclesOf(w))).join(', '),
-          children: done.length > 1 && <span className="more" aria-hidden="true">{done.map((w) => <i key={w.id} />)}</span>,
-        }
-      }}
-    />
   )
 }
 

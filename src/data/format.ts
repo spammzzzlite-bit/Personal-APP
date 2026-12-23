@@ -11,6 +11,16 @@
  */
 export const VERSION = 1
 
+/** The best set of one exercise. */
+export interface Lift {
+  name: string
+  /** null when it was only your own weight. */
+  weight: number | null
+  unit: Unit
+  /** null when you only said the weight. */
+  reps: number | null
+}
+
 export interface Workout {
   id: string
   /** The day it started, "2026-12-22". */
@@ -21,6 +31,8 @@ export interface Workout {
   /** You only said roughly when it was. */
   rough?: boolean
   muscles: string[]
+  /** Your best lifts, if you wrote any down. The muscles stay what the body goes by. */
+  lifts?: Lift[]
   /** When it was first logged and last changed, for the record only. */
   created: string
   changed: string
@@ -335,8 +347,14 @@ function workoutProblem(x: unknown): string | null {
   if (!isTime(x.start)) return 'its start time is not valid'
   if (!Number.isInteger(x.minutes) || (x.minutes as number) < 1 || (x.minutes as number) > 1440) return 'its duration is not valid'
   if (!Array.isArray(x.muscles) || !x.muscles.length || !x.muscles.every((m) => typeof m === 'string' && /^[\w-]{1,40}$/.test(m))) return 'it has no muscles'
+  if (x.lifts !== undefined && !(Array.isArray(x.lifts) && x.lifts.length <= MOST_LIFTS && x.lifts.every(isLift))) return 'one of its lifts is not valid'
   return null
 }
+/** As many lifts as one workout can hold. */
+export const MOST_LIFTS = 20
+const isLift = (x: unknown) =>
+  isObject(x) && isText(x.name, 1, 60) && isUnit(x.unit) && (x.weight !== null || x.reps !== null) &&
+  (x.weight === null || isNumber(x.weight, 0, LIMITS.lift)) && (x.reps === null || (Number.isInteger(x.reps) && isNumber(x.reps, 1, LIMITS.reps)))
 
 function foodsProblem(x: Record<string, unknown>): string | null {
   if (!isId(x.id)) return 'its id is not valid'
@@ -361,7 +379,7 @@ function mealProblem(x: unknown): string | null {
 const isUnit = (x: unknown) => x === 'kg' || x === 'lb'
 const isNumber = (x: unknown, least: number, most: number) => typeof x === 'number' && Number.isFinite(x) && x >= least && x <= most
 /** What a body, a day of steps and one amount can be. */
-export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000 } as const
+export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000 } as const
 const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
 const isShort = (x: unknown) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)
 /** The names the server gives picture files. */

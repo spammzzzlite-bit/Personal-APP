@@ -74,7 +74,10 @@ export function Bubble({ stage, subject, selector, otherwise, label, onAway, chi
   away.current = onAway
   useEffect(() => {
     const down = (e: PointerEvent) => {
-      if (!e.button && !el.current?.contains(e.target as Node)) away.current(e.target as Element)
+      if (e.button || el.current?.contains(e.target as Node)) return
+      // What was typed counts, also when you click on without Enter.
+      if (el.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+      away.current(e.target as Element)
     }
     window.addEventListener('pointerdown', down, true)
     return () => window.removeEventListener('pointerdown', down, true)

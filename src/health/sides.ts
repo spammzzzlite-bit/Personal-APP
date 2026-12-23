@@ -5,7 +5,7 @@ import { stepsPlaces, walkAt } from '../steps/path'
 import { supplementPlaces } from '../supplements/places'
 import { wallPlaces } from '../wall/places'
 import { weightPlaces } from '../weight/places'
-import { gymPlaces } from './places'
+import { bodyPlaces, gymPlaces } from './places'
 
 /** The places in Health, in the order they stand in the header. */
 export const places = [
@@ -49,7 +49,8 @@ export function standsFor(s: Stage, moving: Moving): Stands {
   const wall = wallPlaces(s)
   const still = <T,>(x: T) => () => x
   return {
-    gym: { figure: still(gym.figure), disc: still({ x: gym.figure.x, y: gym.figure.y - 432 * gym.scale, r: gym.scale * 392 }) },
+    // The gym has no sun any more. This is only where it comes from, for the places that still have one.
+    gym: { figure: still(bodyPlaces(s).front), disc: still(gym.disc) },
     food: { figure: still(food.figure), disc: still(food.sun) },
     weight: {
       figure: () => ({ x: moving.balloon.x.get(), y: moving.balloon.y.get() + weight.basket.h * 0.42, scale: weight.scale }),

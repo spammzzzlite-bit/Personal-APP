@@ -6,6 +6,7 @@ import './styles.css'
 import './health/places.css'
 import './home/home.css'
 import './calendar/calendar.css'
+import './health/desk.css'
 import { App } from './App'
 
 createRoot(document.getElementById('root')!).render(

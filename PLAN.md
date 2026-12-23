@@ -52,6 +52,24 @@ and colour only on what is there. Every slide says its time, days are picked fro
 **Keep in mind, not built:** it may later be used for internships, freelancing and meetings (founders, agencies). A meeting would be one more kind of thing with a person, a place or link, and
 maybe free slots to offer. Nothing in the present design should get in the way of that, and nothing of it is to be added before it is asked for.
 
+## Health, professional (approved 23 December 2026)
+
+The Calendar looks professional now, Health looked childish. It may be personal and fun, and as creative and interactive as possible without being too much. The app is filled in at the end of the
+day or later, never during the thing itself. One place at a time, and the next one starts when this one has been tried.
+
+**The look:** the Calendar's quiet ground, one red, no confetti. The fun is in how it moves. 28 bars along the bottom in every place, one per day; going to another place grows them into the new thing.
+
+| Step | Place | What it becomes |
+| --- | --- | --- |
+| H1 (built) | The look, and Gym | The body front and back as a chart. Click or paint muscles, or Push, Pull, Legs. Recent or 4 weeks. Optional best lifts like `bench 70x8`, and how they changed. |
+| H2 | Food, with calories | The day as one long bar, each meal as wide as its calories; pull a meal's edge for more or less. Breakfast, lunch, snacks and dinner each offer your usual meals in one click. Old meals get their calories from protein, carbs and fat (4, 4, 9), and Claude's guess can give them too. |
+| H3 | Daily: steps, water and supplements in one place | Steps typed or slid. A glass you pull, or 250 ml, 500 ml, 1 L. Supplements as a grid of 14 days, click a square or "Took all". And **one line for the whole day**: `push day 1h evening, dal rice, 8200 steps, 2.5 l water, creatine`. It is taken apart, you check, one Enter saves all of it. Only the words of the meals go to Claude. |
+| H4 | Weight | A large, clean chart of the trend. A fine scale you slide, a target line you pull. |
+| H5 | Wall | A quiet gallery, without pins and lamp. |
+
+**Goes, with each step:** the sun and hills, the plate and jars, the balloon, the mountain, the green day line in Health. **Stays:** all data, undo, backups, photo estimates, the long walks as one thin line.
+Targets for calories, protein or water only once you set one; the app never suggests a number. The main page keeps its room.
+
 ## Next steps, from your list
 
 | Step | From the list | What it would be here |

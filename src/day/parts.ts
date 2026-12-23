@@ -1,4 +1,4 @@
-import { LAST } from '../data/dates'
+import { LAST, TURN } from '../data/dates'
 import type { Span } from '../data/sample'
 import { without } from '../calendar/days'
 
@@ -49,6 +49,6 @@ export function freeIn(id: PartId, minutes: number, taken: Span[], { after = 0, 
   })
   return spots.sort((x, y) => Math.abs(x - p.at) - Math.abs(y - p.at))[0] ?? null
 }
-/** The same, and over something else rather than somewhere you didn't say. */
+/** The same, and over something else rather than somewhere you didn't say. What wouldn't be over yet begins with that part. */
 export const roughly = (id: PartId, minutes: number, taken: Span[], within: Limits = {}): number =>
-  freeIn(id, minutes, taken, within) ?? freeIn(id, minutes, [], within) ?? Math.max(5, down(Math.min(within.before ?? LAST, LAST) - minutes / 60))
+  freeIn(id, minutes, taken, within) ?? freeIn(id, minutes, [], within) ?? Math.max(TURN, parts.find((p) => p.id === id)!.from, down((within.before ?? LAST) - minutes / 60))

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { AreaId } from '../data/sample'
 import { clock } from '../data/derive'
 import { type Pose, type Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import type { Page } from '../Header'
-import { doorPath, HERE, inner, mirrorDoor, mix, through, type Door, type Doors, type Frames } from './doors'
+import { doorPath, HERE, inner, mix, through, type Doors, type Frames } from './doors'
 import { goneOf, type Open, type Walk } from './useWalk'
 
 const stars = Array.from({ length: 15 }, (_, i) => ({ x: ((i * 0.618) % 1) * 2 - 1, y: ((i * 0.7548 + 0.12) % 1) * 2 - 1, r: i % 4 ? 1.5 : 2.4 }))
@@ -17,8 +17,6 @@ interface Props {
   frames: Frames
   open: Open
   walk: Walk
-  /** How much of being in Health is being in the gym, whose mirror is the doorway. */
-  gym: MotionValue<number>
   hour: MotionValue<number>
   /** The hour the page shows, for the sun's label. */
   now: number
@@ -46,9 +44,8 @@ interface Props {
  * or Money is walking through: the near walls pass you by, and the wall you came for fills the screen.
  */
 export function Room(props: Props) {
-  const { stage, doors, frames, open, walk, gym, hour, page, reduced } = props
+  const { stage, doors, frames, open, walk, hour, page, reduced } = props
   const home = page === 'home'
-  const mirror = useMemo(() => mirrorDoor(stage), [stage])
   const refs = useRef<Record<string, (HTMLElement & SVGGraphicsElement) | null>>({})
   const el = (name: string) => (node: Element | null) => void (refs.current[name] = node as never)
   const last = useRef('')
@@ -79,8 +76,7 @@ export function Room(props: Props) {
 
     const h = hour.get()
     const g = goneOf(open, walk)
-    const mirrored = g.health * gym.get()
-    const key = [g.health, g.college, g.calendar, g.money, mirrored, h].map((v) => v.toFixed(4)).join() + [stage.w, stage.h, i.toFixed(3)].join()
+    const key = [g.health, g.college, g.calendar, g.money, h].map((v) => v.toFixed(4)).join() + [stage.w, stage.h, i.toFixed(3)].join()
     if (key === last.current) return
     last.current = key
 
@@ -96,22 +92,13 @@ export function Room(props: Props) {
     const all = `M-60 -60H${stage.w + 60}V${stage.h + 60}H-60Z`
     const d = (name: string, value: string) => r[name]!.setAttribute('d', value)
 
-    // Health's wall. In the gym its doorway becomes the mirror.
-    const straight = through(F, doors.arch)
-    const arch = mirrored > 0.0005 ? (Object.fromEntries((Object.keys(straight) as (keyof Door)[]).map((k) => [k, lerp(straight[k], mirror[k], mirrored)])) as unknown as Door) : straight
-    const [out, inn] = [doorPath(arch), doorPath(inner(arch, F.s * (1 - clamp(mirrored))))]
+    // Health's wall.
+    const arch = through(F, doors.arch)
+    const [out, inn] = [doorPath(arch), doorPath(inner(arch, F.s))]
     d('wall1', all + out)
     d('side1', out + inn)
     d('line1', out)
     d('edge1', inn)
-    r.glass!.style.display = mirrored > 0.002 ? '' : 'none'
-    if (mirrored > 0.002) {
-      const slid = smooth(progress(mirrored, 0.06, 0.6))
-      const from = lerp(arch.x1 + 20, arch.x0 - 20, slid)
-      d('cut', inn)
-      d('pane', `M${from} -40H${stage.w}V${stage.h}H${from}Z`)
-      d('shine', `M${from + 40} ${arch.top + 230}l66 -118M${from + 40} ${arch.top + 290}l34 -60`)
-    }
 
     // College's.
     const door = through(M, doors.door)
@@ -221,13 +208,6 @@ export function Room(props: Props) {
         <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
           <path ref={el('wall1') as never} fillRule="evenodd" fill="var(--health)" style={{ pointerEvents: home ? 'auto' : undefined }} />
           <path ref={el('side1') as never} fillRule="evenodd" fill="var(--health-deep)" style={{ pointerEvents: home ? 'auto' : undefined }} />
-          <g ref={el('glass') as never} style={{ display: 'none' }}>
-            <clipPath id="arch-hole"><path ref={el('cut') as never} /></clipPath>
-            <g clipPath="url(#arch-hole)">
-              <path ref={el('pane') as never} className="room-line" fill="var(--health-glass)" />
-              <path ref={el('shine') as never} className="room-shine" />
-            </g>
-          </g>
           <path ref={el('edge1') as never} className="room-line" fill="none" />
           <path ref={el('line1') as never} className="room-line wide" fill="none" />
         </svg>

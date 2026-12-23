@@ -22,7 +22,14 @@ const serial = (key: string) => Date.parse(`${key}T00:00:00Z`) / 86_400_000
 export const daysBetween = (a: string, b: string) => Math.round(serial(b) - serial(a))
 export const addDays = (key: string, by: number) => new Date((serial(key) + by) * 86_400_000).toISOString().slice(0, 10)
 /** "Tue, Dec 22", with the year once it isn't this one. */
-export const dayText = (key: string, today = todayKey()) =>
-  fromKey(key).toLocaleDateString(undefined, {
-    weekday: 'short', month: 'short', day: 'numeric', year: key.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
-  })
+export function dayText(key: string, today = todayKey()) {
+  const short = key.slice(0, 4) === today.slice(0, 4)
+  const id = short ? key : `${key}+`
+  const text = texts.get(id) ?? (short ? inYear : withYear).format(fromKey(key))
+  texts.set(id, text)
+  return text
+}
+/** Writing a date takes long, and pages with many of them are drawn often. */
+const texts = new Map<string, string>()
+const inYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+const withYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })

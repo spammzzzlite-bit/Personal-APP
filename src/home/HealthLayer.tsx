@@ -1,11 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
+import { isCalm, veil } from '../health/Desk'
 import type { Muscle } from '../health/muscles'
 import { placeIds, type At, type Place, type Stands } from '../health/sides'
 import type { Pose, Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
-import { doorPath, HERE, mirrorDoor, mix, nicheBox, through, type Door, type Doors, type Frames } from './doors'
+import { doorPath, mix, nicheBox, type Doors, type Frames } from './doors'
 import { goneOf, type Open, type Walk } from './useWalk'
 
 interface Shared {
@@ -22,16 +23,15 @@ interface Shared {
 const mostly = (at: At) => placeIds.reduce((a, b) => (at[b].get() > at[a].get() ? b : a))
 
 /**
- * What is behind you in Health. For the gym it rises around you while the doorway turns into the
- * mirror. Every other place is in its niche, small, and grows out of it until it is the whole screen.
+ * What is behind you in Health, in the places that still have the old scenery. Each is in its niche, small, and
+ * grows out of it until it is the whole screen. The new ones have a quiet ground instead (health/Desk.tsx).
  */
-export function HealthScenery({ stage, doors, frames, open, walk, at, niches, inside, children }: Shared & { inside: boolean; children: ReactNode }) {
+export function HealthScenery({ stage, doors, open, walk, at, niches, inside, children }: Shared & { inside: boolean; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   const rim = useRef<SVGPathElement>(null)
   const last = useRef('')
   const [mounted, setMounted] = useState(inside)
   if (inside && !mounted) setMounted(true)
-  const mirror = useMemo(() => mirrorDoor(stage), [stage])
   const slots = useRef(niches)
   slots.current = niches
 
@@ -46,21 +46,14 @@ export function HealthScenery({ stage, doors, frames, open, walk, at, niches, in
     last.current = key
     const { style } = root.current
     // In a niche everything is already in its place, only small.
-    style.setProperty('--rise', main === 'gym' ? String(smooth(progress(o, 0.12, 0.92))) : '1')
+    style.setProperty('--rise', '1')
     rim.current.style.visibility = 'hidden'
     if (o > 0.995) {
       style.opacity = '1'
       style.clipPath = style.transform = ''
       return
     }
-    if (main === 'gym') {
-      const straight = through(mix(HERE, frames.front, gone), doors.arch)
-      const arch = Object.fromEntries((Object.keys(straight) as (keyof Door)[]).map((k) => [k, lerp(straight[k], mirror[k], o)])) as unknown as Door
-      style.opacity = String(smooth(progress(o, 0.04, 0.5)))
-      style.transform = ''
-      style.clipPath = `path(evenodd, "M-60 -60H${stage.w + 60}V${stage.h + 60}H-60Z${doorPath(arch)}")`
-      return
-    }
+    if (isCalm(main)) return void (style.opacity = '0')
     const nth = slots.current.indexOf(main)
     const box = nicheBox(doors, Math.max(0, nth))
     const by = Math.max(box.w / stage.w, box.h / stage.h)
@@ -91,9 +84,9 @@ interface You extends Shared {
   home: boolean
   tones: Partial<Record<Muscle, string>>
   near: Muscle | null
-  gaze: Ref<SVGGElement>
   onNear?: (m: Muscle | null) => void
-  onPick?: (m: Muscle) => void
+  onPress?: (m: Muscle) => void
+  onStroke?: (m: Muscle) => void
   /** Clicking you as a whole. */
   onClick?: () => void
   onFocus: (on: boolean) => void
@@ -102,7 +95,7 @@ interface You extends Shared {
   world: ReactNode
 }
 /** You: from behind on the main page, turning round as you go into Health. */
-export function You({ stage, doors, frames, open, walk, at, stands, inside, home, tones, near, gaze, onNear, onPick, onClick, onFocus, feet, world }: You) {
+export function You({ stage, doors, frames, open, walk, at, stands, inside, home, tones, near, onNear, onPress, onStroke, onClick, onFocus, feet, world }: You) {
   const mark = useRef<SVGGElement>(null)
   const turned = useRef<SVGGElement>(null)
   const back = useRef<SVGGElement>(null)
@@ -134,9 +127,11 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
     }
     // Pointed at, you start to turn.
     const turn = Math.max(progress(o, 0.1, 0.6), walk.toward.health.get() * 0.13)
-    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4)].join()
+    const quiet = Math.round(veil(open.health, at) * 100)
+    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), quiet].join()
     if (key === last.current) return
     last.current = key
+    mark.current!.style.setProperty('--quiet', `${quiet}%`)
     feet.set(p.y)
     mark.current!.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${p.scale.toFixed(4)})`)
     turned.current!.setAttribute('transform', `scale(${Math.max(0.03, Math.abs(Math.cos(Math.PI * smooth(turn)))).toFixed(4)} 1) translate(0 -800)`)
@@ -156,7 +151,7 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
         <g ref={mark} className={onClick ? 'hot you' : 'you'} onClick={onClick} onPointerEnter={home ? () => onFocus(true) : undefined} onPointerLeave={home ? () => onFocus(false) : undefined}>
           <g ref={turned} className={inside && !home ? 'mark live' : 'mark'}>
             <g ref={back}><Figure view="back" tones={tones} /></g>
-            <g ref={front} style={{ display: 'none' }}><Figure view="front" tones={tones} near={near} gaze={gaze} onNear={onNear} onPick={onPick} /></g>
+            <g ref={front} style={{ display: 'none' }}><Figure view="front" tones={tones} near={near} onNear={onNear} onPress={onPress} onStroke={onStroke} /></g>
           </g>
         </g>
       </svg>

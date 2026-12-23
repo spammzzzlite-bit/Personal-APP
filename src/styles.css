@@ -117,6 +117,16 @@ button {
 .top[data-turning='in'] {
   transition-delay: 0.27s;
 }
+.top[data-turning='across'] {
+  transition-delay: 0.2s;
+}
+/* The name of the page you are on takes the new colour with it, and doesn't lag behind. */
+.top[data-turning] nav button[aria-current] {
+  transition-duration: 0.08s;
+}
+.top[data-turning='across'] nav button[aria-current] {
+  transition-duration: 0s;
+}
 header {
   display: flex;
   align-items: center;
@@ -194,6 +204,17 @@ nav button:not([aria-current]):hover,
 .headline {
   padding: 8px 48px 0;
   animation: arrive 0.45s 0.18s backwards;
+}
+.headline.leaving {
+  position: absolute;
+  top: 72px;
+  opacity: 0;
+  animation: leave 0.14s;
+}
+@keyframes leave {
+  from {
+    opacity: 1;
+  }
 }
 h1 {
   font: 700 52px/1.08 'Bricolage Grotesque Variable', sans-serif;
@@ -336,116 +357,25 @@ header .backups-open {
 .layer[data-inside] .mark {
   pointer-events: auto;
 }
-/* The body. Every muscle is two tones: --c on the side of the light, --s in the shade. */
-.figure {
-  fill: var(--ink);
-}
-.plate {
-  --c: var(--flesh);
-  --s: color-mix(in oklab, var(--flesh) 74%, var(--ink));
-}
+/* How long ago, as a colour, in the places that still have the old look. The body and the new ones are in health/desk.css. */
 .c0 {
   --c: var(--c0);
-  --s: color-mix(in oklab, var(--c0) 45%, var(--c1));
 }
 .c1 {
   --c: var(--c1);
-  --s: color-mix(in oklab, var(--c1) 55%, var(--c2));
 }
 .c2 {
   --c: var(--c2);
-  --s: color-mix(in oklab, var(--c2) 50%, var(--c3));
 }
 .c3 {
   --c: var(--c3);
-  --s: color-mix(in oklab, var(--c3) 45%, var(--c4));
 }
 .c4 {
   --c: var(--c4);
-  --s: color-mix(in oklab, var(--c4) 72%, var(--ink));
-}
-.hot {
-  --c: #fff;
-  --s: color-mix(in oklab, var(--c0) 60%, #fff);
-}
-.plate .base {
-  fill: var(--s);
-}
-.plate .lit {
-  fill: var(--c);
-  transform: translate(calc(var(--sun-side) * var(--side) * 6px), -4px);
-}
-.plain .base {
-  fill: var(--c);
-}
-.plate path {
-  transition: fill 0.4s;
 }
 .shifting .plate path,
-.shifting .board,
-.shifting .leaders circle {
+.shifting .board {
   transition: none;
-}
-.figure .skin {
-  fill: var(--skin);
-}
-.figure .skin-shade {
-  fill: color-mix(in oklab, var(--skin) 66%, var(--ink));
-}
-.figure .cheek {
-  transform: scaleX(var(--shade-side));
-}
-.figure .hand-line,
-.figure .hand,
-.lace,
-.sole,
-.mouth,
-.strands {
-  fill: none;
-  stroke-linecap: round;
-}
-.hand-line {
-  stroke: var(--ink);
-  stroke-width: 9.5;
-}
-.hand {
-  stroke: var(--skin);
-  stroke-width: 5;
-}
-.shoe {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 4;
-  stroke-linejoin: round;
-}
-.sole {
-  stroke: var(--c2);
-  stroke-width: 5;
-}
-.lace {
-  stroke: var(--ink);
-  stroke-width: 2.6;
-}
-.mouth {
-  stroke: var(--ink);
-  stroke-width: 2.4;
-}
-.nape {
-  fill: none;
-  stroke: color-mix(in oklab, var(--skin) 66%, var(--ink));
-  stroke-width: 4;
-  stroke-linecap: round;
-}
-.mouth.soft {
-  stroke-width: 1.8;
-  opacity: 0.45;
-}
-.strands {
-  stroke: color-mix(in oklab, var(--flesh) 60%, var(--ink));
-  stroke-width: 3;
-}
-.figure .hair-back {
-  fill: color-mix(in oklab, var(--flesh) 16%, var(--ink));
 }
 
 /* The day */
@@ -722,7 +652,7 @@ header .backups-open {
   transform-style: preserve-3d;
   /* HealthScene says where it is: --x, --y and --s, and how far it has turned into a plate. */
   transform: perspective(1500px)
-    translate(calc(var(--lean, 0) * var(--gym, 1) * -9px + var(--x)), calc((1 - var(--rise)) * 300px + var(--y)))
+    translate(var(--x), calc((1 - var(--rise)) * 300px + var(--y)))
     scale(calc((0.45 + 0.55 * var(--rise)) * var(--s)))
     rotate3d(0.35, 1, 0, calc(var(--flip) * 180deg));
 }
@@ -748,11 +678,6 @@ header .backups-open {
   background: var(--health-disc);
   backface-visibility: hidden;
 }
-.ring {
-  border: 14px solid var(--c0);
-  opacity: 0;
-  animation: pulse 0.8s cubic-bezier(0.1, 0.7, 0.3, 1);
-}
 .ridge {
   left: 0;
   overflow: visible;
@@ -763,159 +688,7 @@ header .backups-open {
 .ridge.near {
   transform: translate(calc(var(--lean, 0) * -32px), calc((1 - var(--rise)) * 90px));
 }
-.mirror {
-  transform: translateY(calc((1 - var(--rise)) * 130px));
-}
-.orb-back {
-  transform: translateX(calc(var(--lean, 0) * 16px));
-}
-.ground-back {
-  transform: translateX(calc(var(--lean, 0) * 22px));
-}
-.shine {
-  fill: none;
-  stroke: var(--paper);
-  stroke-width: 7;
-  stroke-linecap: round;
-  opacity: 0.6;
-  transform: translateX(calc(var(--lean, 0) * -12px));
-}
-.plate.live {
-  cursor: pointer;
-}
-.layer[data-inside] .plate.live {
-  pointer-events: auto;
-}
-.plate.live[data-near] .base {
-  stroke: var(--paper);
-  stroke-width: 7;
-  paint-order: stroke;
-}
-.plate.hot .lit {
-  animation: ignite 0.42s;
-}
-
-/* Labels */
-.leaders path {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 3;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.leaders [data-near] path {
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 0.22s cubic-bezier(0.3, 0.7, 0.4, 1);
-}
-.leaders circle {
-  fill: var(--c, var(--flesh));
-  stroke: var(--ink);
-  stroke-width: 2.5;
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    transform 0.2s cubic-bezier(0.2, 1.8, 0.4, 1),
-    fill 0.4s;
-}
-.leaders .there {
-  transform: scale(0);
-}
-.leaders [data-near] .there {
-  transform: none;
-  transition-delay: 0.1s;
-}
-.leaders [data-near] .here {
-  transform: scale(1.35);
-}
-.label {
-  position: absolute;
-  padding: 0 0 2px;
-  font-size: 14px;
-  line-height: 17px;
-}
-.label b,
-.label span {
-  display: block;
-  white-space: nowrap;
-}
-.label b {
-  font: 700 20px/24px 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-}
-.label[data-side='left'] {
-  text-align: right;
-}
-.label[data-side='left'] b {
-  margin-left: auto;
-}
-.label::before {
-  content: '';
-  position: absolute;
-  inset: -2px -10px;
-}
-.label b {
-  position: relative;
-  z-index: 0;
-  width: max-content;
-  transition: transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-.label[data-near] b {
-  transform: scale(1.1);
-}
-.label[data-side='left'] b {
-  transform-origin: 100% 50%;
-}
-.label[data-side='right'] b {
-  transform-origin: 0 50%;
-}
-.label[data-on] b {
-  color: var(--ink);
-}
-.label[data-on] b::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 1px -7px;
-  border-radius: 7px;
-  background: #fff;
-}
-
-/* Quick picks */
-.picks {
-  position: absolute;
-  top: 84px;
-  right: 40px;
-  display: flex;
-}
-.pick {
-  width: 78px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 16px;
-  text-align: center;
-}
-.pick svg {
-  overflow: visible;
-  transform-origin: 50% 100%;
-  transition: transform 0.3s cubic-bezier(0.2, 1.8, 0.4, 1);
-}
-.pick:hover svg,
-.pick[aria-pressed='true'] svg {
-  transform: scale(1.14);
-}
-.pick[aria-pressed='true'] span {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 4px;
-}
-
 /* The top left of Health */
-.gym,
 .food,
 .weight,
 .steps,
@@ -924,7 +697,6 @@ header .backups-open {
   width: 460px;
   pointer-events: none;
 }
-.gym > *,
 .food > *,
 .weight > *,
 .steps > *,
@@ -932,7 +704,6 @@ header .backups-open {
 .wall > * {
   pointer-events: auto;
 }
-.gym h1,
 .weight h1,
 .steps h1,
 .supplements h1,
@@ -1164,53 +935,7 @@ button.token {
   pointer-events: none;
 }
 
-/* The workout being written, on the line of its day */
-.draft {
-  position: absolute;
-  z-index: 2;
-  top: -17px;
-  height: 34px;
-  border: 3px solid var(--ink);
-  border-radius: 9px;
-  background: #fff;
-  color: var(--on-calendar);
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
-  animation: drop 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
-}
-.draft:active {
-  cursor: grabbing;
-}
-.draft:focus-visible {
-  border-radius: 9px;
-}
-.grip {
-  position: absolute;
-  top: -8px;
-  bottom: -8px;
-  left: -11px;
-  width: 20px;
-  cursor: ew-resize;
-}
-.grip.end {
-  left: auto;
-  right: -11px;
-}
-.grip::before {
-  content: '';
-  position: absolute;
-  left: 8px;
-  top: 14px;
-  bottom: 14px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--ink);
-  transition: transform 0.15s;
-}
-.grip:hover::before {
-  transform: scale(1.5);
-}
+/* What it says beside your hand */
 .draft-time {
   position: absolute;
   left: 50%;
@@ -2067,26 +1792,10 @@ svg.ate {
     transform: rotate(360deg);
   }
 }
-@keyframes pulse {
-  from {
-    opacity: 1;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 0;
-    border-width: 2px;
-    transform: scale(1.5);
-  }
-}
 @keyframes unfold {
   from {
     opacity: 0;
     transform: scale(0.9) translateY(-10px);
-  }
-}
-@keyframes ignite {
-  from {
-    fill: var(--c1);
   }
 }
 @keyframes drop {
