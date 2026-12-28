@@ -122,20 +122,21 @@ export interface Places {
   below: number
   end: number
 }
-/** All beams, one under the other. With one open (`at`) the others are a slim stack around it. */
-export function beamPlaces(stage: Stage, count: number, at: number): Places {
+/** All beams, one under the other. With one open (`at`) the others are a slim stack around it, as slim as its topics need. */
+export function beamPlaces(stage: Stage, count: number, at: number, topics = 0): Places {
   const { free } = deskPlaces(stage)
   const top = free.top + HEADER
   const foot = free.bottom - FOOT + 14
   const height = foot - 8 - top
   const pitch = Math.max(58, Math.min(108, height / Math.max(1, count)))
   const thick = Math.min(40, Math.max(28, pitch - 50))
-  const slim = Math.min(26, Math.max(17, (height - 400) / Math.max(1, count - 1)))
+  const lines = Math.min(6, Math.ceil(topics / 3))
+  const slim = Math.min(26, Math.max(17, (height - 330 - lines * 34) / Math.max(1, count - 1)))
   // The letters above all of them make room, because the open one has its own.
   const start = at < 0 ? top : top - 28
   const big = Math.max(260, foot - 8 - start - slim * (count - 1) - (count > 1 ? 18 : 0))
-  /** What is left over goes to the marks first. */
-  const spare = Math.max(0, big - 340)
+  /** What the topics leave over goes to the marks. */
+  const spare = Math.max(0, big - OPEN - 246 - lines * 34)
   const [ribbon, tall] = [44 + Math.min(52, spare * 0.3), 40 + Math.min(12, spare * 0.08)]
   const slots = OPEN + 42 + ribbon
   let y = start

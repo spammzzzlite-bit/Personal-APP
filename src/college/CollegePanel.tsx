@@ -64,7 +64,7 @@ function About({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
         {a.points !== null ? <>{a.supposed && <small>if </small>}SGPA <Roll value={a.points} text={two} /></> : a.low !== null && !none ? `SGPA ${two(a.low)} to ${two(a.high!)}` : `${n} subject${n > 1 ? 's' : ''}`}
       </h1>
       <p>
-        {a.points !== null ? `${a.supposed ? 'With what you suppose, from' : 'From'} ${from1}${a.open.length ? `. With the others it can still end between ${two(a.low!)} and ${two(a.high!)}` : ''}.`
+        {a.points !== null ? `${a.supposed ? 'With what you suppose, from' : 'From'} ${from1}${a.open.length ? `. With the others${!a.supposed && Object.keys(it.ifs).length ? ', and what you suppose,' : ''} it can still end between ${two(a.low!)} and ${two(a.high!)}` : ''}.`
           : a.low !== null && !none ? 'That is where it can still end. Pull a beam to see what it takes.'
             : none ? 'No marks yet. Write one down, or pull a beam to see what it would come to.' : 'Say how many credits they have, and there is an average.'}
       </p>

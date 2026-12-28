@@ -9,7 +9,7 @@ import { stepOf, takes, valueOf, type Course, type Ifs, type Part, type Sum } fr
 import { Topics } from './Topics'
 import type { College } from './useCollege'
 
-/** What you point at: a part of a beam, or one of its grade lines. `x` is where it is said, in points or, in the row of marks, in units. */
+/** What you point at: a part of a beam, or one of its grade lines by number. `slot` is in the row of marks. */
 export interface Near {
   key: string
   id: string | number | null
@@ -39,7 +39,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
   const [hand, setHand] = useState<Hand | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const at = shown ? courses.indexOf(shown) : -1
-  const places = useMemo(() => beamPlaces(stage, courses.length, at), [stage, courses.length, at])
+  const places = useMemo(() => beamPlaces(stage, courses.length, at, shown?.topics.length), [stage, courses.length, at, shown?.topics.length])
   /** More than 100 isn't cut off: then all beams get a little shorter. */
   const most = Math.min(200, Math.max(100, ...courses.map((c) => Math.max(sums.get(c.key)!.weight, sums.get(c.key)!.high))))
   const unit = places.width / most
@@ -48,7 +48,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
   const usual = scale.map((g) => g.from)
 
   /* Where everything should be. The springs bring it there. */
-  const to = new Map<string, number>()
+  const to = new Map([['unit', unit]])
   beams.forEach(({ c, sum, pieces }, i) => {
     const row = places.rows[i]
     to.set(`y:${c.key}`, row.y - places.top)
@@ -90,6 +90,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
     const el = root.current
     if (!el) return
     const get = (key: string) => now.at(key) ?? 0
+    const unit = get('unit')
     for (const x of el.querySelectorAll<HTMLElement>('[data-x]')) x.style.transform = `translateX(${(get(x.dataset.x!) * (x.dataset.unit ? 1 : unit)).toFixed(2)}px)`
     for (const x of el.querySelectorAll<HTMLElement>('[data-w]')) x.style.width = `${Math.max(0, get(x.dataset.w!) * (x.dataset.unit ? 1 : unit)).toFixed(2)}px`
     for (const x of el.querySelectorAll<HTMLElement>('[data-share]')) x.style.width = `${(get(x.dataset.share!) * 100).toFixed(2)}%`
@@ -370,7 +371,7 @@ function labelOf(p: Piece, room: number): string {
   const { part, kind } = p
   if (kind === 'gone') return ''
   const score = kind === 'got' ? `${own(part.got!)}/${own(part.most)}` : kind === 'if' ? `${own(part.sup!)}/${own(part.most)}` : ''
-  const all = !part.mark ? (kind === 'if' ? [`if ${own(part.sup!)} of the rest`, `${own(part.sup!)}`] : [`${own(part.weight)} not said yet`, own(part.weight)]) : kind === 'open' ? [`${part.name}, counts ${own(part.weight)}`, part.name] : [`${kind === 'if' ? 'if ' : ''}${part.name} ${score}`, part.name, score]
+  const all = !part.mark ? (kind === 'if' ? [`if ${own(part.sup!)} of the rest`, `if ${own(part.sup!)}`, 'if'] : [`${own(part.weight)} not said yet`, own(part.weight)]) : kind === 'open' ? [`${part.name}, counts ${own(part.weight)}`, part.name] : kind === 'if' ? [`if ${part.name} ${score}`, `if ${score}`, 'if'] : [`${part.name} ${score}`, part.name, score]
   return all.find((t) => t.length * 7.3 + 18 < room) ?? ''
 }
 /** What a part is, in the hand or under it. */
