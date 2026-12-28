@@ -18,11 +18,21 @@ export interface Standing {
   draft?: Read
   title: string
   when: string
+  /** Its hour, when it has one. */
+  at?: number
 }
-const LEAST = { lit: 120, open: 74, ghost: 90, done: 30, moment: 24 }
+const LEAST = { lit: 120, open: 42, ghost: 90, done: 34, moment: 34 }
+/** With less room than this a name can't be read, so only its hour is there. The name comes when you point at it. */
+export const NAMED = 70
+
+/** On a very full day things stand far from their hour. Then the hours along the floor would lie. */
+export const crowded = (list: Standing[], stage: Stage) => list.some((s) => s.live && !s.live.loose && s.at !== undefined && Math.abs(s.x - floorX(stage, s.at)) > 110)
+
+/** Stands at now on a day without a to-do: the place of the first one. */
+export const ADD = 'add'
 
 /** Places the day along the floor by the hour. What would stand on something else steps aside. */
-export function standingOf(stage: Stage, data: Snapshot, lit: string | null, draft: Read | null, today: string): Standing[] {
+export function standingOf(stage: Stage, data: Snapshot, lit: string | null, draft: Read | null, today: string, add = false): Standing[] {
   const list: (Standing & { at: number })[] = data.today.map((x, i) => {
     const as = x.id === lit ? 'lit' : isMoment(x) ? 'moment' : x.state === 'done' || x.workout ? 'done' : 'open'
     // Without a time it waits right behind now.
@@ -42,11 +52,13 @@ export function standingOf(stage: Stage, data: Snapshot, lit: string | null, dra
       when: same ? time : day === 1 ? 'Tomorrow' : dayDate(day).toLocaleDateString(undefined, { weekday: 'long' }),
     })
   }
+  else if (add && !data.today.some((x) => x.todo)) list.push({ id: ADD, at: data.hour, x: floorX(stage, data.hour), as: 'ghost', room: 150, title: 'Add a to-do', when: 'Just start typing' })
   list.sort((a, b) => a.at - b.at)
 
-  // On a very full day things move closer together, what is done first.
-  const left = floorAxis(stage).x0 - 24
+  // On a very full day things move closer together, what is done first, and what you ate and took is left to the cabinet.
+  const left = floorAxis(stage).x0 - 34
   const right = stage.w - 22
+  if (list.reduce((sum, s) => sum + LEAST[s.as], 0) > right - left) list.splice(0, list.length, ...list.filter((s) => s.as !== 'moment'))
   for (const group of [['done', 'moment'], ['open', 'ghost', 'lit']]) {
     const over = list.reduce((sum, s) => sum + s.room, 0) - (right - left)
     const give = list.filter((s) => group.includes(s.as)).reduce((sum, s) => sum + s.room - LEAST[s.as], 0)
@@ -54,6 +66,25 @@ export function standingOf(stage: Stage, data: Snapshot, lit: string | null, dra
     const by = Math.min(1, over / give)
     for (const s of list) if (group.includes(s.as)) s.room -= (s.room - LEAST[s.as]) * by
   }
+  // More than fits even then: everything gives the same share, but what is in the light keeps its room.
+  const rest = list.filter((s) => s.as !== 'lit')
+  const over = list.reduce((sum, s) => sum + s.room, 0) - (right - left)
+  const all = rest.reduce((sum, s) => sum + s.room, 0)
+  if (over > 0) for (const s of rest) s.room *= Math.max(0.2, 1 - over / all)
+  // What has no hour looks for room after now, so that what has one can stand at its own.
+  const fixed = list.filter((s) => !(s.live?.loose && s.as === 'open'))
+  for (const s of list.filter((s) => !fixed.includes(s))) {
+    let free = floorX(stage, data.hour)
+    for (const f of fixed) {
+      if (f.x - f.room / 2 >= free + s.room) break
+      free = Math.max(free, Math.max(f.x, free + (f.x < free ? -f.room / 2 : f.room / 2)) + f.room / 2)
+    }
+    if (free + s.room > right) continue
+    s.x = free + s.room / 2
+    fixed.push(s)
+    fixed.sort((a, b) => a.x - b.x)
+  }
+  list.sort((a, b) => a.x - b.x)
   let edge = left
   for (const s of list) {
     s.x = Math.max(s.x, edge + s.room / 2)

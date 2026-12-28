@@ -206,8 +206,8 @@ function roomAt(hour: number): Record<string, string> {
   const of = (area: (typeof AREAS)[number], light: number, strength: number): Lch => [light, strength * Math.min(1, HUES[area][1] + 0.1), HUES[area][0]]
   const out: Record<string, Lch> = dark
     ? {
-        wall1: [l, c, h], side1: [0.15, 0.01, h], wall2: of('college', 0.262, 0.038), side2: of('college', 0.2, 0.032), wall3: of('money', 0.32, 0.034), side3: of('money', 0.25, 0.034),
-        floor1: [0.168, 0.011, h], floor2: of('college', 0.205, 0.034), floor3: of('money', 0.25, 0.036), seamline: [0.46, 0.014, h], shelf: [0.235, 0.012, h],
+        wall1: [l, c, h], side1: [0.15, 0.01, h], wall2: of('college', 0.262, 0.038), side2: of('college', 0.2, 0.032), wall3: of('money', 0.285, 0.022), side3: of('money', 0.225, 0.02),
+        floor1: [0.168, 0.011, h], floor2: of('college', 0.205, 0.034), floor3: of('money', 0.235, 0.024), seamline: [0.46, 0.014, h], shelf: [0.235, 0.012, h],
         book0: of('college', 0.56, 0.115), book1: [0.8, 0.012, 85], book2: of('college', 0.4, 0.1), book3: [0.33, 0.014, 230], book4: of('college', 0.68, 0.07), book5: of('money', 0.62, 0.1), book6: [0.47, 0.02, 230],
       }
     : {

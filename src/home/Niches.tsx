@@ -11,8 +11,7 @@ import { boxOf } from '../wall/pieces'
 import type { WallState } from '../wall/useWall'
 import { readWeight, valueIn, weightText } from '../weight/trend'
 import { addDays } from '../data/dates'
-import { nicheBox, type Doors, type NicheId } from './doors'
-
+import { nicheBox, SIDE, type Doors, type NicheId } from './doors'
 
 interface Props {
   doors: Doors
@@ -26,7 +25,7 @@ interface Props {
   onLog: (place: NicheId) => void
 }
 
-/** What you use of Health besides the gym, each in its own niche in the wall. */
+/** What you use of Health besides the gym: a cabinet in the wall with a shelf for each. */
 export function Niches({ doors, shown, food, habits, wall, go, onLog }: Props) {
   const of = (id: NicheId, shell: Shell) => {
     if (id === 'weight') return <WeightNiche key={id} {...shell} habits={habits} onLog={onLog} />
@@ -34,7 +33,15 @@ export function Niches({ doors, shown, food, habits, wall, go, onLog }: Props) {
     if (id === 'daily') return <DailyNiche key={id} {...shell} habits={habits} onLog={onLog} />
     return <WallNiche key={id} {...shell} wall={wall} />
   }
-  return shown.map((id, i) => of(id, { id, box: nicheBox(doors, i), go }))
+  if (!shown.length) return null
+  const { x, w, pitch, floor } = doors.cabinet
+  const tall = pitch * shown.length
+  return (
+    <div className="cabinet" style={{ '--round': `${(w - SIDE - 3) / 2}px` } as CSSProperties}>
+      <i style={{ left: x, top: floor - tall - 6, width: w, height: tall + 6 }} />
+      {shown.map((id, i) => of(id, { id, box: nicheBox(doors, i, shown.length), go }))}
+    </div>
+  )
 }
 
 interface Shell {
@@ -47,7 +54,7 @@ function Niche({ id, box, go, out, asking, children }: Shell & { out: number; as
   return (
     <div
       className="niche" data-niche={id} data-asking={asking || undefined}
-      style={{ left: box.x, top: box.y, height: box.h, '--closed': `${box.w}px`, '--out': `${out}px`, '--k': box.h / 85 } as CSSProperties}
+      style={{ left: box.x, top: box.y, height: box.h, '--closed': `${box.w}px`, '--out': `${out}px`, '--k': Math.min(1.25, box.h / 92) } as CSSProperties}
       onClick={(e) => { if (!(e.target as Element).closest('.niche-tools button, .niche-tools input')) go(id) }}
     >
       {children}
@@ -56,8 +63,8 @@ function Niche({ id, box, go, out, asking, children }: Shell & { out: number; as
 }
 
 /** The front of a niche: what it is, drawn, and today's number. A click goes in. */
-const Face = ({ name, value, children }: { name: string; value: string; children: ReactNode }) => (
-  <button type="button" className="niche-face" aria-label={`${name}: ${value}`}>
+const Face = ({ name, value, more, children }: { name: string; value: string; more?: string; children: ReactNode }) => (
+  <button type="button" className="niche-face" aria-label={`${name}: ${more || value}`}>
     <svg viewBox="-46 -30 92 60" aria-hidden="true">{children}</svg>
     <span>{value}</span>
   </button>
@@ -102,10 +109,10 @@ function WeightNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLo
   const [low, high] = [Math.min(...seen), Math.max(...seen)]
   const spot = (v: number, i: number) => `${-36 + i * 8} ${(((low + high) / 2 - v) / Math.max(1, high - low)) * 26 - 1}`
   const path = line.map((v, i) => (v === null ? '' : `${line[i - 1] == null ? 'M' : 'L'}${spot(v, i)}`)).join('')
-  const shown = weightText(valueIn(last!, unit))
+  const shown = last ? weightText(valueIn(last, unit)) : unit === 'kg' ? '65' : '143'
   return (
     <Niche {...shell} out={asking ? 262 : 186} asking={!!asking}>
-      <Face name="Weight" value={`${shown} ${unit}`}><path className="niche-stride" data-done d={path} strokeLinejoin="round" /><circle cx={36} cy={Number(spot(line[9] ?? low, 9).split(' ')[1])} r={5} fill="currentColor" /></Face>
+      <Face name="Weight" value={last ? `${shown} ${unit}` : 'Weigh in'}>{!last && <path className="niche-later" d="M-36 8L-20 2L-4 5L12 -4L36 -9" />}{last && <><path className="niche-stride" data-done d={path} strokeLinejoin="round" /><circle cx={36} cy={Number(spot(line[9] ?? low, 9).split(' ')[1])} r={5} fill="currentColor" /></>}</Face>
       <div className="niche-tools">
         <b>Weigh in{asking ? '?' : ''}</b>
         <div className="niche-row">
@@ -120,7 +127,7 @@ function WeightNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLo
   )
 }
 
-/** Steps, water and what you take, in one niche. */
+/** Water as a glass, or steps for someone who never writes water down. What you take is in here too. */
 function DailyNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLog: Props['onLog'] }) {
   const { today, list } = habits
   const steps = habits.amount('steps', today)
@@ -128,19 +135,29 @@ function DailyNiche({ habits, onLog, ...shell }: Shell & { habits: Habits; onLog
   const left = habits.missing(today)
   const goal = habits.aimOn('steps', today) ?? 10_000
   const rows = 26
+  const glass = habits.store.water.length > 0 || !steps
+  const full = Math.min(1, ml / (habits.aimOn('water', today) ?? 3000))
+  // The glass is wider at the top, so its water is too.
+  const [y, half] = [25 - full * 46, 13 + full * 4.4]
+  const said = [ml > 0 && mlText(ml), steps > 0 && `${steps.toLocaleString()} steps`].filter(Boolean)
   return (
-    <Niche {...shell} out={list.length ? 338 : 268}>
-      <Face name="Daily" value={steps ? `${steps.toLocaleString()} steps` : ml ? mlText(ml) : list.length > left.length ? `${list.length - left.length} of ${list.length}` : 'Daily'}>
-        {Array.from({ length: rows }, (_, i) => {
+    <Niche {...shell} out={list.length ? 368 : 288}>
+      <Face name="Daily" value={glass ? (ml ? mlText(ml) : habits.used ? '0 ml' : 'Water') : `${steps.toLocaleString()} steps`} more={said.join(', ')}>
+        {glass ? (
+          <>
+            {full > 0 && <path className="niche-water" d={`M${-half} ${y}L-12.500 25.500H12.500L${half} ${y}Z`} />}
+            <path className={habits.used ? 'niche-glass' : 'niche-glass niche-later'} d="M-18.500 -28L-13 22Q-12.600 26 -9 26H9Q12.600 26 13 22L18.500 -28" />
+          </>
+        ) : Array.from({ length: rows }, (_, i) => {
           const done = i < (steps / goal) * rows
           return <path key={i} className="niche-stride" data-done={done || undefined} d={`M${-39 + (i % 13) * 6.5} ${(i < 13 ? -11 : 12) - (done ? 8 : 4)}v${done ? 16 : 8}`} />
         })}
       </Face>
       <div className="niche-tools">
-        <b>Steps so far</b>
+        <b>{said.length ? `${said.join(' and ')} today` : 'Water and steps today'}</b>
         <div className="niche-row">
-          <NumberLine label="Steps today so far" hint={steps ? '+500' : '6,000'} read={(text) => readSteps(text, steps)} log={(value) => { habits.put('steps', value, { date: today }); onLog('daily') }} />
           <button type="button" className="quiet" aria-label="Add a glass of water, 250 ml" onClick={() => { habits.put('water', ml + 250, { date: today }); onLog('daily') }}>+250 ml</button>
+          <NumberLine label="Steps today so far" unit="steps" hint={steps ? '+500' : '6,000'} read={(text) => readSteps(text, steps)} log={(value) => { habits.put('steps', value, { date: today }); onLog('daily') }} />
           {list.length > 0 && <button type="button" className="quiet" disabled={!left.length} onClick={() => { habits.tookAll(today); onLog('daily') }}>{left.length ? 'Took all' : 'All taken'}</button>}
         </div>
       </div>
@@ -156,7 +173,7 @@ function FoodNiche({ food, onLog, ...shell }: Shell & { food: FoodState; onLog: 
   const grams = gramsOf(eaten)
   return (
     <Niche {...shell} out={shelf.length ? shelf.length * 88 + 10 : 190}>
-      <Face name="Food" value={eaten.length ? kcalText(eaten) : 'Food'}>
+      <Face name="Food" value={eaten.length ? kcalText(eaten) : meals.length ? 'Nothing yet' : 'Log a meal'}>
         <g transform="translate(0 -1)"><Dish foods={eaten} r={25} plate /></g>
       </Face>
       <div className="niche-tools">
@@ -186,9 +203,9 @@ function WallNiche({ wall, ...shell }: Shell & { wall: WallState }) {
     <Niche {...shell} out={note ? 216 : 170}>
       <button type="button" className="niche-face" aria-label="Your wall">
         {lit ? <span className="niche-piece"><PieceArt piece={{ ...lit, size: fit(76, 44) }} /></span> : (
-          <svg viewBox="-46 -30 92 60" aria-hidden="true"><path className="niche-star" d="M0 -25L7 -8L25 -7L11 4L16 22L0 12L-16 22L-11 4L-25 -7L-7 -8Z" /></svg>
+          <svg viewBox="-46 -30 92 60" aria-hidden="true"><path className="niche-star niche-later" d="M0 -25L7 -8L25 -7L11 4L16 22L0 12L-16 22L-11 4L-25 -7L-7 -8Z" /></svg>
         )}
-        <span>Your wall</span>
+        <span>{lit ? 'Your wall' : 'Hang a line'}</span>
       </button>
       <div className="niche-tools">
         <b className="niche-words">{note ? note.text : lit?.text || 'Today’s picture'}</b>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { AreaId } from '../modules'
-import { rackSize } from '../art/Letters'
 import { clock } from '../data/derive'
 import { type Pose, type Stage } from '../layout'
 import { clamp, lerp, progress, useFrame } from '../motion'
@@ -26,8 +25,10 @@ interface Props {
   now: number
   page: Page
   reduced: boolean
-  /** The name of each area and how it is going. */
-  status: Record<Behind, string>
+  /** What stands under the name of each area, and what stands there while you point at it. */
+  status: Record<Behind, ReactNode>
+  /** How wide those lines may get. */
+  widths: Record<Behind, number>
   onFocus: (area: AreaId, on: boolean) => void
   onGo: (to: Page) => void
   onGrab: (e: React.PointerEvent) => void
@@ -125,14 +126,14 @@ export function Room(props: Props) {
     r.rack!.setAttribute('transform', poseText(mix(frames.rack.health, frames.rack, gone)))
 
     const near = 1 - progress(i, 0, 0.22)
-    const label = (name: string, f: typeof F, x: number, y: number) => {
+    const label = (name: string, f: typeof F, x: number, y = doors.names) => {
       r[name]!.style.opacity = String(near)
       r[name]!.style.transform = `translate(${(f.s * x + f.x).toFixed(1)}px, ${(f.s * y + f.y).toFixed(1)}px)`
     }
-    label('college', M, doors.door.x0 + 20, doors.door.top - 45)
-    label('money', B, doors.door.x0 + 46, doors.door.top + 24)
-    label('outreach', M, doors.rack.x, doors.rack.y + rackSize.h * doors.rack.scale + 7)
-    label('patterns', B, doors.gate.x, doors.gate.y + doors.gate.r * 0.36)
+    label('college', M, doors.books.x)
+    label('money', B, doors.stairs.x)
+    label('outreach', M, doors.rack.x)
+    label('patterns', B, doors.gate.x - doors.gate.r - 11)
     // What is in the wall goes with it.
     r.on1!.style.opacity = String(1 - progress(g.health, 0, 0.2))
     r.on1!.style.transform = F.s === 1 && !F.x && !F.y ? '' : `translate(${F.x.toFixed(1)}px, ${F.y.toFixed(1)}px) scale(${F.s.toFixed(4)})`
@@ -153,7 +154,7 @@ export function Room(props: Props) {
     home ? { className: `hot ${and}`, onPointerEnter: () => props.onFocus(id, true), onPointerLeave: () => props.onFocus(id, false), onClick: () => props.onGo(id) }  : { className: and }
   const name = (id: Behind, title: string) => (
     <button
-      ref={el(id) as never} type="button" className="door-name" data-door={id} inert={!home}
+      ref={el(id) as never} type="button" className="door-name" data-door={id} inert={!home} style={{ width: props.widths[id] }}
       onPointerEnter={() => props.onFocus(id, true)} onPointerLeave={() => props.onFocus(id, false)}
       onFocus={() => props.onFocus(id, true)} onBlur={() => props.onFocus(id, false)} onClick={() => props.onGo(id)}
     >
