@@ -368,6 +368,9 @@
   display: block;
 }
 /* Backups */
+.s-sheet .backups:focus-visible {
+  outline: none;
+}
 .s-sheet .backups {
   position: static;
   width: auto;
@@ -1592,14 +1595,24 @@
 /* The numbers of a food stand under its name, wide enough to hit */
 .small .table-head,
 .small .table li {
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 40px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 .small .table-head {
   height: auto;
+  padding-right: 40px;
+}
+.small .table-head > span,
+.small .count {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
 }
 .small .table-head > span:first-child,
 .small .food-name {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
+  width: 100%;
 }
 .small .table-head > span:first-child:empty {
   display: none;
@@ -1610,7 +1623,17 @@
 }
 .small .count[data-what='calories'] {
   padding-left: 6px;
-  margin-left: -6px;
+}
+.small .table-head > span:nth-child(2) {
+  padding-left: 6px;
+}
+.small .table li,
+.small .table-head {
+  margin: 0 0 0 -6px;
+}
+.small .table-head > span:first-child,
+.small .food-name {
+  padding-left: 6px;
 }
 .small .table ul {
   margin: 0;
@@ -1630,8 +1653,10 @@
   height: 40px;
 }
 .small .table .lift-drop {
+  flex: none;
   width: 40px;
   height: 40px;
+  margin: 0;
   opacity: 1;
 }
 .small .table .tell {
@@ -2680,7 +2705,11 @@
     margin-top: 4px;
   }
   .s-dock > .switch {
-    display: none;
+    margin: 0 var(--gap) 6px;
+  }
+  .s-dock > .switch button {
+    height: 28px;
+    line-height: 28px;
   }
   .s-loose {
     flex-direction: row;
@@ -2699,6 +2728,31 @@
   }
   .s-add {
     padding: 5px var(--gap);
+  }
+}
+@media (max-height: 580px) and (min-width: 600px) {
+  .s-dock:has(> .switch) {
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--rule);
+  }
+  .s-dock:has(> .switch) > * {
+    border: 0;
+  }
+  .s-dock:has(> .switch) .s-strip {
+    flex: 1 1 0;
+    padding-right: 0;
+  }
+  .s-dock:has(> .switch) .s-strip-top {
+    flex: none;
+    width: 176px;
+  }
+  .s-dock:has(> .switch) .s-strip-day span {
+    display: none;
+  }
+  .s-dock > .switch {
+    margin-bottom: 0;
+    font-size: 13px;
   }
 }
 /* Very narrow */

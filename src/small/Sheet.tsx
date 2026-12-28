@@ -32,7 +32,7 @@ export function Sheet({ label, onClose, quiet, children }: Props) {
     const box = el.current!
     if (!box.contains(document.activeElement)) box.focus({ preventScroll: true })
     return () => {
-      if (was?.isConnected && was !== document.body) queueMicrotask(() => (document.activeElement === document.body || box.contains(document.activeElement)) && was.focus({ preventScroll: true }))
+      if (was?.isConnected && was !== document.body) queueMicrotask(() => !box.isConnected && document.activeElement === document.body && was.focus({ preventScroll: true }))
     }
   }, [])
   useEffect(() => {

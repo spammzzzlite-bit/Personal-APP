@@ -135,7 +135,7 @@ function OneMeal({ food, meal, from, to, most, onHold }: { food: FoodState; meal
         <div className="s-part" style={{ marginLeft: `${(from / most) * 100}%`, width: `${((to - from) / most) * 100}%` }}><Colours foods={meal.foods} lens={lens} /></div>
         {live && (
           <span
-            className="s-end" role="slider" tabIndex={0} data-arrows aria-label={`How much of ${meal.name}`} aria-valuemin={PORTION.least} aria-valuemax={PORTION.most} aria-valuenow={times} aria-valuetext={`${partText(times)} times, ${kcalText(meal.foods)}`} style={{ left: `${(to / most) * 100}%` }} onPointerDown={pull}
+            className="s-end" role="slider" tabIndex={0} data-arrows aria-label={`How much of ${meal.name}`} aria-valuemin={PORTION.least} aria-valuemax={PORTION.most} aria-valuenow={times} aria-valuetext={`${times === 1 ? '' : `${partText(times)} times, `}${kcalText(meal.foods)}`} style={{ left: `${(to / most) * 100}%` }} onPointerDown={pull}
             onKeyDown={(e) => {
               const by = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key]
               if (!by) return

@@ -209,6 +209,7 @@ function Weight({ habits, width }: { habits: Habits; width: number }) {
       {[high, (low + high) / 2, low].map((v) => <g key={v}><path className="s-hair" d={`M${FROM + 8} ${y(v)}H${right}`} /><text x={width - 16} y={y(v) + 4} textAnchor="end">{weightText(v)}</text></g>)}
       {aim !== null && aim >= low && aim <= high && <path className="s-aim" d={`M${FROM + 8} ${y(aim)}H${right}`} />}
       {dots.map((d) => { const px = x(daysBetween(oldest, d.date)); const t = habits.trendOn(d.date); return <g key={d.date}>{t !== null && <path className="s-hang" d={`M${px} ${y(t)}V${y(d.value)}`} />}<circle className="s-ink" cx={px} cy={y(d.value)} r={2.4}><title>{`${dayText(d.date, today)}, ${weightText(d.value)}`}</title></circle></g> })}
+      {heavy !== null && line.at(-1) != null && <path className="s-hang" d={`M${right} ${y(line.at(-1)!)}V${y(heavy)}`} />}
       {at ? (
         <path className="s-red" d={`M${SPINE} ${Math.max(0, at.y - 14)}Q${SPINE} ${at.y} ${SPINE + 12} ${at.y}L${known.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`} />
       ) : <path className="s-red" data-none d={`M${SPINE} ${height / 2 - 12}Q${SPINE} ${height / 2} ${SPINE + 12} ${height / 2}H${right}`} />}
