@@ -7,11 +7,11 @@ import { minutesNow } from '../data/dates'
 import { mlText, type Habits } from '../daily/useHabits'
 import { readSteps } from '../steps/walks'
 import { PieceArt } from '../wall/PieceArt'
-import { boxOf } from '../wall/pieces'
+import { boxOf, lettering } from '../wall/pieces'
 import type { WallState } from '../wall/useWall'
 import { readWeight, valueIn, weightText } from '../weight/trend'
 import { addDays } from '../data/dates'
-import { nicheBox, SIDE, type Doors, type NicheId } from './doors'
+import { nicheBox, nicheIds, SIDE, type Doors, type NicheId } from './doors'
 
 interface Props {
   doors: Doors
@@ -33,13 +33,13 @@ export function Niches({ doors, shown, food, habits, wall, go, onLog }: Props) {
     if (id === 'daily') return <DailyNiche key={id} {...shell} habits={habits} onLog={onLog} />
     return <WallNiche key={id} {...shell} wall={wall} />
   }
-  if (!shown.length) return null
   const { x, w, pitch, floor } = doors.cabinet
-  const tall = pitch * shown.length
+  const tall = pitch * nicheIds.length
   return (
     <div className="cabinet" style={{ '--round': `${(w - SIDE - 3) / 2}px` } as CSSProperties}>
       <i style={{ left: x, top: floor - tall - 6, width: w, height: tall + 6 }} />
-      {shown.map((id, i) => of(id, { id, box: nicheBox(doors, i, shown.length), go }))}
+      <s style={{ left: x + SIDE, top: floor - tall, width: w - SIDE - 3, height: tall }} />
+      {shown.map((id, i) => of(id, { id, box: nicheBox(doors, i), go }))}
     </div>
   )
 }
@@ -191,9 +191,15 @@ function FoodNiche({ food, onLog, ...shell }: Shell & { food: FoodState; onLog: 
   )
 }
 
+const short = (text: string) => {
+  const { lines } = lettering(text)
+  return lines.length > 4 ? [...lines.slice(0, 3), `${lines[3]}…`] : lines
+}
 function WallNiche({ wall, ...shell }: Shell & { wall: WallState }) {
   const { lit, notes } = wall
   const note = notes[0]
+  // On a shelf this small a line of yours is only its words, not a poster of them.
+  const words = lit?.kind === 'line' ? short(lit.text) : null
   const fit = (w: number, h: number) => {
     if (!lit) return 1
     const one = boxOf({ ...lit, size: 1 })
@@ -202,7 +208,7 @@ function WallNiche({ wall, ...shell }: Shell & { wall: WallState }) {
   return (
     <Niche {...shell} out={note ? 216 : 170}>
       <button type="button" className="niche-face" aria-label="Your wall">
-        {lit ? <span className="niche-piece"><PieceArt piece={{ ...lit, size: fit(76, 44) }} /></span> : (
+        {lit?.kind === 'line' ? <span className="niche-words-of" style={{ fontSize: Math.min(16, 148 / Math.max(...words!.map((w) => w.length)), 44 / words!.length) }}>{words!.map((w, i) => <i key={i}>{w}</i>)}</span> : lit ? <span className="niche-piece"><PieceArt piece={{ ...lit, size: fit(76, 44) }} /></span> : (
           <svg viewBox="-46 -30 92 60" aria-hidden="true"><path className="niche-star niche-later" d="M0 -25L7 -8L25 -7L11 4L16 22L0 12L-16 22L-11 4L-25 -7L-7 -8Z" /></svg>
         )}
         <span>{lit ? 'Your wall' : 'Hang a line'}</span>

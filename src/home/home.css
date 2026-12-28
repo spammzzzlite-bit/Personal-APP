@@ -376,6 +376,15 @@
   border-radius: calc(var(--round) + 7px) calc(var(--round) + 7px) 0 0;
   background: var(--side1);
 }
+.cabinet > s {
+  position: absolute;
+  border-top: 1.25px solid var(--seamline);
+  border-radius: var(--round) var(--round) 0 0;
+  background: var(--panel);
+}
+.niche:last-child:not(:nth-child(6)) {
+  border-bottom-width: 1.25px;
+}
 .niche {
   position: absolute;
   display: flex;
@@ -393,7 +402,7 @@
     border-radius 0.2s,
     box-shadow 0.2s;
 }
-.cabinet > i + .niche {
+.cabinet > s + .niche {
   border-radius: var(--round) var(--round) 0 0;
 }
 .niche:hover,
@@ -404,9 +413,9 @@
   border-radius: 0 10px 10px 0;
   box-shadow: 0 8px 26px rgb(0 0 0 / var(--lift));
 }
-.cabinet > i + .niche:hover,
-.cabinet > i + .niche:has(:focus-visible),
-.cabinet > i + .niche[data-asking] {
+.cabinet > s + .niche:hover,
+.cabinet > s + .niche:has(:focus-visible),
+.cabinet > s + .niche[data-asking] {
   border-radius: var(--round) 10px 10px 0;
 }
 .niche:hover {
@@ -451,6 +460,23 @@
   margin-bottom: calc(4px * var(--k));
   scale: var(--k);
   transition: transform 0.3s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+/* A line of yours, in its own colour */
+.niche-words-of {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--health-accent);
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 700;
+  line-height: 1.12;
+  scale: var(--k);
+}
+.niche-words-of i {
+  font-style: normal;
+  white-space: nowrap;
 }
 .niche-tools {
   display: flex;

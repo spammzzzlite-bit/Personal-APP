@@ -141,5 +141,5 @@ export type NicheId = (typeof nicheIds)[number]
 export const placeOfNiche = (id: NicheId): Place => (id === 'weight' ? 'daily' : id)
 /** How thick the cabinet's side is: the wall is seen from the same place as the doorway. */
 export const SIDE = 11
-/** The shelves of the cabinet, `of` as many as there are, down to the floor. */
-export const nicheBox = ({ cabinet: c }: Doors, i: number, of: number) => ({ x: c.x + SIDE, y: c.floor - (of - i) * c.pitch, w: c.w - SIDE - 3, h: c.pitch })
+/** The shelves of the cabinet, from the top. Those without anything in them stay plain. */
+export const nicheBox = ({ cabinet: c }: Doors, i: number) => ({ x: c.x + SIDE, y: c.floor - (nicheIds.length - i) * c.pitch, w: c.w - SIDE - 3, h: c.pitch })

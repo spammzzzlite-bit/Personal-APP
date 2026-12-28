@@ -173,7 +173,7 @@ export function Room(props: Props) {
             ref={el('gate') as never} className="gate" data-hungry={props.hungry || undefined} data-eating={props.eating || undefined}
             {...(home ? {
               role: 'slider', tabIndex: 0, 'aria-label': 'Time of day', 'aria-valuemin': stage.from, 'aria-valuemax': stage.to, 'aria-valuenow': Math.round(props.now * 100) / 100, 'aria-valuetext': clock(props.now, true),
-              onPointerDown: props.onGrab,
+              onPointerDown: props.onGrab, onPointerEnter: () => props.onFocus('patterns', true), onPointerLeave: () => props.onFocus('patterns', false),
               onKeyDown: (e: React.KeyboardEvent) => {
                 const by = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key]
                 if (!by) return
