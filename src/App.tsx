@@ -451,6 +451,7 @@ export function App() {
   const links = useMemo<Links>(() => ({
     go,
     day: (date) => { go('calendar'); planner.current.look(date, 'day') },
+    timetable: () => { go('calendar'); planner.current.show('timetable') },
     health: (to, date) => { go('health', to); if (to !== 'wall') latest.current[to].look(date) },
     money: (date) => { go('money'); onDesk.current.money.look(date) },
     subject: (name) => { go('college'); onDesk.current.college.look(name) },

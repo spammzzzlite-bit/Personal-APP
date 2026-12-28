@@ -16,6 +16,8 @@ export interface Links {
   go: (page: Page, place?: Place) => void
   /** A day in the Calendar. */
   day: (date: string) => void
+  /** The timetable in the Calendar. */
+  timetable: () => void
   /** A day in one of the places of Health. */
   health: (place: Place, date: string) => void
   /** A day in Money, and a subject in College. */
