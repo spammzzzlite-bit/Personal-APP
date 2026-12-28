@@ -1,16 +1,383 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import type { Volume } from '../art/Books'
+import { daysBetween, minutesNow } from '../data/dates'
+import type { Mark, Subject, Term, Topic } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module } from '../desk/module'
-import { useToday } from '../health/useDays'
-import { useUndo } from '../health/useUndo'
-import type { Volume } from '../art/Books'
+import { byTab, DAYS, useDays, useToday } from '../health/useDays'
+import { step, useUndo, type Step } from '../health/useUndo'
+import { moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
+import { ifText, num, own, readLine } from './read'
+import { comingFor, daysText, inDays, sessionsOf } from './study'
+import { averageOf, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
-export function useCollege(): Module & { today: string; look: (name: string) => void; shelf: Volume[] } {
+export type View = 'now' | 'all'
+/** What the small box is about. */
+export type Picked =
+  | { is: 'mark'; id: string }
+  /** What isn't said yet of a subject, about to become a mark. */
+  | { is: 'rest'; key: string }
+  | { is: 'subject'; key: string }
+  | { is: 'grade'; at: number; key: string | null }
+  | { is: 'term'; id: string }
+  | { is: 'new' }
+const VIEWS = [{ id: 'now', name: 'This semester' }, { id: 'all', name: 'All semesters' }] as const
+/** An exam or a deadline is said on the main page when it is this near. */
+const NEAR = 14
+const stamp = () => new Date().toISOString()
+const dated = (m: Mark, date: string | null): Mark => {
+  const { date: _, ...rest } = m
+  return date ? { ...rest, date } : rest
+}
+
+/** Everything College remembers while you use it. What it saves is a subject, its marks, its topics, earlier semesters and your grades. */
+export function useCollege() {
   const store = useStore()
+  const { subjects, marks, topics, terms, classes, semesters, settings } = store
   const today = useToday()
-  const { said, turn, undoable, undo, forget } = useUndo()
-  const leave = useCallback(() => {}, [])
-  const key = useCallback((_e: KeyboardEvent) => false, [])
-  return useMemo(() => ({ store, today, said, turn, undoable, undo, forget, leave, key, views: null, look: (_name: string) => {}, status: 'Add your timetable', shelf: [] as Volume[] }), [store, today, said, turn, undoable, undo, forget, leave, key])
+  const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
+  const [view, setView] = useState<View>('now')
+  /** An earlier semester you look into. */
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  /** Enter was pressed on something that can't be saved like that. */
+  const [stuck, setStuck] = useState(false)
+  const [ifs, setIfs] = useState<Ifs>({})
+  /** The average you suppose for this whole semester, in the line of all of them. */
+  const [wish, setWish] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  /** A grade line in your hand: of one subject, or of all that have no own. */
+  const [bent, setBent] = useState<{ key: string | null; at: number; to: number } | null>(null)
+
+  const kept = settings.find((s) => s.id === 'grade-scale') ?? null
+  const saved = useMemo(() => readScale(kept?.value), [kept])
+  const scale = useMemo((): Grade[] => {
+    const now = saved ?? USUAL
+    if (!bent || bent.key !== null) return now
+    const cuts = moveCut(now.map((g) => g.from), bent.at, bent.to)
+    return now.map((g, i) => ({ ...g, from: cuts[i] }))
+  }, [saved, bent])
+  const current = useMemo(() => semesterAt(semesters, today), [semesters, today])
+  const at = semesters.some((s) => s.id === chosen) ? chosen! : current?.id ?? NONE
+  const data = useMemo(() => ({ subjects, marks, topics, classes, semesters }), [subjects, marks, topics, classes, semesters])
+  const listed = useMemo(() => coursesOf(data, at, scale), [data, at, scale])
+  const courses = useMemo(() => (bent?.key ? listed.map((c) => (c.key === bent.key ? { ...c, cuts: moveCut(c.cuts, bent.at, bent.to), own: true } : c)) : listed), [listed, bent])
+  const sums = useMemo(() => new Map(courses.map((c) => [c.key, sumOf(c, ifs)])), [courses, ifs])
+  const average = useMemo(() => averageOf(courses, sums, scale), [courses, sums, scale])
+  /** Classes you said are no subjects. */
+  const outs = useMemo(() => subjects.filter((s) => s.out && semesterOf(s, semesters) === at), [subjects, semesters, at])
+  const shown = courses.find((c) => c.key === open) ?? null
+
+  // What the main page says is only what is so, never what you suppose.
+  const hour = Math.floor(minutesNow() / 15) / 4
+  const mine = useMemo(() => coursesOf(data, current?.id ?? NONE, saved ?? USUAL), [data, current, saved])
+  const coming = useMemo(() => comingFor(store, mine, today, hour), [store.todos, mine, today, hour])
+  const studied = useMemo(() => sessionsOf(store, courses, today), [store.todos, courses.map((c) => c.key).join(), today])
+  const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
+  const next = coming.find((c) => c.course && c.days <= NEAR) ?? null
+  const slip = next && `${next.course!.key} ${next.days}`
+  const shelf = useMemo((): Volume[] => mine.map((c) => ({ name: c.name, ...(next?.course === c ? { slip: daysText(next.days) } : {}) })), [mine.map((c) => c.name).join('\n'), slip])
+  const status = next ? `${next.course!.name} ${next.role === 'exam' ? 'exam' : 'due'} ${inDays(next.days)}`
+    : real.points !== null ? `SGPA ${real.points.toFixed(2)}${real.counts.length < mine.length ? ' so far' : ''}` : mine.length ? `${mine.length} subject${mine.length > 1 ? 's' : ''}` : 'Add your timetable'
+
+  /** The line of all semesters. This one is the last, unless you kept it already. */
+  const all = useMemo(() => {
+    const before: Rung[] = inOrder(terms).map((t) => ({ id: t.id, name: t.name, credits: t.credits, points: t.points, term: t, now: false }))
+    const here = { credits: wish === null ? average.credits : average.all, points: wish ?? average.points }
+    const is = at === (current?.id ?? NONE) && !terms.some((t) => t.id === at)
+    const now: Rung | null = is && here.points !== null && here.credits ? { id: 'now', name: 'This semester', credits: here.credits, points: here.points, term: null, now: true } : null
+    const steps = now ? [...before, now] : before
+    return { before, now, steps, points: overall(steps), supposed: !!now && (wish !== null || average.supposed), here: is }
+  }, [terms, average, wish, at, current])
+  /** Semesters that are over and whose marks stand here, but that aren't in that line yet. */
+  const older = useMemo(() => semesters.filter((s) => s.id !== current?.id && s.from < (current?.from ?? today) && !terms.some((t) => t.id === s.id)).flatMap((s) => {
+    const list = coursesOf(data, s.id, saved ?? USUAL)
+    const a = averageOf(list, new Map(list.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL)
+    return a.points === null ? [] : [{ semester: s, average: a, of: list.length }]
+  }), [semesters, current, terms, data, saved, today])
+
+  const understood = useMemo(() => readLine(text, { courses, open: shown, scale, terms, ifs, today }), [text, courses, shown, scale, terms, ifs, today])
+  const write = useCallback((t: string) => {
+    setText(t)
+    setStuck(false)
+  }, [])
+
+  /* What is saved */
+  /** The subject as it is saved, and the change that makes it so when it was only a name in the timetable. */
+  const has = useCallback((c: Course): { subject: Subject; steps: Step[] } => {
+    if (c.subject) return { subject: c.subject, steps: [] }
+    const now = stamp()
+    const subject: Subject = { id: crypto.randomUUID(), semester: at, name: c.name, credits: null, created: now, changed: now }
+    return { subject, steps: [step('subjects', null, subject)] }
+  }, [at])
+  const putMark = useCallback((c: Course, m: Pick<Mark, 'name' | 'got' | 'most' | 'weight'> & { date?: string }, was: Mark | null) => {
+    const { subject, steps } = has(c)
+    const now = stamp()
+    const { date, ...rest } = m
+    const is: Mark = dated(was ? { ...was, ...rest, changed: now } : { id: crypto.randomUUID(), subject: subject.id, ...rest, created: now, changed: now }, date ?? null)
+    act([...steps, step('marks', was, is)], `${c.name}, ${is.name}: ${is.got === null ? `out of ${own(is.most)}, not known yet` : `${own(is.got)} of ${own(is.most)}`}.`, was ? `${is.name} is as it was.` : `${is.name} is gone again.`)
+    return is
+  }, [act, has])
+  const changeMark = useCallback((m: Mark, by: Partial<Pick<Mark, 'name' | 'got' | 'most' | 'weight'>> & { date?: string | null }) => {
+    const { date, ...rest } = by
+    const is = dated({ ...m, ...rest, changed: stamp() }, date === undefined ? m.date ?? null : date)
+    act([step('marks', m, is)], `${is.name}: ${is.got === null ? 'not known yet' : `${own(is.got)} of ${own(is.most)}`}, counts ${own(is.weight)}.`, `${m.name} is as it was.`)
+  }, [act])
+  const dropMark = useCallback((m: Mark) => {
+    setPicked(null)
+    act([step('marks', m, null)], `${m.name} deleted.`, `${m.name} is back.`)
+  }, [act])
+  const changeSubject = useCallback((c: Course, by: Partial<Pick<Subject, 'credits' | 'name' | 'cuts' | 'out'>>, words: string, undone: string) => {
+    const { subject } = has(c)
+    const is: Subject = { ...subject, ...by, changed: stamp() }
+    if (!is.cuts) delete is.cuts
+    if (!is.out) delete is.out
+    act([step('subjects', c.subject, is)], words, undone)
+  }, [act, has])
+  const setCredits = useCallback((c: Course, credits: number | null) => changeSubject(c, { credits }, credits === null ? `${c.name} has no credits any more.` : `${c.name}, ${own(credits)} credit${credits === 1 ? '' : 's'}.`, `The credits of ${c.name} are as they were.`), [changeSubject])
+  const addSubject = useCallback((name: string, credits: number | null) => {
+    const now = stamp()
+    act([step('subjects', null, { id: crypto.randomUUID(), semester: at, name, credits, created: now, changed: now })], `${name} is one of your subjects.`, `${name} is gone again.`)
+  }, [act, at])
+  const rename = useCallback((c: Course, to: string) => {
+    const name = to.trim().slice(0, 80)
+    if (!name || name === c.name || !c.subject) return
+    const taken = courses.find((x) => x !== c && x.key === keyOf(name))
+    if (taken?.subject) return setSaid(`There is a ${taken.name} already.`)
+    changeSubject(c, { name }, `${c.name} is called ${name} now.`, `It is called ${c.name} again.`)
+    if (open === c.key) setOpen(keyOf(name))
+    setPicked((p) => (p?.is === 'subject' && p.key === c.key ? { is: 'subject', key: keyOf(name) } : p))
+  }, [changeSubject, courses, open, setSaid])
+  /** One you added goes with everything in it. A class only stops being a subject, and keeps what it has. */
+  const dropSubject = useCallback((c: Course) => {
+    setPicked(null)
+    if (open === c.key) setOpen(null)
+    if (c.taught) return changeSubject(c, { out: true }, `${c.name} is no subject here any more. It stays in the timetable.`, `${c.name} is back.`)
+    act([...c.topics.map((t) => step('topics', t, null)), ...c.marks.map((m) => step('marks', m, null)), step('subjects', c.subject, null)], `${c.name} deleted${c.marks.length ? `, with its ${c.marks.length === 1 ? 'mark' : `${c.marks.length} marks`}` : ''}.`, `${c.name} is back.`)
+  }, [act, changeSubject, open])
+  const bringBack = useCallback((s: Subject) => {
+    const { out: _, ...is } = s
+    act([step('subjects', s, { ...is, changed: stamp() })], `${s.name} is back.`, `${s.name} is no subject again.`)
+  }, [act])
+  const addTopics = useCallback((c: Course, list: string[]) => {
+    const { subject, steps } = has(c)
+    const there = new Set(c.topics.map((t) => t.text.toLowerCase()))
+    const fresh = [...new Set(list.map((t) => t.trim().slice(0, 200)).filter(Boolean))].filter((t) => !there.has(t.toLowerCase()))
+    if (!fresh.length) return setSaid(list.length > 1 ? 'Those are there already.' : 'That one is there already.')
+    const now = Date.now()
+    // One after the other, so that they stay in this order.
+    const made = fresh.map((text, i): Topic => ({ id: crypto.randomUUID(), subject: subject.id, text, done: null, created: new Date(now + i).toISOString(), changed: new Date(now + i).toISOString() }))
+    act([...steps, ...made.map((t) => step('topics', null, t))], `${made.length === 1 ? made[0].text : `${made.length} topics`} in ${c.name}.`, made.length === 1 ? 'It is gone again.' : 'They are gone again.')
+  }, [act, has, setSaid])
+  const tick = useCallback((t: Topic) => act([step('topics', t, { ...t, done: t.done ? null : today, changed: stamp() })], t.done ? `${t.text} is open again.` : `${t.text}, done.`, t.done ? `${t.text} is done again.` : `${t.text} is open again.`), [act, today])
+  const nameTopic = useCallback((t: Topic, text: string) => {
+    const words = text.trim().slice(0, 200)
+    if (words && words !== t.text) act([step('topics', t, { ...t, text: words, changed: stamp() })], `It is called ${words} now.`, `It is called ${t.text} again.`)
+  }, [act])
+  const dropTopic = useCallback((t: Topic) => act([step('topics', t, null)], `${t.text} deleted.`, `${t.text} is back.`), [act])
+
+  const putTerm = useCallback((is: Pick<Term, 'name' | 'credits' | 'points'>, was: Term | null, id: string = crypto.randomUUID()) => {
+    const now = stamp()
+    act([step('terms', was, was ? { ...was, ...is, changed: now } : { id, ...is, created: now, changed: now })], `${is.name}: ${own(is.points)}, ${own(is.credits)} credits.`, was ? `${was.name} is as it was.` : `${is.name} is gone again.`)
+  }, [act])
+  const dropTerm = useCallback((t: Term) => {
+    setPicked(null)
+    act([step('terms', t, null)], `${t.name} deleted.`, `${t.name} is back.`)
+  }, [act])
+  /** null brings the usual ones back. */
+  const setScale = useCallback((to: Grade[] | null, words = 'Your grades are changed.') => act([step('settings', kept, to && { id: 'grade-scale', value: scaleText(to), changed: stamp() })], words, 'Your grades are as they were.'), [act, kept])
+  /** Moves a grade line. It is saved when you let go. */
+  const bend = useCallback((key: string | null, i: number, to: number, done: boolean) => {
+    if (!done) return setBent({ key, at: i, to })
+    setBent(null)
+    const now = saved ?? USUAL
+    const c = key === null ? null : listed.find((x) => x.key === key)
+    const was = c ? c.cuts : now.map((g) => g.from)
+    const cuts = moveCut(was, i, Math.round(to * 2) / 2)
+    if (cuts.join() === was.join()) return
+    const words = `${now[i].name} begins at ${own(cuts[i])}`
+    if (c) changeSubject(c, { cuts }, `${words} in ${c.name}.`, `The grades of ${c.name} are as they were.`)
+    else setScale(now.map((g, k) => ({ ...g, from: cuts[k] })), `${words}.`)
+  }, [saved, listed, changeSubject, setScale])
+
+  /* What is only supposed */
+  const suppose = useCallback((id: string, got: number | null) => setIfs((all) => {
+    if (got === null) {
+      const { [id]: _, ...rest } = all
+      return rest
+    }
+    return all[id] === got ? all : { ...all, [id]: got }
+  }), [])
+  /** Says what was supposed, and undo brings back what was before. */
+  const supposed = useCallback((c: Course, was: Ifs, now: Ifs, words?: string) => {
+    const s = sumOf(c, now)
+    const parts = s.parts.filter((p) => p.sup !== null)
+    const grade = s.settled ? `${c.name} is ${scale[s.from].name}` : `${c.name} has ${num(s.low)}`
+    did(words ?? (parts.length ? `If ${parts.length > 2 ? 'it goes like that' : parts.map((p) => ifText(p.name, p.sup!, p.most)).join(' and ')}, ${grade}.` : `Nothing is supposed in ${c.name}.`), 'What you suppose is as it was.', () => setIfs(was))
+  }, [did, scale])
+  const aim = useCallback((c: Course, grade: number) => {
+    const t = takes(sumOf(c, ifs), c.cuts[grade])
+    if (t.is !== 'takes') return
+    // Fresh ones go to the end, so that they stand where they were asked for.
+    const now: Ifs = { ...ifs, ...t.ifs }
+    setIfs(now)
+    supposed(c, ifs, now)
+  }, [ifs, supposed])
+  const clearIfs = useCallback(() => {
+    const [was, wished] = [ifs, wish]
+    setIfs({})
+    setWish(null)
+    did('Nothing is supposed any more.', 'What you suppose is back.', () => {
+      setIfs(was)
+      setWish(wished)
+    })
+  }, [ifs, wish, did])
+  /** What you supposed is what you got. */
+  const real1 = useCallback((p: Part) => {
+    if (!p.mark || p.sup === null) return
+    changeMark(p.mark, { got: p.sup, date: p.mark.date ?? null })
+    suppose(p.id, null)
+  }, [changeMark, suppose])
+
+  const show = useCallback((to: string) => {
+    setView(to as View)
+    setPicked(null)
+    if (to === 'all') setOpen(null)
+    if (to === 'now' && view === 'now') setChosen(null)
+  }, [view])
+  const openOne = useCallback((key: string | null) => {
+    setPicked(null)
+    setOpen(key)
+  }, [])
+  const look = useCallback((name: string) => {
+    setView('now')
+    setChosen(null)
+    openOne(keyOf(name))
+  }, [openOne])
+  /** Goes into the subjects of an earlier semester. */
+  const into = useCallback((semester: string | null) => {
+    setChosen(semester === current?.id ? null : semester)
+    setView('now')
+    openOne(null)
+  }, [current, openOne])
+
+  const enter = useCallback(() => {
+    if (!understood) return
+    const { read: r } = understood
+    if (r.is === 'puzzle' || r.is === 'weigh' || (r.is === 'takes' && r.takes.is !== 'takes')) return setStuck(true)
+    write('')
+    if (r.is === 'mark') {
+      setView('now')
+      const m = putMark(r.course, r, r.was)
+      if (m.got !== null) suppose(m.id, null)
+    } else if (r.is === 'if') {
+      const now = { ...ifs, [r.id]: r.got }
+      setIfs(now)
+      supposed(r.course, ifs, now)
+    } else if (r.is === 'takes') aim(r.course, r.grade)
+    else if (r.is === 'credits') setCredits(r.course, r.credits)
+    else if (r.is === 'topics') {
+      addTopics(r.course, r.list)
+      openOne(r.course.key)
+    } else if (r.is === 'cut') bend(r.course?.key ?? null, r.grade, r.from, true)
+    else if (r.is === 'subject') addSubject(r.name, r.credits)
+    else if (r.is === 'term') {
+      show('all')
+      putTerm({ name: r.name, points: r.points, credits: r.credits }, r.was)
+    } else {
+      setView('now')
+      openOne(r.course.key)
+    }
+  }, [understood, write, putMark, suppose, ifs, supposed, aim, setCredits, addTopics, openOne, bend, addSubject, show, putTerm])
+
+  const leave = useCallback(() => {
+    setPicked(null)
+    setHovered(null)
+    setPinned(null)
+    setBent(null)
+    setOpen(null)
+    setChosen(null)
+  }, [setHovered, setPinned])
+  const forget = useCallback(() => {
+    forgetSteps()
+    leave()
+    setIfs({})
+    setWish(null)
+    write('')
+  }, [forgetSteps, leave, write])
+  // What was picked may be gone, after an undo or in another tab.
+  const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'subject' || picked?.is === 'rest' ? !courses.some((c) => c.key === picked.key) : false
+  useEffect(() => { if (lost) setPicked(null) }, [lost])
+
+  const latest = useRef({ courses, open })
+  latest.current = { courses, open }
+  const key = useCallback((e: KeyboardEvent): boolean => {
+    const el = e.target as HTMLElement
+    const typing = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(typing && (el as HTMLInputElement).value)) return takeBack(), true
+    if (e.ctrlKey || e.metaKey || e.altKey) return false
+    if (el.closest('[role="dialog"]')) return true
+    const inLine = el.matches('[data-line]')
+    if (e.key === 'Escape') {
+      if (picked) setPicked(null)
+      else if (typing) el.blur()
+      else if (text) write('')
+      else if (pinned) setPinned(null)
+      else if (latest.current.open) {
+        setOpen(null)
+        const was = latest.current.open
+        if (byTab()) setTimeout(() => document.querySelector<HTMLElement>(`[data-course="${CSS.escape(was)}"] .beam-name`)?.focus({ preventScroll: true }))
+      } else if (chosen) into(null)
+      else return false
+      return true
+    }
+    // The line sends itself.
+    if (e.key === 'Enter' && text && !typing && (!byTab() || el.tagName !== 'BUTTON')) return enter(), true
+    if (!typing && !picked && e.key.length === 1 && /[\p{L}\p{N}+]/u.test(e.key)) {
+      e.preventDefault()
+      // At once, or the next key is still lost.
+      flushSync(() => write(text + e.key))
+      const field = document.querySelector<HTMLInputElement>('.headline input[data-line]')
+      field?.focus({ preventScroll: true })
+      field?.setSelectionRange(field.value.length, field.value.length)
+      return true
+    }
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && !el.closest('[data-arrows]') && view === 'now') {
+      const { courses: list, open: now } = latest.current
+      const by = e.key === 'ArrowDown' ? 1 : -1
+      if (now) setOpen(list[Math.min(list.length - 1, Math.max(0, list.findIndex((c) => c.key === now) + by))]?.key ?? null)
+      else {
+        const names = [...document.querySelectorAll<HTMLElement>('.college-world .beam-name')]
+        const on = names.findIndex((n) => n.closest('[data-course]')?.contains(el))
+        names[on < 0 ? (by > 0 ? 0 : names.length - 1) : Math.min(names.length - 1, Math.max(0, on + by))]?.focus({ preventScroll: true })
+      }
+      return true
+    }
+    return (typing && !(inLine && e.key === 'Enter')) || !!el.closest('[data-arrows]')
+  }, [takeBack, picked, text, write, pinned, setPinned, chosen, into, enter, view])
+
+  const first = useMemo(() => studied.reduce((most, s) => Math.max(most, daysBetween(s.date, today)), 0), [studied, today])
+  /** It is one of the 28 days along the bottom. */
+  const dayIn = useCallback((date: string) => {
+    const ago = daysBetween(date, today)
+    return ago >= back && ago < back + DAYS
+  }, [today, back])
+  const views = useMemo(() => ({ label: 'In College', at: view, all: VIEWS, go: show }), [view, show])
+  const guess = !saved
+  const over = at !== (current?.id ?? NONE) ? semesters.find((s) => s.id === at) ?? null : null
+  return useMemo(() => ({
+    store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status, shelf,
+    view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
+    text, write, understood, stuck, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
+    putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
+    day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
+  }), [
+    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, shelf, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
+    text, write, understood, stuck, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
+    putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
+  ]) satisfies Module & { look: (name: string) => void }
 }
 export type College = ReturnType<typeof useCollege>

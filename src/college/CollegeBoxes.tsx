@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Fact, still } from '../calendar/Answers'
+import { Bubble } from '../calendar/Bubble'
+import { MonthGrid } from '../calendar/MonthGrid'
+import { dayText } from '../data/dates'
+import { LIMITS, type Mark } from '../data/format'
+import { Cross } from '../desk/kit'
+import type { Stage } from '../layout'
+import { clamp } from '../motion'
+import { fitsScale, MOST_GRADES, USUAL, type Grade } from './grades'
+import { own } from './read'
+import { stepOf, type Course } from './sums'
+import type { College, Picked } from './useCollege'
+
+/** The one small box beside what you clicked: a mark, a subject, a grade, an earlier semester, or a new subject. */
+export function CollegeBoxes({ stage, it }: { stage: Stage; it: College }) {
+  const { picked } = it
+  const root = document.querySelector('.stage')
+  if (!picked || !root) return null
+  // Beside the pages and not in this one, so that it stands above the words at the top left.
+  return createPortal(<div className="on-desk of-college college-boxes"><One key={JSON.stringify(picked)} stage={stage} it={it} picked={picked} /></div>, root)
+}
+function One({ stage, it, picked }: { stage: Stage; it: College; picked: Picked }) {
+  const { courses, store } = it
+  const by = (key: string | null) => courses.find((c) => c.key === key)
+  const box = (subject: string, selector: string, label: string, children: React.ReactNode) => (
+    <Bubble stage={stage} subject={subject} selector={selector} label={label} onAway={() => it.setPicked(null)}>{children}</Bubble>
+  )
+  const id = (x: string) => CSS.escape(x)
+  if (picked.is === 'mark') {
+    const m = store.marks.find((x) => x.id === picked.id)
+    const c = m && courses.find((x) => x.marks.includes(m))
+    return m && c ? box(m.id, `.college-world [data-slot="${id(m.id)}"] .slot-box, .college-world .stretch[data-id="${id(m.id)}"]`, m.name, <MarkBox it={it} mark={m} course={c} />) : null
+  }
+  if (picked.is === 'rest') {
+    const c = by(picked.key)
+    return c ? box(`rest${c.key}`, `.college-world [data-slot^="rest:"] .slot-box, .college-world [data-course="${id(c.key)}"] .stretch[data-rest]`, `A mark in ${c.name}`, <NewMark it={it} course={c} />) : null
+  }
+  if (picked.is === 'subject') {
+    const c = by(picked.key)
+    return c ? box(`subject${c.key}`, `.college-world [data-course="${id(c.key)}"] .beam-credits`, c.name, <SubjectBox it={it} course={c} />) : null
+  }
+  if (picked.is === 'grade') return box(`grade${picked.at}${picked.key}`, `.college-world .letters${picked.key ? '.own' : ':not(.own)'} [data-grade="${picked.at}"]`, 'A grade', <GradeBox it={it} at={picked.at} course={by(picked.key) ?? null} />)
+  if (picked.is === 'term') {
+    const t = store.terms.find((x) => x.id === picked.id)
+    return t ? box(t.id, `.college-world [data-term="${id(t.id)}"]`, t.name, <TermBox it={it} id={t.id} />) : null
+  }
+  return box('new', '.college-world .add-subject, .college-world .empty', 'A new subject', <NewSubject it={it} />)
+}
+
+const Close = ({ it }: { it: College }) => <button type="button" className="bubble-close" aria-label="Close" onClick={() => it.setPicked(null)}><Cross /></button>
+
+/** The name of something. It counts when you leave it or press Enter. */
+function Name({ value, label, fixed, onSet }: { value: string; label: string; fixed?: boolean; onSet: (name: string) => void }) {
+  const [text, setText] = useState(value)
+  const left = useRef(false)
+  useEffect(() => setText(value), [value])
+  if (fixed) return <h2>{value}</h2>
+  return (
+    <input
+      value={text} maxLength={80} spellCheck={false} autoComplete="off" aria-label={label} onChange={(e) => setText(e.target.value)}
+      onBlur={() => {
+        if (!left.current && text.trim() && text.trim() !== value) onSet(text.trim())
+        else setText(value)
+        left.current = false
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        left.current = e.key === 'Escape'
+        e.currentTarget.blur()
+      }}
+    />
+  )
+}
+
+/** A number in a sentence. Type over it, step it with the arrow keys, or pull it sideways. It counts when you let go or leave it. */
+export function Dial({ value, label, least, most, step, onSet, focus, live }: { value: number | null; label: string; least: number; most: number; step: number; onSet: (value: number | null) => void; focus?: boolean; live?: boolean }) {
+  const [text, setText] = useState<string | null>(null)
+  const el = useRef<HTMLInputElement>(null)
+  const left = useRef(false)
+  const shown = text ?? (value === null ? '' : own(value))
+  const fit = (n: number) => clamp(Math.round(n * 100) / 100, least, most)
+  const read = (t: string) => t.replace(',', '.').match(/-?\d+(?:\.\d+)?|-?\.\d+/)?.[0]
+  useEffect(() => { if (focus) el.current?.focus({ preventScroll: true }) }, [focus])
+  const settle = () => {
+    if (!left.current && text !== null) {
+      const n = read(text)
+      if (n !== undefined && fit(Number(n)) !== value) onSet(fit(Number(n)))
+      else if (!text.trim() && value !== null) onSet(null)
+    }
+    left.current = false
+    setText(null)
+  }
+  const write = (t: string) => {
+    setText(t)
+    if (live) onSet(read(t) === undefined ? null : fit(Number(read(t))))
+  }
+  return (
+    <input
+      ref={el} className="dial" inputMode="decimal" autoComplete="off" aria-label={label} value={shown} placeholder="–" style={{ width: Math.max(38, shown.length * 9 + 20) }}
+      onFocus={(e) => e.target.select()} onChange={(e) => write(e.target.value)} onBlur={settle}
+      onKeyDown={(e) => {
+        const by = { ArrowUp: step, ArrowDown: -step }[e.key]
+        if (by) {
+          e.preventDefault()
+          write(own(fit(Number(read(shown) ?? 0) + by)))
+        } else if (e.key === 'Enter' || e.key === 'Escape') {
+          // What is new is added with Enter. Everything else is taken when you leave the field.
+          if (live && e.key === 'Enter') return
+          e.preventDefault()
+          e.stopPropagation()
+          left.current = e.key === 'Escape'
+          e.currentTarget.blur()
+        }
+      }}
+      onDragStart={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        if (e.button || document.activeElement === el.current) return
+        // A press may be the start of a pull. Only a click goes into the field.
+        e.preventDefault()
+        const start = { x: e.clientX, value: value ?? 0 }
+        let to: number | null = null
+        const move = (ev: PointerEvent) => {
+          if (to === null && Math.abs(ev.clientX - start.x) < 5) return
+          if (to === null) document.documentElement.classList.add('pulling-dial')
+          to = fit(start.value + Math.round((ev.clientX - start.x) / 5) * step)
+          setText(own(to))
+          if (live) onSet(to)
+        }
+        const end = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', end)
+          window.removeEventListener('pointercancel', end)
+          document.documentElement.classList.remove('pulling-dial')
+          if (to === null) return el.current?.focus({ preventScroll: true })
+          setText(null)
+          if (to !== value) onSet(to)
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', end)
+        window.addEventListener('pointercancel', end)
+      }}
+    />
+  )
+}
+
+function MarkBox({ it, mark: m, course }: { it: College; mark: Mark; course: Course }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const part = it.sums.get(course.key)!.parts.find((p) => p.id === m.id)!
+  const { today } = it
+  const f = { open, setOpen }
+  const date = m.date ? dayText(m.date, today) : 'No date'
+  return (
+    <div className="box">
+      <div className="box-name"><Name value={m.name} label="Its name" onSet={(name) => it.changeMark(m, { name })} /><Close it={it} /></div>
+      <p className="says">
+        Got <Dial value={m.got} label="What you got" least={-10_000} most={m.most * 2} step={stepOf(m.most)} focus={m.got === null} onSet={(got) => { it.changeMark(m, { got }); if (got !== null) it.suppose(m.id, null) }} />
+        of <Dial value={m.most} label="Out of" least={0.5} most={10_000} step={5} onSet={(most) => most !== null && most > 0 && it.changeMark(m, { most, got: m.got === null ? null : Math.min(m.got, most * 2) })} />, counts
+        <Dial value={m.weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={(weight) => weight !== null && it.changeMark(m, { weight })} /> of 100
+      </p>
+      <div className="facts"><Fact {...f} id="day" label={`When it was: ${date}`}>{date}</Fact>{open === 'day' && m.date && <button type="button" className="quiet" onClick={() => { it.changeMark(m, { date: null }); setOpen(null) }}>No date</button>}</div>
+      {open === 'day' && <MonthGrid value={m.date ?? null} today={today} onPick={(d) => { it.changeMark(m, { date: d }); setOpen(null) }} />}
+      <div className="acts">
+        {part.sup !== null && <button type="button" className="solid" {...still} onClick={() => it.real(part)}>I really got {own(part.sup)}</button>}
+        {part.sup !== null && <button type="button" className="act" {...still} onClick={() => { const { [m.id]: _, ...now } = it.ifs; it.setIfs(now); it.supposed(course, it.ifs, now) }}>Suppose nothing</button>}
+        <button type="button" className="act" {...still} onClick={() => it.dropMark(m)}>Delete</button>
+      </div>
+    </div>
+  )
+}
+
+/** What isn't said yet becomes a mark. What it counts is what is left, until you say less. */
+function NewMark({ it, course }: { it: College; course: Course }) {
+  const { unsaid } = it.sums.get(course.key)!
+  const [name, setName] = useState('')
+  const [got, setGot] = useState<number | null>(null)
+  const [most, setMost] = useState<number | null>(null)
+  const [weight, setWeight] = useState<number | null>(unsaid)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => input.current?.focus({ preventScroll: true }), [])
+  const out = most ?? weight
+  const fine = !!name.trim() && !!weight && !!out && (got === null || got <= out * 2)
+  const twice = course.marks.some((m) => m.name.toLowerCase() === name.trim().toLowerCase())
+  return (
+    <form className="box" onSubmit={(e) => { e.preventDefault(); if (!fine || twice) return; it.setPicked(null); it.putMark(course, { name: name.trim().replace(/^./, (x) => x.toUpperCase()), got, most: out, weight }, null) }}>
+      <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Quiz 1, midsem, lab" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
+      <p className="says">
+        Got <Dial live value={got} label="What you got" least={-10_000} most={10_000} step={0.5} onSet={setGot} />
+        of <Dial live value={most ?? weight} label="Out of" least={0.5} most={10_000} step={5} onSet={setMost} />, counts
+        <Dial live value={weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={setWeight} /> of 100
+      </p>
+      <p>{twice ? 'There is one with that name already.' : got === null ? 'Leave what you got empty while you don’t know it.' : weight !== null && weight > unsaid ? `Only ${own(unsaid)} of 100 are left.` : `${course.name}, ${own(unsaid)} of 100 not said yet.`}</p>
+      <div className="acts"><button type="submit" className="solid" disabled={!fine || twice}>Add</button></div>
+    </form>
+  )
+}
+
+function SubjectBox({ it, course: c }: { it: College; course: Course }) {
+  return (
+    <div className="box">
+      <div className="box-name"><Name value={c.name} label="Its name" fixed={c.taught} onSet={(name) => it.rename(c, name)} /><Close it={it} /></div>
+      <p className="says">Has <Dial value={c.credits} label="Credits" least={0} most={LIMITS.credits} step={1} focus={c.credits === null} onSet={(n) => it.setCredits(c, n)} /> credits{c.credits === 0 && ', so it doesn’t count in an average'}</p>
+      {c.taught && <p>Its name is that of its class in the timetable.</p>}
+      <div className="acts">
+        {c.own && <button type="button" className="act" {...still} onClick={() => it.changeSubject(c, { cuts: undefined }, `${c.name} has the usual cut-offs again.`, `${c.name} has its own cut-offs again.`)}>Use the usual cut-offs</button>}
+        <button type="button" className="act" {...still} onClick={() => it.dropSubject(c)}>{c.taught ? 'Not a subject' : 'Delete'}</button>
+      </div>
+    </div>
+  )
+}
+
+function GradeBox({ it, at, course }: { it: College; at: number; course: Course | null }) {
+  const { scale } = it
+  const g = scale[at]
+  if (!g) return null
+  const cuts = course?.cuts ?? scale.map((x) => x.from)
+  const put = (to: Grade[], words: string) => { if (fitsScale(to)) it.setScale(to, words) }
+  const swap = (by: Partial<Grade>) => scale.map((x, i) => (i === at ? { ...x, ...by } : x))
+  const more = () => {
+    const under = scale[at + 1]?.from ?? 0
+    const name = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'E', 'F'].find((n) => !scale.some((x) => x.name === n))
+    if (!name || g.from - under < 2) return
+    const fresh = { name, points: Math.round(((g.points + (scale[at + 1]?.points ?? 0)) / 2) * 10) / 10, from: Math.round((g.from + under) / 2) }
+    put([...scale.slice(0, at + 1), fresh, ...scale.slice(at + 1)], `${name} stands below ${g.name}. Click it to change it.`)
+    it.setPicked({ is: 'grade', at: at + 1, key: null })
+  }
+  return (
+    <div className="box">
+      <div className="box-name"><Name value={g.name} label="The grade" fixed={!!course} onSet={(name) => put(swap({ name: name.replace(/[\s,]/g, '').slice(0, 4) }), `${g.name} is called ${name} now.`)} /><Close it={it} /></div>
+      <p className="says">
+        Begins at <Dial value={cuts[at]} label="Begins at, of 100" least={0} most={100} step={1} onSet={(n) => n !== null && it.bend(course?.key ?? null, at, n, true)} /> of 100
+        {!course && <>, is <Dial value={g.points} label="Grade points" least={0} most={LIMITS.points} step={1} onSet={(points) => points !== null && put(swap({ points }), `${g.name} is ${own(points)} points.`)} /> points</>}
+      </p>
+      <p>{course ? `Only in ${course.name}.` : it.guess ? 'In every subject without its own cut-offs. A guess until you set it.' : 'In every subject without its own cut-offs.'}</p>
+      <div className="acts">
+        {course?.own && <button type="button" className="act" {...still} onClick={() => { it.setPicked(null); it.changeSubject(course, { cuts: undefined }, `${course.name} has the usual cut-offs again.`, `${course.name} has its own cut-offs again.`) }}>Use the usual ones</button>}
+        {!course && scale.length < MOST_GRADES && <button type="button" className="act" {...still} onClick={more}>Add one below</button>}
+        {!course && scale.length > 2 && <button type="button" className="act" {...still} onClick={() => { it.setPicked(null); put(scale.filter((_, i) => i !== at), `${g.name} is gone.`) }}>Delete</button>}
+        {!course && !it.guess && <button type="button" className="act" {...still} onClick={() => { it.setPicked(null); it.setScale(null, `The usual grades again, ${USUAL[0].name} from ${USUAL[0].from}.`) }}>Start over</button>}
+      </div>
+    </div>
+  )
+}
+
+function TermBox({ it, id }: { it: College; id: string }) {
+  const t = it.store.terms.find((x) => x.id === id)!
+  const inside = it.store.semesters.some((s) => s.id === id)
+  const best = Math.max(10, ...it.scale.map((g) => g.points))
+  return (
+    <div className="box">
+      <div className="box-name"><Name value={t.name} label="Its name" onSet={(name) => it.putTerm({ ...t, name: name.slice(0, 60) }, t)} /><Close it={it} /></div>
+      <p className="says">
+        Average <Dial value={t.points} label="Average" least={0} most={best} step={0.1} onSet={(points) => points !== null && it.putTerm({ ...t, points }, t)} />, from
+        <Dial value={t.credits} label="Credits" least={0} most={1000} step={1} onSet={(credits) => credits !== null && it.putTerm({ ...t, credits }, t)} /> credits
+      </p>
+      <div className="acts">
+        {inside && <button type="button" className="act" {...still} onClick={() => it.into(id)}>Open its subjects</button>}
+        <button type="button" className="act" {...still} onClick={() => it.dropTerm(t)}>Delete</button>
+      </div>
+    </div>
+  )
+}
+
+function NewSubject({ it }: { it: College }) {
+  const [name, setName] = useState('')
+  const [credits, setCredits] = useState<number | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => input.current?.focus({ preventScroll: true }), [])
+  const words = name.trim().replace(/^./, (x) => x.toUpperCase())
+  const twice = it.courses.some((c) => c.key === words.toLowerCase())
+  return (
+    <form className="box" onSubmit={(e) => { e.preventDefault(); if (!words || twice) return; it.setPicked(null); it.addSubject(words, credits) }}>
+      <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Design project" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
+      <p className="says">Has <Dial live value={credits} label="Credits" least={0} most={LIMITS.credits} step={1} onSet={setCredits} /> credits</p>
+      <p>{twice ? 'There is one with that name already.' : 'For something without a class. The names in your timetable are here by themselves.'}</p>
+      <div className="acts">
+        <button type="submit" className="solid" disabled={!words || twice}>Add</button>
+        {it.outs.map((s) => <button key={s.id} type="button" className="act" {...still} onClick={() => { it.setPicked(null); it.bringBack(s) }}>Bring back {s.name}</button>)}
+      </div>
+    </form>
+  )
+}
