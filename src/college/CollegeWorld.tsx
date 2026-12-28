@@ -1,31 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Empty } from '../desk/kit'
 import type { Links } from '../desk/module'
 import { Bars } from '../health/Bars'
 import { deskPlaces } from '../health/places'
-import { DAYS } from '../health/useDays'
 import { MARGIN, type Stage } from '../layout'
 import { beamPlaces } from './beam'
 import { Beams, type Near } from './Beams'
 import { CollegeBoxes } from './CollegeBoxes'
 import { Semesters } from './Semesters'
-import { minutesIn, studyWords, type Session } from './study'
+import { studiedText, useStudyBars } from './studyBars'
 import type { College } from './useCollege'
 
 /** Everything of College but its words: the beams, or all semesters in one line, and the hours you studied along the bottom. */
 export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; hour: number; links: Links }) {
-  const { courses, view, shown, studied, today, day, pinned, back, store } = it
+  const { courses, view, shown, today, day, pinned, store } = it
   const [near, setNear] = useState<Near | null>(null)
   const { free } = deskPlaces(stage)
   /** The bars are about the subject that is open or pointed at. */
   const about = shown?.key ?? (view === 'now' ? near?.key : null) ?? null
-  const byDate = useMemo(() => {
-    const out = new Map<string, Session[]>()
-    for (const s of studied) if (!about || s.course?.key === about) out.set(s.date, [...(out.get(s.date) ?? []), s])
-    return out
-  }, [studied, about])
-  const inSight = studied.filter((s) => it.dayIn(s.date) && (!about || s.course?.key === about))
-  const name = about && courses.find((c) => c.key === about)?.name
+  const bars = useStudyBars(stage, it, about)
   if (store.problem) return null
   const places = beamPlaces(stage, courses.length, -1)
   const last = places.rows.at(-1)
@@ -54,18 +47,10 @@ export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; 
           </div>
         </div>
       )}
-      <Bars
-        stage={stage} today={today} back={back} day={day} pinned={pinned} floor={150} label={`How long you studied in the last ${DAYS} days`}
-        bar={(date) => {
-          const list = byDate.get(date) ?? []
-          return { value: minutesIn(list) || (list.length ? 10 : 0), tone: 'c0', words: studyWords(list, !about) }
-        }}
-        onHover={it.setHovered} onRun={(date) => it.setPinned(date === today ? null : date)} onChoose={(date) => it.setPinned(pinned === date || date === today ? null : date)}
-        onBack={(to) => it.setBack((b) => Math.min(to(b), Math.max(b, it.first)))}
-      />
+      <Bars {...bars} />
       {/* The day you point at has words of its own there. */}
       <p className="bars-say" data-away={(day !== today || !!pinned) || undefined} style={{ left: MARGIN, top: deskPlaces(stage).top - 27 }}>
-        {!studied.length ? 'How long you study shows here, once a study to-do is done.' : `${inSight.length ? `${studyWords(inSight, false)} studied` : 'Nothing studied'}${name ? ` for ${name}` : ''} in ${back ? 'these' : 'the last'} 4 weeks`}
+        {studiedText(it, about)}
       </p>
       <CollegeBoxes stage={stage} it={it} />
     </div>

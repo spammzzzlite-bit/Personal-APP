@@ -2,12 +2,13 @@ import { useMemo, useRef, useState } from 'react'
 import { hold, Plus } from '../desk/kit'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
-import { beamPlaces, gripOf, piecesOf, slotsOf, type Piece } from './beam'
+import { beamPlaces, gripOf, piecesOf, pulledTo, slotsOf, takenAt, type Piece } from './beam'
 import { ifText, num, own, takesText } from './read'
 import { useSprings, type Springs } from './springs'
-import { stepOf, takes, valueOf, type Course, type Ifs, type Part, type Sum } from './sums'
+import { takes, valueOf, type Course, type Ifs, type Part, type Sum } from './sums'
 import { Topics } from './Topics'
 import type { College } from './useCollege'
+import { useNudge } from './useNudge'
 
 /** What you point at: a part of a beam, or one of its grade lines by number. `slot` is in the row of marks. */
 export interface Near {
@@ -161,8 +162,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
     hold(e, stage.k, {
       cursor: 'ew',
       move: ({ dx, shift }) => {
-        const by = shift ? 0.1 : stepOf(part.most)
-        now = { ...now, [part.id]: clamp(Math.round((start + dx / per) / by) * by, 0, part.most) }
+        now = { ...now, [part.id]: pulledTo(part, start + dx / per, shift) }
         it.setIfs(now)
         setHand((h) => h ?? { key: c.key, id: part.id, fresh, slot })
         setNear({ key: c.key, id: part.id, slot })
@@ -184,47 +184,15 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
     const hit = partAt(pieces, sum, x)
     if (!hit || hit.part.got !== null) return
     const { part, grip } = hit
-    // Taken by its end it starts from there. Taken in the open, its end comes to your hand.
-    const open = pieces.find((p) => p.part === part && p.kind === 'open')
-    const start = part.sup ?? (grip || !open ? 0 : ((x / unit - open.x) / part.weight) * part.most)
-    pull(e, c, part, start, (part.weight * unit) / part.most, false)
+    pull(e, c, part, takenAt(pieces, part, x / unit, grip), (part.weight * unit) / part.most, false)
   }
   const pick = (c: Course, part: Part) => it.setPicked(part.mark ? { is: 'mark', id: part.id } : { is: 'rest', key: c.key })
 
-  /** A row of small steps with the keys is one step to undo. */
-  const typed = useRef<{ was: Ifs; now: Ifs; c: Course; wait: number } | null>(null)
-  const settle = () => {
-    const t = typed.current
-    typed.current = null
-    if (!t) return
-    clearTimeout(t.wait)
-    it.supposed(t.c, t.was, t.now)
-  }
-  const nudge = (e: React.KeyboardEvent, c: Course, sum: Sum, part: Part) => {
-    const has = part.sup ?? 0
-    const by = e.shiftKey ? 0.1 : stepOf(part.most)
-    /** To where the next grade begins, or the one before. */
-    const jump = (way: 1 | -1) => {
-      const base = sum.low - (part.sup === null ? 0 : valueOf(part, part.sup))
-      const all = c.cuts.map((cut) => Math.ceil((((cut - base) / part.weight) * part.most) / stepOf(part.most) - 1e-6) * stepOf(part.most)).filter((v) => v >= 0 && v <= part.most && (v - has) * way > 1e-6)
-      return all.length ? (way > 0 ? Math.min(...all) : Math.max(...all)) : has
-    }
-    const next = { ArrowRight: has + by, ArrowUp: has + by, ArrowLeft: has - by, ArrowDown: has - by, Home: 0, End: part.most, PageUp: jump(1), PageDown: jump(-1), Delete: null, Backspace: null }[e.key]
-    if (next === undefined) return
-    e.preventDefault()
-    e.stopPropagation()
-    const now: Record<string, number> = { ...ifs }
-    if (next === null) delete now[part.id]
-    else now[part.id] = clamp(Math.round(next * 10) / 10, 0, part.most)
-    clearTimeout(typed.current?.wait)
-    typed.current = { was: typed.current?.was ?? ifs, now, c, wait: window.setTimeout(settle, 700) }
-    it.setIfs(now)
-    setNear({ key: c.key, id: part.id })
-  }
+  const { nudge, settle } = useNudge(it)
   const slide = (c: Course, sum: Sum, part: Part) => ({
     role: 'slider', tabIndex: 0, 'data-arrows': true, 'aria-label': `What if, ${nameOf(part)} in ${c.name}`, 'aria-valuemin': 0, 'aria-valuemax': part.most, 'aria-valuenow': part.sup ?? 0,
     'aria-valuetext': part.sup === null ? 'nothing supposed' : `if ${ifText(part.name, part.sup, part.most)}, ${gradeWords(sum, scale.map((g) => g.name))}`,
-    onKeyDown: (e: React.KeyboardEvent) => nudge(e, c, sum, part), onFocus: () => setNear({ key: c.key, id: part.id }), onBlur: () => { settle(); setNear(null) },
+    onKeyDown: (e: React.KeyboardEvent) => { if (nudge(e, c, sum, part)) setNear({ key: c.key, id: part.id }) }, onFocus: () => setNear({ key: c.key, id: part.id }), onBlur: () => { settle(); setNear(null) },
   })
 
   /** A grade line taken by its letter: of all subjects, or of the one that is open. */
@@ -367,7 +335,7 @@ function tipAt(pieces: Piece[], part: Part, end: boolean): number {
   return p ? p.x + p.w / 2 : 0
 }
 /** As much of its name and number as fits. */
-function labelOf(p: Piece, room: number): string {
+export function labelOf(p: Piece, room: number): string {
   const { part, kind } = p
   if (kind === 'gone') return ''
   const score = kind === 'got' ? `${own(part.got!)}/${own(part.most)}` : kind === 'if' ? `${own(part.sup!)}/${own(part.most)}` : ''
