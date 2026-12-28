@@ -1,0 +1,1974 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`calendar > a day, -1 from today 1`] = `
+{
+  "blocks": [
+    [
+      "st33",
+      "Study Databases",
+      "college",
+      [
+        17,
+        18.5,
+      ],
+      [
+        17,
+        18.5,
+      ],
+    ],
+  ],
+  "exams": [],
+  "gaps": [],
+  "holiday": null,
+  "slots": [
+    [
+      "Data Structures",
+      10,
+      11,
+      false,
+    ],
+    [
+      "Databases",
+      12.25,
+      13.25,
+      false,
+    ],
+  ],
+  "tasks": [
+    [
+      "r1_2026-12-16",
+      "Revise 20 cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`calendar > a day, -7 from today 1`] = `
+{
+  "blocks": [
+    [
+      "st28",
+      "Study Data Structures",
+      "college",
+      [
+        17.283333333333335,
+        18.283333333333335,
+      ],
+      [
+        17.283333333333335,
+        18.283333333333335,
+      ],
+    ],
+    [
+      "w16",
+      "Pull day",
+      "health",
+      null,
+      [
+        18.166666666666668,
+        19.416666666666668,
+      ],
+    ],
+  ],
+  "exams": [],
+  "gaps": [],
+  "holiday": null,
+  "slots": [
+    [
+      "Maths III",
+      11.25,
+      12.25,
+      false,
+    ],
+    [
+      "Physics",
+      14,
+      15.5,
+      false,
+    ],
+    [
+      "Economics",
+      16,
+      17,
+      false,
+    ],
+  ],
+  "tasks": [],
+}
+`;
+
+exports[`calendar > a day, 0 from today 1`] = `
+{
+  "blocks": [
+    [
+      "t5",
+      "Call home",
+      "calendar",
+      [
+        16,
+        16.333333333333332,
+      ],
+      null,
+    ],
+    [
+      "t1",
+      "Push day",
+      "health",
+      [
+        19.5,
+        20.75,
+      ],
+      null,
+    ],
+    [
+      "t2",
+      "Study Physics",
+      "college",
+      [
+        21.5,
+        23,
+      ],
+      null,
+    ],
+  ],
+  "exams": [],
+  "gaps": [
+    [
+      15.5,
+      16,
+    ],
+    [
+      17,
+      19.5,
+    ],
+    [
+      20.75,
+      21.5,
+    ],
+    [
+      23,
+      30,
+    ],
+  ],
+  "holiday": null,
+  "slots": [
+    [
+      "Maths III",
+      11.25,
+      12.25,
+      false,
+    ],
+    [
+      "Physics",
+      14,
+      15.5,
+      false,
+    ],
+    [
+      "Economics",
+      16,
+      17,
+      false,
+    ],
+  ],
+  "tasks": [
+    [
+      "t3",
+      "Pay hostel fees",
+      false,
+    ],
+    [
+      "t4",
+      "Buy notebooks",
+      true,
+    ],
+    [
+      "r1_2026-12-17",
+      "Revise 20 cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`calendar > a day, 1 from today 1`] = `
+{
+  "blocks": [
+    [
+      "st-ex",
+      "Study Physics",
+      "college",
+      [
+        17,
+        19,
+      ],
+      null,
+    ],
+  ],
+  "exams": [],
+  "gaps": [
+    [
+      5,
+      10,
+    ],
+    [
+      11,
+      12.25,
+    ],
+    [
+      13.25,
+      17,
+    ],
+    [
+      19,
+      30,
+    ],
+  ],
+  "holiday": null,
+  "slots": [
+    [
+      "Data Structures",
+      10,
+      11,
+      false,
+    ],
+    [
+      "Databases",
+      12.25,
+      13.25,
+      false,
+    ],
+  ],
+  "tasks": [
+    [
+      "r1_2026-12-18",
+      "Revise 20 cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`calendar > a day, 9 from today 1`] = `
+{
+  "blocks": [],
+  "exams": [
+    "ex-phy",
+  ],
+  "gaps": [
+    [
+      5,
+      9.5,
+    ],
+    [
+      12.5,
+      30,
+    ],
+  ],
+  "holiday": null,
+  "slots": [],
+  "tasks": [
+    [
+      "r1_2026-12-26",
+      "Revise 20 cards",
+      false,
+    ],
+  ],
+}
+`;
+
+exports[`calendar > exams 1`] = `
+[
+  {
+    "days": 4,
+    "done": 15,
+    "id": "due-db",
+    "next": undefined,
+    "note": "15 of 15 sessions",
+    "over": false,
+    "role": "due",
+    "sessions": [
+      "st0",
+      "st1",
+      "st4",
+      "st8",
+      "st9",
+      "st12",
+      "st13",
+      "st16",
+      "st20",
+      "st21",
+      "st24",
+      "st25",
+      "st28",
+      "st32",
+      "st33",
+    ],
+  },
+  {
+    "days": 6,
+    "done": 0,
+    "id": "due-dsa",
+    "next": undefined,
+    "note": "Deadline",
+    "over": false,
+    "role": "due",
+    "sessions": [],
+  },
+  {
+    "days": 9,
+    "done": 8,
+    "id": "ex-phy",
+    "next": "t2",
+    "note": "8 of 10 sessions",
+    "over": false,
+    "role": "exam",
+    "sessions": [
+      "st2",
+      "st6",
+      "st10",
+      "st14",
+      "st18",
+      "st22",
+      "st26",
+      "st30",
+      "t2",
+      "st-ex",
+    ],
+  },
+  {
+    "days": 13,
+    "done": 6,
+    "id": "ex-math",
+    "next": undefined,
+    "note": "6 of 6 sessions",
+    "over": false,
+    "role": "exam",
+    "sessions": [
+      "st3",
+      "st7",
+      "st15",
+      "st19",
+      "st27",
+      "st31",
+    ],
+  },
+]
+`;
+
+exports[`calendar > the same as last week 1`] = `
+[
+  {
+    "date": "2026-12-17",
+    "id": "offer-2026-12-17-st28",
+    "kind": "study",
+    "minutes": 60,
+    "text": "Study Data Structures",
+    "time": "17:15",
+  },
+  {
+    "date": "2026-12-18",
+    "id": "offer-2026-12-18-st29",
+    "kind": "study",
+    "minutes": 90,
+    "text": "Study Databases",
+    "time": "20:00",
+  },
+  {
+    "date": "2026-12-19",
+    "id": "offer-2026-12-19-w17",
+    "kind": "gym",
+    "minutes": 50,
+    "text": "Gym",
+    "time": "17:00",
+  },
+  {
+    "date": "2026-12-20",
+    "id": "offer-2026-12-20-st30",
+    "kind": "study",
+    "minutes": 120,
+    "text": "Study Physics",
+    "time": "17:30",
+  },
+]
+`;
+
+exports[`calendar > what it says 1`] = `
+{
+  "day": "Now Physics, Lab 2, until 3:30 PM. Then Economics at 4:00 PM.",
+  "did": "Buy notebooks. Tick the rest if you did it.",
+  "usual": [
+    60,
+    90,
+  ],
+  "week": "Databases report due due in 4 days. 5 h studied, 3 h 30 of study planned and 2 workouts.",
+}
+`;
+
+exports[`food > sums 1`] = `
+[
+  [
+    "Oats and banana",
+    "465 kcal",
+    "465 kcal, 15 g protein, 81 g carbs, 9 g fat",
+    {
+      "carbs": 324,
+      "fat": 81,
+      "other": 0,
+      "protein": 60,
+    },
+  ],
+  [
+    "Dal rice",
+    "611 kcal",
+    "611 kcal, 25 g protein, 94 g carbs, 15 g fat",
+    {
+      "carbs": 376,
+      "fat": 135,
+      "other": 0,
+      "protein": 100,
+    },
+  ],
+  [
+    "Paneer and roti",
+    "598 kcal",
+    "598 kcal, 27 g protein, 64 g carbs, 26 g fat",
+    {
+      "carbs": 256,
+      "fat": 234,
+      "other": 0,
+      "protein": 108,
+    },
+  ],
+]
+`;
+
+exports[`food > what is offered 1`] = `
+{
+  "breakfast": [
+    {
+      "foods": [
+        {
+          "amount": "1 bowl",
+          "carbs": 54,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 9,
+          "name": "Oats with milk",
+          "protein": 14,
+        },
+        {
+          "amount": "1",
+          "carbs": 27,
+          "drawing": "fruit",
+          "estimated": [],
+          "fat": 0,
+          "name": "Banana",
+          "protein": 1,
+        },
+      ],
+      "key": "u-oats",
+      "name": "Oats and banana",
+      "time": "09:36",
+      "usual": "u-oats",
+    },
+  ],
+  "dinner": [
+    {
+      "foods": [
+        {
+          "amount": "1 bowl",
+          "carbs": 10,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 22,
+          "name": "Paneer sabzi",
+          "protein": 18,
+        },
+        {
+          "amount": "3",
+          "carbs": 54,
+          "drawing": "bread",
+          "estimated": [],
+          "fat": 4,
+          "name": "Rotis",
+          "protein": 9,
+        },
+      ],
+      "key": "u-roti",
+      "name": "Paneer and roti",
+      "time": "21:09",
+      "usual": "u-roti",
+    },
+  ],
+  "lunch": [
+    {
+      "foods": [
+        {
+          "amount": "1 bowl",
+          "carbs": 30,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 6,
+          "name": "Dal",
+          "protein": 12,
+        },
+        {
+          "amount": "1 plate",
+          "carbs": 53,
+          "drawing": "rice",
+          "estimated": [],
+          "fat": 1,
+          "name": "Rice",
+          "protein": 5,
+        },
+        {
+          "amount": "1 cup",
+          "carbs": 11,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 8,
+          "name": "Curd",
+          "protein": 8,
+        },
+      ],
+      "key": "u-dal",
+      "name": "Dal rice",
+      "time": "13:19",
+      "usual": "u-dal",
+    },
+  ],
+  "snack": [
+    {
+      "foods": [
+        {
+          "amount": "1 handful",
+          "carbs": 5,
+          "drawing": "nuts",
+          "estimated": [
+            "protein",
+            "carbs",
+            "fat",
+          ],
+          "fat": 14,
+          "name": "Peanuts",
+          "protein": 8,
+        },
+      ],
+      "key": "peanuts",
+      "name": "Peanuts",
+      "time": "17:05",
+      "usual": undefined,
+    },
+  ],
+}
+`;
+
+exports[`health > a set in words 1`] = `
+[
+  [
+    "70 kg × 8",
+    88.66666666666666,
+  ],
+  [
+    "12 reps",
+    0.12,
+  ],
+]
+`;
+
+exports[`health > lifts 1`] = `
+[
+  {
+    "days": [
+      {
+        "date": "2026-11-10",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 50,
+        },
+        "value": 66.66666666666666,
+      },
+      {
+        "date": "2026-11-16",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 52.5,
+        },
+        "value": 70,
+      },
+      {
+        "date": "2026-11-21",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 55,
+        },
+        "value": 73.33333333333333,
+      },
+      {
+        "date": "2026-11-28",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 57.5,
+        },
+        "value": 76.66666666666666,
+      },
+      {
+        "date": "2026-12-03",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 60,
+        },
+        "value": 80,
+      },
+      {
+        "date": "2026-12-10",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 62.5,
+        },
+        "value": 83.33333333333333,
+      },
+      {
+        "date": "2026-12-15",
+        "lift": {
+          "name": "Row",
+          "reps": 10,
+          "unit": "kg",
+          "weight": 65,
+        },
+        "value": 86.66666666666666,
+      },
+    ],
+    "latest": {
+      "date": "2026-12-15",
+      "lift": {
+        "name": "Row",
+        "reps": 10,
+        "unit": "kg",
+        "weight": 65,
+      },
+      "value": 86.66666666666666,
+    },
+    "muscles": [
+      "traps",
+      "upper-back",
+      "biceps",
+      "forearms",
+    ],
+    "name": "Row",
+  },
+  {
+    "days": [
+      {
+        "date": "2026-11-09",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 60,
+        },
+        "value": 76,
+      },
+      {
+        "date": "2026-11-14",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 62.5,
+        },
+        "value": 79.16666666666666,
+      },
+      {
+        "date": "2026-11-19",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 65,
+        },
+        "value": 82.33333333333333,
+      },
+      {
+        "date": "2026-11-26",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 67.5,
+        },
+        "value": 85.5,
+      },
+      {
+        "date": "2026-12-01",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 70,
+        },
+        "value": 88.66666666666666,
+      },
+      {
+        "date": "2026-12-08",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 72.5,
+        },
+        "value": 91.83333333333333,
+      },
+      {
+        "date": "2026-12-14",
+        "lift": {
+          "name": "Bench",
+          "reps": 8,
+          "unit": "kg",
+          "weight": 75,
+        },
+        "value": 95,
+      },
+    ],
+    "latest": {
+      "date": "2026-12-14",
+      "lift": {
+        "name": "Bench",
+        "reps": 8,
+        "unit": "kg",
+        "weight": 75,
+      },
+      "value": 95,
+    },
+    "muscles": [
+      "chest",
+      "shoulders",
+      "triceps",
+    ],
+    "name": "Bench",
+  },
+  {
+    "days": [
+      {
+        "date": "2026-11-09",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 35,
+        },
+        "value": 42,
+      },
+      {
+        "date": "2026-11-14",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 36.25,
+        },
+        "value": 43.5,
+      },
+      {
+        "date": "2026-11-19",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 37.5,
+        },
+        "value": 45,
+      },
+      {
+        "date": "2026-11-26",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 38.75,
+        },
+        "value": 46.5,
+      },
+      {
+        "date": "2026-12-01",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 40,
+        },
+        "value": 48,
+      },
+      {
+        "date": "2026-12-08",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 41.25,
+        },
+        "value": 49.5,
+      },
+      {
+        "date": "2026-12-14",
+        "lift": {
+          "name": "Overhead press",
+          "reps": 6,
+          "unit": "kg",
+          "weight": 42.5,
+        },
+        "value": 51,
+      },
+    ],
+    "latest": {
+      "date": "2026-12-14",
+      "lift": {
+        "name": "Overhead press",
+        "reps": 6,
+        "unit": "kg",
+        "weight": 42.5,
+      },
+      "value": 51,
+    },
+    "muscles": [
+      "chest",
+      "shoulders",
+      "triceps",
+    ],
+    "name": "Overhead press",
+  },
+  {
+    "days": [
+      {
+        "date": "2026-11-12",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 80,
+        },
+        "value": 93.33333333333334,
+      },
+      {
+        "date": "2026-11-17",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 85,
+        },
+        "value": 99.16666666666667,
+      },
+      {
+        "date": "2026-11-23",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 90,
+        },
+        "value": 105,
+      },
+      {
+        "date": "2026-11-30",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 95,
+        },
+        "value": 110.83333333333334,
+      },
+      {
+        "date": "2026-12-07",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 100,
+        },
+        "value": 116.66666666666667,
+      },
+      {
+        "date": "2026-12-12",
+        "lift": {
+          "name": "Squat",
+          "reps": 5,
+          "unit": "kg",
+          "weight": 105,
+        },
+        "value": 122.50000000000001,
+      },
+    ],
+    "latest": {
+      "date": "2026-12-12",
+      "lift": {
+        "name": "Squat",
+        "reps": 5,
+        "unit": "kg",
+        "weight": 105,
+      },
+      "value": 122.50000000000001,
+    },
+    "muscles": [
+      "quads",
+      "glutes",
+      "hamstrings",
+      "calves",
+    ],
+    "name": "Squat",
+  },
+]
+`;
+
+exports[`health > muscles 1`] = `
+{
+  "names": [
+    "Chest and triceps",
+    "Leg day",
+  ],
+  "picks": [
+    {
+      "muscles": [
+        "biceps",
+        "forearms",
+        "traps",
+        "upper-back",
+      ],
+      "name": "Pull day",
+    },
+    {
+      "muscles": [
+        "shoulders",
+        "chest",
+        "triceps",
+      ],
+      "name": "Push day",
+    },
+    {
+      "muscles": [
+        "quads",
+        "glutes",
+        "hamstrings",
+        "calves",
+      ],
+      "name": "Leg day",
+    },
+  ],
+  "times": {
+    "biceps": 5,
+    "calves": 4,
+    "chest": 4,
+    "forearms": 5,
+    "glutes": 4,
+    "hamstrings": 4,
+    "quads": 4,
+    "shoulders": 4,
+    "traps": 5,
+    "triceps": 4,
+    "upper-back": 5,
+  },
+  "tones": {
+    "biceps": "c2",
+    "calves": "rest",
+    "chest": "c3",
+    "forearms": "c2",
+    "glutes": "rest",
+    "hamstrings": "rest",
+    "quads": "rest",
+    "shoulders": "c3",
+    "traps": "c2",
+    "triceps": "c3",
+    "upper-back": "c2",
+  },
+}
+`;
+
+exports[`health > notes 1`] = `
+[
+  {
+    "about": "workouts",
+    "text": "8th workout this month",
+    "worth": 50,
+  },
+  {
+    "about": "workouts",
+    "text": "3rd pull day this month",
+    "worth": 38,
+  },
+  {
+    "about": "steps",
+    "text": "40,634 steps in 7 days",
+    "worth": 36,
+  },
+  {
+    "about": "weights",
+    "text": "26th weigh-in",
+    "worth": 26,
+  },
+]
+`;
+
+exports[`health > sleep 1`] = `
+{
+  "offered": {
+    "from": 105,
+    "rough": true,
+    "to": 555,
+  },
+  "usual": {
+    "from": 100,
+    "give": 30,
+    "nights": 36,
+    "to": 550,
+  },
+  "words": "Usually about 1:40 to 9:10, give or take 30 min",
+}
+`;
+
+exports[`health > steps 1`] = `
+{
+  "all": 211.032,
+  "done": [
+    {
+      "id": "golden-gate",
+      "km": 2.7,
+      "name": "Golden Gate Bridge",
+      "where": "San Francisco",
+    },
+    {
+      "id": "marine-drive",
+      "km": 3.6,
+      "name": "Marine Drive",
+      "where": "Mumbai",
+    },
+    {
+      "id": "central-park",
+      "km": 9.8,
+      "name": "Central Park loop",
+      "where": "New York",
+    },
+    {
+      "id": "inca-trail",
+      "km": 43,
+      "name": "Inca Trail",
+      "where": "Machu Picchu",
+    },
+    {
+      "id": "hadrians-wall",
+      "km": 135,
+      "name": "Hadrian’s Wall Path",
+      "where": "England",
+    },
+  ],
+  "km": 16.932000000000016,
+  "now": {
+    "id": "mont-blanc",
+    "km": 170,
+    "name": "Tour du Mont Blanc",
+    "where": "The Alps",
+  },
+}
+`;
+
+exports[`health > targets 1`] = `
+[
+  120,
+  null,
+]
+`;
+
+exports[`health > the piece of the day 1`] = `"p2"`;
+
+exports[`health > weight 1`] = `
+{
+  "at": [
+    72.38946469431168,
+    72.25489082219742,
+    72.02119962083184,
+    71.78514448819173,
+  ],
+  "now": 72.38946469431168,
+  "spots": 26,
+}
+`;
+
+exports[`main page > a gym to-do ticks itself 1`] = `[]`;
+
+exports[`main page > at 9 1`] = `
+{
+  "done": [
+    1,
+    5,
+  ],
+  "focus": "t3",
+  "then": "t5",
+  "title": {
+    "note": "1 of 5 done today, plus 1 meal. Then Call home at 4:00.",
+    "title": "Pay hostel fees",
+  },
+  "today": [
+    [
+      "t1",
+      "Push day",
+      "planned",
+      [
+        19.5,
+        20.75,
+      ],
+      null,
+      undefined,
+      "Push day. 7:30 to 8:45.",
+    ],
+    [
+      "t2",
+      "Study Physics",
+      "planned",
+      [
+        21.5,
+        23,
+      ],
+      null,
+      undefined,
+      "Study Physics. 9:30 to 11:00.",
+    ],
+    [
+      "t3",
+      "Pay hostel fees",
+      "planned",
+      [
+        9.4,
+        9.9,
+      ],
+      null,
+      true,
+      "Pay hostel fees. Any time.",
+    ],
+    [
+      "t4",
+      "Buy notebooks",
+      "done",
+      null,
+      [
+        12.166666666666666,
+        12.666666666666666,
+      ],
+      undefined,
+      "Buy notebooks. Done.",
+    ],
+    [
+      "t5",
+      "Call home",
+      "planned",
+      [
+        16,
+        16.333333333333332,
+      ],
+      null,
+      undefined,
+      "Call home. 4:00 to 4:20.",
+    ],
+    [
+      "m39-0",
+      "Dal rice",
+      "done",
+      null,
+      [
+        13.466666666666667,
+        13.466666666666667,
+      ],
+      undefined,
+      "Dal rice. 1:28, 611 kcal, 25 g protein, 94 g carbs, 15 g fat.",
+    ],
+  ],
+  "tomorrow": "st-ex",
+}
+`;
+
+exports[`main page > at 14.33 1`] = `
+{
+  "done": [
+    1,
+    5,
+  ],
+  "focus": "t3",
+  "then": "t5",
+  "title": {
+    "note": "1 of 5 done today, plus 1 meal. Then Call home at 4:00.",
+    "title": "Pay hostel fees",
+  },
+  "today": [
+    [
+      "t1",
+      "Push day",
+      "planned",
+      [
+        19.5,
+        20.75,
+      ],
+      null,
+      undefined,
+      "Push day. 7:30 to 8:45.",
+    ],
+    [
+      "t2",
+      "Study Physics",
+      "planned",
+      [
+        21.5,
+        23,
+      ],
+      null,
+      undefined,
+      "Study Physics. 9:30 to 11:00.",
+    ],
+    [
+      "t3",
+      "Pay hostel fees",
+      "planned",
+      [
+        16.73,
+        17.23,
+      ],
+      null,
+      true,
+      "Pay hostel fees. Any time.",
+    ],
+    [
+      "t4",
+      "Buy notebooks",
+      "done",
+      null,
+      [
+        12.166666666666666,
+        12.666666666666666,
+      ],
+      undefined,
+      "Buy notebooks. Done.",
+    ],
+    [
+      "t5",
+      "Call home",
+      "planned",
+      [
+        16,
+        16.333333333333332,
+      ],
+      null,
+      undefined,
+      "Call home. 4:00 to 4:20.",
+    ],
+    [
+      "m39-0",
+      "Dal rice",
+      "done",
+      null,
+      [
+        13.466666666666667,
+        13.466666666666667,
+      ],
+      undefined,
+      "Dal rice. 1:28, 611 kcal, 25 g protein, 94 g carbs, 15 g fat.",
+    ],
+  ],
+  "tomorrow": "st-ex",
+}
+`;
+
+exports[`main page > at 21.5 1`] = `
+{
+  "done": [
+    1,
+    5,
+  ],
+  "focus": "t2",
+  "then": undefined,
+  "title": {
+    "note": "1 of 5 done today, plus 1 meal.",
+    "title": "Study Physics until 11:00",
+  },
+  "today": [
+    [
+      "t1",
+      "Push day",
+      "planned",
+      [
+        19.5,
+        20.75,
+      ],
+      null,
+      undefined,
+      "Push day. 7:30 to 8:45.",
+    ],
+    [
+      "t2",
+      "Study Physics",
+      "now",
+      [
+        21.5,
+        23,
+      ],
+      null,
+      undefined,
+      "Study Physics. 9:30 to 11:00.",
+    ],
+    [
+      "t3",
+      "Pay hostel fees",
+      "planned",
+      [
+        23.4,
+        23.9,
+      ],
+      null,
+      true,
+      "Pay hostel fees. Any time.",
+    ],
+    [
+      "t4",
+      "Buy notebooks",
+      "done",
+      null,
+      [
+        12.166666666666666,
+        12.666666666666666,
+      ],
+      undefined,
+      "Buy notebooks. Done.",
+    ],
+    [
+      "t5",
+      "Call home",
+      "planned",
+      [
+        16,
+        16.333333333333332,
+      ],
+      null,
+      undefined,
+      "Call home. 4:00 to 4:20.",
+    ],
+    [
+      "m39-0",
+      "Dal rice",
+      "done",
+      null,
+      [
+        13.466666666666667,
+        13.466666666666667,
+      ],
+      undefined,
+      "Dal rice. 1:28, 611 kcal, 25 g protein, 94 g carbs, 15 g fat.",
+    ],
+  ],
+  "tomorrow": "st-ex",
+}
+`;
+
+exports[`main page > hours and dates 1`] = `
+[
+  "2:30",
+  "1:30 AM",
+  "Tue, Dec 22",
+  "Thu, Jan 2, 2025",
+]
+`;
+
+exports[`one line > +1500 steps 1`] = `
+[
+  {
+    "count": 4500,
+    "is": "steps",
+    "words": "+1500 steps",
+  },
+]
+`;
+
+exports[`one line > 500 ml 1`] = `
+[
+  {
+    "is": "water",
+    "ml": 500,
+    "words": "500 ml",
+  },
+]
+`;
+
+exports[`one line > blah blah 1`] = `
+[
+  {
+    "is": "meal",
+    "name": "blah blah",
+    "ready": null,
+    "slot": null,
+    "words": "blah blah",
+  },
+]
+`;
+
+exports[`one line > leg day 75 min and oats 1`] = `
+[
+  {
+    "is": "puzzle",
+    "why": "This one belongs in the Calendar.",
+    "words": "leg day 75 min and oats",
+  },
+]
+`;
+
+exports[`one line > slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine, push day 1h, dal rice 1`] = `
+[
+  {
+    "is": "sleep",
+    "night": {
+      "from": 60,
+      "to": 540,
+    },
+    "words": "slept 1 to 9",
+  },
+  {
+    "is": "weight",
+    "value": 72.4,
+    "words": "72.4 kg",
+  },
+  {
+    "count": 8200,
+    "is": "steps",
+    "words": "8200 steps",
+  },
+  {
+    "is": "water",
+    "ml": 2000,
+    "words": "2 l water",
+  },
+  {
+    "amount": 5,
+    "is": "dose",
+    "of": {
+      "amount": 5,
+      "changed": "2026-11-08T20:00:00.000Z",
+      "created": "2026-11-08T20:00:00.000Z",
+      "drawing": "powder",
+      "id": "sup-cr",
+      "name": "Creatine",
+      "tint": "white",
+      "unit": "g",
+    },
+    "words": "creatine",
+  },
+  {
+    "is": "gym",
+    "lifts": [],
+    "minutes": 60,
+    "muscles": [
+      "shoulders",
+      "chest",
+      "triceps",
+    ],
+    "part": null,
+    "time": null,
+    "words": "push day 1h",
+  },
+  {
+    "is": "meal",
+    "name": "Dal rice",
+    "ready": {
+      "foods": [
+        {
+          "amount": "1 bowl",
+          "carbs": 30,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 6,
+          "name": "Dal",
+          "protein": 12,
+        },
+        {
+          "amount": "1 plate",
+          "carbs": 53,
+          "drawing": "rice",
+          "estimated": [],
+          "fat": 1,
+          "name": "Rice",
+          "protein": 5,
+        },
+        {
+          "amount": "1 cup",
+          "carbs": 11,
+          "drawing": "bowl",
+          "estimated": [],
+          "fat": 8,
+          "name": "Curd",
+          "protein": 8,
+        },
+      ],
+      "name": "Dal rice",
+      "usual": "u-dal",
+    },
+    "slot": null,
+    "words": "dal rice",
+  },
+]
+`;
+
+exports[`the file > refuses what is not valid 1`] = `[Error: This is not a Personal App backup.]`;
+
+exports[`the file > refuses what is not valid 2`] = `"its date is not valid"`;
+
+exports[`the file > refuses what is not valid 3`] = `[Error: Workout 2 in this file is there twice.]`;
+
+exports[`words > class: Maths III tue thu 9am 1h 1`] = `
+{
+  "name": "Maths III",
+  "slots": [
+    {
+      "days": [
+        2,
+        4,
+      ],
+      "minutes": 60,
+      "start": "09:00",
+    },
+  ],
+  "what": "class",
+}
+`;
+
+exports[`words > class: Physics mon wed 10-11:30 room 204 1`] = `
+{
+  "name": "Physics",
+  "place": "Room 204",
+  "slots": [
+    {
+      "days": [
+        1,
+        3,
+      ],
+      "minutes": 90,
+      "start": "10:00",
+    },
+  ],
+  "what": "class",
+}
+`;
+
+exports[`words > class: Winter break 24 dec to 2 jan 1`] = `
+{
+  "from": "2026-12-24",
+  "text": "Winter break",
+  "until": "2027-01-02",
+  "what": "break",
+}
+`;
+
+exports[`words > class: nonsense 1`] = `null`;
+
+exports[`words > length: 1 h 15 1`] = `75`;
+
+exports[`words > length: 1:30 1`] = `90`;
+
+exports[`words > length: 1h 1`] = `60`;
+
+exports[`words > length: 45 min 1`] = `45`;
+
+exports[`words > length: 90 1`] = `90`;
+
+exports[`words > length: x 1`] = `null`;
+
+exports[`words > lift: 70x8 1`] = `null`;
+
+exports[`words > lift: bench 1`] = `null`;
+
+exports[`words > lift: bench 70x8 1`] = `
+{
+  "name": "Bench",
+  "reps": 8,
+  "unit": "kg",
+  "weight": 70,
+}
+`;
+
+exports[`words > lift: deadlift 225lb x 3 1`] = `
+{
+  "name": "Deadlift",
+  "reps": 3,
+  "unit": "lb",
+  "weight": 225,
+}
+`;
+
+exports[`words > lift: pull ups x12 1`] = `
+{
+  "name": "Pull ups",
+  "reps": 12,
+  "unit": "kg",
+  "weight": null,
+}
+`;
+
+exports[`words > lift: row 50 1`] = `
+{
+  "name": "Row",
+  "reps": null,
+  "unit": "kg",
+  "weight": 50,
+}
+`;
+
+exports[`words > lift: squat 100 kg 5 1`] = `
+{
+  "name": "Squat",
+  "reps": 5,
+  "unit": "kg",
+  "weight": 100,
+}
+`;
+
+exports[`words > night: 1 to 9 1`] = `null`;
+
+exports[`words > night: 8 h 1`] = `null`;
+
+exports[`words > night: 11pm-7am 1`] = `null`;
+
+exports[`words > night: late 1`] = `null`;
+
+exports[`words > night: slept 1:30 to 9:15 1`] = `
+{
+  "night": {
+    "from": 90,
+    "to": 555,
+  },
+}
+`;
+
+exports[`words > steps: +1500 1`] = `4500`;
+
+exports[`words > steps: 8.2k 1`] = `8200`;
+
+exports[`words > steps: 12,000 steps 1`] = `null`;
+
+exports[`words > steps: 8200 1`] = `8200`;
+
+exports[`words > steps: many 1`] = `null`;
+
+exports[`words > supplement:  1`] = `null`;
+
+exports[`words > supplement: creatine 5g 1`] = `
+{
+  "amount": 5,
+  "name": "Creatine",
+  "unit": "g",
+}
+`;
+
+exports[`words > supplement: fish oil 1`] = `
+{
+  "amount": null,
+  "name": "fish oil",
+  "unit": "",
+}
+`;
+
+exports[`words > supplement: vitamin d3 1 capsule 1`] = `
+{
+  "amount": 1,
+  "name": "Vitamin d3",
+  "unit": "capsule",
+}
+`;
+
+exports[`words > to-do:  1`] = `
+{
+  "kind": "plain",
+  "read": null,
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Dentist tomorrow at 10 1`] = `
+{
+  "kind": "care",
+  "read": {
+    "date": "2026-12-18",
+    "kind": "care",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Dentist",
+    "time": "10:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Lab report due 6 jan 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2027-01-06",
+    "kind": "study",
+    "role": "due",
+    "said": {
+      "day": true,
+      "time": false,
+    },
+    "text": "Lab report",
+    "time": null,
+  },
+  "role": "due",
+}
+`;
+
+exports[`words > to-do: Pack bag 1`] = `
+{
+  "kind": "home",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "home",
+    "said": {
+      "day": false,
+      "time": false,
+    },
+    "text": "Pack bag",
+    "time": null,
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Pay rent 8pm 1`] = `
+{
+  "kind": "money",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "money",
+    "said": {
+      "day": false,
+      "time": true,
+    },
+    "text": "Pay rent",
+    "time": "20:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Physics exam 14 jan 9am 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2027-01-14",
+    "kind": "study",
+    "role": "exam",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Physics exam",
+    "time": "09:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Revise 20 cards every day 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2026-12-17",
+    "every": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+    ],
+    "kind": "study",
+    "said": {
+      "day": true,
+      "time": false,
+    },
+    "text": "Revise 20 cards",
+    "time": null,
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: Study maths fri 4-6pm 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2026-12-18",
+    "kind": "study",
+    "minutes": 120,
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Study maths",
+    "time": "16:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: backchodi 2 h yesterday 1`] = `
+{
+  "kind": "fun",
+  "read": {
+    "date": "2026-12-16",
+    "kind": "fun",
+    "minutes": 120,
+    "said": {
+      "day": true,
+      "time": false,
+    },
+    "text": "Backchodi",
+    "time": null,
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: dinner with raj 3/4 at 8 1`] = `
+{
+  "kind": "meal",
+  "read": {
+    "date": "2027-04-03",
+    "kind": "meal",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Dinner with raj",
+    "time": "08:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: exam 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "study",
+    "role": "exam",
+    "said": {
+      "day": false,
+      "time": false,
+    },
+    "text": "Exam",
+    "time": null,
+  },
+  "role": "exam",
+}
+`;
+
+exports[`words > to-do: fri 1am gaming 1`] = `
+{
+  "kind": "fun",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "fun",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Gaming",
+    "time": "25:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: gym wed and fri 6pm 1`] = `
+{
+  "kind": "gym",
+  "read": {
+    "date": "2026-12-18",
+    "dates": [
+      "2026-12-18",
+      "2026-12-23",
+    ],
+    "kind": "gym",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Gym",
+    "time": "18:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: meeting next monday 11:30 for 45 min 1`] = `
+{
+  "kind": "people",
+  "read": {
+    "date": "2026-12-21",
+    "kind": "people",
+    "minutes": 45,
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Meeting",
+    "time": "11:30",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: read chapter 4 in the evening 1`] = `
+{
+  "kind": "study",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "study",
+    "said": {
+      "day": false,
+      "time": true,
+    },
+    "text": "Read chapter 4",
+    "time": "19:00",
+  },
+  "role": undefined,
+}
+`;
+
+exports[`words > to-do: tonight at 1 call home 1`] = `
+{
+  "kind": "call",
+  "read": {
+    "date": "2026-12-17",
+    "kind": "call",
+    "said": {
+      "day": true,
+      "time": true,
+    },
+    "text": "Call home",
+    "time": "25:00",
+  },
+  "role": undefined,
+}
+`;
