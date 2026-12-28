@@ -718,6 +718,7 @@
   min-width: 0;
 }
 .s-now h1 button {
+  white-space: normal;
   display: block;
   width: 100%;
   text-align: left;
@@ -1808,7 +1809,6 @@
 }
 .s-draw text.on-water {
   fill: var(--on-desk);
-  opacity: 0.75;
 }
 .s-knob {
   position: absolute;
@@ -2818,6 +2818,17 @@
 }
 /* Very narrow */
 @media (max-width: 350px) {
+  .s-thing[data-tight]:not([data-low]) .s-thing-body {
+    padding-right: 4px;
+    padding-left: 6px;
+  }
+  .s-thing[data-tight]:not([data-low]) b,
+  .s-thing[data-tight]:not([data-low]) small {
+    font-size: 12px;
+  }
+  .s-thing[data-tight]:not([data-low]) .s-thing-body[data-tick] {
+    padding-left: 6px;
+  }
   .s-head .switch button {
     padding: 0 9px;
     font-size: 14px;
