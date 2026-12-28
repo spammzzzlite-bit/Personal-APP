@@ -1,7 +1,7 @@
 import { addDays, daysBetween, fromKey } from '../data/dates'
 import { DAYS, Rest, takeDate } from '../todos/words'
 
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
+export const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']
 const NUMBERS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
 const weekday = (date: string) => fromKey(date).getDay()
 /** Whole words, or their beginning from so many letters on: "yest", "tom". */

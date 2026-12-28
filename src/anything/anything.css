@@ -623,10 +623,7 @@ h2 ~ .any-big {
 @media (prefers-reduced-motion: reduce) {
   .anything,
   .any-box,
-  .any-said .quiet {
-  margin-left: 14px;
-}
-.any-said span {
+  .any-said {
     animation: none;
   }
 }

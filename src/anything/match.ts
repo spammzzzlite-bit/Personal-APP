@@ -7,7 +7,18 @@
 export const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’']/g, '')
 const WORD = /\d+(?:[.,:]\d+)+|[\p{L}\p{N}]+/gu
 /** "72.4" stays one word, and "8,200" is 8200. */
-export const wordsOf = (text: string): string[] => (plain(text).match(WORD) ?? []).map((w) => (w.includes(',') ? w.replace(/,(?=\d{3}(?!\d))/g, '') : w))
+const cut = (text: string): string[] => (plain(text).match(WORD) ?? []).map((w) => (w.includes(',') ? w.replace(/,(?=\d{3}(?!\d))/g, '') : w))
+
+/** The same names are taken apart again and again, after every save. */
+const known = new Map<string, string[]>()
+export function wordsOf(text: string): string[] {
+  let words = known.get(text)
+  if (!words) {
+    if (known.size > 20_000) known.clear()
+    known.set(text, (words = cut(text)))
+  }
+  return words
+}
 
 const isNumber = (t: string) => t.charCodeAt(0) < 58
 /** At most this many letters wrong, missing or swapped, in the word or in its beginning. */
