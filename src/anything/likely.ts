@@ -14,12 +14,12 @@ const EVENING = 20
 const GLUG = 500
 
 /** What you probably want to write down right now: only what is usual for you at this hour and isn't there yet. Never more than a few, and nothing is ever asked twice in other words. */
-export function likely(world: World): (Reading & { by: Undoer })[] {
+export function likely(world: World): (Reading & { by: Undoer[] })[] {
   const { today, hour, daily, food } = world
-  const out: (Reading & { by: Undoer })[] = []
+  const out: (Reading & { by: Undoer[] })[] = []
   const log = (key: string, title: string, detail: string, said: string, parts: Part[]) => {
     const { changes } = daily.changesFor(parts, today)
-    if (changes.length) out.push({ key, area: 'health', by: 'daily', title, detail, sure: 1, look: { is: 'log', date: today, changes }, does: () => { daily.log(parts, today); return said } })
+    if (changes.length) out.push({ key, area: 'health', by: ['daily'], title, detail, sure: 1, look: { is: 'log', date: today, changes }, does: () => { daily.log(parts, today); return said } })
   }
 
   if (!daily.sleptBy.has(today)) {
@@ -53,4 +53,4 @@ export function likely(world: World): (Reading & { by: Undoer })[] {
 }
 
 /** Lines to begin with, for an app that knows nothing yet. */
-export const TRIES = ['slept 1 to 9, 8200 steps', 'pay rent 8pm', 'push day 1h', 'physics exam 14 jan 9am', 'revise every day']
+export const TRIES = ['slept 1 to 9, 8200 steps', 'chai 20', 'push day 1h', 'pay rent 8pm', 'physics exam 14 jan 9am', 'wrote to kite labs']

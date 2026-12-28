@@ -1,8 +1,12 @@
 import { addDays, daysBetween } from '../data/dates'
+import { clock } from '../data/derive'
 import { save } from '../data/store'
+import { examsOf } from '../calendar/days'
 import { dayLine, inDays, longDay } from '../calendar/say'
+import { durationText } from '../health/workouts'
 import type { AreaId } from '../modules'
-import { dayIn } from '../todos/when'
+import { cents } from '../money/sums'
+import { dayIn, standing, whenText } from '../todos/when'
 import { datesIn, dayAside } from './dated'
 import { likely, TRIES } from './likely'
 import type { Look } from './look'
@@ -15,7 +19,7 @@ import type { World } from './world'
 /** What came of choosing a row: a sentence and the way back, or nothing when it took you somewhere. */
 export interface Outcome {
   said?: string
-  by?: Undoer
+  by?: Undoer[]
   /** Stay open: with these words in the line, with more of a group, or with all the keys. */
   write?: string
   widen?: string
@@ -48,7 +52,7 @@ const names: Record<AreaId, string> = { health: 'Health', college: 'College', ca
 const SOME = 4
 const LEAST = 0.38
 
-const reading = (r: Reading & { by: Undoer }): Row => ({
+const reading = (r: Reading & { by: Undoer[] }): Row => ({
   key: `read/${r.key}`, area: r.area, title: r.title, detail: r.detail, aside: '', verb: r.verb ?? 'Log', look: r.look ?? { is: 'words', title: r.title, note: r.detail },
   run: () => { const said = r.does(); return said ? { said, by: r.by } : {} },
 })
@@ -87,7 +91,34 @@ export interface Known {
 }
 export const knownFrom = (things: Thing[], world: World): Known => ({ things: indexOf(things), ways: indexOf(waysOf(world)) })
 
-/** Before anything is typed: what is likely now, and what you opened last. */
+/** From this many hours before it begins a class is said. */
+const SOON = 1.5
+/** What this day still holds: an exam or a class, a bill, and who waits for you. At most one of each, and nothing that is only late. */
+function ahead(known: Known, world: World): Row[] {
+  const { today, hour, calendar, money, outreach, gym: { store } } = world
+  const row = (key: string, detail: string, title?: string): Row[] => {
+    const thing = known.things.things.find((t) => t.key === key)
+    return thing ? [{ ...found({ thing, score: 1, all: [thing] }, world, false), detail, marks: false, ...(title ? { title } : {}) }] : []
+  }
+  const exam = examsOf(store, today, hour).filter((e) => !e.over && !e.todo.done && e.days >= 0 && e.days <= 1).sort((a, b) => a.days - b.days)[0]
+  const slot = calendar.days.on(today).slots.filter((s) => !s.off && s.from > hour - 0.25 && s.from - hour <= SOON).sort((a, b) => a.from - b.from)[0]
+  const min = slot && Math.round((slot.from - hour) * 60)
+  const out = exam ? row(`todos/${exam.todo.id}`, `${exam.role === 'exam' ? 'exam' : 'due'} ${whenText(standing(exam.todo, today), today)}`)
+    : slot ? row(`classes/${slot.lesson.id}`, [`class ${min > 0 ? `in ${durationText(min)}` : 'now'}, at ${clock(slot.from, true)}`, slot.lesson.place].filter(Boolean).join(', ')) : []
+  const bill = money.coming.find((d) => d.date >= today && d.date <= addDays(today, 1))
+  if (bill) {
+    const text = money.text(cents(bill.bill.amount))
+    out.push({
+      key: `pay/${bill.bill.id}`, area: 'money', title: `Paid ${bill.bill.what}, ${text}`, detail: `due ${dayIn(bill.date, today)}`, aside: '', verb: 'Log', look: { is: 'bill', bill: bill.bill },
+      run: () => { money.pay(bill); return { said: `${bill.bill.what}, ${text}, paid today.`, by: ['money'] } },
+    })
+  }
+  const [first, ...more] = outreach.due.filter((d) => d.lead.next)
+  if (first) out.push(...row(`leads/${first.lead.id}`, `${first.what}, ${first.when}${more.length ? `, and ${more.length} more in Outreach` : ''}`))
+  return out
+}
+
+/** Before anything is typed: what is likely now, what this day still holds, and what you opened last. */
 export function atRest(known: Known, world: World): Section[] {
   const { hour, gym: { store } } = world
   const way = (key: string) => { const w = known.ways.things.find((x) => x.key === key); return w ? [gone(w, world)] : [] }
@@ -101,15 +132,17 @@ export function atRest(known: Known, world: World): Section[] {
   }
   const late = hour >= 20
   const now = [...(late ? way('did') : []), ...likely(world).map(reading), ...(late ? way('plan') : [])]
+  const next = ahead(known, world)
   const last = (store.settings.find((s) => s.id === LAST)?.value ?? '').split(' ').flatMap((key): Row[] => {
     if (key.startsWith('way/')) return way(key.slice(4))
     if (key.startsWith('day/')) return [dated(key.slice(4), world)]
     const thing = key.startsWith('found/') && known.things.things.find((t) => t.key === key.slice(6))
     return thing ? [found({ thing, score: 1, all: known.things.things.filter((t) => t.fold === thing.fold).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')) }, world)] : []
-  }).filter((r) => !now.some((n) => n.key === r.key)).slice(0, 4)
-  const more = [...way('timetable'), ...(late ? [] : way('plan')), ...way('back-up')].filter((r) => ![...now, ...last].some((x) => x.key === r.key)).slice(0, Math.max(1, 8 - now.length - last.length))
+  }).filter((r) => ![...now, ...next].some((n) => n.key === r.key)).slice(0, Math.max(1, Math.min(4, 8 - now.length - next.length)))
+  const more = [...way('timetable'), ...(late ? [] : way('plan')), ...way('back-up')].filter((r) => ![...now, ...next, ...last].some((x) => x.key === r.key)).slice(0, Math.max(1, 8 - now.length - next.length - last.length))
   return [
     { id: 'now', name: late ? 'Tonight' : 'Now', sure: 1, rows: now },
+    { id: 'ahead', name: 'Today', sure: 0, rows: next },
     { id: 'last', name: 'Opened last', sure: 0, rows: last },
     { id: 'more', name: 'Also here', sure: 0, rows: [...more, keys] },
   ].filter((s) => s.rows.length)

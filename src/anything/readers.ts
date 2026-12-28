@@ -18,6 +18,7 @@ import { doseText } from '../supplements/kinds'
 import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
 import { areaOf, atNight, kindOf, readLesson, readTodo } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
+import { college, lacking, money, outreach } from './areas'
 import { dayAside } from './dated'
 import type { Look } from './look'
 import type { World } from './world'
@@ -28,7 +29,8 @@ const EVENING = 20
 /** One way to understand what is typed, said exactly before anything is saved. */
 export interface Reading {
   key: string
-  area: AreaId
+  /** null for several things of different pages. */
+  area: AreaId | null
   /** What will be there afterwards: "8,200 steps", "To-do: Pay rent". */
   title: string
   /** The day, the hour, and what it takes the place of. */
@@ -186,6 +188,10 @@ const day: Reader = {
 }
 /** What is missing before a line can be logged, like when a night ended. Said under the line, and nothing is done. */
 export function missingIn(text: string, world: World): string | null {
+  const why = missingToday(text, world) ?? lacking(text, world)
+  return why && !(readAll(text, world)[0]?.sure >= 0.85) ? why : null
+}
+function missingToday(text: string, world: World): string | null {
   if (!/\s|\d/.test(text.trim()) && !/^(?:slept|water)$/i.test(text.trim())) return null
   if (bare(text, world).length) return null
   const aside = dayAside(text, world.today)
@@ -309,29 +315,68 @@ const wall: Reader = {
   },
 }
 
-/*
- * Three places to fill in once these areas have their own line. Each one reads with the parser of its page and saves with
- * its hook (`world.money`, `world.college`, `world.outreach`), so that undo is the same one.
- */
-/** MONEY: "chai 20", "dinner 900 with raj". */
-const money: Reader = { id: 'money', area: 'money', by: 'money', read: () => [] }
-/** COLLEGE: "physics midsem 34/50 30%". */
-const college: Reader = { id: 'college', area: 'college', by: 'college', read: () => [] }
-/** OUTREACH: "wrote to kite labs". */
-const outreach: Reader = { id: 'outreach', area: 'outreach', by: 'outreach', read: () => [] }
-
 export const readers: Reader[] = [day, money, college, outreach, todo, lesson, sky, wall]
 
-/** Everything the words can mean, the likeliest first. */
-export function readAll(text: string, world: World): (Reading & { by: Undoer })[] {
-  if (text.trim().length < 2) return []
-  const found = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: r.by })))
-  // What Health can write down properly is no done to-do as well.
+type Read = Reading & { by: Undoer[] }
+function readWhole(text: string, world: World): Read[] {
+  const found = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: [r.by] })))
+  // What Health can write down properly is no done to-do as well, and what has its place in College is no payment and nobody new.
   const logs = found.some((x) => x.key.startsWith('log-'))
-  const all = found.filter((x) => !(logs && x.look?.is === 'plan' && x.look.draft.past)).sort((a, b) => b.sure - a.sure)
+  const taught = found.some((x) => x.by[0] === 'college' && x.sure >= 0.85)
+  const all = found.filter((x) => !(logs && x.look?.is === 'plan' && x.look.draft.past) && !(taught && ['money', 'outreach'].includes(x.key))).sort((a, b) => b.sure - a.sure)
   // "8,200 steps" can be nothing else, and what is to be done at five is no meal.
   const [first] = all
-  return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && (x.key !== 'to-food' || first.by !== 'todos' || first.sure < 0.6)).slice(0, 4)
+  return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && (x.key !== 'to-food' || first.by[0] === 'daily' || first.sure < 0.6))
+}
+/** How many things one of them saves, and all of them in words. */
+const countOf = ({ look }: Read) => (look?.is === 'log' ? look.changes.length : look?.is === 'money' ? look.parts.length : 1)
+/**
+ * "8200 steps, chai 20, wrote to kite labs": several things for several pages, each saved where it belongs and all of it taken
+ * back together. Only when every one of them is clear, and none is somebody's answer that goes on behind the comma.
+ */
+function readSeveral(text: string, world: World): Read | null {
+  let cut = text.split(/[,;]\s+/).map((t) => t.trim()).filter(Boolean)
+  if (cut.length < 2 || cut.length > 12) return null
+  // A day that stands in front is for all of them.
+  const front = dayAside(cut[0], world.today)
+  const day = front && cut[0].toLowerCase().endsWith(front.rest.toLowerCase()) ? cut[0].slice(0, -front.rest.length) : ''
+  if (day) cut = cut.map((t, i) => (i ? day + t : t))
+  const groups: { by: Undoer; words: string }[] = []
+  for (const words of cut) {
+    const [best] = readWhole(words, world)
+    const clear = best && best.sure >= 0.8 && !['Open', 'Show'].includes(best.verb ?? '')
+    const [by] = clear ? best.by : [null]
+    const last = groups.at(-1)
+    if (last?.by === 'outreach' && (!by || by === 'todos')) last.words += `, ${words}`
+    else if (!by) return null
+    else {
+      // What one page reads in one line is read together.
+      const same = by === 'daily' || by === 'money' ? groups.find((g) => g.by === by) : null
+      if (same) same.words += `, ${day && by === 'daily' ? words.slice(day.length) : words}`
+      else groups.push({ by, words })
+    }
+  }
+  const of = new Set(groups.map((g) => g.by))
+  if (of.size < 2 || groups.filter((g) => g.by === 'college').length > 1) return null
+  const all = groups.map((g) => readWhole(g.words, world)[0])
+  if (all.some((r, i) => !r || r.sure < 0.8 || r.by[0] !== groups[i].by || ['Open', 'Show'].includes(r.verb ?? ''))) return null
+  // Two things with the same one are not known to each other.
+  const leads = all.flatMap((r) => (r.look?.is === 'lead' ? [r.look.lead.name] : []))
+  if (new Set(leads).size < leads.length) return null
+  const n = all.reduce((sum, r) => sum + countOf(r), 0)
+  return {
+    key: 'several', area: null, by: all.flatMap((r) => r.by), sure: 0.96, title: `${n} things at once`, detail: all.map((r) => `${countOf(r) > 1 ? r.detail : `${r.title} (${r.detail})`}`).join(', '), look: { is: 'several', all },
+    does: () => {
+      for (const r of all) r.does()
+      return `${n} things written down.`
+    },
+  }
+}
+/** Everything the words can mean, the likeliest first. */
+export function readAll(text: string, world: World): Read[] {
+  if (text.trim().length < 2) return []
+  const several = readSeveral(text, world)
+  return several ? [several] : readWhole(text, world).slice(0, 4)
 }
 /** The days up to one, for the pane. */
 export const before = (date: string, days: number) => Array.from({ length: days }, (_, i) => addDays(date, i - days + 1))

@@ -7,6 +7,7 @@ import { longText, nightOf, spanText } from '../daily/sleep'
 import { kcalText } from '../food/meals'
 import { slotOf, slots } from '../food/slots'
 import { setText } from '../health/lifts'
+import { cents, moneyText } from '../money/sums'
 import { muscleName } from '../health/muscles'
 import { durationText, musclesOf, nameFor } from '../health/workouts'
 import type { AreaId } from '../modules'
@@ -46,15 +47,17 @@ function dayWords(date: string): string {
   return words
 }
 const upper = (t: string) => t[0].toUpperCase() + t.slice(1)
-const money = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const plain = (x: number) => x.toLocaleString(undefined, { maximumFractionDigits: 2 })
 
 /** What was made of the things that didn't change since, by name and change: after every save all lists come back as new ones. */
-let kept = { today: '', of: new Map<string, Thing>() }
+let kept = { today: '', sign: '', of: new Map<string, Thing>() }
 /** Everything saved that has a name, a number or a day. Settings, targets and the ends of a semester are choices, not things. */
 export function thingsOf(s: Saved['health'], today: string): Thing[] {
+  const sign = s.settings.find((x) => x.id === 'currency')?.value || '₹'
+  const money = (x: number) => moneyText(cents(x), sign)
   const out: Thing[] = []
-  const before = kept.today === today ? kept.of : new Map<string, Thing>()
-  kept = { today, of: new Map() }
+  const before = kept.today === today && kept.sign === sign ? kept.of : new Map<string, Thing>()
+  kept = { today, sign, of: new Map() }
   /** For the long lists, whose things depend on nothing but themselves. */
   const each = <T extends { id: string; changed: string }>(list: List, all: T[], make: (x: T) => void) => {
     for (const x of all) {
@@ -108,17 +111,17 @@ export function thingsOf(s: Saved['health'], today: string): Thing[] {
 
   const subject = new Map(s.subjects.map((x) => [x.id, x.name]))
   for (const x of s.subjects) put('subjects', x.id, 'college', 'Subject', null, x.name, x.credits === null ? '' : `${x.credits} credits`, 'subject course grade', `subject ${x.name}`)
-  for (const m of s.marks) put('marks', m.id, 'college', 'Mark', m.date ?? null, `${subject.get(m.subject) ?? ''} ${m.name}`.trim(), m.got === null ? `counts ${m.weight} %, no mark yet` : `${money(m.got)} of ${money(m.most)}, counts ${m.weight} %`, 'mark marks grade test', m.id)
+  for (const m of s.marks) put('marks', m.id, 'college', 'Mark', m.date ?? null, `${subject.get(m.subject) ?? ''} ${m.name}`.trim(), m.got === null ? `counts ${m.weight} %, no mark yet` : `${plain(m.got)} of ${plain(m.most)}, counts ${m.weight} %`, 'mark marks grade test', m.id)
   for (const t of s.topics) put('topics', t.id, 'college', 'Topic', t.done, t.text, subject.get(t.subject) ?? '', `topic ${t.done ? 'done' : 'open'}`, t.id, !t.done)
   for (const t of s.terms) put('terms', t.id, 'college', 'Semester', null, t.name, `average ${t.points}, ${t.credits} credits`, 'semester term average cgpa', t.id)
   const people = new Map<string, Thing>()
   const met = (who: string, list: 'spends' | 'settles', id: string, date: string) => {
     const was = people.get(who.toLowerCase())
     if (was && was.date! >= date) return
-    people.set(who.toLowerCase(), { key: `${list}/${id}#${who}`, list, id, area: 'money', kind: 'Person', date, title: who, sub: 'shared a payment with you', more: 'person people owe owes split', fold: `money/person ${who.toLowerCase()}` })
+    people.set(who.toLowerCase(), { key: `${list}/${id}#${who}`, list, id, area: 'money', kind: 'Person', date, title: who, sub: 'you shared a payment', more: 'person people owe owes split', fold: `money/person ${who.toLowerCase()}` })
   }
+  each('spends', s.spends, (x) => put('spends', x.id, 'money', x.way === 'in' ? 'Money in' : 'Payment', x.date, upper(x.what), `${x.way === 'in' ? '+' : ''}${money(x.amount)}`, `spent paid money ${x.kind} ${x.amount}`, `${x.what}/${x.way}`))
   for (const x of s.spends) {
-    put('spends', x.id, 'money', x.way === 'in' ? 'Money in' : 'Payment', x.date, upper(x.what), `${x.way === 'in' ? '+' : ''}${money(x.amount)}`, `spent paid money ${x.kind} ${x.amount}`, `${x.what}/${x.way}`)
     for (const p of x.split ?? []) met(p.who, 'spends', x.id, x.date)
     if (x.paidBy) met(x.paidBy, 'spends', x.id, x.date)
   }
@@ -127,7 +130,7 @@ export function thingsOf(s: Saved['health'], today: string): Thing[] {
   for (const b of s.bills) put('bills', b.id, 'money', 'Bill', b.until, b.what, `${money(b.amount)} every ${b.every}`, 'bill subscription pay', `bill ${b.what}`, !b.until || b.until >= today)
   for (const l of s.leads) {
     const last = l.touches.reduce<string | null>((most, t) => (!most || t.date > most ? t.date : most), null)
-    put('leads', l.id, 'outreach', l.kind === 'client' ? 'Client' : l.kind === 'internship' ? 'Internship' : 'Lead', l.next?.date ?? last ?? dateKey(new Date(l.created)), l.name, [l.person, l.role].filter(Boolean).join(', '), `lead outreach ${l.kind} ${l.stage}`, l.id, !!l.next)
+    put('leads', l.id, 'outreach', l.kind === 'client' ? 'Client' : l.kind === 'internship' ? 'Internship' : 'Lead', l.next?.date ?? last ?? dateKey(new Date(l.created)), l.name, [l.person, l.role].filter(Boolean).join(', '), `lead outreach ${l.kind} ${l.stage} ${l.next?.what ?? ''} ${l.pay ?? ''} ${l.touches.map((t) => t.text ?? '').join(' ')}`, l.id, !!l.next)
   }
   for (const f of s.finds) put('finds', f.id, 'patterns', 'Question to your days', null, f.text, '', 'pattern question', f.id)
   return out

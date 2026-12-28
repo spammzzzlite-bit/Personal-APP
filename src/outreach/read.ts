@@ -131,7 +131,7 @@ export function stepFrom(text: string, today: string, now: number): { date: stri
   return when.date && when.date >= today ? { date: when.date, what: stepIn(when.rest, when.time) } : null
 }
 
-const PER = '(?:\\s*(?:/|per\\b|an?\\b|each\\b)\\s*(?:h|hr|hour|day|week|wk|month|mo|year|yr|project|piece)\\b|\\s*(?:lpa|p\\.?m\\.?|monthly|hourly)(?=$|[\\s,]))'
+const PER = '(?:\\s*(?:/|per\\b|an?\\b|each\\b)\\s*(?:h|hr|hour|day|week|wk|month|mo|year|yr|project|piece|page|post|video|article)\\b|\\s*(?:lpa|p\\.?m\\.?|monthly|hourly)(?=$|[\\s,]))'
 const MONEY = '(?:[$€£₹]|(?:rs|inr|usd|eur)\\.?\\s*)'
 const PAY = new RegExp(`(?:^|\\s)((?:pays?\\s+)?(?:${MONEY}\\s*\\d[\\d.,]*\\s*(?:k|l|lakhs?)?${PER}?|\\d[\\d.,]*\\s*(?:(?:k|lakhs?)\\b${PER}?|(?:dollars|rupees|euros|usd|inr|rs)\\b${PER}?|${PER})))(?=$|[\\s,])`, 'i')
 function takePay(text: string): { rest: string; pay?: string } {

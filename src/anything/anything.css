@@ -313,6 +313,132 @@ h2 ~ .any-big {
   min-width: 0;
   color: var(--mute);
 }
+.any-pair[data-strong] span {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.any-pair small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+/* A subject as its beam */
+.any-beam {
+  display: block;
+  margin-top: 8px;
+}
+.any-beam rect {
+  fill: var(--m2);
+}
+.any-beam [data-lit] {
+  fill: var(--m0);
+}
+.any-beam:not(:has([data-lit])) [data-kind='got'] {
+  fill: var(--m0);
+}
+.any-beam [data-kind='if'] {
+  fill: var(--area-tint);
+  stroke: var(--area-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.any-beam [data-kind='open'] {
+  fill: none;
+  stroke: var(--area-line);
+  stroke-width: 1.5;
+}
+.any-beam [data-kind='open'][data-rest] {
+  stroke: var(--edge);
+}
+.any-beam [data-kind='open'][data-lit] {
+  stroke: var(--on-desk);
+}
+.any-beam [data-kind='gone'] {
+  fill: var(--slot);
+}
+.any-beam path {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+.any-beam text,
+.any-thread-of text {
+  fill: var(--mute);
+  font: 500 12px 'Instrument Sans Variable', sans-serif;
+  text-anchor: middle;
+}
+.any-beam [data-can] path {
+  stroke: var(--on-desk);
+}
+.any-beam [data-can] text {
+  fill: var(--on-desk);
+  font-weight: 650;
+}
+/* Someone as their thread */
+.any-thread-of {
+  display: block;
+  margin-top: 8px;
+}
+.any-thread-of path {
+  fill: none;
+  stroke: var(--m2);
+  stroke-width: 1.5;
+}
+.any-thread-of .any-now {
+  stroke: var(--rule);
+}
+.any-thread-of .any-strand {
+  stroke: var(--m0);
+  stroke-width: 1.6;
+}
+.any-thread-of .any-strand[data-nth='1'] {
+  stroke: var(--m2);
+}
+.any-thread-of .any-strand[data-nth='2'] {
+  stroke: var(--m1);
+}
+.any-thread-of .any-ahead {
+  stroke: var(--area-line);
+  stroke-dasharray: 1.5 4;
+}
+.any-thread-of circle {
+  fill: var(--m2);
+}
+.any-thread-of [data-way='reply'] circle {
+  fill: var(--area);
+}
+.any-thread-of [data-way='reply'] path {
+  stroke: var(--area);
+}
+.any-thread-of [data-way='met'] circle,
+.any-thread-of .any-next {
+  fill: var(--panel);
+  stroke: var(--area);
+  stroke-width: 2;
+}
+.any-thread-of [data-way='note'] circle {
+  fill: var(--mute);
+}
+.any-thread-of [data-lit] circle {
+  stroke: var(--on-desk);
+  stroke-width: 2;
+}
+/* Several things for several pages */
+.any-each {
+  margin-top: 14px;
+  padding-left: 11px;
+  border-left: 3px solid var(--area-line, var(--m2));
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.any-each .any-note {
+  margin-top: 1px;
+}
 .any-split {
   margin-top: 10px;
 }

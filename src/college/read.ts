@@ -193,7 +193,8 @@ export function readLine(typed: string, known: Known): Understood | null {
   let date = takeDate(rest, today) ?? (rest.take(/\s(?:today)(?=[\s,.])/i) ? today : rest.take(/\s(?:yesterday)(?=[\s,.])/i) ? addDays(today, -1) : null)
   // A test is mostly over when its marks are there, so a date without a year is the nearest one.
   if (date && date > addDays(today, 180) && !/20\d\d/.test(line)) date = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`
-  let words = rest.text.replace(/[\s,;:]+/g, ' ').trim()
+  // "got 34/50 in the physics midsem"
+  let words = rest.text.replace(/[\s,;:]+/g, ' ').trim().replace(/^(?:i\s+)?(?:got|scored)(?=\s|$)\s*/i, '').replace(/^(?:in|on|for)(?=\s|$)\s*(?:(?:the|my)(?=\s|$)\s*)?/i, '')
   const same = (w: string) => course.marks.find((m) => keyOf(m.name).replace(/[^\p{L}\p{N}]/gu, '') === keyOf(w).replace(/[^\p{L}\p{N}]/gu, '')) ?? null
   let was = same(words)
   let got = score ? value(score[1]) : share ? value(share[1]) : null

@@ -15,7 +15,7 @@ import type { World } from './world'
 let last: { of: unknown[]; known: Known } | null = null
 function knownOf(world: World): Known {
   const { store } = world.gym
-  const of = [world.today, world.daily.unit, world.college.views, world.money.views, world.outreach.views, world.patterns.views, ...lists.filter((l) => l !== 'settings').map((l) => store[l])]
+  const of = [world.today, world.daily.unit, world.money.sign, world.college.views, world.money.views, world.outreach.views, world.patterns.views, ...lists.filter((l) => l !== 'settings').map((l) => store[l])]
   if (!last || of.some((x, i) => x !== last!.of[i])) last = { of, known: knownFrom(thingsOf(store, world.today), world) }
   return last.known
 }
@@ -39,7 +39,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const [wide, setWide] = useState<ReadonlySet<string>>(new Set())
   const [keys, setKeys] = useState(false)
   /** What was saved from here, the latest last, and what the line says about it. */
-  const done = useRef<Undoer[]>([])
+  const done = useRef<Undoer[][]>([])
   const [said, setSaid] = useState<{ words: string; undo: boolean; key: number } | null>(null)
   /** Something was saved and nothing is typed: only the line and that sentence are left. */
   const [slim, setSlim] = useState(false)
@@ -118,7 +118,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const undo = useCallback(() => {
     const by = done.current.pop()
     if (!by) return
-    world[by].undo()
+    for (const one of [...by].reverse()) world[one].undo()
     // Its button may be gone now.
     field.current?.focus({ preventScroll: true })
     setSaid({ words: 'Taken back.', undo: done.current.length > 0, key: Date.now() })

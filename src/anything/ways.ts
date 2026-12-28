@@ -43,10 +43,10 @@ const fixed: Way[] = [
   { key: 'daily', area: 'health', title: 'Daily', more: 'health sleep weight water steps supplements', about: () => 'sleep, weight, water, steps and supplements', look: (w) => ({ is: 'log', date: w.today, changes: [] }), run: (w) => w.links.go('health', 'daily') },
   { key: 'wall', area: 'health', title: 'Wall', more: 'health pictures lines quotes postcards', about: ({ wall }) => (wall.wall.length ? `${wall.wall.length} piece${wall.wall.length === 1 ? '' : 's'}` : 'pictures and lines of yours'), look: (w) => (w.wall.lit?.text ? { is: 'line', text: w.wall.lit.text } : { is: 'words', title: 'Your wall' }), run: (w) => w.links.go('health', 'wall') },
   { ...page('health', 'Health', 'gym food daily wall body', lately), run: (w) => w.links.go('health') },
-  page('college', 'College', 'subjects marks grades exams university', (w) => w.college.status),
+  { ...page('college', 'College', 'subjects marks grades exams university', (w) => w.college.status), look: ({ college: { courses, sums, scale, status } }) => ({ is: 'words', title: 'College', note: status, lines: courses.slice(0, 8).map((c) => { const s = sums.get(c.key)!; return [c.name, s.settled ? scale[s.from].name : `${scale[s.to].name} possible`] }) }) },
   { ...page('calendar', 'Calendar', 'day week plan schedule', () => 'your day, hour by hour'), look: (w) => ({ is: 'day', date: w.today }) },
-  page('money', 'Money', 'spending payments bills budget', (w) => w.money.status),
-  page('outreach', 'Outreach', 'internships clients leads people mails', (w) => w.outreach.status),
+  { ...page('money', 'Money', 'spending payments bills budget', (w) => w.money.status), look: ({ money: { days, status }, today }) => ({ is: 'words', title: 'Money', note: status, days: Array.from({ length: 7 }, (_, i) => (days.get(addDays(today, i - 6)) ?? []).reduce((sum, t) => sum + t.own, 0)) }) },
+  { ...page('outreach', 'Outreach', 'internships clients leads people mails', (w) => w.outreach.status), look: ({ outreach: { due, status } }) => ({ is: 'words', title: 'Outreach', note: status, lines: due.slice(0, 6).map((d) => [d.lead.name, d.what]) }) },
   page('patterns', 'Patterns', 'all days compare insights', (w) => w.patterns.status),
   { key: 'week', area: 'calendar', title: 'This week', more: 'calendar view seven days', about: () => 'in the Calendar', run: (w) => { w.links.day(w.today); w.calendar.look(w.today, 'week') } },
   { key: 'timetable', area: 'calendar', title: 'Timetable', more: 'classes lectures semester schedule', about: ({ calendar }) => (calendar.timetable.list.length ? `${calendar.timetable.list.length} classes a week` : 'your classes, once for all weeks'), run: (w) => { w.links.go('calendar'); w.calendar.show('timetable') } },
@@ -124,8 +124,15 @@ export function goTo(t: Thing, world: World) {
       const s = x && itemOf(store, 'subjects', x.subject)
       return s ? links.subject(s.name) : links.go('college')
     }
+    case 'terms': links.go('college'); return world.college.show('all')
     case 'spends': case 'settles': return links.money(date)
-    // OUTREACH: once its page can open one of them, it goes here, like `outreach.look(t.id)` after this line.
+    case 'bills': links.go('money'); return world.money.setOpen({ is: 'bill', id: t.id })
+    case 'leads': links.go('outreach'); return world.outreach.look(t.id)
+    case 'finds': {
+      const f = itemOf(store, 'finds', t.id)
+      links.go('patterns')
+      return f && world.patterns.open({ rules: f.rules, after: !!f.after })
+    }
     default: return links.go(t.area)
   }
 }

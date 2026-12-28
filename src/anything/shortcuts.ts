@@ -69,7 +69,44 @@ export const groups: Group[] = [
     [['Delete'], 'On something in the day: deletes it'],
     [['← → ↑ ↓'], 'In a month: another day. Page Up and Page Down: another month'],
   ] },
-  // COLLEGE, MONEY, OUTREACH and PATTERNS: their own keys, once those pages are in.
+  { name: 'College', keys: [
+    [['a to z'], 'A mark, like physics midsem 34/50, a topic, or a grade to reach'],
+    [['↑', '↓'], 'From subject to subject. With one open: the next one'],
+    [['Enter'], 'On a subject: opens it'],
+    [['←', '→'], 'On something still open: what if you got a little more or less. With Shift: 0.1'],
+    [['Page Up', 'Page Down'], 'There: to the next grade, or the one before. Home and End: nothing, or all of it'],
+    [['Delete'], 'There: supposes nothing any more'],
+    [['←', '→'], 'On the letter of a grade: it begins a point earlier or later. With Shift: half a point'],
+    [['↑', '↓'], 'In All semesters, on an average: 0.1. With Shift: 0.01'],
+  ] },
+  { name: 'Money', keys: [
+    [['a to z'], 'What you paid or got, like chai 20'],
+    [['/'], 'Looks for a payment, like /swiggy'],
+    [['Page Up', 'Page Down'], 'The month before or after. In the year: a year'],
+    [['←', '→'], 'On the days of a month: another day. Home and End: the first and the last'],
+    [['↑', '↓'], 'There: through what you paid for on that day'],
+    [['Enter'], 'There: opens the payment you are on, or stays on that day'],
+    [['Space'], 'There: lifts it out, to see the month without it'],
+    [['↑', '↓'], 'On the limit: up or down'],
+    [['Delete'], 'With a payment open: deletes it'],
+  ] },
+  { name: 'Outreach', keys: [
+    [['a to z'], 'What happened, like wrote to kite labs. With someone open: what was said'],
+    [['/'], 'Looks through everyone'],
+    [['↑', '↓'], 'From name to name'],
+    [['Enter'], 'On a name: opens it'],
+    [['←', '→'], 'On a name: along the thread, from one thing said to the next'],
+    [['←', '→'], 'On the knot of a next step: a day earlier or later. With Shift: a week'],
+    [['Shift', 'Enter'], 'In what was said: a new line'],
+  ] },
+  { name: 'Patterns', keys: [
+    [['a to z'], 'A question to your days, like slept over 7h'],
+    [['←', '→'], 'From day to day. With Shift: takes in a stretch of days'],
+    [['Enter'], 'Stays on the day you are on'],
+    [['↑', '↓'], 'On the line of a row: draws it, and moves it. With Shift: in bigger steps'],
+    [['Delete'], 'On a line, or on a word of the question: takes it away'],
+    [['Alt', '↑', '↓'], 'On a line: moves its row up or down'],
+  ] },
 ]
 /** Only the lines with these words in them. */
 export function shortcutsFor(text: string): Group[] {

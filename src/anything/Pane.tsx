@@ -1,6 +1,6 @@
-import { memo, type CSSProperties, type ReactNode } from 'react'
+import { memo, type CSSProperties } from 'react'
 import type { Meal, Sleep, Steps, Todo, Water, Weight, Workout } from '../data/format'
-import { daysBetween, fromKey, LAST, type Span } from '../data/dates'
+import { daysBetween, LAST, type Span } from '../data/dates'
 import { clock } from '../data/derive'
 import { Figure } from '../art/Figure'
 import { examSpan, examsOf, type Day } from '../calendar/days'
@@ -20,41 +20,14 @@ import { dayIn, planOf } from '../todos/when'
 import { areaOf, roleOf } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
 import type { Look } from './look'
+import { Bars, Big, Head, letter, Part, Strip, W } from './bits'
+import { BeamPane, BillPane, FindPane, LeadPane, MoneyPane, PersonPane, SeveralPane, SpendPane } from './Previews'
 import { before, draftWhen } from './readers'
 import type { Row } from './rows'
 import { happened, itemOf, type Found, type Thing } from './things'
 import { nextClass } from './ways'
 import type { World } from './world'
 
-/** The pane is this wide inside. Everything small in it is drawn to that. */
-const W = 268
-const letter = (date: string) => dayName(fromKey(date).getDay()).slice(0, 1)
-
-/** Seven days as bars. The last one is the day it is about, and what was there before is marked in it. */
-function Bars({ days, values, was, tall = 54, letters = true }: { days: string[]; values: number[]; was?: number; tall?: number; letters?: boolean }) {
-  const most = Math.max(1, ...values)
-  const [wide, gap] = [W / days.length, days.length > 10 ? 2 : 6]
-  const h = (v: number) => (v > 0 ? Math.max(3, (v / most) * tall) : 0)
-  return (
-    <svg className="any-bars" width={W} height={tall + (letters ? 18 : 2)} aria-hidden="true">
-      {values.map((v, i) => {
-        const last = i === values.length - 1
-        return (
-          <g key={days[i]} transform={`translate(${(i * wide).toFixed(1)} 0)`} data-last={last || undefined}>
-            <rect className="any-bar" x={gap / 2} y={tall - h(v)} width={wide - gap} height={h(v)} rx={Math.min(3, h(v) / 2)} />
-            {last && !!was && was < v && <path className="any-was" d={`M${gap / 2} ${tall - h(was)}h${wide - gap}`} />}
-            {!v && <path className="any-none" d={`M${wide / 2 - 4} ${tall - 0.5}h8`} />}
-            {letters && <text x={wide / 2} y={tall + 14}>{letter(days[i])}</text>}
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-/** Four weeks as a line, with a mark for each day it was. */
-const Strip = ({ days, on }: { days: string[]; on: (date: string) => boolean }) => (
-  <svg className="any-strip" width={W} height={14} aria-hidden="true">{days.map((d, i) => <rect key={d} data-on={on(d) || undefined} x={(i * W) / days.length + 1} y={on(d) ? 0 : 5} width={W / days.length - 2} height={on(d) ? 12 : 2} rx={1.5} />)}</svg>
-)
 /** The nights of a week, hanging from bed to getting up. */
 function Nights({ world, date, night }: { world: World; date: string; night?: { from: number; to: number } }) {
   const days = before(date, 7)
@@ -109,9 +82,6 @@ function Split({ foods }: { foods: Meal['foods'] }) {
     </div>
   )
 }
-
-const Big = ({ children, then }: { children: ReactNode; then?: ReactNode }) => <p className="any-big">{then ? <><span>{children}</span><i>then</i><b>{then}</b></> : <b>{children}</b>}</p>
-const Part = ({ name, children }: { name: string; children: ReactNode }) => <section className="any-part"><h3>{name}</h3>{children}</section>
 
 /** What one change does to a day, before and after, drawn like the place it belongs to. */
 function Change({ s, world, date, small }: { s: Step; world: World; date: string; small: boolean }) {
@@ -310,7 +280,7 @@ function ThingPane({ look, world, onGo }: { look: Extract<Look, { is: 'thing' }>
   const date = t.date ?? today
   const days = before(date, 7)
   const day = t.date ? dayIn(t.date, today) : ''
-  const head = (title: ReactNode, note: ReactNode) => <><h2>{title}</h2>{note && <p className="any-note">{note}</p>}</>
+  const head = (title: string, note?: string) => <Head title={title} note={note} />
   const times = <Times found={found} world={world} onGo={onGo} />
   switch (t.list) {
     case 'workouts': {
@@ -364,11 +334,20 @@ function ThingPane({ look, world, onGo }: { look: Extract<Look, { is: 'thing' }>
       return <>{head(t.title, aboutLesson(l))}<Weekdays days={[...new Set([l, ...same].flatMap((c) => c.days))]} />{same.map((c) => <p key={c.id} className="any-note">Also {aboutLesson(c)}</p>)}{next && <Part name="Next"><Big>{dayIn(next, today) === 'today' ? 'Today' : dayIn(next, today).replace(/^./, (c) => c.toUpperCase())}</Big></Part>}</>
     }
     case 'breaks': { const b = itemOf(store, 'breaks', t.id); return b ? <>{head(b.text, 'Days without classes')}<Big>{t.sub}</Big><p className="any-note">{daysBetween(b.from, b.until) + 1} days{b.from > today ? `, ${inDays(daysBetween(today, b.from))}` : ''}.</p></> : null }
-    case 'leads': {
-      const l = itemOf(store, 'leads', t.id)
-      if (!l) break
-      return <>{head(l.name, [l.person, l.role].filter(Boolean).join(', ') || t.kind)}{l.next && <Part name={`Next, ${dayIn(l.next.date, today)}`}><p className="any-note">{l.next.what}</p></Part>}{l.touches.length > 0 && <Part name="Last">{[...l.touches].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4).map((x, i) => <p key={i} className="any-pair"><span>{{ sent: 'You wrote', reply: 'They replied', met: 'You talked', note: 'Your note' }[x.way]}{x.text ? `: ${x.text}` : ''}</span><b>{dayIn(x.date, today)}</b></p>)}</Part>}</>
+    case 'leads': { const l = itemOf(store, 'leads', t.id); return l ? <LeadPane lead={l} world={world} /> : null }
+    case 'subjects': case 'marks': case 'topics': {
+      const id = t.list === 'subjects' ? t.id : (t.list === 'marks' ? itemOf(store, 'marks', t.id) : itemOf(store, 'topics', t.id))?.subject
+      const course = world.college.courses.find((c) => c.subject?.id === id)
+      // One of another semester isn't worked out here.
+      return course ? <BeamPane course={course} {...(t.list === 'marks' ? { lit: t.id } : t.list === 'topics' ? { topic: t.id } : {})} world={world} /> : head(t.title, [t.kind, t.sub].filter(Boolean).join(', '))
     }
+    case 'spends': case 'settles': {
+      if (t.kind === 'Person') return <PersonPane who={t.title} world={world} />
+      const x = itemOf(store, 'spends', t.id)
+      return x ? <SpendPane spend={x} world={world}>{times}</SpendPane> : null
+    }
+    case 'bills': { const b = itemOf(store, 'bills', t.id); return b ? <BillPane bill={b} world={world} /> : null }
+    case 'finds': { const f = itemOf(store, 'finds', t.id); return f ? <FindPane find={f} world={world} /> : null }
   }
   return <>{head(t.title, [t.kind, t.sub, day].filter(Boolean).join(', '))}{times}</>
 }
@@ -385,6 +364,11 @@ export function Pane({ row, world, onGo }: { row: Row | null; world: World; onGo
       case 'thing': return <ThingPane look={look} world={world} onGo={onGo} />
       case 'day': return !row ? <Sofar world={world} date={look.date} /> : <DayPane date={look.date} world={world} said={look.note} />
       case 'line': return <><div className="any-poster" style={posterOf(look.text)}>{look.text}</div><p className="any-note">On your wall.</p></>
+      case 'money': return <MoneyPane look={look} world={world} />
+      case 'bill': return <BillPane bill={look.bill} world={world} />
+      case 'beam': return <BeamPane {...look} world={world} />
+      case 'lead': return <LeadPane lead={look.lead} was={look.was} news={look.news} world={world} />
+      case 'several': return <SeveralPane look={look} />
       case 'body': return <><h2>Your body today</h2><Body all={tones(trained(world.gym.workouts, world.today))} /><p className="any-note">The stronger, the more recently trained.</p></>
       case 'words': return (
         <>

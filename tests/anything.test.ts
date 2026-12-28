@@ -2,6 +2,7 @@
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addDays } from '../src/data/dates'
 import { emptyLists, readSaved, problemWith, type List } from '../src/data/format'
 import type { World } from '../src/anything/world'
 import { seed } from './seed'
@@ -134,7 +135,7 @@ describe('finding', () => {
   it('what is next before what has been', () => expect(look('study physics')[0].thing.date! >= today).toBe(true))
   it('all words have to be there', () => expect(look('dal squat')).toEqual([]))
   it('is quick with thousands of things', () => {
-    const many = Array.from({ length: 60 }, (_, i) => things.map((t) => ({ ...t, key: `${t.key}-${i}`, fold: `${t.fold}${i % 9}` }))).flat()
+    const many = Array.from({ length: 30 }, (_, i) => things.map((t) => ({ ...t, key: `${t.key}-${i}`, fold: `${t.fold}${i % 9}` }))).flat()
     expect(many.length).toBeGreaterThan(15_000)
     const big = indexOf(many)
     fold(find(big, 'warm'), today)
@@ -142,6 +143,30 @@ describe('finding', () => {
     for (const t of ['p', 'ph', 'phy', 'phys', 'physc', 'physcs', 'physcs e', 'physcs ex']) fold(find(big, t), today)
     // Eight letters, each far below a frame of 16 ms.
     expect((performance.now() - at) / 8).toBeLessThan(16)
+  })
+  it('a letter takes less than a frame with 5,000 things, all of it: reading, finding and what is missing', () => {
+    const lists = ['spends', 'meals', 'steps', 'sleeps', 'water', 'weights', 'workouts', 'doses', 'todos', 'leads', 'marks', 'topics'] as const
+    const big = { ...saved, ...Object.fromEntries(lists.map((l) => [l, Array.from({ length: 12 }, (_, i) => saved[l].map((x) => ({ ...x, id: `${x.id}-${i}`, ...('date' in x && x.date ? { date: addDays(x.date, -41 * i) } : {}) }))).flat()])) } as typeof saved
+    const world = worldAt('14:05', big)
+    const known = knownFrom(thingsOf(big, today), world)
+    expect(known.things.things.length).toBeGreaterThan(5000)
+    const took: number[] = []
+    for (const line of ['physics exam', 'chai 20, lunch 90', 'dinner 900 with raj', '8200 steps, chai 20, wrote to kite labs']) {
+      for (let i = 1; i <= line.length; i++) {
+        const at = performance.now()
+        rowsFor(line.slice(0, i), known, world, none)
+        missingIn(line.slice(0, i), world)
+        took.push(performance.now() - at)
+      }
+    }
+    expect(took.sort((a, b) => a - b)[Math.floor(took.length * 0.9)]).toBeLessThan(16)
+  })
+  it('has the lists of the new areas too, in the sign that is set', () => {
+    for (const list of ['subjects', 'marks', 'topics', 'terms', 'spends', 'bills', 'leads', 'finds']) expect(things.some((t) => t.list === list)).toBe(true)
+    expect(things.some((t) => t.kind === 'Person' && t.title === 'Raj')).toBe(true)
+    const euros = thingsOf({ ...saved, settings: [{ id: 'currency', value: '€', changed: '' }] }, today)
+    expect(euros.find((t) => t.list === 'bills')!.sub).toBe('€4,500 every month')
+    expect(thingsOf(saved, today).find((t) => t.list === 'bills')!.sub).toBe('₹4,500 every month')
   })
 })
 
