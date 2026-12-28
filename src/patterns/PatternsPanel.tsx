@@ -45,7 +45,7 @@ export function PatternsPanel({ stage, title, onBackups, it }: PanelProps & { it
 }
 
 /** A number stays on one line with its unit. */
-const held = (text: string) => text.replace(/ (?=\d)|(?<=\d) /g, '\u00a0')
+export const held = (text: string) => text.replace(/ (?=\d)|(?<=\d) /g, '\u00a0')
 /** Each part of the question is a word. A click on it shows what else it could be. */
 function Sentence({ it, q, count }: { it: Patterns; q: Question; count: number }) {
   const [open, setOpen] = useState<string | null>(null)
@@ -72,7 +72,7 @@ function Sentence({ it, q, count }: { it: Patterns; q: Question; count: number }
   )
 }
 
-function Change({ it, q, on, onClose }: { it: Patterns; q: Question; on: string; onClose: () => void }) {
+export function Change({ it, q, on, onClose }: { it: Patterns; q: Question; on: string; onClose: () => void }) {
   const rules = rulesOn(q, on)
   const away = <button type="button" className="quiet pat-away" {...still} onClick={() => { it.without(on); onClose() }}>Take it away</button>
   if (on === 'weekday') return <div className="pat-change"><div className="choices week">{[1, 2, 3, 4, 5, 6, 0].map((d) => <Choice key={d} on={rules.some((r) => r.from === d)} onClick={() => it.toggle('weekday', d)}>{dayName(d)}</Choice>)}</div>{away}</div>
@@ -129,7 +129,7 @@ function DatesChange({ it, from, to }: { it: Patterns; from: string; to: string 
 }
 
 /** The question can be typed, too. What it understood lights up in the rows before Enter. */
-function Ask({ it }: { it: Patterns }) {
+export function Ask({ it }: { it: Patterns }) {
   const { live, table, today } = it
   const text = useLive(live, (s) => s.text)
   const read = useMemo(() => (text.trim() ? readQuestion(text, today, table.unit) : null), [text, today, table.unit])
@@ -145,7 +145,7 @@ function Ask({ it }: { it: Patterns }) {
 }
 
 const WHEN = [{ id: 'same', name: 'Those days' }, { id: 'after', name: 'The day after' }] as const
-function Acts({ it, q }: { it: Patterns; q: Question }) {
+export function Acts({ it, q }: { it: Patterns; q: Question }) {
   const kept = it.finds.some((f) => sameQuestion({ rules: f.rules, after: !!f.after }, q))
   return (
     <div className="acts pat-acts">
@@ -198,7 +198,7 @@ function Offers({ it }: { it: Patterns }) {
 }
 
 /** The questions you kept, each with how it stands today. Pointing at one shows it in the rows, a click asks it. */
-function Kept({ it, q }: { it: Patterns; q: Question }) {
+export function Kept({ it, q }: { it: Patterns; q: Question }) {
   const { finds, table, live, shown, answerTo } = it
   const span = useLive(live, (s) => s.span)
   const list = useMemo(() => [...finds].sort((a, b) => a.created.localeCompare(b.created)).map((f) => {

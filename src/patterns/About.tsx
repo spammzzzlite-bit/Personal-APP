@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { still } from '../calendar/Answers'
 import { Bubble } from '../calendar/Bubble'
 import { FITS, OTHER, sideOf } from './ask'
@@ -7,8 +8,8 @@ import type { View } from './PatternsWorld'
 import { rowOf, type RowId } from './rows'
 import { days, typicalText, valueText } from './say'
 
-/** What a row counts, what is usual in it and how sure that is. It shows when you point at the name, and stays with its buttons once you click it. */
-export function About({ view }: { view: View }) {
+/** What a row counts, what is usual in it and how sure that is. It shows when you point at the name, and stays with its buttons once you click it. `children` are more of them. */
+export function About({ view, children }: { view: View; children?: ReactNode }) {
   const { it, stage, from, n, answer, rows } = view
   const { live, table, shown } = it
   const about = useLive(live, (s) => s.about)
@@ -41,6 +42,7 @@ export function About({ view }: { view: View }) {
         <p>{def.blank}</p>
         {held && (
           <div className="acts">
+            {children}
             {r && (r.from === null || r.to === null) && <button type="button" className="act" {...still} onClick={flip}>{r.from === null ? 'Or more' : 'Or less'}</button>}
             {r && <button type="button" className="act" {...still} onClick={() => it.without(id)}>Take the line away</button>}
             {at > 0 && <button type="button" className="act" {...still} aria-label="Move this row up" onClick={() => it.moveTo(id, at - 1)}>Up</button>}

@@ -10,7 +10,7 @@ import { rowOf, type RowId, type Table } from './rows'
 import { dayValue } from './say'
 
 /** Where a day can be opened. Only places that have something of it, and the Calendar, which has every day. */
-function waysOf(t: Table, i: number, links: Links, date: string): { name: string; go: () => void }[] {
+export function waysOf(t: Table, i: number, links: Links, date: string): { name: string; go: () => void }[] {
   const has = (id: RowId) => (t.rows.get(id)?.values[i] ?? 0) > 0
   return [
     { name: 'Calendar', on: true, go: () => links.day(date) },
