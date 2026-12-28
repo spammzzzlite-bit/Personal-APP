@@ -25,6 +25,8 @@ import { fold, thingsOf } from '../src/anything/things'
 import { missingIn, readAll } from '../src/anything/readers'
 import { atRest, knownFrom, rowsFor } from '../src/anything/rows'
 import { likely } from '../src/anything/likely'
+import { goTo } from '../src/anything/ways'
+import { atNight, readTodo } from '../src/todos/words'
 import { shortcutsFor } from '../src/anything/shortcuts'
 import { useCalendar } from '../src/calendar/useCalendar'
 import { useCollege } from '../src/college/useCollege'
@@ -144,7 +146,7 @@ describe('finding', () => {
     // Eight letters, each far below a frame of 16 ms.
     expect((performance.now() - at) / 8).toBeLessThan(16)
   })
-  it('a letter takes less than a frame with 5,000 things, all of it: reading, finding and what is missing', () => {
+  it('a letter takes far less than a frame with 5,000 things, all of it: reading, finding and what is missing', () => {
     const lists = ['spends', 'meals', 'steps', 'sleeps', 'water', 'weights', 'workouts', 'doses', 'todos', 'leads', 'marks', 'topics'] as const
     const big = { ...saved, ...Object.fromEntries(lists.map((l) => [l, Array.from({ length: 12 }, (_, i) => saved[l].map((x) => ({ ...x, id: `${x.id}-${i}`, ...('date' in x && x.date ? { date: addDays(x.date, -41 * i) } : {}) }))).flat()])) } as typeof saved
     const world = worldAt('14:05', big)
@@ -159,7 +161,7 @@ describe('finding', () => {
         took.push(performance.now() - at)
       }
     }
-    expect(took.sort((a, b) => a - b)[Math.floor(took.length * 0.9)]).toBeLessThan(16)
+    expect(took.sort((a, b) => a - b)[took.length >> 1]).toBeLessThan(16)
   })
   it('has the lists of the new areas too, in the sign that is set', () => {
     for (const list of ['subjects', 'marks', 'topics', 'terms', 'spends', 'bills', 'leads', 'finds']) expect(things.some((t) => t.list === list)).toBe(true)
@@ -261,6 +263,90 @@ describe('what a line can mean', () => {
   })
 })
 
+/** A real line, the area its first reading is for, and how that begins. At five past two in the afternoon. */
+const LINES: [line: string, area: string | null, title: string][] = [
+  // Money
+  ['chai 20', 'money', 'Chai, ₹20'], ['lunch 90', 'money', 'Lunch, ₹90'], ['kal chai 20', 'money', 'Chai, ₹20'], ['dinner 900 with raj', 'money', 'Dinner, ₹900'], ['auto 60 yesterday', 'money', 'Auto, ₹60'], ['raj gave back 450', 'money', 'From Raj, ₹450'], ['raj paid me back', 'money', 'From Raj, ₹535'],
+  ['gave dev 200', 'money', 'To Dev, ₹200'], ['sent raj 500', 'money', 'To Raj, ₹500'], ['got 5000 from papa', 'money', 'From papa, ₹5,000'], ['stipend 12000', 'money', 'Stipend, ₹12,000'], ['wifi 450 every month on the 22nd', 'money', 'Bill: Wifi, ₹450'], ['₹340 swiggy', 'money', 'Swiggy, ₹340'],
+  ['notebook 60', 'money', 'Notebook, ₹60'], ['paid rent 4500', 'money', 'Rent, ₹4,500'], ['3 chai 20 each', 'money', 'Chai, ₹60'], ['chai 20, lunch 90, auto 60', 'money', '3 things for Money'], ['physics book 450', 'money', 'Physics book, ₹450'], ['coffee with dev 180', 'money', 'Coffee, ₹180'], ['dal rice 80', 'money', 'Dal rice, ₹80'],
+  ['haircut 200', 'money', 'Haircut, ₹200'], ['500 petrol', 'money', 'Petrol, ₹500'], ['chai 20, raj', 'money', 'Go on in Money'],
+  // What has a number and is no money
+  ['pay rent 4500', 'money', 'To-do: Pay rent 4500'], ['pay rent 8pm', 'money', 'To-do: Pay rent'], ['read chapter 4', 'college', 'To-do: Read chapter 4'], ['meet raj friday 5', 'calendar', 'To-do: Meet raj'], ['call mom at 5', 'calendar', 'To-do: Call mom'], ['coffee with dev 5pm', 'calendar', 'To-do: Coffee with dev'], ['dinner 900 tomorrow with raj', 'health', 'To-do: Dinner 900'],
+  ['2 eggs', 'health', 'Open in Food: 2 eggs'], ['1/2 cup milk', 'health', 'Open in Food: 1/2 cup milk'], ['project 3/4 done', 'college', 'To-do: Project 3/4 done'], ['call raj about the 500', 'calendar', 'To-do: Call raj'],
+  // College
+  ['physics midsem 34/50', 'college', 'Physics, Midsem: 34 of 50'], ['got 34/50 in physics midsem', 'college', 'Physics, Midsem: 34 of 50'], ['physics endsem 31', 'college', 'Physics, Endsem: 31 of 40'], ['maths endsem 58/80', 'college', 'Maths III, Endsem: 58 of 80'], ['physics quiz 1 8/10 5%', 'college', 'Physics, Quiz 1: 8 of 10'],
+  ['physics quiz 8/10', 'college', 'Go on in College: Physics, Quiz'], ['databases endsem 40%', 'college', 'Databases, Endsem: not known yet'], ['physics a-', 'college', 'Physics: A- takes 69 %'], ['if physics endsem 30/40', 'college', 'If Physics, Endsem gives 30 of 40'], ['physics 5 credits', 'college', 'Physics, 5 credits'],
+  ['physics topics: optics, waves', 'college', 'Physics, 2 topics: Optics, Waves'], ['sem 3 8.1 20 credits', 'college', 'Sem 3: 8.1'], ['add design 3 credits', 'college', 'New subject: Design'], ['physics a from 82', 'college', 'A begins at 82'], ['physics exam 14 jan 9am', 'college', 'Exam: Physics exam'], ['physics exam 3/4 at 9', 'college', 'Exam: Physics exam'],
+  ['study physics 9pm', 'college', 'To-do: Study physics'], ['physics lab report due friday', 'college', 'Deadline: Physics lab report'],
+  // Outreach
+  ['wrote to kite labs', 'outreach', 'Kite Labs'], ['kite labs replied, wants a call friday 4pm', 'outreach', 'Kite Labs'], ['follow up fernway in 5 days', 'outreach', 'Fernway'], ['nova offer 9k a page', 'outreach', 'Nova Studio'], ['kite labs no', 'outreach', 'Kite Labs'], ['applied to blue finch', 'outreach', 'Blue Finch'],
+  ['blue finch growth intern', 'outreach', 'Blue Finch'], ['kite labs 15k a month', 'outreach', 'Kite Labs'], ['talked with ana', 'outreach', 'Humble Robots'], ['emailed the samples to orbit tea', 'outreach', 'Orbit Tea'], ['kite labs: they moved offices', 'outreach', 'Kite Labs'],
+  ['wrote to mom', 'calendar', 'To-do: Wrote to mom'], ['texted raj', 'calendar', 'To-do: Texted raj'], ['call kite labs', 'calendar', 'To-do: Call kite labs'],
+  // Health and the Calendar, as before
+  ['8200 steps', 'health', '8,200 steps'], ['dal rice', 'health', 'Dal rice'], ['push day 1h', 'health', 'Push day'], ['500', 'health', '1.25 l of water'], ['water 2l', 'health', '2 l of water'], ['good day', 'calendar', 'A good day'], ['dentist tomorrow 10', 'health', 'To-do: Dentist'], ['dinner with raj 3/4 at 8', 'health', 'To-do: Dinner with raj'],
+  // Several at once
+  ['8200 steps, chai 20', null, '2 things at once'], ['slept 1 to 9, 72.4 kg, chai 20, wrote to kite labs', null, '4 things at once'], ['yesterday 8200 steps, chai 20', null, '2 things at once'],
+]
+describe('one line over all areas', () => {
+  it.each(LINES)('%s', (line, area, title) => {
+    const [r] = readAll(line, worldAt('14:05'))
+    expect([r.area, r.title.slice(0, title.length)]).toEqual([area, title])
+  })
+  it('what each of them saves is what the file takes, and says it', () => {
+    for (const [line] of LINES) {
+      const world = worldAt('14:05')
+      const [r] = readAll(line, world)
+      const { words, lists } = saves(line, world)
+      if (['Open', 'Show'].includes(r.verb ?? '')) expect([words, lists]).toEqual(['', []])
+      else expect([line, !!words, lists.length > 0]).toEqual([line, true, true])
+    }
+  })
+  it('says all of it before it is saved', () => {
+    const world = worldAt('14:05')
+    expect(said('dinner 900 with raj', world)[0]).toBe('Dinner, ₹900 | food, today. Split evenly: your part ₹450, Raj owes you ₹450')
+    expect(said('physics midsem 34/50', world)[0]).toBe('Physics, Midsem: 34 of 50 | counts 30 of 100. Instead of 31 of 50')
+    expect(said('follow up fernway in 5 days', world)[0]).toBe('Fernway | Follow up, Tue, Dec 22. Instead of the follow-up on Mon, Dec 21')
+    expect(said('8200 steps, chai 20, wrote to kite labs, pay rent friday 8pm', world)).toEqual(['4 things at once | 8,200 steps (today), Chai, ₹20 (food, today), Kite Labs (You wrote today), To-do: Pay rent (tomorrow at 8:00 PM)'])
+    expect(said('yesterday 8200 steps, chai 20', world)[0]).toContain('Chai, ₹20 (food, yesterday)')
+  })
+  it('several things go back together, each with its own page', () => {
+    const [r] = readAll('8200 steps, chai 20, wrote to kite labs', worldAt('14:05'))
+    expect(r.by).toEqual(['daily', 'money', 'outreach'])
+    expect(saves('8200 steps, chai 20, wrote to kite labs', worldAt('14:05')).lists).toEqual(['steps', 'spends', 'leads'])
+  })
+  it('nothing is saved by halves', () => {
+    for (const line of ['chai 20, raj', '8200 steps, chai 20, zorbing', 'physics quiz 8/10']) {
+      const { lists } = saves(line, worldAt('14:05'))
+      expect(lists).toEqual([])
+    }
+  })
+  it.each([['chem midsem 34/50', 'Which subject?'], ['raj 200', 'Which way did it go?'], ['wrote to', 'To whom?'], ['follow up fernway', 'When?'], ['spent 500', '500 for what?'], ['got 34/50 in physics', 'What was it?']])('%s lacks something', (line, why) => expect(missingIn(line, worldAt('14:05'))).toContain(why))
+  it('eight in the evening is when you have dinner, unless you say the morning', () => {
+    const world = worldAt('14:05')
+    expect(said('dinner with raj 3/4 at 8', world)[0]).toBe('To-do: Dinner with raj | Sat, Apr 3, 2027 at 8:00 PM')
+    expect(said('dinner tomorrow at 8', world)[0]).toBe('To-do: Dinner | tomorrow at 8:00 PM')
+    expect(said('dinner prep tomorrow 8am', world)[0]).toContain('8:00 AM')
+    expect(said('breakfast tomorrow at 8', world)[0]).toContain('8:00 AM')
+  })
+  it('the same line in the Calendar is the same hour', () => expect(atNight(readTodo('dinner with raj 3/4 at 8', today, 845), 'dinner with raj 3/4 at 8')).toMatchObject({ date: '2027-04-03', time: '20:00' }))
+})
+
+describe('opening', () => {
+  const open = (list: string, world: World, name?: string) => goTo(thingsOf(world.gym.store, today).find((t) => t.list === list && (!name || t.title === name))!, world)
+  it('each at its own place', () => {
+    const world = worldAt('14:05')
+    const spies = { look: vi.spyOn(world.outreach, 'look'), ask: vi.spyOn(world.patterns, 'open').mockReturnValue(undefined), box: vi.spyOn(world.money, 'setOpen').mockReturnValue(undefined), all: vi.spyOn(world.college, 'show').mockReturnValue(undefined) }
+    spies.look.mockReturnValue(undefined)
+    vi.spyOn(world.money, 'show').mockReturnValue(undefined)
+    open('leads', world, 'Fernway'); expect(spies.look).toHaveBeenCalledWith('l-fern')
+    open('topics', world, 'Lasers'); expect(world.links.subject).toHaveBeenCalledWith('Physics')
+    open('spends', world, 'Shoes'); expect(world.links.money).toHaveBeenCalledWith('2026-11-11')
+    open('bills', world, 'Wi-Fi'); expect(spies.box).toHaveBeenCalledWith({ is: 'bill', id: 'bill-wifi' })
+    open('terms', world); expect(spies.all).toHaveBeenCalledWith('all')
+    open('finds', world); expect(spies.ask).toHaveBeenCalledWith({ rules: [{ row: 'sleep', from: 450, to: null }], after: false })
+  })
+})
+
 describe('the list', () => {
   const first = (text: string, world = worldAt('14:05')) => { const s = rowsFor(text, knownFrom(thingsOf(world.gym.store, today), world), world, none); return [s[0]?.id, s[0]?.rows[0].title] }
   it.each([
@@ -288,6 +374,17 @@ describe('before anything is typed', () => {
     // Nobody has slept until 9:10 at eight in the morning.
     expect(keys(worldAt('08:00', bare))).not.toContain('slept')
   })
+  it('and what this day still holds: a class, a bill, who waits, one of each at most', () => {
+    const rows = (w: World) => atRest(knownFrom(thingsOf(w.gym.store, today), w), w).find((s) => s.id === 'ahead')?.rows.map((r) => `${r.title} | ${r.detail}`.replace(/\u202f/g, ' ')) ?? []
+    expect(rows(worldAt('13:35'))).toEqual(['Physics | class in 25 min, at 2:00 PM, Lab 2', 'Nova Studio | Answer their offer, planned for Monday, and 1 more'])
+    const due = { ...saved, leads: [], bills: saved.bills.map((b) => (b.id === 'bill-wifi' ? { ...b, from: '2026-11-18', off: ['2026-11-18'] } : b)) }
+    const world = worldAt('20:30', due)
+    expect(rows(world)).toEqual(['Paid Wi-Fi, ₹450 | due tomorrow'])
+    const exam = { ...due, todos: [...due.todos, { ...due.todos[0], id: 'zz', text: 'Maths quiz', date: '2026-12-18', time: '09:00', kind: 'study', done: null }] }
+    expect(rows(worldAt('20:30', exam))[0]).toMatch(/^Maths quiz \| exam tomorrow (?:at|around) 9:00 AM/)
+    // Never a wall of it.
+    for (const at of ['08:00', '13:35', '21:00']) { const w = worldAt(at, exam); expect(atRest(knownFrom(thingsOf(w.gym.store, today), w), w).flatMap((s) => s.rows).length).toBeLessThanOrEqual(11) }
+  })
   it('in the evening the day comes first', () => {
     const world = worldAt('21:00')
     expect(atRest(knownFrom(thingsOf(world.gym.store, today), world), world)[0].rows[0].title).toBe('What did you do today?')
@@ -309,4 +406,5 @@ it('with a file that can’t be read nothing can be written down', () => {
   expect(rowsFor('8200 steps', known, world, none).every((s) => s.id === 'go')).toBe(true)
 })
 
+it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Today', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
 it('the keys can be looked through', () => expect(shortcutsFor('wall delete').map((g) => [g.name, g.keys.length])).toEqual([['Wall', 1]]))

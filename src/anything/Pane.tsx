@@ -21,7 +21,7 @@ import { areaOf, roleOf } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
 import type { Look } from './look'
 import { Bars, Big, Head, letter, Part, Strip, W } from './bits'
-import { BeamPane, BillPane, FindPane, LeadPane, MoneyPane, PersonPane, SeveralPane, SpendPane } from './Previews'
+import { BeamPane, BillPane, FindPane, LeadPane, MoneyPane, PersonPane, SeveralPane, SpendPane, TermPane } from './Previews'
 import { before, draftWhen } from './readers'
 import type { Row } from './rows'
 import { happened, itemOf, type Found, type Thing } from './things'
@@ -341,6 +341,7 @@ function ThingPane({ look, world, onGo }: { look: Extract<Look, { is: 'thing' }>
       // One of another semester isn't worked out here.
       return course ? <BeamPane course={course} {...(t.list === 'marks' ? { lit: t.id } : t.list === 'topics' ? { topic: t.id } : {})} world={world} /> : head(t.title, [t.kind, t.sub].filter(Boolean).join(', '))
     }
+    case 'terms': return <TermPane id={t.id} world={world} />
     case 'spends': case 'settles': {
       if (t.kind === 'Person') return <PersonPane who={t.title} world={world} />
       const x = itemOf(store, 'spends', t.id)

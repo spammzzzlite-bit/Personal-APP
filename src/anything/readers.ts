@@ -326,7 +326,7 @@ function readWhole(text: string, world: World): Read[] {
   const all = found.filter((x) => !(logs && x.look?.is === 'plan' && x.look.draft.past) && !(taught && ['money', 'outreach'].includes(x.key))).sort((a, b) => b.sure - a.sure)
   // "8,200 steps" can be nothing else, and what is to be done at five is no meal.
   const [first] = all
-  return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && (x.key !== 'to-food' || first.by[0] === 'daily' || first.sure < 0.6))
+  return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && !(x.key === 'todo' && first.key === 'college-if') && (x.key !== 'to-food' || first.by[0] === 'daily' || first.sure < 0.6))
 }
 /** How many things one of them saves, and all of them in words. */
 const countOf = ({ look }: Read) => (look?.is === 'log' ? look.changes.length : look?.is === 'money' ? look.parts.length : 1)
@@ -341,19 +341,19 @@ function readSeveral(text: string, world: World): Read | null {
   const front = dayAside(cut[0], world.today)
   const day = front && cut[0].toLowerCase().endsWith(front.rest.toLowerCase()) ? cut[0].slice(0, -front.rest.length) : ''
   if (day) cut = cut.map((t, i) => (i ? day + t : t))
-  const groups: { by: Undoer; words: string }[] = []
+  const groups: { by: Undoer; words: string; answer: boolean }[] = []
   for (const words of cut) {
     const [best] = readWhole(words, world)
     const clear = best && best.sure >= 0.8 && !['Open', 'Show'].includes(best.verb ?? '')
     const [by] = clear ? best.by : [null]
     const last = groups.at(-1)
-    if (last?.by === 'outreach' && (!by || by === 'todos')) last.words += `, ${words}`
+    if (last?.answer && (!by || by === 'todos')) last.words += `, ${words}`
     else if (!by) return null
     else {
       // What one page reads in one line is read together.
       const same = by === 'daily' || by === 'money' ? groups.find((g) => g.by === by) : null
       if (same) same.words += `, ${day && by === 'daily' ? words.slice(day.length) : words}`
-      else groups.push({ by, words })
+      else groups.push({ by, words, answer: best.look?.is === 'lead' && best.look.news && best.look.lead.touches.at(-1)?.way === 'reply' })
     }
   }
   const of = new Set(groups.map((g) => g.by))
@@ -372,11 +372,16 @@ function readSeveral(text: string, world: World): Read | null {
     },
   }
 }
+/** The rows and what is missing are about the same words. */
+let latest: { text: string; world: World; got: Read[] } | null = null
 /** Everything the words can mean, the likeliest first. */
 export function readAll(text: string, world: World): Read[] {
   if (text.trim().length < 2) return []
-  const several = readSeveral(text, world)
-  return several ? [several] : readWhole(text, world).slice(0, 4)
+  if (latest?.text !== text || latest.world !== world) {
+    const several = readSeveral(text, world)
+    latest = { text, world, got: several ? [several] : readWhole(text, world).slice(0, 4) }
+  }
+  return latest.got
 }
 /** The days up to one, for the pane. */
 export const before = (date: string, days: number) => Array.from({ length: days }, (_, i) => addDays(date, i - days + 1))

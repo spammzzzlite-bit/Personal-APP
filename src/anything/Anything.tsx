@@ -54,7 +54,9 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const typed = text.trim()
   const sections = useMemo(() => (keys ? [] : typed ? rowsFor(text, known, world, wide) : atRest(known, world)), [text, typed, known, wide, keys, store, world.hour, world.today])
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections])
-  const missing = useMemo(() => (typed && !keys && !problem ? missingIn(text, world) : null), [text, typed, keys, problem, store])
+  // What is there under these very words is rather looked for than half written.
+  const there = !!sections[0] && sections[0].id !== 'write' && sections[0].sure >= 0.75
+  const missing = useMemo(() => (typed && !keys && !problem && !there ? missingIn(text, world) : null), [text, typed, keys, problem, store, there])
   const at = Math.min(went ?? (typed && !missing ? 0 : -1), rows.length - 1)
   const row = rows[at] ?? null
 
@@ -219,7 +221,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
                     const i = n++
                     return (
                       <div
-                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined}
+                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined} data-read={r.key.startsWith('read/') || undefined}
                         style={(r.area ? { '--bar': `var(--${r.area}-line)`, '--ink': `var(--${r.area}-accent)` } : {}) as CSSProperties}
                         // Only when the hand moves, not when the list moves under it.
                         onPointerMove={(e) => { if (i !== at && (e.movementX || e.movementY)) setAt(i) }} onClick={(e) => run(r, e.shiftKey)}

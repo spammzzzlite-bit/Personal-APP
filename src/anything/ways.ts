@@ -126,7 +126,7 @@ export function goTo(t: Thing, world: World) {
     }
     case 'terms': links.go('college'); return world.college.show('all')
     case 'spends': case 'settles': return links.money(date)
-    case 'bills': links.go('money'); return world.money.setOpen({ is: 'bill', id: t.id })
+    case 'bills': links.go('money'); world.money.show(world.money.current); return world.money.setOpen({ is: 'bill', id: t.id })
     case 'leads': links.go('outreach'); return world.outreach.look(t.id)
     case 'finds': {
       const f = itemOf(store, 'finds', t.id)

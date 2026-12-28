@@ -178,6 +178,22 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
+/* What would be saved is said to its end, before you press Enter. */
+.any-row[data-read][aria-selected='true'] {
+  height: auto;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+.any-row[data-read][aria-selected='true'] .any-words {
+  line-height: 20px;
+  text-wrap: pretty;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.any-row[data-read][aria-selected='true'] > i {
+  align-self: stretch;
+  height: auto;
+}
 .any-aside {
   flex: none;
   color: var(--mute);
@@ -318,14 +334,11 @@ h2 ~ .any-big {
   font-weight: 650;
 }
 .any-pair small {
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
   color: var(--mute);
   font-size: 13px;
   font-weight: 400;
   line-height: 17px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 /* A subject as its beam */
 .any-beam {
@@ -677,7 +690,8 @@ h2 ~ .any-big {
 }
 .any-keys section p {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: minmax(112px, max-content) minmax(0, 1fr);
+  column-gap: 8px;
   padding: 4px 0;
   color: var(--mute);
   font-size: 14px;
@@ -738,6 +752,12 @@ h2 ~ .any-big {
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* There is no pane, so each says all of it. */
+.anything[data-small] .any-row[data-read] .any-words {
+  line-height: 19px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .anything[data-small] .any-said,
 .anything[data-small] .any-missing {

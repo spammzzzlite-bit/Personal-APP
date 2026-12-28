@@ -114,7 +114,7 @@ function ahead(known: Known, world: World): Row[] {
     })
   }
   const [first, ...more] = outreach.due.filter((d) => d.lead.next)
-  if (first) out.push(...row(`leads/${first.lead.id}`, `${first.what}, ${first.when}${more.length ? `, and ${more.length} more in Outreach` : ''}`))
+  if (first) out.push(...row(`leads/${first.lead.id}`, `${first.what}, ${first.when}${more.length ? `, and ${more.length} more` : ''}`))
   return out
 }
 

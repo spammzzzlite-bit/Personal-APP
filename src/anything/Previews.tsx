@@ -58,7 +58,7 @@ export function SpendPane({ spend: s, world, children }: { spend: Spend; world: 
       <Head title={s.what} note={`${kindName(s.kind, s.way)}, ${when}`} />
       <Big>{s.way === 'in' ? '+' : ''}{text(cents(s.amount))}</Big>
       {shared && <p className="any-note">{shared}.</p>}
-      {s.way === 'out' && <Part name={`${text(spentOn(world, s.date))} spent ${dayIn(s.date, today)}`}><Week world={world} date={s.date} /></Part>}
+      {s.way === 'out' && <Part name={`${text(spentOn(world, s.date))} spent ${dayIn(s.date, today).replace(/^(?=\p{Lu})/u, 'on ')}`}><Week world={world} date={s.date} /></Part>}
       {children}
     </>
   )
@@ -123,7 +123,7 @@ export function BeamPane({ course: c, was, lit, ifs = {}, topics, topic, world }
       <Head title={c.name} note={[c.credits === null ? '' : `${own(c.credits)} credit${c.credits === 1 ? '' : 's'}`, exam ? `${exam.role === 'exam' ? 'exam' : 'due'} ${inDays(exam.days)}` : ''].filter(Boolean).join(', ')} />
       {topics && <Part name={topics.length === 1 ? 'A new topic' : 'New topics'}>{topics.map((t) => <Pair key={t} name={t} strong />)}</Part>}
       <Part name={sum.supposed ? 'Supposed, of 100' : 'So far, of 100'}><Big then={old && num(old.low) !== num(sum.low) ? num(sum.low) : undefined}>{num(old ? old.low : sum.low)}</Big><Beam course={c} ifs={ifs} lit={lit} names={names} /></Part>
-      <p className="any-note">{sum.settled ? `${names[sum.from]}, whatever else comes.` : `${names[sum.to]} is still possible, ${names[sum.from]} is yours already.`}</p>
+      <p className="any-note">{sum.supposed ? `${sum.settled ? names[sum.from] : `${names[sum.to]} at most`} like that. Nothing of it is saved.` : sum.settled ? `${names[sum.from]}, whatever else comes.` : `${names[sum.to]} is still possible, ${names[sum.from]} is yours already.`}</p>
       {!topics && !topic && c.marks.length > 0 && (
         <Part name="Its marks">
           {c.marks.slice(from, from + 6).map((m) => <Pair key={m.id} name={m.name} strong={m.id === lit}>{m.got !== null ? `${own(m.got)} of ${own(m.most)}` : m.id in ifs ? `if ${own(ifs[m.id])} of ${own(m.most)}` : 'open'}</Pair>)}
@@ -137,9 +137,22 @@ export function BeamPane({ course: c, was, lit, ifs = {}, topics, topic, world }
   )
 }
 
+/** An earlier semester among all of them, and what they come to together. */
+export function TermPane({ id, world: { college: { all } } }: { id: string; world: World }) {
+  const it = all.steps.find((s) => s.id === id)
+  return (
+    <>
+      <Head title={it?.name ?? 'A semester'} note={it && `${own(it.credits)} credits`} />
+      {it && <Big>{it.points.toFixed(2)}</Big>}
+      <Part name="All semesters">{all.steps.slice(-8).map((s) => <Pair key={s.id} name={s.name} strong={s.id === id}>{s.points.toFixed(2)}</Pair>)}{all.points !== null && <p className="any-note">Together {all.points.toFixed(2)}, by credits{all.supposed ? ', with what you suppose' : ''}.</p>}</Part>
+    </>
+  )
+}
+
 /* ---------- Outreach ---------- */
 
 const TALL = 78
+const short = (t: string) => (t.length > 72 ? `${t.slice(0, 70).trimEnd()}…` : t)
 /** The thread of the last four weeks, and two weeks ahead. Above it is what came, below it what you sent. */
 function Thread({ lead, today, lit }: { lead: Lead; today: string; lit: number | null }) {
   const axis = axisFor(W, today, 0)
@@ -170,7 +183,7 @@ export function LeadPane({ lead: l, was, news, world: { today } }: { lead: Lead;
       <Thread lead={l} today={today} lit={lit} />
       <p className="any-note">{was && was.stage !== l.stage ? `${stageOf(was.stage).name}, then ${stageOf(l.stage).name.toLowerCase()}` : stageOf(l.stage).name}{l.pay ? `. Pays ${l.pay}` : ''}</p>
       {l.next && <Part name={`Next, ${dayIn(l.next.date, today)}`}><Pair name={l.next.what} strong={was !== undefined && (was?.next?.what !== l.next.what || was?.next.date !== l.next.date)} /></Part>}
-      {shown.length > 0 && <Part name="Last">{[...shown].reverse().map((t) => <Pair key={t.i} strong={t.i === lit} name={<>{saidWay[t.way]}{t.text && <small>{t.text}</small>}</>}>{dayName(t.date, today)}</Pair>)}</Part>}
+      {shown.length > 0 && <Part name="Last">{[...shown].reverse().map((t) => <Pair key={t.i} strong={t.i === lit} name={<>{saidWay[t.way]}{t.text && <small>{short(t.text)}</small>}</>}>{dayName(t.date, today)}</Pair>)}</Part>}
     </>
   )
 }
