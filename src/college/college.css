@@ -75,7 +75,7 @@
   padding: 0;
   list-style: none;
 }
-.coming button {
+.college-column .coming button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -85,10 +85,10 @@
   border-radius: 11px;
   text-align: left;
 }
-.coming button:hover {
+.college-column .coming button:hover {
   background: var(--slot);
 }
-.coming .days {
+.college-column .coming .days {
   display: grid;
   flex: none;
   align-content: center;
@@ -99,36 +99,36 @@
   box-shadow: inset 0 0 0 1px var(--edge);
   text-align: center;
 }
-.coming .days b {
+.college-column .coming .days b {
   font: 700 18px/20px 'Bricolage Grotesque Variable', sans-serif;
 }
-.coming .days[data-word] b {
+.college-column .coming .days[data-word] b {
   font: 650 13px/20px 'Instrument Sans Variable', sans-serif;
 }
-.coming .days small {
+.college-column .coming .days small {
   font-size: 12px;
   line-height: 13px;
 }
-.coming small {
+.college-column .coming small {
   color: var(--mute);
   font-size: 13.5px;
 }
-.coming .what {
+.college-column .coming .what {
   flex: 1;
   min-width: 0;
   line-height: 19px;
 }
-.coming .what > * {
+.college-column .coming .what > * {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.coming .what b {
+.college-column .coming .what b {
   font-size: 15.5px;
   font-weight: 600;
 }
-.coming .more {
+.college-column .coming .more {
   padding: 6px 8px;
   color: var(--mute);
   font-size: 14px;

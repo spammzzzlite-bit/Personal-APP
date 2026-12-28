@@ -112,7 +112,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
   const problem = store.problem && <div className="s-page headline desk-words"><Unreadable store={store} title={null} onBackups={world.openBackups} /></div>
 
   return (
-    <div className="small on-desk" data-shell data-page={page}>
+    <div className="small-app on-desk" data-shell data-page={page}>
       <header className="s-head">
         {heading}
         <button type="button" className="s-ask" aria-label="Find or log anything" onClick={onAsk}><Glass /></button>

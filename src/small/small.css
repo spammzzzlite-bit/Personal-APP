@@ -2,11 +2,11 @@
  * Small windows: the same quiet ground, one thing under the other. Units are pixels of the window. What the parts are
  * for is in Small.tsx. Whatever is taken over from a large page keeps its own rules; here is only what differs.
  */
-.small,
+.small-app,
 .s-over {
   --gap: 16px;
 }
-.small {
+.small-app {
   --pill: var(--on-desk);
   --pill-text: var(--desk);
   position: fixed;
@@ -16,23 +16,23 @@
   background: var(--desk);
   -webkit-tap-highlight-color: transparent;
 }
-.small,
+.small-app,
 .s-over {
   color: var(--on-desk);
   color-scheme: var(--scheme);
   font-size: 16px;
 }
-.small button,
+.small-app button,
 .s-over button {
   touch-action: manipulation;
 }
 /* Lines to write in show it their own way */
-.small :focus-visible:not(input),
+.small-app :focus-visible:not(input),
 .s-over :focus-visible:not(input) {
   outline: 2px solid var(--on-desk);
   outline-offset: 2px;
 }
-.small h1:focus-visible,
+.small-app h1:focus-visible,
 .s-main:focus-visible,
 .s-sheet:focus-visible {
   outline: none;
@@ -454,22 +454,22 @@
 }
 
 /* Words, as on every page */
-.small .headline {
+.small-app .headline {
   position: relative;
   color: var(--on-desk);
 }
-.small .headline h1 {
+.small-app .headline h1 {
   font-size: 30px;
   line-height: 35px;
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.small .headline h1.long {
+.small-app .headline h1.long {
   font-size: 25px;
   line-height: 30px;
 }
-.small .headline p {
+.small-app .headline p {
   max-width: none;
   margin-top: 5px;
   color: var(--mute);
@@ -477,8 +477,8 @@
   line-height: 21px;
   text-wrap: pretty;
 }
-.small .headline.s-page p.s-note,
-.small .headline.s-page p.s-none {
+.small-app .headline.s-page p.s-note,
+.small-app .headline.s-page p.s-none {
   font-size: 14px;
   line-height: 19px;
 }
@@ -500,21 +500,21 @@
   color: var(--mute);
   font-size: 14px;
 }
-.small .pour,
+.small-app .pour,
 .s-over .pour {
   height: 38px;
   padding: 0 14px;
 }
-.small .pours .pour {
+.small-app .pours .pour {
   padding: 0 11px;
   font-size: 14.5px;
 }
-.small .act {
+.small-app .act {
   height: 42px;
   border-radius: 10px;
   line-height: 42px;
 }
-.small .headline .solid,
+.small-app .headline .solid,
 .s-write-dock .solid {
   height: 46px;
   padding: 0 20px;
@@ -522,28 +522,28 @@
   font-size: 16px;
   line-height: 46px;
 }
-.small .fact {
+.small-app .fact {
   height: 42px;
   line-height: 42px;
 }
-.small .choice {
+.small-app .choice {
   height: 40px;
   line-height: 40px;
 }
-.small .lift-line {
+.small-app .lift-line {
   height: 48px;
   border-radius: 12px;
 }
-.small .lift-line input,
-.small .wall-line input,
-.small .room-field,
-.small .food-name input,
-.small .count,
-.small .dial,
-.small .exact .token {
+.small-app .lift-line input,
+.small-app .wall-line input,
+.small-app .room-field,
+.small-app .food-name input,
+.small-app .count,
+.small-app .dial,
+.small-app .exact .token {
   font-size: 16px;
 }
-.small .lift-drop {
+.small-app .lift-drop {
   width: 40px;
   height: 40px;
 }
@@ -861,7 +861,7 @@
 .s-line[data-lit] .s-what small {
   color: inherit;
 }
-.small .headline .s-mark {
+.small-app .headline .s-mark {
   position: relative;
   display: flex;
   align-items: center;
@@ -892,7 +892,7 @@
   border-radius: 50%;
   background: var(--accent);
 }
-.small .headline.s-page .s-day .s-none {
+.small-app .headline.s-page .s-day .s-none {
   margin: 8px 0 0 100px;
 }
 .s-add {
@@ -934,7 +934,7 @@
 .s-write > .s-whole + * {
   margin-top: 14px;
 }
-.small .figure-line {
+.small-app .figure-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -942,19 +942,19 @@
   height: auto;
   min-height: 56px;
 }
-.small .figure-line h2 {
+.small-app .figure-line h2 {
   width: 58px;
   color: var(--on-desk);
   font-size: 15px;
 }
-.small .figure-line .big {
+.small-app .figure-line .big {
   height: 44px;
   margin: 0 0 0 -8px;
   padding: 0 8px;
   font-size: 23px;
   line-height: 44px;
 }
-.small .figure-line button.big[data-none] {
+.small-app .figure-line button.big[data-none] {
   width: 62px;
   height: 36px;
   margin: 4px 0;
@@ -963,30 +963,30 @@
   opacity: 1;
   text-align: center;
 }
-.small .figure-line .beside {
+.small-app .figure-line .beside {
   margin-left: auto;
 }
-.small .figure-line .figure-aim:empty {
+.small-app .figure-line .figure-aim:empty {
   display: none;
 }
-.small .times {
+.small-app .times {
   font-size: 14px;
 }
-.small .figure-line .typing {
+.small-app .figure-line .typing {
   flex: 1;
   height: 44px;
   gap: 10px;
 }
-.small .figure-line .typing .quiet {
+.small-app .figure-line .typing .quiet {
   height: 44px;
 }
-.small .figure-line input.big {
+.small-app .figure-line input.big {
   flex: 1;
   width: 60px;
   min-width: 0;
   max-width: 200px;
 }
-.small .figure-line .typing em {
+.small-app .figure-line .typing em {
   top: 52px;
   right: 0;
   left: 0;
@@ -1127,11 +1127,11 @@
   justify-content: space-between;
   max-width: 340px;
 }
-.small .skies button {
+.small-app .skies button {
   width: 48px;
   height: 44px;
 }
-.small .headline.s-page .s-quote,
+.small-app .headline.s-page .s-quote,
 .s-quote {
   min-height: 40px;
   color: var(--mute);
@@ -1147,14 +1147,14 @@
 .s-gym .desk-head {
   min-height: 0;
 }
-.small .picks {
+.small-app .picks {
   margin-top: 14px;
 }
-.small .pick {
+.small-app .pick {
   height: 112px;
   padding-top: 8px;
 }
-.small .pick svg {
+.small-app .pick svg {
   height: 66px;
 }
 .s-gym-look {
@@ -1165,7 +1165,7 @@
   justify-content: space-between;
   margin: 18px 0 10px;
 }
-.small .switch:not(.s-head .switch) button {
+.small-app .switch:not(.s-head .switch) button {
   height: 36px;
 }
 .s-gym-look .ramp i {
@@ -1240,19 +1240,19 @@
   mask-image: none;
   animation: none;
 }
-.small .lift-row,
-.small .lifts li:not(.offered):not(:has(.lift-row)),
-.small .offered button {
+.small-app .lift-row,
+.small-app .lifts li:not(.offered):not(:has(.lift-row)),
+.small-app .offered button {
   height: 46px;
 }
-.small .dial {
+.small-app .dial {
   height: 38px;
   line-height: 38px;
 }
-.small .curve h2 button {
+.small-app .curve h2 button {
   height: 44px;
 }
-.small .curve svg[role='img'] {
+.small-app .curve svg[role='img'] {
   width: 100%;
   height: auto;
   touch-action: pan-y;
@@ -1332,14 +1332,14 @@
 .s-food .chip:not([data-had]):not(:disabled) b {
   padding-right: 18px;
 }
-.small .headline .tool {
+.small-app .headline .tool {
   width: 42px;
   height: 42px;
 }
-.small .under-line {
+.small-app .under-line {
   top: 54px;
 }
-.small .own-meals li {
+.small-app .own-meals li {
   height: 46px;
 }
 .s-measure {
@@ -1561,7 +1561,7 @@
 .s-food > .aim > .quiet {
   height: 44px;
 }
-.small .aim .drop {
+.small-app .aim .drop {
   top: auto;
   right: auto;
   bottom: calc(100% + 4px);
@@ -1575,15 +1575,15 @@
   border-radius: 12px;
   object-fit: cover;
 }
-.small .lens {
+.small-app .lens {
   position: relative;
   inset: auto !important;
   width: 100% !important;
   height: 280px !important;
   margin-top: 12px;
 }
-.small h1.name,
-.small .name input {
+.small-app h1.name,
+.small-app .name input {
   height: 44px;
 }
 .s-open .facts,
@@ -1597,82 +1597,82 @@
   margin-top: 20px;
 }
 /* The numbers of a food stand under its name, wide enough to hit */
-.small .table-head,
-.small .table li {
+.small-app .table-head,
+.small-app .table li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
 }
-.small .table-head {
+.small-app .table-head {
   height: auto;
   padding-right: 40px;
 }
-.small .table-head > span,
-.small .count {
+.small-app .table-head > span,
+.small-app .count {
   flex: 1 1 0;
   width: 0;
   min-width: 0;
 }
-.small .table-head > span:first-child,
-.small .food-name {
+.small-app .table-head > span:first-child,
+.small-app .food-name {
   flex: 1 1 100%;
   width: 100%;
 }
-.small .table-head > span:first-child:empty {
+.small-app .table-head > span:first-child:empty {
   display: none;
 }
-.small .table-head > span:nth-child(2),
-.small .count[data-what='calories'] {
+.small-app .table-head > span:nth-child(2),
+.small-app .count[data-what='calories'] {
   text-align: left;
 }
-.small .count[data-what='calories'] {
+.small-app .count[data-what='calories'] {
   padding-left: 6px;
 }
-.small .table-head > span:nth-child(2) {
+.small-app .table-head > span:nth-child(2) {
   padding-left: 6px;
 }
-.small .table li,
-.small .table-head {
+.small-app .table li,
+.small-app .table-head {
   margin: 0 0 0 -6px;
 }
-.small .table-head > span:first-child,
-.small .food-name {
+.small-app .table-head > span:first-child,
+.small-app .food-name {
   padding-left: 6px;
 }
-.small .table ul {
+.small-app .table ul {
   margin: 0;
   overflow: visible;
   mask-image: none;
   animation: none;
 }
-.small .table li {
+.small-app .table li {
   height: auto;
   padding: 10px 0 6px;
 }
-.small .table li + li::before {
+.small-app .table li + li::before {
   right: 0;
   left: 0;
 }
-.small .count {
+.small-app .count {
   height: 40px;
 }
-.small .table .lift-drop {
+.small-app .table .lift-drop {
   flex: none;
   width: 40px;
   height: 40px;
   margin: 0;
   opacity: 1;
 }
-.small .table .tell {
+.small-app .table .tell {
   height: 48px;
 }
-.small .lift-add {
+.small-app .lift-add {
   height: 38px;
 }
-.small .table-foot {
+.small-app .table-foot {
   height: auto;
 }
-.small .usual {
+.small-app .usual {
   height: 44px;
   font-size: 15px;
 }
@@ -1724,7 +1724,7 @@
   min-height: 40px;
   margin: 0 var(--gap) 0 26px;
 }
-.small .headline .s-foot .s-note {
+.small-app .headline .s-foot .s-note {
   flex: 1;
   margin: 0;
 }
@@ -1734,7 +1734,7 @@
 .s-foot .aim .quiet {
   height: 40px;
 }
-.small .s-foot .aim .drop {
+.small-app .s-foot .aim .drop {
   right: 0;
   left: auto;
 }
@@ -1873,13 +1873,13 @@
 }
 
 /* The Wall */
-.small .headline.wall {
+.small-app .headline.wall {
   width: 100%;
 }
-.small .headline.wall h1 {
+.small-app .headline.wall h1 {
   max-width: none;
 }
-.small .wall-line {
+.small-app .wall-line {
   width: 100%;
   height: 50px;
   margin-top: 14px;
@@ -1922,7 +1922,7 @@
   height: 100%;
   transform: none;
 }
-.small .headline .s-card p {
+.small-app .headline .s-card p {
   margin: inherit;
 }
 .s-label {
@@ -1936,7 +1936,7 @@
   color: var(--on-desk);
   font: 650 18px/24px 'Bricolage Grotesque Variable', sans-serif;
 }
-.small .s-label .acts {
+.small-app .s-label .acts {
   justify-content: center;
   gap: 8px;
   margin-top: 12px;
@@ -1987,7 +1987,7 @@
 .s-calendar {
   --gutter: 58px;
 }
-.small .s-calendar[data-view='day'] {
+.small-app .s-calendar[data-view='day'] {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -2007,19 +2007,19 @@
   flex: 1;
   padding-left: 14px;
 }
-.small .headline .s-date-row .solid,
-.small .s-today .solid {
+.small-app .headline .s-date-row .solid,
+.small-app .s-today .solid {
   background: var(--accent);
   color: var(--on-accent);
 }
-.small .headline .s-date-row .solid {
+.small-app .headline .s-date-row .solid {
   height: 38px;
   padding: 0 16px;
   border-radius: 10px;
   font-size: 15px;
   line-height: 38px;
 }
-.small .s-date h1 {
+.small-app .s-date h1 {
   margin: 0 -2px;
   font-size: 24px;
   line-height: 44px;
@@ -2041,14 +2041,14 @@
 .s-date-row .act + .note-sky {
   margin-left: 8px;
 }
-.small .headline .s-date p {
+.small-app .headline .s-date p {
   display: -webkit-box;
   margin-top: 2px;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.small .headline .s-date p.s-asks {
+.small-app .headline .s-date p.s-asks {
   color: var(--on-desk);
 }
 .s-loose {
@@ -2614,17 +2614,17 @@
 }
 
 /* The timetable, and classes elsewhere */
-.small .calendar-words {
+.small-app .calendar-words {
   width: auto;
 }
-.small .calendar-words h1 {
+.small-app .calendar-words h1 {
   overflow: visible;
 }
-.small .calendar-words > p {
+.small-app .calendar-words > p {
   display: block;
   overflow: visible;
 }
-.small .calendar-words .quiet {
+.small-app .calendar-words .quiet {
   height: 40px;
 }
 .s-later > .act {
@@ -2722,7 +2722,7 @@
 }
 
 /* A page that stopped, in a narrow window */
-.small .broke {
+.small-app .broke {
   position: static;
   width: auto;
   margin: 0;
@@ -2832,11 +2832,11 @@
     padding: 0 9px;
     font-size: 14px;
   }
-  .small .headline h1 {
+  .small-app .headline h1 {
     font-size: 27px;
     line-height: 32px;
   }
-  .small .s-date h1 {
+  .small-app .s-date h1 {
     font-size: 21px;
   }
   .s-lenses button {
