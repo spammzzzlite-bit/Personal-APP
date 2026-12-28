@@ -3,10 +3,13 @@ export interface Volume {
   name: string
   /** What is next in it, on a slip between its pages: "9 days". */
   slip?: string
+  /** It is close, so the slip is the dark one. */
+  soon?: boolean
 }
 /** The shelf is as wide with three subjects as with seven. */
 export const booksWidth = 415
 const TALL = 396
+const SLIP = { w: 100, h: 40 }
 
 /** Always the same book for the same place on the shelf, and no two alike beside each other. */
 const cut = (n: number) => Array.from({ length: n }, (_, i) => ({ t: 96 + ((i * 37) % 5) * 9, l: TALL - ((i * 53 + 20) % 7) * 11 }))
@@ -31,11 +34,11 @@ export function Books({ books, lifted }: { books: Volume[]; lifted?: boolean }) 
         const name = book.name.length > 24 ? `${book.name.slice(0, 23)}…` : book.name
         return (
           <g key={book.name} transform={`translate(${x.toFixed(1)} 0)`}>
-            <g className="slide" style={{ transform: `translateY(${lifted ? -14 : book.slip ? -9 : 0}px)`, transitionDelay: lifted ? `${i * 40}ms` : '0ms' }}>
+            <g className="slide" style={{ transform: `translateY(${lifted ? -14 : 0}px)`, transitionDelay: lifted ? `${i * 40}ms` : '0ms' }}>
               {book.slip && (
-                <g transform={`translate(${t - 24} ${-l})`}>
-                  <path className="book-slip" d="M0 6V-30H15V6Z" />
-                  <text className="book-slip-words" x={7.5} y={-15} textAnchor="middle" fontSize={13}>{book.slip}</text>
+                <g transform={`translate(${Math.max(0, (t - SLIP.w) / 2)} ${-l})`} data-soon={book.soon || undefined} className="book-slip">
+                  <path d={`M0 12V${-SLIP.h + 5}Q0 ${-SLIP.h} 5 ${-SLIP.h}H${Math.min(t, SLIP.w) - 5}Q${Math.min(t, SLIP.w)} ${-SLIP.h} ${Math.min(t, SLIP.w)} ${-SLIP.h + 5}V12Z`} />
+                  <text x={Math.min(t, SLIP.w) / 2} y={-SLIP.h / 2 + 2} dominantBaseline="central" textAnchor="middle" fontSize={Math.min(24, (Math.min(t, SLIP.w) - 6) / (book.slip.length * 0.54))}>{book.slip}</text>
                 </g>
               )}
               <path d={`M0 10V${-l + 6}Q0 ${-l} 6 ${-l}H${t - 6}Q${t} ${-l} ${t} ${-l + 6}V10Z`} fill={`var(--book${i % 7})`} className="book" />

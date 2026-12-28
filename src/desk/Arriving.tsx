@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** Three walls, one behind the other: the way into the app while your file is being read. It says what to do when nobody answers. */
+/** The room before anything stands in it: the way into the app while your file is being read. It says what to do when nobody answers. */
 export function Arriving() {
   const [long, setLong] = useState(0)
   useEffect(() => {
@@ -9,17 +9,20 @@ export function Arriving() {
   }, [])
   return (
     <div className="arriving" role="status" aria-busy={long < 2}>
-      <svg width="116" height="84" viewBox="0 0 116 84" aria-hidden="true">
-        <path pathLength={1} d="M2 82V40A56 38 0 0 1 114 40V82Z" />
-        <path pathLength={1} d="M40 82V34H104V82" style={{ animationDelay: '0.12s' }} />
-        <path pathLength={1} d="M74 47a11 11 0 1 0 22 0a11 11 0 1 0 -22 0" style={{ animationDelay: '0.24s' }} />
+      <svg width="300" height="128" viewBox="0 0 300 128" aria-hidden="true">
+        <path pathLength={1} d="M14 118V41A15 15 0 0 1 44 41V118" />
+        <path pathLength={1} d="M62 118V40A28 28 0 0 1 90 12H258A28 28 0 0 1 286 40V118" style={{ animationDelay: '0.1s' }} />
+        <path pathLength={1} d="M132 107V24H232V107" style={{ animationDelay: '0.2s' }} />
+        <circle className="arriving-window" pathLength={1} cx={202} cy={62} r={18} data-out={long === 2 || undefined} style={{ animationDelay: '0.3s' }} />
+        <path className="arriving-ground" pathLength={1} d="M0 118H300" />
       </svg>
       <div className="arriving-words">
         {long === 1 && <p>Reading your file…</p>}
         {long === 2 && (
           <>
             <h1>The app isn’t answering</h1>
-            <p>Its window may be closed. Open start.bat again, and this page goes on by itself. Nothing you logged is lost.</p>
+            <p>Its window may be closed. Open <b>start.bat</b> again, and this page goes on by itself.</p>
+            <p>Everything you wrote down is safe in your file.</p>
           </>
         )}
       </div>

@@ -15,9 +15,9 @@ import { signOf } from '../todos/signs'
 import type { TodoState } from '../todos/useTodos'
 import { areaOf } from '../todos/words'
 import { ScaleArt } from '../weight/ScaleArt'
-import { floorHour, type Doors } from './doors'
+import { floorAxis, floorHour, floorX, type Doors } from './doors'
 import { lineOf } from './Land'
-import type { Standing } from './today'
+import { ADD, crowded, NAMED, type Standing } from './today'
 
 export interface Held {
   id: string
@@ -32,6 +32,8 @@ interface Props {
   doors: Doors
   inside: MotionValue<number>
   here: boolean
+  /** The hour now, or the one you look at. */
+  hour: number
   things: Standing[]
   todos: TodoState
   held: Held | null
@@ -42,15 +44,15 @@ interface Props {
   onLog: () => void
 }
 
+/** The same opening as the doorways of the room: square feet, round shoulders. */
 const arch = (w: number, h: number) => {
-  const r = w / 2
-  const c = r * 0.78
-  return `M${-r} 0V${-(h - c)}A${r} ${c} 0 0 1 ${r} ${-(h - c)}V0Z`
+  const [x, r] = [w / 2, w * 0.3]
+  return `M${-x} 0V${r - h}A${r} ${r} 0 0 1 ${r - x} ${-h}H${x - r}A${r} ${r} 0 0 1 ${x} ${r - h}V0Z`
 }
 
 /** Today, standing on the floor. A click opens something, its circle ticks it, pulling it along gives it another time. */
 export function Floor(props: Props) {
-  const { stage, doors, inside, here, things, todos, held, setHeld, onPick, onLog } = props
+  const { stage, doors, inside, here, hour, things, todos, held, setHeld, onPick, onLog } = props
   const root = useRef<HTMLDivElement>(null)
   const [there, setThere] = useState(here)
   if (here && !there) setThere(true)
@@ -125,6 +127,7 @@ export function Floor(props: Props) {
   }
   const press = (s: Standing) => () => {
     if (pulled.current) return void (pulled.current = false)
+    if (s.id === ADD) return todos.begin()
     if (s.draft) return todos.another()
     const { todo } = s.live!
     if (!todo) return props.onOpen(s.live!)
@@ -147,20 +150,21 @@ export function Floor(props: Props) {
   if (!there) return null
   return (
     <div ref={root} className="layer floor" style={{ opacity: 0 }} inert={!here}>
+      <Hours stage={stage} y={y} hour={hour} bare={crowded(things, stage)} />
       {things.map((s) => {
         const mine = held?.id === s.id ? held : null
         const x = mine ? mine.x : s.x
         const up = mine ? mine.y : y
         const moment = s.as === 'moment'
         const tall = stage.h - doors.floor
-        const [w, h] = moment ? [40, 48] : s.as === 'lit' ? [108, tall * 0.6] : s.as === 'done' ? [50, 54] : [60, 72]
-        const area = s.live ? s.live.area : areaOf(s.draft!.kind)
+        const [w, h] = moment ? [40, 48] : s.as === 'lit' ? [108, tall * 0.6] : s.as === 'done' ? [Math.min(50, s.room - 2), 54] : [Math.min(60, s.room - 4), 72]
+        const area = s.live ? s.live.area : s.draft ? areaOf(s.draft.kind) : 'calendar'
         const landed = fresh.current.get(s.id)
         const todo = s.live?.todo
         return (
           <Fragment key={s.id}>
           <button
-            data-id={s.id} type="button" className="standing" data-as={s.as} data-area={area} data-real={!s.live?.todo && !s.draft ? true : undefined}
+            data-id={s.id} type="button" className="standing" data-as={s.as} data-tight={s.room < NAMED || undefined} data-area={area} data-real={!s.live?.todo && !s.draft ? true : undefined}
             data-held={mine ? (mine.on === 'away' ? 'away' : 'yes') : undefined} data-fresh={landed && Date.now() - landed < 1500 ? '' : undefined}
             style={{ transform: `translate(${x.toFixed(1)}px, ${up.toFixed(1)}px)`, '--w': `${w}px`, '--h': `${h}px`, '--room': `${s.room - 8}px` } as CSSProperties}
             aria-label={s.live ? describe(s.live) : `${s.title}, ${s.when}`}
@@ -171,10 +175,11 @@ export function Floor(props: Props) {
               {moment ? <Moment x={s.live!} /> : (
                 <>
                   <path className="standing-shape" style={{ d: `path("${arch(w, h)}")` } as CSSProperties} />
-                  <g className="standing-sign" style={{ transform: `translateY(${-h * 0.45}px) scale(${s.as === 'lit' ? 1.05 : s.as === 'done' ? 0.52 : 0.56})` }}>
+                  <g className="standing-sign" style={{ transform: `translateY(${-h * 0.45}px) scale(${s.as === 'lit' ? 1.05 : (s.as === 'done' ? 0.52 : 0.56) * Math.min(1, w / 50)})` }}>
                     {s.live?.workout
                       ? <g transform="scale(0.088) translate(0 -400)"><Figure view="front" tones={Object.fromEntries(s.live.workout.muscles.map((m) => [m, 'c0']))} plain /></g>
-                      : <path d={signOf(s.live?.todo?.kind ?? s.draft?.kind ?? 'plain')} fillRule="evenodd" />}
+                      
+                      : s.id === ADD ? <path className="standing-plus" d="M-20 0H20M0 -20V20" /> : <path d={signOf(s.live?.todo?.kind ?? s.draft?.kind ?? 'plain')} fillRule="evenodd" />}
                   </g>
                 </>
               )}
@@ -182,10 +187,10 @@ export function Floor(props: Props) {
             {mine ? (
               <span className="standing-name"><b>{mine.on === 'away' ? 'Throw out' : mine.on ? clock(Number(mine.on.time.slice(0, 2)) + Number(mine.on.time.slice(3)) / 60, true) : s.title}</b></span>
             ) : (s.as === 'lit' || s.as === 'open' || s.as === 'ghost') && (
-              <span className="standing-name"><b>{s.title}</b><span>{s.when}</span></span>
+              <span className="standing-name"><b>{s.title}</b>{!(s.live?.loose && s.room < NAMED) && <span>{s.when}</span>}</span>
             )}
           </button>
-          {todo && !mine && (s.as === 'lit' || s.as === 'open') && s.room > 50 && <Tick done={false} title={todo.text} x={x} y={up - h} onTick={() => { todos.finish(todo); onLog() }} />}
+          {todo && !mine && (s.as === 'lit' || s.as === 'open') && s.room > 38 && <Tick done={false} title={todo.text} x={x} y={up - h} onTick={() => { todos.finish(todo); onLog() }} />}
           </Fragment>
         )
       })}
@@ -198,6 +203,22 @@ export function Floor(props: Props) {
         </span>
       )}
     </div>
+  )
+}
+
+/** The hours of the day along the floor, and how far it has come. */
+function Hours({ stage, y, hour, bare }: { stage: Stage; y: number; hour: number; bare: boolean }) {
+  const { x0, x1 } = floorAxis(stage)
+  const now = floorX(stage, hour)
+  return (
+    <svg className="fill floor-hours" width={stage.w} height={stage.h} aria-hidden="true">
+      <path className="floor-line" d={`M${x0} ${y}H${x1}`} />
+      <path className="floor-line gone" d={`M${x0} ${y}H${now.toFixed(1)}`} />
+      {!bare && Array.from({ length: Math.floor((stage.to - 6) / 3) + 1 }, (_, i) => 6 + i * 3).map((h) => {
+        const x = floorX(stage, h)
+        return <g key={h}><path className="floor-tick" d={`M${x.toFixed(1)} ${y}v5`} /><text x={x} y={y + 18} textAnchor="middle">{clock(h, true).replace(/:00/, '').replace(h % 12 && h !== 6 ? /\s*[AP]M/i : '', '')}</text></g>
+      })}
+    </svg>
   )
 }
 

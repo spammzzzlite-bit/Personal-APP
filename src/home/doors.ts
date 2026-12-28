@@ -1,6 +1,6 @@
 import { booksWidth } from '../art/Books'
 import { rackSize } from '../art/Letters'
-import { stairsWidth } from '../art/Stairs'
+import { stairsHeight } from '../art/Stairs'
 import type { Place } from '../health/sides'
 import { ground, HOME_FLOOR, type Pose, type Stage } from '../layout'
 import { clamp } from '../motion'
@@ -24,31 +24,47 @@ interface Frame {
   y: number
 }
 
+/** Everything on the walls begins on this line, under the words, and grows with the window up to a point. */
+const TOP = 176
+const TALLEST = 620
+
 /**
- * The main page. You stand in front of Health's wall. Through its doorway is College's wall, with a rack of letters for
- * Outreach on it. Through the doorway in that one is Money's, and in Money's is a round window with the sun in it, from
- * which you look out over all your days: Patterns. The floor runs through all of them.
+ * The main page. You stand in front of Health's wall, beside a cabinet with what else belongs to Health. Through the
+ * doorway is College's wall, with this semester's books on its floor and a rack of letters for Outreach. Through the
+ * doorway between them is Money's, with a month of stairs and a round window, from which you look out over all your
+ * days: Patterns. The four stand beside each other, each under its name, and the names stand on one line.
  */
-export function doorsOf(s: Stage) {
+export function doorsOf(s: Stage, talk = false) {
   const floor = s.h - HOME_FLOOR(s)
-  const wall = floor - 150
+  const wall = Math.min(floor - TOP, TALLEST)
+  const top = floor - wall
   /** The feet of College's and Money's walls: further away, so higher up. */
   const foot2 = floor - 44
   const foot3 = floor - 78
-  const arch: Door = { x0: 504, x1: s.w - 38, top: 142, foot: floor, curve: wall * 0.42 }
-  const door: Door = { x0: s.w * 0.546, x1: s.w * 0.928, top: 142 + wall * 0.19, foot: foot2, curve: 0 }
-  const gate = { x: s.w * 0.8, y: 150 + wall * 0.5, r: Math.min(119, wall * 0.235) }
-  const fit = Math.min(1, wall / 500)
-  const scale = 0.57 * fit
-  const books: Pose = { x: Math.min(560, door.x0 - 22 - booksWidth * scale), y: foot2 + 8, scale }
-  const stairsAt = door.x0 + 44
-  const stairs: Pose = { x: stairsAt, y: foot3, scale: Math.min(0.37 * fit, (gate.x - gate.r * 0.45 - stairsAt) / stairsWidth) }
-  const rack: Pose = { x: door.x0 - 30 - rackSize.w * 0.76 * fit, y: 142 + wall * 0.115, scale: 0.76 * fit }
+  const arch: Door = { x0: 504, x1: s.w - 38, top, foot: floor, curve: 112 }
+  const from = arch.x0 + 30
+  const wide = arch.x1 - 9 - from
+  const door: Door = { x0: from + wide * 0.31, x1: from + wide * 0.812, top: top + 29, foot: foot2, curve: 0 }
+  const names = top + 55
+  /** Where the things begin, under their names. When the room explains itself (`talk`) the words need more. */
+  const under = names + (talk ? 92 : 56)
+  const fit = Math.min(1.4, wall / 398)
+  const books: Pose = { x: from + 30, y: foot2 + 8, scale: Math.min(0.57 * fit, (door.x0 - 24 - from - 30) / booksWidth) }
+  const [in0, in1] = [door.x0 + 22, door.x1 - 7]
+  const r = Math.min(74 * fit, (in1 - in0) * 0.19, (foot3 - 16 - under) / 2 - 11)
+  const gate = { x: in1 - 24 - r - 11, y: (under + foot3 - 16) / 2, r }
+  const stairsAt = in0 + 22
+  const stairs: Pose = { x: stairsAt, y: foot3, scale: Math.min(0.42 * fit, (foot3 - under - 10) / stairsHeight) }
+  /** How wide a whole month may get, in its own units. */
+  const month = (gate.x - r - 32 - stairsAt) / stairs.scale
+  const rackAt = door.x1 + 24
+  const rackScale = Math.min(1.1, (arch.x1 - 32 - rackAt) / rackSize.w)
+  const rack: Pose = { x: rackAt, y: gate.y - (rackSize.h * rackScale) / 2, scale: rackScale }
   const feet = floor + 46
-  const figure: Pose = { x: 190, y: feet, scale: (feet - 172) / 800 }
-  const pitch = Math.min(96, (floor - 12 - 180) / 5)
-  const niches = { x: 368, y: 180, w: 104, h: pitch - 11, pitch }
-  return { floor, foot2, foot3, wall, arch, door, gate, books, stairs, rack, figure, niches }
+  const figure: Pose = { x: 190, y: feet, scale: (feet - top + 4) / 800 }
+  const pitch = wall / 4
+  const cabinet = { x: 352, w: 116, pitch, floor }
+  return { floor, foot2, foot3, wall, top, names, arch, door, gate, books, stairs, month, rack, figure, cabinet }
 }
 export type Doors = ReturnType<typeof doorsOf>
 
@@ -104,9 +120,9 @@ export const through = (f: Frame, d: Door): Door => ({ x0: d.x0 * f.s + f.x, x1:
 
 const n = (v: number) => v.toFixed(1)
 export const doorPath = ({ x0, x1, top, foot, curve }: Door) =>
-  curve ? `M${n(x0)} ${n(foot)}V${n(top + curve)}A${n((x1 - x0) / 2)} ${n(curve)} 0 0 1 ${n(x1)} ${n(top + curve)}V${n(foot)}Z` : `M${n(x0)} ${n(foot)}V${n(top)}H${n(x1)}V${n(foot)}Z`
+  curve ? `M${n(x0)} ${n(foot)}V${n(top + curve)}A${n(curve)} ${n(curve)} 0 0 1 ${n(x0 + curve)} ${n(top)}H${n(x1 - curve)}A${n(curve)} ${n(curve)} 0 0 1 ${n(x1)} ${n(top + curve)}V${n(foot)}Z` : `M${n(x0)} ${n(foot)}V${n(top)}H${n(x1)}V${n(foot)}Z`
 /** How thick the wall is, seen from where you stand: more of its left side than of its right. */
-export const inner = (d: Door, by: number): Door => ({ ...d, x0: d.x0 + 30 * by, x1: d.x1 - 9 * by, top: d.top + 17 * by })
+export const inner = (d: Door, by: number): Door => ({ ...d, x0: d.x0 + 30 * by, x1: d.x1 - 9 * by, top: d.top + 15 * by, curve: d.curve && d.curve - 10 * by })
 /** The day runs along the floor, from early morning until you go to sleep. */
 export const FLOOR = 6
 export const floorAxis = (s: Stage) => ({ x0: 352, x1: s.w - 78 })
@@ -123,4 +139,7 @@ export function floorHour(s: Stage, x: number) {
 export const nicheIds = ['weight', 'food', 'daily', 'wall'] as const
 export type NicheId = (typeof nicheIds)[number]
 export const placeOfNiche = (id: NicheId): Place => (id === 'weight' ? 'daily' : id)
-export const nicheBox = (d: Doors, i: number) => ({ x: d.niches.x, y: d.niches.y + i * d.niches.pitch, w: d.niches.w, h: d.niches.h })
+/** How thick the cabinet's side is: the wall is seen from the same place as the doorway. */
+export const SIDE = 11
+/** The shelves of the cabinet, from the top. Those without anything in them stay plain. */
+export const nicheBox = ({ cabinet: c }: Doors, i: number) => ({ x: c.x + SIDE, y: c.floor - (nicheIds.length - i) * c.pitch, w: c.w - SIDE - 3, h: c.pitch })

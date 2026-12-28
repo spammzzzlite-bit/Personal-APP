@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { animate, motionValue, useReducedMotion, type MotionValue } from 'motion/react'
 import { FigureCuts } from './art/Figure'
 import { Books } from './art/Books'
@@ -15,6 +15,7 @@ import type { Links } from './desk/module'
 import { DeskPage } from './desk/Page'
 import { MoneyPanel } from './money/MoneyPanel'
 import { MoneyWorld } from './money/MoneyWorld'
+import { sumOf } from './money/sums'
 import { useMoney } from './money/useMoney'
 import { OutreachPanel } from './outreach/OutreachPanel'
 import { OutreachWorld } from './outreach/OutreachWorld'
@@ -33,7 +34,7 @@ import { Header, type Page } from './Header'
 import { Still } from './Still'
 import { Words } from './Words'
 import { BackupPanel } from './BackupPanel'
-import { minutesNow } from './data/dates'
+import { addDays, minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
 import { DailyWorld } from './daily/DailyWorld'
@@ -55,6 +56,8 @@ import { doorsOf, framesOf, FLOOR, floorAxis, floorX, nicheIds, placeOfNiche } f
 import { Floor, type Held } from './home/Floor'
 import { You } from './home/HealthLayer'
 import { Land } from './home/Land'
+import { blanksOf, type Blank } from './home/evening'
+import { closer, FIRST, untouched, volumesOf } from './home/glance'
 import { Niches } from './home/Niches'
 import { Room as Walls } from './home/Room'
 import { standingOf } from './home/today'
@@ -145,7 +148,9 @@ export function App() {
       inside: motionValue(page === 'home' ? 0 : 1),
     }
   })
-  const doors = useMemo(() => doorsOf(stage), [stage])
+  /** Nothing is written down anywhere yet, so the room says what it is. */
+  const fresh = useMemo(() => untouched(gym.store), [gym.store])
+  const doors = useMemo(() => doorsOf(stage, fresh), [stage, fresh])
   const frames = useMemo(() => framesOf(stage, doors), [stage, doors])
   const [light] = useState(() => motionValue(floorX(stage, day.hour)))
   const [feet] = useState(() => motionValue(9999))
@@ -435,7 +440,7 @@ export function App() {
   )
   /** While you peek, what the light passes over stands up. Otherwise it is what is now or next. */
   const things = useMemo(() => {
-    const plain = standingOf(stage, data, peeking ? null : data.focus?.id ?? null, page === 'home' && !todos.picked ? todos.draft : null, today)
+    const plain = standingOf(stage, data, peeking ? null : data.focus?.id ?? null, page === 'home' && !todos.picked ? todos.draft : null, today, page === 'home' && !peeking)
     if (!peeking) return plain
     const x = floorX(stage, data.hour)
     const near = plain.filter((s) => s.as === 'open' || s.as === 'done').sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]
@@ -446,7 +451,7 @@ export function App() {
   const used = {
     weight: !!daily.last, food: meals.length > 0 || food.usuals.length > 0, daily: daily.used, wall: !!wall.lit || wall.notes.length > 0,
   }
-  const niches = nicheIds.filter((id) => used[id])
+  const niches = nicheIds.filter((id) => fresh || used[id])
 
   /** From one page to a thing on another. */
   const links = useMemo<Links>(() => ({
@@ -479,6 +484,24 @@ export function App() {
     : null
   const plans = page === 'home'
   const shared = { stage, doors, frames, open, walk, at }
+  const evening = plans && day.hour >= EVENING
+  /** In the evening the line leads to what isn't written down yet, each word to its place. */
+  const blanks = evening && !fresh ? blanksOf(gym.store, today) : []
+  const fill = (b: Blank) => {
+    if (b.id === 'meals') return links.health('food', today)
+    if (b.id !== 'sky') return links.health('daily', today)
+    links.day(today)
+    calendar.setNoting(today)
+  }
+  const headed = !words ? '' : fresh ? 'This is your room' : evening && !data.focus && !data.plannedToday ? 'How was today?' : words.title
+  const lead: ReactNode = fresh ? <>Everything in it fills up with what you write down. Begin with any one thing.</>
+    : !blanks.length ? words?.note
+      : <>Not written down yet: {blanks.map((b, i) => <span key={b.words}>{i > 0 && (i === blanks.length - 1 ? ' and ' : ', ')}<button type="button" className="quiet blank-word" onClick={() => fill(b)}>{b.words}</button></span>)}.</>
+  /** Under the name of each area: how it is going, more of it while you point at it, or what to do first. */
+  const due = outreach.due.map((d) => (d.lead.person ?? d.lead.name).split(' ')[0])
+  const spent = sumOf(money.days.get(today) ?? [])
+  const glance = { data, today, coming: college.coming, due, letters: outreach.letters.all, subjects: college.shelf.length, workouts: workouts.filter((w) => w.date > addDays(today, -7) && w.date <= today).length, spentToday: spent ? money.text(spent) : null }
+  const under = (id: AreaId, now: string) => (fresh ? <>{FIRST[id].is}<em>{FIRST[id].first}</em></> : area === id && plans ? closer(id, glance) : now)
   const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
   /** The muscle you point at changes nothing in the words. */
@@ -498,8 +521,8 @@ export function App() {
 
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
-    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem,
-    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, go, openEntry, onPick, gym.look, tonesToday,
+    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem, gym.store.waiting,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
   return (
@@ -509,19 +532,20 @@ export function App() {
         <Still on={rest}>
           <Walls
             stage={stage} doors={doors} frames={frames} open={open} walk={walk} hour={day.value} now={day.hour} page={page} reduced={reduced}
-            status={{ college: college.status, money: money.status, outreach: outreach.status, patterns: patterns.status }}
+            status={{ college: under('college', college.status), money: under('money', money.status), outreach: under('outreach', outreach.status), patterns: under('patterns', patterns.status) }}
+            widths={{ college: doors.door.x0 - doors.books.x - 24, money: doors.gate.x - doors.gate.r - 28 - doors.stairs.x, patterns: doors.gate.r * 2 + 30, outreach: doors.arch.x1 - 24 - doors.rack.x }}
             onFocus={pointAt} onGo={go} onGrab={grab} onNudge={nudge} hungry={!!held} eating={held?.on === 'away'}
-            books={<Books books={college.shelf} lifted={page === 'home' && area === 'college'} />}
-            stairs={<Stairs {...money.stairs} lifted={page === 'home' && area === 'money'} />}
-            letters={<Letters {...outreach.letters} lifted={page === 'home' && area === 'outreach'} />}
+            books={<Books books={volumesOf(college.shelf, college.coming, today)} lifted={page === 'home' && area === 'college'} />}
+            stairs={<Stairs {...money.stairs} wide={doors.month} lifted={page === 'home' && area === 'money'} />}
+            letters={<Letters all={outreach.letters.all} due={due} lifted={page === 'home' && area === 'outreach'} />}
           >
             <Niches doors={doors} shown={niches} food={food} habits={daily} wall={wall} go={(to) => go('health', placeOfNiche(to))} onLog={(id) => onLog(placeOfNiche(id))} />
             <button
-              type="button" className="door-name gym-name" data-door="health" style={{ top: doors.niches.y + 2 }}
+              type="button" className="door-name gym-name" data-door="health" style={{ top: doors.top + 2 }}
               onPointerEnter={() => pointAt('health', true)} onPointerLeave={() => pointAt('health', false)} onFocus={() => pointAt('health', true)} onBlur={() => pointAt('health', false)}
               onClick={() => go('health', 'gym')}
             >
-              <b>Gym</b><span>{status('health', data)}</span>
+              <b>Gym</b><span>{under('health', status('health', data))}</span>
             </button>
           </Walls>
           <Land stage={stage} doors={doors} frames={frames} open={open} walk={walk} light={light} to={lightAt} held={peeking} reduced={reduced} home={page === 'home'} onGrab={grab} onOpen={() => go('calendar')} onFocus={(on) => pointAt('calendar', on)} />
@@ -550,10 +574,10 @@ export function App() {
             onPointerEnter={() => pointAt('calendar', true)} onPointerLeave={() => pointAt('calendar', false)} onFocus={() => pointAt('calendar', true)} onBlur={() => pointAt('calendar', false)}
             onClick={() => go('calendar')}
           >
-            <b>Calendar</b><span>{status('calendar', data)}</span>
+            <b>Calendar</b><span>{under('calendar', status('calendar', data))}</span>
           </button>
           <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={links.health} />
-          <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
+          <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} hour={day.hour} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
           <Party stage={stage} />
         </Still>
         <DeskPage area="college" open={open.college} inside={page === 'college'}><Still on={[stage, day.hour, links, ...Object.values(college)]}><CollegeWorld stage={stage} it={college} hour={day.hour} links={links} /></Still></DeskPage>
@@ -564,7 +588,7 @@ export function App() {
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       <div className="top on-desk">
-        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} onAsk={() => setAsking(true)} /></Still>
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} waiting={gym.store.waiting} onAsk={() => setAsking(true)} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
           {words ? (
             <>
@@ -575,11 +599,11 @@ export function App() {
                 </>
               ) : plans && todos.text !== null && !todos.picked ? <AddLine todos={todos} onAdd={onPlan} /> : (
                 <>
-                  <h1 ref={title} tabIndex={-1}>{words.title}</h1>
+                  <h1 ref={title} tabIndex={-1}>{headed}</h1>
                   {plans && !detail && logged?.fresh && (undoes[logged.place].said || gym.store.waiting > 0) ? (
                     <Said store={gym.store} said={undoes[logged.place].said} undoable={undoes[logged.place].undoable} undo={() => { undoes[logged.place].undo(); onLog(logged.place) }} />
                   ) : (
-                    <p>{detail ?? words.note}{plans && !detail && <button type="button" className="quiet add-open" onClick={() => todos.begin()}>Add</button>}{plans && !detail && day.hour >= EVENING && <button type="button" className="quiet add-open" onClick={() => { calendar.look(today, 'day'); go('calendar') }}>What did you do today?</button>}</p>
+                    <p>{detail ?? lead}{plans && !detail && <button type="button" className="quiet add-open" onClick={() => todos.begin()}>Add</button>}{plans && !detail && evening && !fresh && <button type="button" className="quiet add-open" onClick={() => links.day(today)}>What did you do today?</button>}</p>
                   )}
                 </>
               )}
