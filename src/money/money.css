@@ -470,6 +470,7 @@
 }
 .sign-pick {
   position: absolute;
+  z-index: 6;
   top: 5px;
   left: 5px;
 }
