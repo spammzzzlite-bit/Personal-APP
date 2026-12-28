@@ -68,7 +68,7 @@ export function Land({ stage, doors, frames, open, walk, light, to, held, reduce
   })
   return (
     <svg className="fill layer" width={stage.w} height={stage.h} aria-hidden="true">
-      <path ref={land} fill="var(--calendar)" className={home ? 'hot' : undefined} onClick={home ? onOpen : undefined} onPointerEnter={home ? () => onFocus(true) : undefined} onPointerLeave={home ? () => onFocus(false) : undefined} />
+      <path ref={land} fill="var(--floor1)" className={home ? 'hot' : undefined} onClick={home ? onOpen : undefined} onPointerEnter={home ? () => onFocus(true) : undefined} onPointerLeave={home ? () => onFocus(false) : undefined} />
       <path ref={edge} className="room-line wide" fill="none" />
       <path ref={beam} className="beam" />
       <ellipse ref={pool} className="beam pool" rx={POOL} ry={14} style={{ pointerEvents: home ? 'auto' : undefined }} onPointerDown={home ? onGrab : undefined} />

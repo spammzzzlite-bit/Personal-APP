@@ -2,7 +2,7 @@ import type { Routine, Todo } from '../data/format'
 import { addDays, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
 import { endOf, roleOf } from './words'
-import type { Span } from '../data/sample'
+import type { Span } from '../data/dates'
 
 /** Ordinary tasks. Unfinished, they come along to the next day even if they had a time. Study, the gym, appointments and exams stay where they were. */
 const ORDINARY = new Set(['money', 'shop', 'call', 'home', 'read', 'plain'])

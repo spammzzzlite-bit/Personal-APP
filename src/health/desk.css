@@ -16,11 +16,6 @@
   --gap: var(--seam);
   fill: var(--gap);
 }
-/* Among the colours of the main page and the old places it is ink. HealthLayer says how much of the quiet ground is there. */
-.you .figure,
-.floor .figure {
-  --gap: color-mix(in oklab, var(--seam) var(--quiet, 0%), var(--ink));
-}
 .figure .plate {
   --c: var(--body);
 }

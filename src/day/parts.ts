@@ -1,5 +1,5 @@
 import { LAST, TURN } from '../data/dates'
-import type { Span } from '../data/sample'
+import type { Span } from '../data/dates'
 import { without } from '../calendar/days'
 
 /**

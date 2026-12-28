@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
-import type { AreaId } from '../data/sample'
+import type { AreaId } from '../modules'
+import { rackSize } from '../art/Letters'
 import { clock } from '../data/derive'
 import { type Pose, type Stage } from '../layout'
-import { clamp, lerp, progress, smooth, useFrame } from '../motion'
+import { clamp, lerp, progress, useFrame } from '../motion'
 import type { Page } from '../Header'
 import { doorPath, HERE, inner, mix, through, type Doors, type Frames } from './doors'
 import { goneOf, type Open, type Walk } from './useWalk'
 
 const stars = Array.from({ length: 15 }, (_, i) => ({ x: ((i * 0.618) % 1) * 2 - 1, y: ((i * 0.7548 + 0.12) % 1) * 2 - 1, r: i % 4 ? 1.5 : 2.4 }))
 const poseText = (p: Pose) => `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${p.scale.toFixed(4)})`
+
+/** What lies behind the wall you stand in. */
+type Behind = 'college' | 'money' | 'outreach' | 'patterns'
 
 interface Props {
   stage: Stage
@@ -23,7 +27,7 @@ interface Props {
   page: Page
   reduced: boolean
   /** The name of each area and how it is going. */
-  status: Record<'college' | 'money', string>
+  status: Record<Behind, string>
   onFocus: (area: AreaId, on: boolean) => void
   onGo: (to: Page) => void
   onGrab: (e: React.PointerEvent) => void
@@ -33,15 +37,15 @@ interface Props {
   /** Fills the last door while something is held in it. */
   eating: boolean
   books: ReactNode
-  coins: ReactNode
-  worlds: Record<'college' | 'money', ReactNode>
+  stairs: ReactNode
+  letters: ReactNode
   /** On Health's wall. */
   children: ReactNode
 }
 
 /**
- * The three walls of the main page, one behind the other, with a doorway in each. Going to College
- * or Money is walking through: the near walls pass you by, and the wall you came for fills the screen.
+ * The three walls of the main page, one behind the other, with a doorway in each. Going to an area is walking to it: the
+ * near walls pass you by, and its own comes up until the quiet ground of its page is there.
  */
 export function Room(props: Props) {
   const { stage, doors, frames, open, walk, hour, page, reduced } = props
@@ -76,7 +80,7 @@ export function Room(props: Props) {
 
     const h = hour.get()
     const g = goneOf(open, walk)
-    const key = [g.health, g.college, g.calendar, g.money, h].map((v) => v.toFixed(4)).join() + [stage.w, stage.h, i.toFixed(3)].join()
+    const key = [g.health, g.college, g.calendar, g.money, g.outreach, g.patterns, h].map((v) => v.toFixed(4)).join() + [stage.w, stage.h, i.toFixed(3)].join()
     if (key === last.current) return
     last.current = key
 
@@ -85,9 +89,11 @@ export function Room(props: Props) {
     const M = mix(HERE, frames.mid, gone)
     const B = mix(HERE, frames.back, gone)
     const show = (name: string, on: boolean) => (r[name]!.style.visibility = on ? 'visible' : 'hidden')
-    show('front', g.college + g.money < 0.97 && g.health < 0.995 && g.calendar < 0.995)
-    show('mid', g.money < 0.97 && g.health < 0.995 && g.calendar < 0.995)
-    show('back', g.college < 0.995 && g.health < 0.995 && g.calendar < 0.995)
+    const gone1 = g.college + g.money + g.outreach + g.patterns
+    const hidden = gone1 > 0.995 || g.health > 0.995 || g.calendar > 0.995
+    show('front', !hidden && gone1 < 0.97)
+    show('mid', !hidden && g.money + g.patterns < 0.97)
+    show('back', !hidden)
 
     const all = `M-60 -60H${stage.w + 60}V${stage.h + 60}H-60Z`
     const d = (name: string, value: string) => r[name]!.setAttribute('d', value)
@@ -115,7 +121,8 @@ export function Room(props: Props) {
     d('floor3', `M-60 ${y3.toFixed(1)}H${stage.w + 60}V${stage.h + 60}H-60Z`)
     r.gate!.setAttribute('transform', poseText(mix(frames.gate.health, frames.gate, gone)))
     r.books!.setAttribute('transform', poseText(mix(frames.books.health, frames.books, gone)))
-    r.coins!.setAttribute('transform', poseText(mix(frames.coins.health, frames.coins, gone)))
+    r.stairs!.setAttribute('transform', poseText(mix(frames.stairs.health, frames.stairs, gone)))
+    r.rack!.setAttribute('transform', poseText(mix(frames.rack.health, frames.rack, gone)))
 
     const near = 1 - progress(i, 0, 0.22)
     const label = (name: string, f: typeof F, x: number, y: number) => {
@@ -124,6 +131,8 @@ export function Room(props: Props) {
     }
     label('college', M, doors.door.x0 + 20, doors.door.top - 45)
     label('money', B, doors.door.x0 + 46, doors.door.top + 24)
+    label('outreach', M, doors.rack.x, doors.rack.y + rackSize.h * doors.rack.scale + 7)
+    label('patterns', B, doors.gate.x, doors.gate.y + doors.gate.r * 0.36)
     // What is in the wall goes with it.
     r.on1!.style.opacity = String(1 - progress(g.health, 0, 0.2))
     r.on1!.style.transform = F.s === 1 && !F.x && !F.y ? '' : `translate(${F.x.toFixed(1)}px, ${F.y.toFixed(1)}px) scale(${F.s.toFixed(4)})`
@@ -132,19 +141,19 @@ export function Room(props: Props) {
     const day = (h - 12.75) / 7.5
     const dark = h < 12 ? 1 - progress(h, 4.8, 6) : progress(h, 19.9, 21) * (1 - progress(h, 28.8, 30))
     const { r: R } = doors.gate
-    r.sun!.setAttribute('transform', `translate(${(clamp(day, -1, 1) * R * 0.36).toFixed(2)} ${(R * (0.02 + 0.42 * Math.min(1.2, Math.abs(day)) ** 2.4)).toFixed(2)})`)
+    r.sun!.setAttribute('transform', `translate(${(clamp(day, -1, 1) * R * 0.36).toFixed(2)} ${(R * (-0.24 + 0.42 * Math.min(1.2, Math.abs(day)) ** 2.4)).toFixed(2)})`)
     r.sun!.style.opacity = String(1 - progress(dark, 0, 0.6))
     const late = h
-    r.moon!.setAttribute('transform', `translate(${(R * lerp(-0.3, 0.24, progress(late, 19.5, 29))).toFixed(2)} ${(R * lerp(0.1, -0.12, progress(late, 19.5, 24))).toFixed(2)})`)
+    r.moon!.setAttribute('transform', `translate(${(R * lerp(-0.3, 0.24, progress(late, 19.5, 29))).toFixed(2)} ${(R * lerp(-0.1, -0.24, progress(late, 19.5, 24))).toFixed(2)})`)
     r.moon!.style.opacity = String(dark)
     r.stars!.style.opacity = String(dark)
   })
 
-  const hot = (id: 'college' | 'money', and = '') =>
+  const hot = (id: Behind, and = '') =>
     home ? { className: `hot ${and}`, onPointerEnter: () => props.onFocus(id, true), onPointerLeave: () => props.onFocus(id, false), onClick: () => props.onGo(id) }  : { className: and }
-  const name = (id: 'college' | 'money', title: string) => (
+  const name = (id: Behind, title: string) => (
     <button
-      ref={el(id) as never} type="button" className="door-name" data-door={id} style={{ color: `var(--on-${id})` }} inert={!home}
+      ref={el(id) as never} type="button" className="door-name" data-door={id} inert={!home}
       onPointerEnter={() => props.onFocus(id, true)} onPointerLeave={() => props.onFocus(id, false)}
       onFocus={() => props.onFocus(id, true)} onBlur={() => props.onFocus(id, false)} onClick={() => props.onGo(id)}
     >
@@ -157,8 +166,8 @@ export function Room(props: Props) {
     <>
       <div ref={el('back') as never} className="layer" data-area="money">
         <svg className="fill" width={stage.w} height={stage.h} aria-hidden={!home}>
-          <rect x={-60} y={-60} width={stage.w + 120} height={stage.h + 120} fill="var(--money)" {...hot('money')} />
-          <path ref={el('floor3') as never} className="room-line" fill="var(--floor-3)" />
+          <rect x={-60} y={-60} width={stage.w + 120} height={stage.h + 120} fill="var(--wall3)" {...hot('money')} />
+          <path ref={el('floor3') as never} className="room-line" fill="var(--floor3)" />
           <g
             ref={el('gate') as never} className="gate" data-hungry={props.hungry || undefined} data-eating={props.eating || undefined}
             {...(home ? {
@@ -173,41 +182,42 @@ export function Room(props: Props) {
               },
             } : {})}
           >
-            <circle className="gate-side" cx={-5} cy={3} r={R + 13} fill="var(--money-deep)" />
+            <circle className="gate-side" cx={-5} cy={3} r={R + 11} fill="var(--side3)" />
             <clipPath id="gate-hole"><circle r={R} /></clipPath>
             <g clipPath="url(#gate-hole)">
               <circle r={R + 2} fill="var(--sky)" />
               <g ref={el('stars') as never} fill="var(--on-sky)">
                 {stars.map((s, i) => <circle key={i} cx={s.x * R * 0.9} cy={s.y * R * 0.9} r={s.r} opacity={0.6} />)}
               </g>
-              <circle ref={el('sun') as never} r={R * 0.58} fill="var(--sun)" />
-              <g ref={el('moon') as never}><path transform={`scale(${(R * 0.42) / 58})`} d="M18 -55A58 58 0 1 0 52 26A47 47 0 0 1 18 -55Z" fill="var(--sun)" /></g>
+              <circle ref={el('sun') as never} r={R * 0.4} fill="var(--sun)" />
+              <g ref={el('moon') as never}><path transform={`scale(${(R * 0.34) / 58})`} d="M18 -55A58 58 0 1 0 52 26A47 47 0 0 1 18 -55Z" fill="var(--sun)" /></g>
             </g>
             <circle className="gate-rim" r={R} />
           </g>
-          <g ref={el('coins') as never} {...hot('money')}>{props.coins}</g>
+          <g ref={el('stairs') as never} {...hot('money')}>{props.stairs}</g>
         </svg>
         {name('money', 'Money')}
-        <World stage={stage} open={open.money} inside={page === 'money'} area="money" frame={() => ({ now: mix(HERE, frames.back, { ...goneOf(open, walk), health: 0 }), there: frames.back.money })}>{props.worlds.money}</World>
+        {name('patterns', 'Patterns')}
       </div>
 
       <div ref={el('mid') as never} className="layer" data-area="college">
         <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
-          <path ref={el('wall2') as never} fillRule="evenodd" fill="var(--college)" {...hot('college')} />
-          <path ref={el('side2') as never} fillRule="evenodd" fill="var(--college-deep)" />
-          <path ref={el('floor2') as never} fill="var(--floor-2)" {...hot('college', 'room-line')} />
+          <path ref={el('wall2') as never} fillRule="evenodd" fill="var(--wall2)" {...hot('college')} />
+          <path ref={el('side2') as never} fillRule="evenodd" fill="var(--side2)" />
+          <path ref={el('floor2') as never} fill="var(--floor2)" {...hot('college', 'room-line')} />
           <path ref={el('line2') as never} className="room-line" fill="none" />
           <path ref={el('edge2') as never} className="room-line" fill="none" />
           <g ref={el('books') as never} {...hot('college')}>{props.books}</g>
+          <g ref={el('rack') as never} {...hot('outreach')}>{props.letters}</g>
         </svg>
         {name('college', 'College')}
-        <World stage={stage} open={open.college} inside={page === 'college'} area="college" frame={() => ({ now: mix(HERE, frames.mid, { ...goneOf(open, walk), health: 0 }), there: frames.mid.college })}>{props.worlds.college}</World>
+        {name('outreach', 'Outreach')}
       </div>
 
       <div ref={el('front') as never} className="layer" data-area="wall">
         <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
-          <path ref={el('wall1') as never} fillRule="evenodd" fill="var(--health)" style={{ pointerEvents: home ? 'auto' : undefined }} />
-          <path ref={el('side1') as never} fillRule="evenodd" fill="var(--health-deep)" style={{ pointerEvents: home ? 'auto' : undefined }} />
+          <path ref={el('wall1') as never} fillRule="evenodd" fill="var(--wall1)" style={{ pointerEvents: home ? 'auto' : undefined }} />
+          <path ref={el('side1') as never} fillRule="evenodd" fill="var(--side1)" style={{ pointerEvents: home ? 'auto' : undefined }} />
           <path ref={el('edge1') as never} className="room-line" fill="none" />
           <path ref={el('line1') as never} className="room-line wide" fill="none" />
         </svg>
@@ -215,25 +225,4 @@ export function Room(props: Props) {
       </div>
     </>
   )
-}
-
-/** Everything else in College or Money. It is on the same wall, so it comes nearer with it. */
-function World({ stage, open, inside, area, frame, children }: { stage: Stage; open: MotionValue<number>; inside: boolean; area: AreaId; frame: () => { now: { s: number; x: number; y: number }; there: { s: number; x: number; y: number } }; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null)
-  const last = useRef('')
-  const [mounted, setMounted] = useState(inside)
-  if (inside && !mounted) setMounted(true)
-  useFrame(() => {
-    const o = open.get()
-    if (mounted && !inside && o < 0.02) setMounted(false)
-    if (!root.current) return
-    const { now, there } = frame()
-    const s = now.s / there.s
-    const key = `${o.toFixed(4)} ${s.toFixed(4)} ${now.x.toFixed(1)} ${stage.w}`
-    if (key === last.current) return
-    last.current = key
-    root.current.style.opacity = String(smooth(progress(o, 0.7, 0.97)))
-    root.current.style.transform = Math.abs(s - 1) < 0.0005 ? '' : `translate(${(now.x - there.x * s).toFixed(2)}px, ${(now.y - there.y * s).toFixed(2)}px) scale(${s.toFixed(4)})`
-  })
-  return mounted && <div ref={root} className="world" style={{ opacity: 0, transformOrigin: '0 0', color: `var(--on-${area})` }} inert={!inside}>{children}</div>
 }

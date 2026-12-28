@@ -17,13 +17,39 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 6. Bundle fonts and assets locally so the app works offline.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
+## One system: the quiet ground
+
+Since December 28 every page stands on the same ground, by day and by night. Nothing on a page is drawn in a look of its own.
+
+**Ground.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more
+quietly. They come from `deskAt` in `src/day/theme.ts`: light by day, a little warmer towards evening, dark from 8 PM to 6 AM. Never write a colour into a component.
+
+**One colour an area.** Health red, College blue, Calendar teal, Money ochre, Outreach green, Patterns ink. Inside `.of-college` and the others (`src/desk/kit.css`) these names mean that area's own colour:
+`--m0` to `--m4` (from now to longest ago, or from most to least), `--area` and `--on-area` for the main button, `--area-line`, `--area-tint` and `--area-full` for things that stand on the page.
+Different things in one area are told apart by where they stand and what they are called, never by a rainbow. Planned, supposed or not known yet is a light tint with an outline, or dashed. Done and real is filled.
+
+**Type.** Names and big numbers in Bricolage Grotesque, 650. Everything else in Instrument Sans, 500 to 650. A page has one headline of 35 px, words of 16, small ones of 13 to 14.5, and no size between that has no reason.
+Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
+
+**Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
+that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header.
+
+**Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
+waits for an animation, and with "reduce motion" things are simply where they end up. Whatever a hand can do, the keyboard can do too.
+
+**Words.** Plain, short, never a judgement. What is a guess has a `~`. What is supposed says "if". What can't be read is said, never guessed.
+
+**Always there:** a first look at an empty page that says what it will show and offers lines to begin with (`Empty`), never invented data; a sentence when something can't be done; a page that breaks takes nothing else with it (`Catch`).
+
+**Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings, emoji, icons that only decorate, more than one accent.
+
 ## The main page
-A room with a doorway in every wall, so all modules are in one picture and going into one is walking there. The floor is the
-day, and the light from the last door falls on what is now or next. It answers three questions at a glance: what now, what is done, and how
-each area is going. Anything that answers none of them doesn't belong there.
+The same desk, folded into a room. A doorway in every wall, so all areas are in one picture and going into one is walking there: you yourself for Health, your subjects as books for College, a month of spending as stairs for
+Money, letters in a rack for Outreach, and a round window at the end, from which you look out over all your days, for Patterns. The rooms have a breath of their area's colour, and only the window shows the real light of the hour.
+The floor is the day, and the light from the window falls on what is now or next. It answers three questions at a glance: what now, what is done, and how each area is going. Anything that answers none of them doesn't belong there.
 
 ## The Calendar
-The one part that is meant to look professional: it may be used for internships, clients and meetings later. The ground is neutral and flat, lines are hair-thin, and colour belongs only to
+The ground is neutral and flat, lines are hair-thin, and colour belongs only to
 what is on the day, one quiet colour per area. Planned is a light tint with an outline, done is the full colour. Classes are grey and stay in the background; exams are the darkest thing
 there is, so they stand out without a warning colour. The page is light by day and dark from 8 PM, because that is when it is used most. No pictures, no faces, no confetti here.
 

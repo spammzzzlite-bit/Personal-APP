@@ -1,6 +1,7 @@
 import type { Break, DayNote, Dose, Lesson, Meal, Semester, Steps, Sleep, Water, Todo, Weight, Workout } from '../data/format'
 import type { Store } from '../data/store'
-import type { AreaId, Span } from '../data/sample'
+import type { AreaId } from '../modules'
+import type { Span } from '../data/dates'
 import { keptBy } from '../data/derive'
 import { addDays, daysBetween, EARLY, fromKey, LAST } from '../data/dates'
 import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'

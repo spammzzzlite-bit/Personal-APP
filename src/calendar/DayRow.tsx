@@ -1,6 +1,7 @@
 import { memo, useMemo, type CSSProperties } from 'react'
 import type { Todo } from '../data/format'
-import type { AreaId, Span } from '../data/sample'
+import type { AreaId } from '../modules'
+import type { Span } from '../data/dates'
 import { clock } from '../data/derive'
 import { minutesOf } from '../health/workouts'
 import { axis, hourX, type Stage } from '../layout'

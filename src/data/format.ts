@@ -296,6 +296,159 @@ export interface DayNote {
   changed: string
 }
 
+/** A subject of a semester. Its classes in the timetable have the same name, and so has what you study for it. */
+export interface Subject {
+  id: string
+  semester: string
+  name: string
+  /** null while you haven't said. */
+  credits: number | null
+  /** From how many of 100 each grade begins, the best one first, when this subject has its own. Without them your usual ones count. */
+  cuts?: number[]
+  created: string
+  changed: string
+}
+
+/** Something that counts towards a grade: a test, a lab, an assignment. */
+export interface Mark {
+  id: string
+  subject: string
+  name: string
+  /** How many of the 100 of its subject it is. */
+  weight: number
+  /** What the most is that you can get, and what you got. null while you don't know it. */
+  most: number
+  got: number | null
+  date?: string
+  created: string
+  changed: string
+}
+
+/** Something to learn in a subject. */
+export interface Topic {
+  id: string
+  subject: string
+  text: string
+  /** The day you were through with it. */
+  done: string | null
+  created: string
+  changed: string
+}
+
+/** A semester that is over, as it stands on your grade sheet. */
+export interface Term {
+  id: string
+  name: string
+  credits: number
+  /** Its grade point average. */
+  points: number
+  created: string
+  changed: string
+}
+
+/** Money that went out or came in. */
+export interface Spend {
+  id: string
+  date: string
+  /** null when you didn't say. */
+  time: string | null
+  what: string
+  /** All that was paid, in your currency. Always above zero. */
+  amount: number
+  way: 'out' | 'in'
+  /** An id from money/kinds.ts. */
+  kind: string
+  /** What of it is for others. Your own part is what is left. */
+  split?: { who: string; part: number }[]
+  /** Someone else paid. Then your own part is what you owe them. */
+  paidBy?: string
+  /** The bill this was, and the day it was due. */
+  bill?: string
+  due?: string
+  created: string
+  changed: string
+}
+
+/** Money between you and someone, to settle what is owed. It is neither spent nor earned. */
+export interface Settle {
+  id: string
+  date: string
+  who: string
+  amount: number
+  /** You got it from them, or gave it to them. */
+  way: 'got' | 'gave'
+  created: string
+  changed: string
+}
+
+/** Something you pay again and again. */
+export interface Bill {
+  id: string
+  what: string
+  amount: number
+  kind: string
+  every: 'week' | 'month' | 'year'
+  /** The first day it is due. The others follow from it. */
+  from: string
+  /** The last day, once it has stopped. */
+  until: string | null
+  /** Days it was due and wasn't needed. */
+  off: string[]
+  created: string
+  changed: string
+}
+
+/** The most you want to spend in a month, from the month of this day on. The months before keep the one they had. */
+export interface Limit {
+  id: string
+  date: string
+  /** null: none any more. */
+  value: number | null
+  created: string
+  changed: string
+}
+
+/** Something that happened between you and someone, or a line you wrote about it. */
+export interface Touch {
+  date: string
+  /** 'sent' went to them, 'reply' came from them, 'met' was a call or a meeting, 'note' is only for you. */
+  way: 'sent' | 'reply' | 'met' | 'note'
+  text?: string
+}
+/** An internship you are after, or someone you wrote to about work. */
+export interface Lead {
+  id: string
+  /** The company, or the person when there is none. */
+  name: string
+  person?: string
+  /** What it is about, "Growth intern". */
+  role?: string
+  /** 'internship', 'client' or 'other'. */
+  kind: string
+  /** An id from outreach/stages.ts. */
+  stage: string
+  /** When you want to do something about it, and what. */
+  next: { date: string; what: string } | null
+  link?: string
+  /** What it pays, in your words. */
+  pay?: string
+  touches: Touch[]
+  created: string
+  changed: string
+}
+
+/** A question to your days that you kept: which of them it lights up. */
+export interface Find {
+  id: string
+  text: string
+  /** Between which numbers a row has to be. null is open. */
+  rules: { row: string; from: number | null; to: number | null }[]
+  /** It is about the day after those days. */
+  after?: boolean
+  created: string
+  changed: string
+}
+
 /** A choice you made that isn't a log, by name. */
 export interface Setting {
   id: string
@@ -322,10 +475,20 @@ export interface Lists {
   classes: Lesson
   breaks: Break
   days: DayNote
+  subjects: Subject
+  marks: Mark
+  topics: Topic
+  terms: Term
+  spends: Spend
+  settles: Settle
+  bills: Bill
+  limits: Limit
+  leads: Lead
+  finds: Find
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -413,7 +576,7 @@ function mealProblem(x: unknown): string | null {
 const isUnit = (x: unknown) => x === 'kg' || x === 'lb'
 const isNumber = (x: unknown, least: number, most: number) => typeof x === 'number' && Number.isFinite(x) && x >= least && x <= most
 /** What a body, a day of steps and one amount can be. */
-export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000, calories: 20_000, protein: 1000, water: 20_000 } as const
+export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000, calories: 20_000, protein: 1000, water: 20_000, money: 100_000_000, credits: 100, points: 100 } as const
 const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
 const isShort = (x: unknown) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)
 /** The names the server gives picture files. */
@@ -437,6 +600,9 @@ const isDates = (x: unknown) => Array.isArray(x) && x.every(isDate)
 const isLong = (x: unknown) => Number.isInteger(x) && isNumber(x, 1, 1440)
 /** From one day to another, which may be open. */
 const isSpan = (from: unknown, until: unknown) => isDate(from) && (until === null || (isDate(until) && until >= from))
+
+/** An amount of money: above zero, with two digits behind the point at most. */
+export const isMoney = (x: unknown, least = 0.01) => isNumber(x, least, LIMITS.money) && Math.abs((x as number) * 100 - Math.round((x as number) * 100)) < 1e-4
 
 /** What is wrong with something about to be saved, or null. */
 export const problemWith: Record<List, (x: unknown) => string | null> = {
@@ -513,12 +679,83 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isShort(x.sky), 'its sky is not valid'],
     [x.text === undefined || isText(x.text, 1, 400), 'its line is not valid'],
   ]),
+  subjects: rules('a subject', (x) => [
+    [isId(x.semester), 'it is in no semester'],
+    [isText(x.name, 1, 80), 'it has no name'],
+    [x.credits === null || isNumber(x.credits, 0, LIMITS.credits), 'its credits are not valid'],
+    [x.cuts === undefined || (Array.isArray(x.cuts) && x.cuts.length > 0 && x.cuts.length <= 12 && x.cuts.every((c, i, all) => isNumber(c, 0, 100) && (!i || (c as number) <= (all[i - 1] as number)))), 'its grades are not valid'],
+  ]),
+  marks: rules('a mark', (x) => [
+    [isId(x.subject), 'it is in no subject'],
+    [isText(x.name, 1, 80), 'it has no name'],
+    [isNumber(x.weight, 0, 100), 'how much it counts is not valid'],
+    [isNumber(x.most, 0.01, 10_000), 'the most you can get is not valid'],
+    // A bonus can go over the top, but not without end.
+    [x.got === null || isNumber(x.got, -10_000, (x.most as number) * 2), 'what you got is not valid'],
+    [x.date === undefined || isDate(x.date), 'its date is not valid'],
+  ]),
+  topics: rules('a topic', (x) => [
+    [isId(x.subject), 'it is in no subject'],
+    [isText(x.text, 1, 200), 'it has no words'],
+    [x.done === null || isDate(x.done), 'when it was done is not valid'],
+  ]),
+  terms: rules('a semester that is over', (x) => [
+    [isText(x.name, 1, 60), 'it has no name'],
+    [isNumber(x.credits, 0, 1000), 'its credits are not valid'],
+    [isNumber(x.points, 0, LIMITS.points), 'its average is not valid'],
+  ]),
+  spends: rules('a payment', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [x.time === null || isTime(x.time), 'its time is not valid'],
+    [isText(x.what, 1, 120), 'it has no words'],
+    [isMoney(x.amount), 'its amount is not valid'],
+    [x.way === 'out' || x.way === 'in', 'it goes neither out nor in'],
+    [isShort(x.kind), 'its kind is not valid'],
+    [x.split === undefined || (Array.isArray(x.split) && x.split.length > 0 && x.split.length <= 30 && x.split.every((p) => isObject(p) && isText(p.who, 1, 40) && isMoney(p.part, 0)) && (x.split as { part: number }[]).reduce((sum, p) => sum + p.part, 0) <= (x.amount as number) + 0.005), 'how it is shared is not valid'],
+    [x.paidBy === undefined || isText(x.paidBy, 1, 40), 'who paid is not valid'],
+    [x.bill === undefined || isId(x.bill), 'its bill is not valid'],
+    [x.due === undefined || isDate(x.due), 'when it was due is not valid'],
+  ]),
+  settles: rules('a repayment', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [isText(x.who, 1, 40), 'it is with no one'],
+    [isMoney(x.amount), 'its amount is not valid'],
+    [x.way === 'got' || x.way === 'gave', 'it goes neither way'],
+  ]),
+  bills: rules('a bill', (x) => [
+    [isText(x.what, 1, 120), 'it has no words'],
+    [isMoney(x.amount), 'its amount is not valid'],
+    [isShort(x.kind), 'its kind is not valid'],
+    [['week', 'month', 'year'].includes(x.every as string), 'how often it comes is not valid'],
+    [isSpan(x.from, x.until), 'its dates are not valid'],
+    [isDates(x.off), 'the days it is off are not valid'],
+  ]),
+  limits: rules('a limit', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [x.value === null || isMoney(x.value), 'its amount is not valid'],
+  ]),
+  leads: rules('a lead', (x) => [
+    [isText(x.name, 1, 120), 'it has no name'],
+    [x.person === undefined || isText(x.person, 1, 120), 'its person is not valid'],
+    [x.role === undefined || isText(x.role, 1, 200), 'what it is about is not valid'],
+    [isShort(x.kind), 'its kind is not valid'],
+    [isShort(x.stage), 'how far it is is not valid'],
+    [x.next === null || (isObject(x.next) && isDate(x.next.date) && isText(x.next.what, 1, 200)), 'its next step is not valid'],
+    [x.link === undefined || (isText(x.link, 1, 2000) && /^https?:\/\//i.test(x.link as string)), 'its link is not valid'],
+    [x.pay === undefined || isText(x.pay, 1, 120), 'what it pays is not valid'],
+    [Array.isArray(x.touches) && x.touches.length <= 500 && x.touches.every((t) => isObject(t) && isDate(t.date) && ['sent', 'reply', 'met', 'note'].includes(t.way as string) && (t.text === undefined || isText(t.text, 1, 2000))), 'something that happened is not valid'],
+  ]),
+  finds: rules('a question to your days', (x) => [
+    [isText(x.text, 1, 200), 'it has no words'],
+    [Array.isArray(x.rules) && x.rules.length <= 20 && x.rules.every((r) => isObject(r) && isShort(r.row) && (r.from === null || isNumber(r.from, -1e9, 1e9)) && (r.to === null || isNumber(r.to, -1e9, 1e9))), 'what it asks is not valid'],
+  ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', sleeps: 'night', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
-  routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day', settings: 'setting',
+  routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day',
+  subjects: 'subject', marks: 'mark', topics: 'topic', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */

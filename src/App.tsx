@@ -1,21 +1,38 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motionValue, useReducedMotion, type MotionValue } from 'motion/react'
-import { CollegeWorld } from './areas/CollegeWorld'
-import { MoneyWorld } from './areas/MoneyWorld'
 import { FigureCuts } from './art/Figure'
 import { Books } from './art/Books'
-import { Coins } from './art/Coins'
+import { Letters } from './art/Letters'
+import { Stairs } from './art/Stairs'
+import { Anything } from './anything/Anything'
+import type { World } from './anything/world'
+import { CollegePanel } from './college/CollegePanel'
+import { CollegeWorld } from './college/CollegeWorld'
+import { useCollege } from './college/useCollege'
+import { Arriving } from './desk/Arriving'
+import { Catch } from './desk/Catch'
+import type { Links } from './desk/module'
+import { DeskPage } from './desk/Page'
+import { MoneyPanel } from './money/MoneyPanel'
+import { MoneyWorld } from './money/MoneyWorld'
+import { useMoney } from './money/useMoney'
+import { OutreachPanel } from './outreach/OutreachPanel'
+import { OutreachWorld } from './outreach/OutreachWorld'
+import { useOutreach } from './outreach/useOutreach'
+import { PatternsPanel } from './patterns/PatternsPanel'
+import { PatternsWorld } from './patterns/PatternsWorld'
+import { usePatterns } from './patterns/usePatterns'
+import { isSmall, Small } from './small/Small'
 import { derive } from './data/derive'
-import { aboutCourse, aboutSpending, describe, headline, status } from './data/copy'
-import type { AreaId, CourseId } from './data/sample'
-import { Ground } from './day/Ground'
+import { describe, headline, status } from './data/copy'
+import type { AreaId } from './modules'
 import { hoursOf } from './day/hours'
 import { useDay } from './day/useDay'
 import { Header, type Page } from './Header'
 import { Still } from './Still'
 import { Words } from './Words'
 import { BackupPanel } from './BackupPanel'
-import { dayText, minutesNow } from './data/dates'
+import { minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
 import { DailyWorld } from './daily/DailyWorld'
@@ -24,7 +41,7 @@ import { FoodPanel } from './food/FoodPanel'
 import { FoodWorld } from './food/FoodWorld'
 import { useFood } from './food/useFood'
 import { DayBars } from './health/DayBars'
-import { Desk, veil } from './health/Desk'
+import { Desk } from './health/Desk'
 import { GymPanel } from './health/GymPanel'
 import { GymWorld } from './health/GymWorld'
 import { Party } from './health/party'
@@ -48,7 +65,7 @@ import { Boxes, ItemBox } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
 import { calendarStage } from './calendar/shapes'
-import { EVENING, useCalendar } from './calendar/useCalendar'
+import { EVENING, useCalendar, views as calendarViews } from './calendar/useCalendar'
 import { AddLine } from './todos/AddLine'
 import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
@@ -66,6 +83,10 @@ const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gy
 /** What leads to an area from the main page. */
 const doorTo = (id: Page) => document.querySelector<HTMLElement>(`[data-door="${id}"]`)
 type Logged = Place | 'todos'
+/** The pages that stand on the quiet ground and bring their own keys, words and undo. */
+const desks = ['college', 'money', 'outreach', 'patterns'] as const
+type DeskId = (typeof desks)[number]
+const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
 
 export function App() {
   const reduced = useReducedMotion() ?? false
@@ -78,11 +99,11 @@ export function App() {
   /** What the pointer or keyboard is on. */
   const [area, setArea] = useState<AreaId | null>(null)
   const [entry, setEntry] = useState<string | null>(null)
-  const [course, setCourse] = useState<CourseId | null>(null)
-  const [coins, setCoins] = useState<number | null>(null)
   /** Set briefly while one page turns into another. */
   const [turning, setTurning] = useState<'in' | 'out' | null>(null)
   const [backups, setBackups] = useState(false)
+  /** The line for everything is open. */
+  const [asking, setAsking] = useState(false)
   /** Where something logged from the main page went, and until when it says so. */
   const [logged, setLogged] = useState<{ place: Logged; key: number; fresh: boolean } | null>(null)
   /** A to-do being pulled along the floor. */
@@ -93,6 +114,10 @@ export function App() {
   const food = useFood()
   const daily = useHabits()
   const wall = useWall()
+  const college = useCollege()
+  const money = useMoney()
+  const outreach = useOutreach()
+  const patterns = usePatterns()
   const todos = useTodos()
   const [starts, ends] = useMemo(() => hoursOf(gym.store, gym.today, minutesNow() / 60), [gym.store, gym.today, Math.floor(day.hour)])
   const stage = useMemo(() => stageFor(size[0], size[1], [starts, ends]), [size, starts, ends])
@@ -101,6 +126,7 @@ export function App() {
   const along = useMemo(() => (page === 'calendar' && calendar.view !== 'timetable' ? calendarStage(stage, calendar.view) : stage), [page, calendar.view, stage])
   /** Every place in Health, by name. */
   const health = { gym, food, daily, wall }
+  const desk = { college, money, outreach, patterns }
   /** What can be undone from the main page. */
   const undoes = { ...health, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
@@ -114,7 +140,7 @@ export function App() {
   const [open] = useState(() => {
     const start = (id: AreaId) => motionValue(page === id ? 1 : 0)
     return {
-      health: start('health'), college: start('college'), calendar: start('calendar'), money: start('money'),
+      health: start('health'), college: start('college'), calendar: start('calendar'), money: start('money'), outreach: start('outreach'), patterns: start('patterns'),
       inside: motionValue(page === 'home' ? 0 : 1),
     }
   })
@@ -159,16 +185,17 @@ export function App() {
   latest.current = undoes
   const planner = useRef(calendar)
   planner.current = calendar
+  const onDesk = useRef(desk)
+  onDesk.current = desk
   const clear = useCallback(() => {
     setArea(null)
     setEntry(null)
-    setCourse(null)
-    setCoins(null)
     setBackups(false)
     setLogged(null)
     setHeld(null)
     for (const id of placeIds) latest.current[id].leave()
     latest.current.todos.leave()
+    for (const id of desks) onDesk.current[id].leave()
   }, [])
   const visit = useCallback((to: Page, side: Place | null) => {
     if (side) setPlace(side)
@@ -238,10 +265,21 @@ export function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       keys.current = true
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        return setAsking((on) => !on)
+      }
+      // It has keys of its own.
+      if (asking) return
       if (backups && e.key === 'Escape') return setBackups(false)
       // With a file that can't be read there is nothing to write to.
       if (page === 'health' && !problem && latest.current[place].key(e)) {
         if (e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
+        return
+      }
+      if (isDesk(page) && !problem && onDesk.current[page].key(e)) {
+        const inside = (e.target as HTMLElement).tagName === 'INPUT'
+        if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
       const plans = page === 'home' || page === 'calendar'
@@ -296,7 +334,7 @@ export function App() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', onPointer)
     }
-  }, [page, place, area, go, backups, logged, problem])
+  }, [page, place, area, go, backups, logged, problem, asking])
 
   // The words make room again; undo stays.
   useEffect(() => {
@@ -335,6 +373,7 @@ export function App() {
   const restored = useCallback(() => {
     for (const id of placeIds) latest.current[id].forget()
     latest.current.todos.forget()
+    for (const id of desks) onDesk.current[id].forget()
     setLogged(null)
   }, [])
   const grab = useCallback(
@@ -344,25 +383,34 @@ export function App() {
       const onFloor = page === 'home'
       const { x0, x1 } = onFloor ? floorAxis(stage) : axis(along)
       const [from, until] = onFloor ? [FLOOR, stage.to] : [along.from, along.to]
+      /** A click on the window that goes nowhere looks out of it. */
+      const window1 = onFloor && (e.currentTarget as Element).classList.contains('gate')
+      const pressed = { x: e.clientX, y: e.clientY }
+      let moved = false
       const start = onFloor && (e.currentTarget as Element).classList.contains('gate') ? floorX(stage, day.value.get()) - e.clientX / stage.k : 0
       const to = (px: number) => scrub(clamp(from + ((px / stage.k + start - x0) / (x1 - x0)) * (until - from), from, until - 0.02))
-      const move = (ev: PointerEvent) => to(ev.clientX)
-      const end = () => {
+      const move = (ev: PointerEvent) => {
+        if (!moved && Math.hypot(ev.clientX - pressed.x, ev.clientY - pressed.y) < 4) return
+        moved = true
+        setPeeking(true)
+        to(ev.clientX)
+      }
+      const end = (ev: PointerEvent) => {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', end)
         window.removeEventListener('pointercancel', end)
         document.documentElement.classList.remove('winding')
         setPeeking(false)
         release()
+        if (window1 && !moved && ev.type === 'pointerup') go('patterns')
       }
       clearTimeout(letGo.current)
       document.documentElement.classList.add('winding')
-      setPeeking(true)
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', end)
       window.addEventListener('pointercancel', end)
     },
-    [stage, along, page, day.value, scrub, release],
+    [stage, along, page, day.value, scrub, release, go],
   )
 
   const { workouts, today } = gym
@@ -399,31 +447,35 @@ export function App() {
   }
   const niches = nicheIds.filter((id) => used[id])
 
-  if (!ready || !gym.store.ready) return null
+  /** From one page to a thing on another. */
+  const links = useMemo<Links>(() => ({
+    go,
+    day: (date) => { go('calendar'); planner.current.look(date, 'day') },
+    health: (to, date) => { go('health', to); if (to !== 'wall') latest.current[to].look(date) },
+    money: (date) => { go('money'); onDesk.current.money.look(date) },
+    subject: (name) => { go('college'); onDesk.current.college.look(name) },
+  }), [go])
+  const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, links, openBackups: () => setBackups(true) }
+
+  if (!ready || !gym.store.ready) return <Arriving />
+  const line = asking && <Anything world={world} onClose={() => setAsking(false)} />
+  if (isSmall(size[0], size[1])) {
+    return (
+      <>
+        <FigureCuts />
+        <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} />
+        {backups && <div className="small-backups"><BackupPanel onClose={closeBackups} onRestored={restored} /></div>}
+        {line}
+      </>
+    )
+  }
 
   const picked = entry ? data.live.find((x) => x.id === entry) ?? null : null
-  const words = page === 'health' || page === 'calendar' ? null : headline(page, data)
+  const words = page === 'home' ? headline(page, data) : null
   const detail = picked
     ? `${describe(picked)}${page === 'home' && picked.todo && picked.state !== 'done' ? ' Click it to change or delete it, or slide it to another time.' : ''}`
-    : course
-        ? aboutCourse(course, data)
-        : coins !== null
-          ? aboutSpending(coins, data)
-          : null
+    : null
   const plans = page === 'home'
-  const surface = page === 'home' ? 'health' : page === 'calendar' || page === 'health' ? 'desk' : page
-  // Inside a module the day strip points out that module's entries.
-  const emphasis = page === 'home' || page === 'calendar' ? null : page
-  /** From the Calendar to a day in Health. */
-  const toHealth = (to: Place, date: string) => {
-    go('health', to)
-    if (to !== 'wall') health[to].look(date)
-  }
-
-  const worlds = {
-    college: <CollegeWorld stage={stage} data={data} picked={course} onPick={setCourse} />,
-    money: <MoneyWorld stage={stage} data={data} picked={coins} />,
-  }
   const shared = { stage, doors, frames, open, walk, at }
   const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
@@ -438,14 +490,14 @@ export function App() {
   const panels: Record<Place, React.ReactNode> = {
     gym: <Still on={[stage, ...Object.values(unpointed)]}><GymPanel stage={stage} gym={gym} {...panelProps} /></Still>,
     food: <FoodPanel stage={stage} food={food} {...panelProps} />,
-    daily: <DailyPanel stage={stage} habits={daily} {...panelProps} onOpen={toHealth} />,
+    daily: <DailyPanel stage={stage} habits={daily} {...panelProps} onOpen={links.health} />,
     wall: <WallPanel wall={wall} {...panelProps} />,
   }
 
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
-    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, course, coins, turning, backups, logged, held, peeking, problem,
-    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, go, openEntry, onPick, gym.look, tonesToday,
+    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
   return (
@@ -455,11 +507,11 @@ export function App() {
         <Still on={rest}>
           <Walls
             stage={stage} doors={doors} frames={frames} open={open} walk={walk} hour={day.value} now={day.hour} page={page} reduced={reduced}
-            status={{ college: status('college', data), money: status('money', data) }}
+            status={{ college: college.status, money: money.status, outreach: outreach.status, patterns: patterns.status }}
             onFocus={pointAt} onGo={go} onGrab={grab} onNudge={nudge} hungry={!!held} eating={held?.on === 'away'}
-            books={<Books picked={page === 'college' ? course : null} onPick={page === 'college' ? setCourse : undefined} lifted={page === 'home' && area === 'college'} />}
-            coins={<Coins stacks={data.spending} picked={page === 'money' ? coins : null} onPick={page === 'money' ? setCoins : undefined} lifted={page === 'home' && area === 'money'} />}
-            worlds={worlds}
+            books={<Books books={college.shelf} lifted={page === 'home' && area === 'college'} />}
+            stairs={<Stairs {...money.stairs} lifted={page === 'home' && area === 'money'} />}
+            letters={<Letters {...outreach.letters} lifted={page === 'home' && area === 'outreach'} />}
           >
             <Niches doors={doors} shown={niches} food={food} habits={daily} wall={wall} go={(to) => go('health', placeOfNiche(to))} onLog={(id) => onLog(placeOfNiche(id))} />
             <button
@@ -472,7 +524,7 @@ export function App() {
           </Walls>
           <Land stage={stage} doors={doors} frames={frames} open={open} walk={walk} light={light} to={lightAt} held={peeking} reduced={reduced} home={page === 'home'} onGrab={grab} onOpen={() => go('calendar')} onFocus={(on) => pointAt('calendar', on)} />
         </Still>
-        <Desk open={open.health} />
+        <Desk open={[open.health, open.college, open.money, open.outreach, open.patterns]} />
         <You
           {...shared} stands={stands} inside={page === 'health'} home={page === 'home'} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
@@ -491,37 +543,27 @@ export function App() {
           )}
         />
         <Still on={rest}>
-          <Ground
-            stage={stage}
-            data={data}
-            hour={day.value}
-            inside={open.inside}
-            open={open.calendar}
-            page={page}
-            area={emphasis}
-            picked={entry}
-            feet={feet}
-            onFocus={(on) => pointAt('calendar', on)}
-            onPick={onPick}
-            onOpen={openEntry}
-            place={inside ?? undefined}
-            away={() => veil(open.health)}
-            gone={page === 'health'}
-            offset={0}
-            dayName={dayText(today, today)}
-            onGrab={grab}
-            onNudge={nudge}
-          />
-          <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={toHealth} />
+          <button
+            type="button" className="door-name ground-label" data-door="calendar" style={{ top: stage.h - 84 }} inert={page !== 'home'} data-away={page !== 'home' || undefined}
+            onPointerEnter={() => pointAt('calendar', true)} onPointerLeave={() => pointAt('calendar', false)} onFocus={() => pointAt('calendar', true)} onBlur={() => pointAt('calendar', false)}
+            onClick={() => go('calendar')}
+          >
+            <b>Calendar</b><span>{status('calendar', data)}</span>
+          </button>
+          <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={links.health} />
           <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
           <Party stage={stage} />
         </Still>
+        <DeskPage area="college" open={open.college} inside={page === 'college'}><Still on={[stage, day.hour, links, ...Object.values(college)]}><CollegeWorld stage={stage} it={college} hour={day.hour} links={links} /></Still></DeskPage>
+        <DeskPage area="money" open={open.money} inside={page === 'money'}><Still on={[stage, day.hour, links, ...Object.values(money)]}><MoneyWorld stage={stage} it={money} hour={day.hour} links={links} /></Still></DeskPage>
+        <DeskPage area="outreach" open={open.outreach} inside={page === 'outreach'}><Still on={[stage, day.hour, links, ...Object.values(outreach)]}><OutreachWorld stage={stage} it={outreach} hour={day.hour} links={links} /></Still></DeskPage>
+        <DeskPage area="patterns" open={open.patterns} inside={page === 'patterns'}><Still on={[stage, day.hour, links, ...Object.values(patterns)]}><PatternsWorld stage={stage} it={patterns} hour={day.hour} links={links} /></Still></DeskPage>
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
-      <div className="top" data-turning={turning ?? undefined} style={{ color: `var(--on-${surface})`, '--pill': `var(--on-${surface})`, '--pill-text': `var(--${surface})` } as React.CSSProperties}>
-        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} view={calendar.view} onView={calendar.show} backups={backups} onBackups={() => setBackups((b) => !b)} /></Still>
-        <Words className={page === 'health' ? `headline ${place} desk-words` : 'headline'} key={page === 'health' ? place : page}>
+      <div className="top on-desk">
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} onAsk={() => setAsking(true)} /></Still>
+        <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
           {words ? (
             <>
               {plans && problem ? (
@@ -549,12 +591,17 @@ export function App() {
             ) : (
               <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />
             )
+          ) : isDesk(page) ? (
+            <Catch what={page} key={page}>
+              {page === 'college' ? <CollegePanel it={college} links={links} stage={stage} {...panelProps} /> : page === 'money' ? <MoneyPanel it={money} links={links} stage={stage} {...panelProps} /> : page === 'outreach' ? <OutreachPanel it={outreach} links={links} stage={stage} {...panelProps} /> : <PatternsPanel it={patterns} links={links} stage={stage} {...panelProps} />}
+            </Catch>
           ) : (
             panels[place]
           )}
         </Words>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </div>
+      {line}
     </div>
   )
 }

@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { MotionValue } from 'motion/react'
 import { Figure } from '../art/Figure'
-import { veil } from '../health/Desk'
 import type { Muscle } from '../health/muscles'
 import { placeIds, without, type At, type Stands } from '../health/sides'
 import type { Pose, Stage } from '../layout'
@@ -66,14 +65,12 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
     }
     // Pointed at, you start to turn.
     const turn = Math.max(progress(o, 0.1, 0.6), walk.toward.health.get() * 0.13)
-    const quiet = Math.round(veil(open.health) * 100)
     const there = 1 - smooth(progress(without.reduce((sum, id) => sum + at[id].get(), 0), 0, 0.55)) * smooth(progress(o, 0.25, 0.8))
-    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), quiet, there.toFixed(3)].join()
+    const key = [p.x.toFixed(2), p.y.toFixed(2), p.scale.toFixed(4), turn.toFixed(3), o.toFixed(4), there.toFixed(3)].join()
     if (key === last.current) return
     last.current = key
     mark.current!.style.opacity = there === 1 ? '' : String(there)
     mark.current!.style.visibility = there ? '' : 'hidden'
-    mark.current!.style.setProperty('--quiet', `${quiet}%`)
     feet.set(p.y)
     mark.current!.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${p.scale.toFixed(4)})`)
     turned.current!.setAttribute('transform', `scale(${Math.max(0.03, Math.abs(Math.cos(Math.PI * smooth(turn)))).toFixed(4)} 1) translate(0 -800)`)
@@ -97,7 +94,7 @@ export function You({ stage, doors, frames, open, walk, at, stands, inside, home
           </g>
         </g>
       </svg>
-      {mounted && <div ref={root} className="world" style={{ opacity: 0, color: 'var(--on-health)' }} inert={!inside}>{world}</div>}
+      {mounted && <div ref={root} className="world" style={{ opacity: 0, color: 'var(--on-desk)' }} inert={!inside}>{world}</div>}
     </div>
   )
 }

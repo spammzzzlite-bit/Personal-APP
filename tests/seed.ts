@@ -6,6 +6,10 @@
  */
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
+import { seedCollege } from './seed-college.ts'
+import { seedMoney } from './seed-money.ts'
+import { seedOutreach } from './seed-outreach.ts'
+import { seedPatterns } from './seed-patterns.ts'
 
 const DAY = 86_400_000
 const add = (key: string, by: number) => new Date(Date.parse(`${key}T00:00:00Z`) + by * DAY).toISOString().slice(0, 10)
@@ -82,7 +86,7 @@ export function seed(today: string) {
 
   return {
     app: 'personal-app', version: 1,
-    health: { workouts, meals, usuals, weights, steps, water, sleeps, targets, supplements, doses, wall, todos, routines, semesters, classes, breaks, days: notes, settings: [{ id: 'weight-unit', value: 'kg', changed: at(days[0]) }] },
+    health: { workouts, meals, usuals, weights, steps, water, sleeps, targets, supplements, doses, wall, todos, routines, semesters, classes, breaks, days: notes, ...seedCollege(today, days, stamp), ...seedMoney(today, days, stamp), ...seedOutreach(today, days, stamp), ...seedPatterns(today, days, stamp), settings: [{ id: 'weight-unit', value: 'kg', changed: at(days[0]) }] },
   }
 }
 

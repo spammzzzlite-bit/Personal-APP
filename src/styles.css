@@ -24,8 +24,8 @@ body,
   overscroll-behavior: none;
 }
 body {
-  background: var(--sky);
-  color: var(--on-sky);
+  background: var(--desk);
+  color: var(--on-desk);
   font: 500 16px/1.35 'Instrument Sans Variable', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -107,17 +107,9 @@ button {
   inset: 0 0 auto;
   pointer-events: none;
 }
-/* The header changes colour as the land passes behind it, and not a moment before. */
-.top[data-turning] {
-  transition-property: color, --pill, --pill-text;
-  transition-duration: 0.14s;
-}
-.top[data-turning='in'] {
-  transition-delay: 0.27s;
-}
-/* The name of the page you are on takes the new colour with it, and doesn't lag behind. */
-.top[data-turning] nav button[aria-current] {
-  transition-duration: 0.08s;
+.top {
+  --pill: var(--on-desk);
+  --pill-text: var(--desk);
 }
 header {
   display: flex;
@@ -135,10 +127,10 @@ nav {
   position: relative;
   display: flex;
   margin-left: -16px;
-  font: 600 18px/38px 'Bricolage Grotesque Variable', sans-serif;
+  font: 600 17px/38px 'Bricolage Grotesque Variable', sans-serif;
 }
 nav button {
-  padding: 0 16px;
+  padding: 0 14px;
 }
 nav button,
 .places button {
@@ -165,18 +157,43 @@ nav button:not([aria-current]):hover,
     width 0.34s cubic-bezier(0.3, 0.9, 0.25, 1),
     opacity 0.2s;
 }
-.sample {
+.header-room {
   margin-left: auto;
-  padding-right: 22px;
-  font-size: 14.5px;
+}
+/* The line for everything, and the key for it */
+.ask-open {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 34px;
+  margin-right: 10px;
+  padding: 0 7px 0 12px;
+  background: var(--slot);
+  font-size: 13px;
+}
+.ask-open svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ask-open kbd {
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--mute);
+  font: 600 12px/21px 'Instrument Sans Variable', sans-serif;
   white-space: nowrap;
+}
+.ask-open:hover kbd {
+  color: var(--on-desk);
 }
 .places {
   position: relative;
   display: flex;
   margin-right: 14px;
   border-radius: 17px;
-  box-shadow: 0 0 0 1.5px var(--pill);
+  background: var(--slot);
   font-size: 14.5px;
   line-height: 34px;
 }
@@ -209,8 +226,8 @@ nav button:not([aria-current]):hover,
   }
 }
 h1 {
-  font: 700 52px/1.08 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 92%;
+  font: 650 44px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 96%;
   letter-spacing: -0.018em;
   white-space: nowrap;
 }
@@ -218,8 +235,12 @@ h1:focus-visible {
   outline: none;
 }
 .headline p {
-  margin-top: 9px;
-  font-size: 18px;
+  margin-top: 7px;
+  color: var(--mute);
+  font-size: 17px;
+}
+.headline p .quiet {
+  color: var(--on-desk);
 }
 
 /* Backups */
@@ -227,8 +248,9 @@ header .backups-open {
   height: 34px;
   margin-right: 20px;
   padding: 0 14px;
+  color: var(--mute);
   font-size: 14.5px;
-  box-shadow: 0 0 0 1.5px var(--pill);
+  font-weight: 600;
 }
 .backups-open:hover,
 .backups-open[aria-expanded='true'] {
@@ -268,17 +290,17 @@ header .backups-open {
   text-decoration-thickness: 3px;
 }
 .backups {
-  --pill: var(--on-paper);
-  --pill-text: var(--paper);
   position: absolute;
   top: 66px;
   right: 48px;
   width: 470px;
   padding: 22px 24px 18px;
-  border: 4px solid var(--on-paper);
-  border-radius: 18px;
-  background: var(--paper);
-  color: var(--on-paper);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 18px 50px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
   font-size: 15px;
   pointer-events: auto;
   transform-origin: 74% 0;
@@ -294,7 +316,7 @@ header .backups-open {
   justify-content: space-between;
 }
 .backups h2 {
-  font: 700 26px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font: 650 23px/1.15 'Bricolage Grotesque Variable', sans-serif;
   font-stretch: 94%;
 }
 .backups-now p {
@@ -324,7 +346,7 @@ header .backups-open {
   border-radius: 8px;
 }
 .backups li:hover {
-  background: color-mix(in oklab, var(--on-paper) 9%, var(--paper));
+  background: var(--slot);
 }
 .backups-more {
   display: flex;
@@ -349,287 +371,8 @@ header .backups-open {
 .layer[data-inside] .mark {
   pointer-events: auto;
 }
-/* How long ago, as a colour, in the places that still have the old look. The body and the new ones are in health/desk.css. */
-.c0 {
-  --c: var(--c0);
-}
-.c1 {
-  --c: var(--c1);
-}
-.c2 {
-  --c: var(--c2);
-}
-.c3 {
-  --c: var(--c3);
-}
-.c4 {
-  --c: var(--c4);
-}
-.shifting .plate path,
-.shifting .board {
+.shifting .plate path {
   transition: none;
-}
-
-/* The day */
-.strip-label {
-  position: absolute;
-  left: 48px;
-  width: 170px;
-  display: flex;
-  flex-direction: column;
-}
-.strip-label b {
-  font: 700 22px/1.1 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-}
-.strip-label span {
-  margin-top: 2px;
-  font-size: 15.5px;
-  line-height: 1.3;
-}
-.key {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 16px;
-  font-size: 13.5px;
-}
-.key i {
-  position: static;
-  width: 22px;
-  height: 14px;
-}
-.key i + i,
-.key .peg {
-  margin-left: 6px;
-  background: var(--peg-calendar);
-}
-.row {
-  position: absolute;
-  top: 0;
-  left: 0;
-  --bed: var(--calendar);
-}
-.line {
-  position: absolute;
-  top: -1.5px;
-  height: 3px;
-  background: currentColor;
-}
-.line.ahead {
-  background: radial-gradient(circle at 1.5px 50%, currentColor 1.4px, transparent 1.8px) 0 0 / 11px 100%;
-}
-.hours {
-  position: absolute;
-  top: 0;
-  left: 0;
-  font-size: 13.5px;
-  line-height: 18px;
-  transition: opacity 0.2s;
-}
-.hours span {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.entry {
-  position: absolute;
-  top: -22px;
-  height: 44px;
-}
-/* Your own workouts lie on top of the samples. */
-.entry[data-real] {
-  z-index: 1;
-}
-.entry:focus-visible {
-  outline-offset: 0;
-}
-.socket,
-.peg {
-  position: absolute;
-  top: 7px;
-  height: 30px;
-  border-radius: 9px;
-}
-.socket {
-  border: 2.5px solid currentColor;
-  background: var(--bed);
-}
-.peg {
-  top: 11.5px;
-  height: 21px;
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 2px var(--line);
-}
-.key .socket {
-  border-radius: 5px;
-}
-.key .peg {
-  border-radius: 5px;
-}
-[data-loose] .socket {
-  border-style: dashed;
-}
-.entry .socket,
-.entry .peg {
-  transition:
-    transform 0.25s cubic-bezier(0.25, 1.5, 0.45, 1),
-    opacity 0.2s;
-}
-.entry:hover .peg,
-.entry[data-picked] .peg {
-  transform: scaleY(1.35);
-}
-.entry:hover .socket,
-.entry[data-picked] .socket {
-  transform: scaleY(1.18);
-}
-.entry[data-quiet] .peg {
-  background: var(--calendar-deep) !important;
-  box-shadow: none;
-}
-.entry[data-quiet] .entry-label {
-  opacity: 0.55;
-}
-.entry-label {
-  position: absolute;
-  top: 43px;
-  left: 0;
-  display: flex;
-  gap: 7px;
-  font-size: 14px;
-  line-height: 17px;
-  white-space: nowrap;
-  animation: fade 0.3s;
-}
-.entry-label b,
-.entry-label span {
-  display: block;
-  font-weight: 650;
-}
-.entry-label span {
-  font-weight: 500;
-}
-.knob {
-  position: absolute;
-  top: -33px;
-  left: -13px;
-  width: 26px;
-  height: 56px;
-  cursor: ew-resize;
-}
-.knob::before {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: 6px;
-  width: 4px;
-  height: 44px;
-  border-radius: 2px;
-  background: currentColor;
-}
-.knob i {
-  position: absolute;
-  left: 4px;
-  top: -5px;
-  width: 18px;
-  height: 18px;
-  border: 4px solid currentColor;
-  border-radius: 50%;
-  background: var(--sun);
-  transition: transform 0.2s;
-}
-.knob:hover i {
-  transform: scale(1.25);
-}
-
-/* Worlds */
-.world svg text {
-  fill: currentColor;
-}
-.thing {
-  position: absolute;
-  font: 650 24px/1.2 'Bricolage Grotesque Variable', sans-serif;
-  font-stretch: 94%;
-  white-space: nowrap;
-}
-.aside {
-  position: absolute;
-  font-size: 15.5px;
-  white-space: nowrap;
-}
-.under {
-  position: absolute;
-  text-align: center;
-  font-size: 14.5px;
-  line-height: 1.35;
-}
-.under b {
-  display: block;
-  font-weight: 650;
-}
-.spine-title {
-  font-family: 'Bricolage Grotesque Variable', sans-serif;
-  font-weight: 700;
-  font-stretch: 86%;
-}
-.small-title {
-  font: 600 15px 'Bricolage Grotesque Variable', sans-serif;
-}
-.world svg .file-name,
-.world svg .file-when {
-  font-size: 15px;
-  fill: var(--on-paper);
-}
-.world svg .file-name {
-  font-weight: 650;
-}
-.pencil-hours,
-.pencil-day,
-.counter-day,
-.coin-total,
-.coin-item {
-  font-size: 15px;
-  text-anchor: middle;
-}
-.pencil-hours,
-.coin-total {
-  font-weight: 650;
-}
-.world svg .pencil-day {
-  fill: var(--on-college-deep);
-}
-.world svg .counter-day {
-  fill: var(--light);
-}
-.coin-item {
-  font-size: 14px;
-  font-weight: 650;
-}
-.folder-note {
-  position: absolute;
-  font-size: 15px;
-}
-.money-note {
-  position: absolute;
-}
-.money-note h2 {
-  font: 650 24px/1.2 'Bricolage Grotesque Variable', sans-serif;
-}
-.money-note p {
-  margin-top: 4px;
-  max-width: 420px;
-}
-.jar-mark {
-  font: 700 58px 'Bricolage Grotesque Variable', sans-serif;
-  text-anchor: middle;
-}
-.jar-label {
-  font: 650 17px 'Bricolage Grotesque Variable', sans-serif;
-  text-anchor: middle;
-}
-.world svg .jar-label {
-  fill: var(--light);
 }
 
 /* The top left of Health */
@@ -724,126 +467,6 @@ button.token {
   margin-right: auto;
 }
 
-/* The floor: one board per day */
-.days {
-  position: absolute;
-  left: 0;
-  right: 0;
-}
-.day {
-  position: absolute;
-  height: 100%;
-  padding: 0 2px;
-}
-.board {
-  position: relative;
-  display: block;
-  height: 100%;
-  border-radius: 6px;
-  color: var(--on-ridge2);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 34px;
-  text-align: center;
-  white-space: nowrap;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--on-ridge2) 26%, transparent);
-  transition:
-    background-color 0.25s,
-    transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
-}
-.board.wide {
-  font-size: 12px;
-  letter-spacing: -0.01em;
-}
-.day[data-done] .board {
-  background: color-mix(in oklab, var(--c, var(--flesh)) 100%, transparent);
-  box-shadow: inset 0 0 0 2.5px var(--ink);
-  color: var(--ink);
-  font-weight: 700;
-}
-.day.rest[data-done] .board,
-.day.c4[data-done] .board {
-  color: var(--light);
-}
-.day[data-later] .board {
-  opacity: 0.4;
-}
-.day:hover .board {
-  transform: translateY(-5px);
-}
-.day[data-here] .board {
-  transform: translateY(-7px);
-}
-.day[data-here] .board::after {
-  content: '';
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: -7px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--on-ridge2);
-}
-.day[data-burst='a'] .board {
-  animation: land-a 0.5s 0.72s;
-}
-.day[data-burst='b'] .board {
-  animation: land-b 0.5s 0.72s;
-}
-.more {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 4px;
-  display: flex;
-  justify-content: center;
-  gap: 3px;
-}
-.more i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.shift {
-  position: absolute;
-  top: 0;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 100%;
-  color: var(--on-ridge2);
-}
-.shift.later svg {
-  transform: scaleX(-1);
-}
-.shift:hover svg {
-  scale: 1.25;
-}
-.sparks {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-}
-
-/* What it says beside your hand */
-.draft-time {
-  position: absolute;
-  left: 50%;
-  top: -31px;
-  padding: 2px 9px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 20px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
 /* Food: the drawings */
 .ink {
   stroke: var(--ink);
@@ -875,42 +498,6 @@ button.token {
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.reach {
-  fill: transparent;
-}
-.had {
-  position: absolute;
-  bottom: 6px;
-  left: 50%;
-  display: flex;
-  gap: 1.5px;
-  height: 6px;
-  transform: translateX(-50%);
-}
-.had i {
-  flex: 0 1 0;
-  border-radius: 3px;
-}
-.entry[data-meal] {
-  z-index: 2;
-}
-.ate {
-  position: absolute;
-  overflow: visible;
-}
-svg.ate {
-  top: 9px;
-  left: 0;
-  transition: transform 0.25s cubic-bezier(0.25, 1.5, 0.45, 1);
-}
-.entry:hover svg.ate,
-.entry[data-picked] svg.ate {
-  transform: scale(1.35);
-}
-.entry[data-quiet] svg.ate {
-  opacity: 0.45;
-}
-
 @keyframes turn {
   to {
     transform: rotate(360deg);
@@ -920,22 +507,6 @@ svg.ate {
   from {
     opacity: 0;
     transform: scale(0.9) translateY(-10px);
-  }
-}
-@keyframes drop {
-  from {
-    opacity: 0;
-    transform: translateY(-46px) scaleX(0.6);
-  }
-}
-@keyframes land-a {
-  35% {
-    transform: translateY(-16px) scale(1.25);
-  }
-}
-@keyframes land-b {
-  35% {
-    transform: translateY(-16px) scale(1.25);
   }
 }
 @keyframes arrive {

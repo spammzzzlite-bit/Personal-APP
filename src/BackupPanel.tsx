@@ -17,6 +17,7 @@ const count = (x: Record<List, number>) =>
     ...many(x.workouts, 'workout'), ...(x.meals ? [mealCount(x.meals)] : []), ...many(x.weights, 'weigh-in'), ...many(x.steps, 'day of steps', 'days of steps'), ...many(x.water, 'day of water', 'days of water'), ...many(x.sleeps, 'night'),
     ...many(x.doses, 'supplement'), ...many(x.wall, 'piece on the wall', 'pieces on the wall'), ...many(x.todos, 'to-do'),
     ...many(x.routines, 'daily task'), ...many(x.classes, 'class', 'classes'), ...many(x.breaks, 'break'), ...many(x.days, 'day looked back on', 'days looked back on'),
+    ...many(x.subjects, 'subject'), ...many(x.marks, 'mark'), ...many(x.topics, 'topic'), ...many(x.spends, 'payment'), ...many(x.settles, 'repayment'), ...many(x.bills, 'bill'), ...many(x.leads, 'lead'),
   ].join(', ') || 'Nothing yet'
 
 /** Where your data is, and every copy of it. Each is one click away. */

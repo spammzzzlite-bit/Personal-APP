@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MotionValue } from 'motion/react'
 import type { Todo } from '../data/format'
-import type { Span } from '../data/sample'
+import type { Span } from '../data/dates'
 import { clock } from '../data/derive'
 import { addDays, fromKey, LAST } from '../data/dates'
 import type { Place } from '../health/sides'

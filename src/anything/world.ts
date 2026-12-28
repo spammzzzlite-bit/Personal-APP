@@ -1,0 +1,29 @@
+import type { useCalendar } from '../calendar/useCalendar'
+import type { College } from '../college/useCollege'
+import type { Habits } from '../daily/useHabits'
+import type { Links } from '../desk/module'
+import type { FoodState } from '../food/useFood'
+import type { Gym } from '../health/useGym'
+import type { Money } from '../money/useMoney'
+import type { Outreach } from '../outreach/useOutreach'
+import type { Patterns } from '../patterns/usePatterns'
+import type { TodoState } from '../todos/useTodos'
+import type { WallState } from '../wall/useWall'
+
+/** Everything the app knows and can do, for what reaches over all of its pages. */
+export interface World {
+  today: string
+  hour: number
+  gym: Gym
+  food: FoodState
+  daily: Habits
+  wall: WallState
+  todos: TodoState
+  calendar: ReturnType<typeof useCalendar>
+  college: College
+  money: Money
+  outreach: Outreach
+  patterns: Patterns
+  links: Links
+  openBackups: () => void
+}

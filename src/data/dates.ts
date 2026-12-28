@@ -33,3 +33,5 @@ export function dayText(key: string, today = todayKey()) {
 const texts = new Map<string, string>()
 const inYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 const withYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+/** From one hour to another. */
+export type Span = readonly [from: number, to: number]

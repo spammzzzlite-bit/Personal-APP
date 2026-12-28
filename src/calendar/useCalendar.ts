@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DayNote, Lesson, Todo, Workout } from '../data/format'
-import type { Span } from '../data/sample'
+import type { Span } from '../data/dates'
 import { addDays, fromKey, LAST, minutesNow } from '../data/dates'
 import type { Muscle } from '../health/muscles'
 import { step } from '../health/useUndo'

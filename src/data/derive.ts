@@ -1,14 +1,28 @@
 import type { Dose, Meal, Todo, Weight, Workout } from './format'
-import { addDays, daysBetween, fromKey, LAST, minutesNow, todayKey } from './dates'
+import { addDays, daysBetween, fromKey, LAST, minutesNow, todayKey, type Span } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
-import { muscleName } from '../health/muscles'
+import { muscleName, type Muscle } from '../health/muscles'
 import { weightText } from '../weight/trend'
 import { didOf, placeOf, planOf } from '../todos/when'
 import { areaOf, roleOf } from '../todos/words'
-import { courses, entries, goals, purchases, type CourseId, type Entry, type Span } from './sample'
+import type { AreaId } from '../modules'
 
 export type State = 'done' | 'now' | 'planned'
 
+/** Something on a day: what was planned, what was done, or both. */
+export interface Entry {
+  id: string
+  /** 0 is today, -1 yesterday, 1 tomorrow. */
+  day: number
+  area: AreaId
+  title: string
+  /** Fits inside a one-hour block. */
+  short: string
+  plan: Span | null
+  did: Span | null
+  /** A real workout from the saved file. */
+  workout?: Workout & { muscles: Muscle[] }
+}
 export interface Live extends Entry {
   state: State
   /** What has happened so far, cut off at the current time. */
@@ -27,8 +41,6 @@ export interface Live extends Entry {
 }
 /** Something that happened at a moment, and has a small drawing on the line instead of a stretch. */
 export const isMoment = (x: Live) => !!(x.meal || x.weight || x.doses)
-
-const WEEK = 7
 
 /** A logged workout as an entry in the day, like any other. */
 function workoutEntry(w: Workout, today: string): Live {
@@ -130,15 +142,8 @@ export interface Logs {
   doses: Dose[]
   todos: Todo[]
 }
-/** Everything the main page and the calendar show. College and Money still get their numbers from the samples. */
+/** Everything the main page and the calendar show. */
 export function derive(hour: number, { workouts, meals, weights, doses, todos }: Logs, date: string) {
-  const samples = entries.map((entry): Live => {
-    const { day, did } = entry
-    if (did && (day < 0 || (day === 0 && hour >= did[1]))) return { ...entry, state: 'done', done: did }
-    if (did && day === 0 && hour >= did[0]) return { ...entry, state: 'now', done: [did[0], hour] }
-    return { ...entry, state: 'planned', done: null }
-  })
-
   const kept = keptBy(todos, workouts)
   const todoOf = new Map([...kept].map(([id, workout]) => [workout, todos.find((t) => t.id === id)!]))
   const live: Live[] = [
@@ -168,27 +173,6 @@ export function derive(hour: number, { workouts, meals, weights, doses, todos }:
   const doneToday = today.filter((x) => (x.todo && x.state === 'done') || x.kept).length
   const tomorrow = live.filter((x) => x.day === 1 && x.todo).sort((a, b) => a.plan![0] - b.plan![0])[0] ?? null
 
-  const week = samples.filter((x) => x.day <= 0 && x.day > -WEEK)
-  const length = (span: Span | null) => (span ? span[1] - span[0] : 0)
-
-  const studying = week.filter((x) => x.study)
-  const hoursBy = (test: (x: Live) => boolean) => studying.filter(test).reduce((sum, x) => sum + length(x.done), 0)
-  const studyHours = hoursBy(() => true)
-  const byCourse = Object.fromEntries(courses.map((c) => [c.id, hoursBy((x) => x.course === c.id)])) as Record<CourseId, number>
-  const studyDays = Array.from({ length: WEEK }, (_, i) => {
-    const day = i - WEEK + 1
-    return { day, parts: courses.map((c) => ({ course: c.id, hours: hoursBy((x) => x.day === day && x.course === c.id) })).filter((p) => p.hours > 0) }
-  })
-
-  const spending = Array.from({ length: WEEK }, (_, i) => {
-    const day = i - WEEK + 1
-    const items = [
-      ...week.filter((x) => x.day === day && x.coins && x.state === 'done').map((x) => ({ what: x.title, coins: x.coins! })),
-      ...purchases.filter((p) => p.day === day && (day < 0 || hour >= p.at)).map(({ what, coins }) => ({ what, coins })),
-    ]
-    return { day, items, total: items.reduce((sum, x) => sum + x.coins, 0) }
-  })
-
   return {
     hour,
     live,
@@ -198,12 +182,6 @@ export function derive(hour: number, { workouts, meals, weights, doses, todos }:
     tomorrow,
     doneToday,
     plannedToday: doneToday + open.length,
-    studyHours,
-    studyShare: Math.min(1, studyHours / goals.studyHours),
-    byCourse,
-    studyDays,
-    spending,
-    spentWeek: spending.reduce((total, d) => total + d.total, 0),
   }
 }
 export type Snapshot = ReturnType<typeof derive>
@@ -216,8 +194,6 @@ export function clock(hour: number, full = false): string {
   )
   return parts.filter((p) => full || p.type !== 'dayPeriod').map((p) => p.value).join('').trim()
 }
-
-export const hoursText = (h: number) => `${Math.round(h * 10) / 10}`
 
 export function dayDate(offset: number): Date {
   return fromKey(addDays(todayKey(), offset))

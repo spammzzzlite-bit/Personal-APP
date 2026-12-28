@@ -3,7 +3,7 @@ import { daysText } from '../calendar/say'
 import { listed, whenText, type TodoState } from './useTodos'
 import { areaOf } from './words'
 
-const names = { health: 'Health', college: 'College', calendar: 'Calendar', money: 'Money' }
+const names = { health: 'Health', college: 'College', calendar: 'Calendar', money: 'Money', outreach: 'Outreach', patterns: 'Patterns' }
 const roles: Record<string, string> = { exam: 'an exam', due: 'a deadline' }
 
 interface Props {

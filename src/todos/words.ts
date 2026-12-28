@@ -1,4 +1,4 @@
-import type { AreaId } from '../data/sample'
+import type { AreaId } from '../modules'
 import { addDays, EARLY, fromKey } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
 

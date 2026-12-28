@@ -14,18 +14,9 @@ interface Palette {
   /** The two text colours; each surface takes whichever reads better on it. */
   dark: Lch
   light: Lch
-  health: Lch
-  college: Lch
-  calendar: Lch
-  money: Lch
-  /** A small warm accent. */
-  heat: Lch
-  /** Health's old scenery: the sun and two ridges. */
+  /** The face of the scales. */
   disc: Lch
-  ridge: Lch
-  ridge2: Lch
-  /** A day at rest, and the ink around everything drawn. */
-  flesh: Lch
+  /** The ink around everything drawn. */
   ink: Lch
   /** How a day cools in the old places: today, yesterday, and so on to four days ago. */
   c0: Lch
@@ -33,16 +24,6 @@ interface Palette {
   c2: Lch
   c3: Lch
   c4: Lch
-  /** The jars in Food, and the beads in them. */
-  jar: Lch
-  protein: Lch
-  carbs: Lch
-  fat: Lch
-  /** Steps: the mountains of the last weeks, and the hill you walk up. */
-  range: Lch
-  knoll: Lch
-  /** How far each area's darker and lighter shades sit from its base. */
-  step: number
 }
 
 type Period = 'morning' | 'afternoon' | 'evening' | 'night'
@@ -52,49 +33,29 @@ const palettes: Record<Period, Palette> = {
   morning: {
     sky: [0.95, 0.026, 185], haze: [0.89, 0.04, 180], sun: [0.9, 0.12, 95],
     paper: [0.985, 0.008, 150], dark: [0.22, 0.035, 200], light: [0.99, 0.005, 150],
-    health: [0.75, 0.125, 32], college: [0.74, 0.095, 262], calendar: [0.81, 0.095, 165], money: [0.88, 0.125, 94],
-    heat: [0.89, 0.12, 82], step: 0.085,
-    disc: [0.9, 0.09, 75], ridge: [0.7, 0.15, 8], ridge2: [0.62, 0.16, 356],
-    flesh: [0.5, 0.085, 340], ink: [0.25, 0.055, 335],
+    disc: [0.9, 0.09, 75], ink: [0.25, 0.055, 335],
     c0: [0.93, 0.15, 98], c1: [0.83, 0.15, 66], c2: [0.73, 0.17, 18], c3: [0.64, 0.17, 352], c4: [0.57, 0.14, 325],
-    jar: [0.36, 0.075, 350], protein: [0.78, 0.13, 24], carbs: [0.87, 0.13, 88], fat: [0.77, 0.13, 130],
-    range: [0.68, 0.125, 338], knoll: [0.55, 0.13, 318],
   },
   // Bright: full daylight, strongest colour.
   afternoon: {
     sky: [0.92, 0.055, 225], haze: [0.84, 0.075, 215], sun: [0.965, 0.085, 100],
     paper: [0.985, 0.008, 95], dark: [0.2, 0.035, 230], light: [0.985, 0.006, 95],
-    health: [0.68, 0.19, 33], college: [0.472, 0.2, 264], calendar: [0.74, 0.15, 158], money: [0.86, 0.17, 88],
-    heat: [0.88, 0.145, 82], step: 0.09,
-    disc: [0.82, 0.135, 55], ridge: [0.62, 0.21, 14], ridge2: [0.54, 0.195, 0],
-    flesh: [0.43, 0.095, 345], ink: [0.21, 0.055, 340],
+    disc: [0.82, 0.135, 55], ink: [0.21, 0.055, 340],
     c0: [0.91, 0.17, 95], c1: [0.79, 0.17, 62], c2: [0.69, 0.21, 15], c3: [0.58, 0.19, 350], c4: [0.5, 0.15, 325],
-    jar: [0.3, 0.085, 352], protein: [0.77, 0.15, 24], carbs: [0.86, 0.155, 85], fat: [0.76, 0.16, 130],
-    range: [0.58, 0.18, 350], knoll: [0.45, 0.16, 325],
   },
   // Warm: low sun, everything leans towards amber.
   evening: {
     sky: [0.85, 0.085, 62], haze: [0.75, 0.11, 45], sun: [0.68, 0.2, 36],
     paper: [0.95, 0.03, 75], dark: [0.2, 0.045, 15], light: [0.97, 0.022, 78],
-    health: [0.5, 0.17, 20], college: [0.41, 0.13, 288], calendar: [0.44, 0.075, 165], money: [0.77, 0.145, 72],
-    heat: [0.84, 0.14, 70], step: 0.075,
-    disc: [0.72, 0.17, 48], ridge: [0.42, 0.15, 5], ridge2: [0.35, 0.125, 345],
-    flesh: [0.4, 0.09, 335], ink: [0.19, 0.055, 335],
+    disc: [0.72, 0.17, 48], ink: [0.19, 0.055, 335],
     c0: [0.9, 0.16, 90], c1: [0.78, 0.165, 58], c2: [0.67, 0.2, 14], c3: [0.56, 0.18, 348], c4: [0.48, 0.14, 322],
-    jar: [0.27, 0.075, 0], protein: [0.76, 0.14, 26], carbs: [0.84, 0.14, 82], fat: [0.74, 0.13, 124],
-    range: [0.42, 0.14, 345], knoll: [0.33, 0.12, 322],
   },
   // Night: dim, low contrast at the edges, no bright areas.
   night: {
     sky: [0.2, 0.032, 268], haze: [0.255, 0.04, 268], sun: [0.88, 0.035, 95],
     paper: [0.8, 0.02, 85], dark: [0.15, 0.025, 265], light: [0.93, 0.014, 90],
-    health: [0.37, 0.115, 8], college: [0.37, 0.095, 272], calendar: [0.32, 0.048, 172], money: [0.455, 0.098, 74],
-    heat: [0.79, 0.11, 72], step: 0.06,
-    disc: [0.47, 0.135, 0], ridge: [0.31, 0.105, 345], ridge2: [0.27, 0.08, 335],
-    flesh: [0.38, 0.07, 325], ink: [0.16, 0.035, 325],
+    disc: [0.47, 0.135, 0], ink: [0.16, 0.035, 325],
     c0: [0.88, 0.15, 88], c1: [0.75, 0.165, 58], c2: [0.65, 0.185, 18], c3: [0.54, 0.16, 350], c4: [0.45, 0.12, 325],
-    jar: [0.2, 0.05, 345], protein: [0.68, 0.125, 22], carbs: [0.77, 0.12, 82], fat: [0.65, 0.105, 128],
-    range: [0.32, 0.1, 335], knoll: [0.25, 0.075, 318],
   },
 }
 
@@ -149,7 +110,6 @@ const blend = (a: Lch, b: Lch, t: number): Lch => {
   const turn = ((((b[2] - a[2]) % 360) + 540) % 360) - 180
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + turn * t]
 }
-const shade = ([l, c, h]: Lch, by: number): Lch => [Math.min(0.99, l + by), c * (by > 0 ? 0.8 : 0.95), h]
 
 /** The two palettes around an hour, and how far it is from the first to the second. */
 function around(hour: number): [Period, Period, number] {
@@ -166,15 +126,9 @@ function paletteAt(hour: number): Palette {
   return Object.fromEntries(
     Object.keys(p).map((key) => {
       const k = key as keyof Palette
-      return [k, k === 'step' ? p.step + (q.step - p.step) * t : blend(p[k] as Lch, q[k] as Lch, t)]
+      return [k, blend(p[k], q[k], t)]
     }),
   ) as unknown as Palette
-}
-
-/** An area's colour, moved far enough from the ground to stand out on it. */
-const onGround = (area: Lch, ground: Lch): Lch => {
-  const l = ground[0] > 0.6 ? Math.min(area[0], ground[0] - 0.22) : Math.max(area[0], ground[0] + 0.28)
-  return [l, Math.max(area[1], 0.12), area[2]]
 }
 
 function foodAt(hour: number): Record<string, string> {
@@ -186,7 +140,7 @@ function foodAt(hour: number): Record<string, string> {
   )
 }
 
-const AREAS = ['health', 'college', 'calendar', 'money'] as const
+const AREAS = ['health', 'college', 'calendar', 'money', 'outreach', 'patterns'] as const
 
 /**
  * The Calendar and the finished parts of Health are a desk: one quiet ground, and colour only on what stands on it.
@@ -196,7 +150,7 @@ const AREAS = ['health', 'college', 'calendar', 'money'] as const
 const DARK_FROM = 20
 const isDark = (hour: number) => hour >= DARK_FROM || hour < TURN
 /** The colour of each area on it. */
-const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [262, 1], calendar: [196, 0.62], money: [76, 0.85] }
+const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [262, 1], calendar: [196, 0.62], money: [72, 0.82], outreach: [150, 0.72], patterns: [215, 0.16] }
 function deskAt(hour: number): Record<string, string> {
   const dark = isDark(hour)
   const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
@@ -225,7 +179,42 @@ function deskAt(hour: number): Record<string, string> {
       ? { [`${area}-tint`]: [0.315, 0.06 * k, hue], [`${area}-line`]: [0.6, 0.12 * k, hue], [`${area}-full`]: [0.52, 0.135 * k, hue], [`on-${area}-tint`]: [0.93, 0.03 * k, hue], [`on-${area}-full`]: [0.985, 0.008, hue] }
       : { [`${area}-tint`]: [0.932, 0.036 * k, hue], [`${area}-line`]: [0.65, 0.12 * k, hue], [`${area}-full`]: [0.48, 0.15 * k, hue], [`on-${area}-tint`]: [0.3, 0.09 * k, hue], [`on-${area}-full`]: [0.99, 0.006, hue] })
   }
+  // One colour an area, from today to four days ago, and what is written in it. Health's own reds were chosen by eye and stand above.
+  for (const area of AREAS) {
+    const [hue, k] = HUES[area]
+    const ramp: [string, Lch][] = dark
+      ? [['accent', [0.76, 0.14 * k, hue]], ['m0', [0.67, 0.165 * k, hue]], ['m1', [0.57, 0.14 * k, hue]], ['m2', [0.48, 0.11 * k, hue]], ['m3', [0.41, 0.075 * k, hue]], ['m4', [0.365, 0.045 * k, hue]]]
+      : [['accent', [0.47, 0.155 * k, hue]], ['m0', [0.53, 0.175 * k, hue]], ['m1', [0.63, 0.145 * k, hue]], ['m2', [0.72, 0.11 * k, hue]], ['m3', [0.79, 0.075 * k, hue]], ['m4', [0.835, 0.045 * k, hue]]]
+    for (const [name, colour] of ramp) out[`${area}-${name}`] ??= colour
+    out[`on-${area}-accent`] ??= dark ? [0.19, 0.03, hue] : [0.99, 0.006, hue]
+    if (area === 'health') for (const m of ['m0', 'm1', 'm2', 'm3', 'm4']) out[`health-${m}`] = out[m]
+  }
   return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), scheme: dark ? 'dark' : 'light', lift: dark ? '0.5' : '0.16' }
+}
+
+/**
+ * The main page is the same desk, folded into a room: the wall you stand in is the ground of every other page, the rooms
+ * behind it have a breath of their area's colour, and only the window at the end shows the real light of the hour.
+ */
+function roomAt(hour: number): Record<string, string> {
+  const dark = isDark(hour)
+  const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
+  const [l, c, h]: Lch = dark ? [0.2, 0.012, 220] : blend([0.966, 0.006, 215], [0.957, 0.009, 80], warm)
+  const of = (area: (typeof AREAS)[number], light: number, strength: number): Lch => [light, strength * Math.min(1, HUES[area][1] + 0.1), HUES[area][0]]
+  const out: Record<string, Lch> = dark
+    ? {
+        wall1: [l, c, h], side1: [0.15, 0.01, h], wall2: of('college', 0.262, 0.038), side2: of('college', 0.2, 0.032), wall3: of('money', 0.32, 0.034), side3: of('money', 0.25, 0.034),
+        floor1: [0.168, 0.011, h], floor2: of('college', 0.205, 0.034), floor3: of('money', 0.25, 0.036), seamline: [0.46, 0.014, h], shelf: [0.235, 0.012, h],
+        book0: of('college', 0.56, 0.115), book1: [0.8, 0.012, 85], book2: of('college', 0.4, 0.1), book3: [0.33, 0.014, 230], book4: of('college', 0.68, 0.07), book5: of('money', 0.62, 0.1), book6: [0.47, 0.02, 230],
+      }
+    : {
+        wall1: [l, c, h], side1: [l - 0.1, c + 0.003, h], wall2: of('college', l - 0.065, 0.027), side2: of('college', l - 0.14, 0.04), wall3: [l - 0.025, 0.03, 84], side3: [l - 0.115, 0.05, 80],
+        floor1: [l - 0.045, c + 0.002, h], floor2: of('college', l - 0.12, 0.03), floor3: [l - 0.075, 0.028, 82], seamline: [0.5, 0.018, h], shelf: [l - 0.02, c, h],
+        book0: of('college', 0.46, 0.16), book1: [0.985, 0.006, 85], book2: of('college', 0.66, 0.095), book3: [0.27, 0.025, 240], book4: of('college', 0.8, 0.055), book5: of('money', 0.76, 0.12), book6: [0.58, 0.02, 235],
+      }
+  const ink = (on: Lch): Lch => (on[0] > 0.62 ? [0.24, 0.025, 240] : [0.985, 0.006, 90])
+  for (let i = 0; i < 7; i++) out[`on-book${i}`] = ink(out[`book${i}`])
+  return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), 'beam-1': dark ? '0.13' : String(Math.round((0.5 - 0.3 * warm) * 100) / 100) }
 }
 
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
@@ -255,37 +244,18 @@ export function themeAt(hour: number): Record<string, string> {
   const out: Record<string, string> = {
     sky: css(p.sky), haze: css(p.haze), sun: css(p.sun), paper: css(p.paper),
     'on-sky': css(on(p.sky)), 'on-paper': css(p.dark), dark: css(p.dark), light: css(p.light),
-    heat: css(p.heat), flesh: css(p.flesh), ink: css(p.ink),
-    'health-disc': css(p.disc), 'health-ridge': css(p.ridge), 'health-ridge2': css(p.ridge2),
-    'on-ridge2': css(on(p.ridge2)),
-    range: css(p.range), knoll: css(p.knoll), jar: css(p.jar), protein: css(p.protein), carbs: css(p.carbs), fat: css(p.fat), ...foodAt(hour),
+    ink: css(p.ink),
+    'health-disc': css(p.disc),
+    ...foodAt(hour),
     c0: css(p.c0), c1: css(p.c1), c2: css(p.c2), c3: css(p.c3), c4: css(p.c4),
     // The light comes from the sun's side of the sky: -1 is the left.
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     line: css([p.dark[0], 0.02, 20]),
-    // On the main page the floor is darker further in, and light falls on it through the last door.
-    'floor-2': css(shade(p.calendar, -p.step * 0.8)), 'floor-3': css(shade(p.calendar, -p.step * 1.5)),
-    beam: String(Math.round((0.2 + p.sky[0] * 0.38) * 100) / 100),
   }
-  Object.assign(out, deskAt(hour))
+  Object.assign(out, deskAt(hour), roomAt(hour))
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep
   out['pill-pale'] = dailyAt(hour).pale
-  out['peg-health'] = css(onGround(p.health, p.calendar))
-  out['peg-college'] = css(onGround(p.college, p.calendar))
-  out['peg-money'] = css([Math.max(p.money[0], p.calendar[0] + (p.calendar[0] > 0.6 ? 0.1 : 0.36)), Math.max(0.11, p.money[1]), p.money[2]])
-  out['peg-calendar'] = css(p.paper)
-  for (const area of AREAS) {
-    const base = p[area]
-    const deep = shade(base, -p.step)
-    const soft = shade(base, p.step)
-    out[area] = css(base)
-    out[`${area}-deep`] = css(deep)
-    out[`${area}-soft`] = css(soft)
-    out[`on-${area}`] = css(on(base))
-    out[`on-${area}-deep`] = css(on(deep))
-    out[`on-${area}-soft`] = css(on(soft))
-  }
   return out
 }
