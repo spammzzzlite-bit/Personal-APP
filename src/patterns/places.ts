@@ -10,7 +10,12 @@ const TALLEST = 170
 const LEAST = 35.5
 /** How much more room a row with a line in it gets, so that the line is easy to take hold of. */
 const ROOMY = 2.3
-export interface Lane { top: number; high: number }
+export interface Lane {
+  top: number
+  high: number
+  /** In a narrow window its words stand above it and not beside it, this high. */
+  head?: number
+}
 export const padOf = (high: number) => (high > 58 ? 9 : 5.5)
 export const bodyOf = (high: number) => high - 2 * padOf(high)
 /** `roomy` says of every row, from the top, whether a line is in it. */
@@ -31,7 +36,8 @@ export function patternPlaces(s: Stage, roomy: readonly boolean[]) {
   const lanes = roomy.map((r): Lane => { const high = r ? large : one; y += high; return { top: y - high, high } })
   return { left, lane, right, wide: right - lane, base, top, lanes, strip: top - 34 }
 }
-export type Places = ReturnType<typeof patternPlaces>
+/** `foot` is how far the lit columns go on below the last row, onto the dates. */
+export type Places = ReturnType<typeof patternPlaces> & { foot?: number }
 
 export interface Scale {
   lo: number

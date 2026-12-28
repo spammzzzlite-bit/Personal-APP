@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Fact as Word, still } from '../calendar/Answers'
 import { addDays } from '../data/dates'
 import type { Lead } from '../data/format'
@@ -9,8 +9,8 @@ import type { Fact, Outreach } from './useOutreach'
 
 const ways: { way: Way; name: string }[] = [{ way: 'note', name: 'Note' }, { way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
 
-/** One of them, open: what is known on the left, what was said on the right, the newest first. Its thread runs above it. `room` is how high it can be. */
-export function Story({ it, lead, room, onDay }: { it: Outreach; lead: Lead; room: number; onDay: (date: string) => void }) {
+/** One of them, open: what is known on the left, what was said on the right, the newest first. Its thread runs above it. `room` is how high it can be. In a narrow window the small box stands in it, as `box`. */
+export function Story({ it, lead, room, onDay, box }: { it: Outreach; lead: Lead; room: number; onDay: (date: string) => void; box?: ReactNode }) {
   const { today, near } = it
   const told = useMemo(() => inOrder(lead.touches).reverse(), [lead.touches])
   const lit = near?.id === lead.id ? near.i : null
@@ -25,11 +25,12 @@ export function Story({ it, lead, room, onDay }: { it: Outreach; lead: Lead; roo
   return (
     <div className="story">
       <Known it={it} lead={lead} onDay={onDay} />
+      {it.box?.what !== 'day' && box}
       <div className="story-said">
         <Say key={lead.id} it={it} lead={lead} />
         {told.length ? (
           <ul ref={list} className="story-list" data-scroll style={{ maxHeight: room - 52 }}>
-            {told.map((t, n) => <Item key={t.i} it={it} lead={lead} t={t} again={told[n - 1]?.date === t.date} lit={lit === t.i} />)}
+            {told.map((t, n) => <Fragment key={t.i}><Item it={it} lead={lead} t={t} again={told[n - 1]?.date === t.date} lit={lit === t.i} />{box && it.box?.what === 'day' && it.box.i === t.i && <li className="s-told-box">{box}</li>}</Fragment>)}
           </ul>
         ) : <p className="story-none">Nothing said yet. The first letter begins the thread.</p>}
       </div>

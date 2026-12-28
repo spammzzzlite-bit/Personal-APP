@@ -1,12 +1,23 @@
 import { useMemo, useRef } from 'react'
 import { hold } from '../desk/kit'
 import { clamp } from '../motion'
-import { NOTHING } from './ask'
+import { NOTHING, type Answer, type Question } from './ask'
 import { useLive } from './live'
 import { LABEL } from './places'
 import type { View } from './PatternsWorld'
-import { rowOf, type RowId } from './rows'
+import { rowOf, type RowId, type Table } from './rows'
 import { join, rangeText, typicalText } from './say'
+
+/** What stands under the name of a row: what is asked of it, or what is typical of the lit days and the others, or of all of them. */
+export function wordsOn(id: RowId, q: Question, answer: Answer | null, all: Answer, table: Table) {
+  const own = q.rules.filter((r) => r.row === id)
+  const typical = all.rows.get(id)!.lit
+  if (own.length) return <b>{join(own.map((r) => rangeText(id, r.from, r.to, table)))}</b>
+  const c = answer?.rows.get(id)
+  // With nothing lit there is nothing to hold against the others.
+  if (c && answer!.lit) return c.few ? 'too few days to say' : <><b>{typicalText(id, c.lit, table)}</b>, others {typicalText(id, c.others, table)}</>
+  return Number.isNaN(typical.typical) ? 'nothing in these days' : rowOf(id).often ? `${typicalText(id, typical, table)} days` : `typically ${typicalText(id, typical, table)}`
+}
 
 /** The names of the rows, and under each what is typical: of all days, or of the lit ones and the others. Pull a name to another place. */
 export function Labels({ view }: { view: View }) {
@@ -19,16 +30,6 @@ export function Labels({ view }: { view: View }) {
   const all = it.answerTo(table, NOTHING, { from, n }, look)
   const wait = useRef(0)
 
-  const words = (id: RowId) => {
-    const own = q.rules.filter((r) => r.row === id)
-    const typical = all.rows.get(id)!.lit
-    const often = rowOf(id).often
-    if (own.length) return <b>{join(own.map((r) => rangeText(id, r.from, r.to, table)))}</b>
-    const c = answer?.rows.get(id)
-    // With nothing lit there is nothing to hold against the others.
-    if (c && answer!.lit) return c.few ? 'too few days to say' : <><b>{typicalText(id, c.lit, table)}</b>, others {typicalText(id, c.others, table)}</>
-    return Number.isNaN(typical.typical) ? 'nothing in these days' : often ? `${typicalText(id, typical, table)} days` : `typically ${typicalText(id, typical, table)}`
-  }
   const grab = (e: React.PointerEvent, id: RowId) => {
     clearTimeout(wait.current)
     const ids = rows.map((r) => r.id)
@@ -66,7 +67,7 @@ export function Labels({ view }: { view: View }) {
               onPointerDown={(e) => grab(e, id)} onClick={() => { clearTimeout(wait.current); live.set({ about: live.state.about?.held && live.state.about.row === id ? null : { row: id, held: true } }) }}
             >
               <span>{name}</span>
-              <small>{words(id)}</small>
+              <small>{wordsOn(id, q, answer, all, table)}</small>
             </button>
           </div>
         )

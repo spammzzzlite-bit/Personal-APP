@@ -8,8 +8,8 @@ import { Bars, type BarsProps } from '../health/Bars'
 import { deskPlaces } from '../health/places'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
-import { Cord } from './Cord'
-import { countText, dayName, dueOf, foundIn, inOrder, isOpen, plannedText, saidWay, shortDay, WRITE } from './leads'
+import { Cord, type CordProps } from './Cord'
+import { countText, dayName, dueOf, foundIn, inOrder, isOpen, saidWay, whenText, WRITE } from './leads'
 import { LeadBox } from './LeadBox'
 import { stageOf } from './stages'
 import { Story } from './Story'
@@ -22,7 +22,7 @@ const [NAMES, GAP] = [238, 18]
 const [LOW, HIGH, SLIM, STORY, FOOT] = [46, 66, 23, 330, 34]
 /** The words of a step may go a little further than the days do. */
 const BRIM = 36
-const TRIES = ['Kite Labs growth intern', 'wrote to Kite Labs', 'Kite Labs replied, wants a call friday 4pm', 'follow up Kite Labs in 5 days']
+export const TRIES = ['Kite Labs growth intern', 'wrote to Kite Labs', 'Kite Labs replied, wants a call friday 4pm', 'follow up Kite Labs in 5 days']
 
 /** Everything of Outreach but its words: who is in the picture, a thread for each through six weeks, and the letters of each day. */
 export function OutreachWorld({ stage, it, links }: { stage: Stage; it: Outreach; hour: number; links: Links }) {
@@ -55,7 +55,8 @@ export function OutreachWorld({ stage, it, links }: { stage: Stage; it: Outreach
   )
 }
 
-function useBars(stage: Stage, it: Outreach): BarsProps {
+/** The letters and answers of each day. */
+export function useBars(stage: Stage, it: Outreach): BarsProps {
   const { done, today, back, day, pinned, choose, setHovered, setBack, burst } = it
   const bar = useCallback((date: string) => {
     const n = done.get(date)
@@ -193,6 +194,26 @@ function Threads({ stage, it, axis, left, top, width, height, held, setHand, onD
   )
 }
 
+/** What is new on a thread while it is only being typed. */
+export const trialOf = (saved: Lead, tryout: Lead | null) => tryout && {
+  i: tryout.touches.length > (saved === tryout ? 0 : saved.touches.length) ? tryout.touches.length - 1 : null,
+  next: saved === tryout || (!!tryout.next && (tryout.next.date !== saved.next?.date || tryout.next.what !== saved.next.what)),
+}
+/** What the open knot of the next step does: another day where it is let go, and before today it is done. Nothing if nothing is planned. */
+export function knobOf(it: Outreach, lead: Lead, onMove: NonNullable<CordProps['knob']>['onMove']): CordProps['knob'] {
+  const { today, setBox } = it
+  const step = dueOf(lead, today)
+  const planned = lead.next ?? step
+  if (!planned) return undefined
+  const next = step ? today : lead.next!.date
+  return {
+    label: `${planned.what === WRITE ? 'Write to' : `${planned.what},`} ${lead.name}`, value: next === today ? 'Today' : dayName(next, today), onMove,
+    onDrop: (date, done) => (done ? setBox({ what: 'happened', id: lead.id }) : date !== next && it.plan(lead.id, { date, what: planned.what })),
+    onClick: () => setBox(it.box?.id === lead.id && it.box.what === 'next' ? null : { what: 'next', id: lead.id }),
+    onKey: (by) => (daysBetween(today, addDays(next, by)) < 0 ? setBox({ what: 'happened', id: lead.id }) : it.plan(lead.id, { date: addDays(next, by), what: planned.what })),
+  }
+}
+
 interface RowProps {
   it: Outreach
   lead: Lead
@@ -215,7 +236,7 @@ interface RowProps {
 function Row({ it, lead: saved, tryout, axis, k, y, tall, as, lit, words, day, wave, held, setHand, onDay, onKey }: RowProps) {
   const { today, setNear, setBox } = it
   const lead = tryout ?? saved
-  const trial = tryout && { i: tryout.touches.length > (saved === tryout ? 0 : saved.touches.length) ? tryout.touches.length - 1 : null, next: saved === tryout || (!!tryout.next && (tryout.next.date !== saved.next?.date || tryout.next.what !== saved.next.what)) }
+  const trial = trialOf(saved, tryout)
   const fresh = saved.id === TRYOUT
   const step = dueOf(lead, today)
   const next = step ? today : lead.next?.date ?? null
@@ -225,7 +246,7 @@ function Row({ it, lead: saved, tryout, axis, k, y, tall, as, lit, words, day, w
   const open = as === 'open'
   const x = next === null ? null : xOf(axis, next)
   const about = [stageOf(lead.stage).name, lead.role ?? lead.person].filter(Boolean).join(', ')
-  const when = !planned ? '' : planned.date === null ? '' : planned.date <= today ? plannedText(planned.date, today) : daysBetween(today, planned.date) < 2 ? 'tomorrow' : shortDay(planned.date)
+  const when = whenText(planned?.date ?? null, today)
   /** The words stand on the right of the open knot. Where that ends they stand over the way to it. */
   const room = x === null ? 0 : axis.width - x - 16 + BRIM
   const wide = (planned?.what.length ?? 0) * 7 + when.length * 6.7 + 8
@@ -259,13 +280,7 @@ function Row({ it, lead: saved, tryout, axis, k, y, tall, as, lit, words, day, w
         <Cord
           lead={lead} axis={axis} k={k} height={band} slim={as === 'slim'} due={!!step} next={next} lit={lit?.i ?? null} found={found} day={trial ? null : day} trial={trial} wave={wave}
           onPoint={as === 'slim' ? undefined : (i) => setNear(lead.id, i)} onClick={open ? undefined : () => it.open(lead.id)}
-          knob={as === 'slim' || !planned || trial ? undefined : {
-            label: `${planned.what === WRITE ? 'Write to' : `${planned.what},`} ${lead.name}`, value: next === today ? 'Today' : dayName(next!, today),
-            onMove: (at) => setHand(at && { id: lead.id, ...at }),
-            onDrop: (date, done) => (done ? setBox({ what: 'happened', id: lead.id }) : date !== next && it.plan(lead.id, { date, what: planned.what })),
-            onClick: () => setBox(it.box?.id === lead.id && it.box.what === 'next' ? null : { what: 'next', id: lead.id }),
-            onKey: (by) => (daysBetween(today, addDays(next!, by)) < 0 ? setBox({ what: 'happened', id: lead.id }) : it.plan(lead.id, { date: addDays(next!, by), what: planned.what })),
-          }}
+          knob={as === 'slim' || !planned || trial ? undefined : knobOf(it, lead, (at) => setHand(at && { id: lead.id, ...at }))}
         />
         <i className="cord-end" style={{ left: clamp(axis.now, 0, axis.width) - 8, top: band / 2 - 8 }} />
         {as !== 'slim' && (planned && x !== null && x <= axis.width ? x >= 0 && (flip || room >= Math.min(wide, 90)) && (
@@ -292,14 +307,14 @@ function Told({ lead, i, axis, today, left, y, tall, floor }: { lead: Lead; i: n
   )
 }
 
+/** Nobody: a thread that only shows what hangs on one. */
+export const sampleOf = (today: string): Lead => ({
+  id: 'sample', name: '', kind: 'other', stage: 'talking', next: null, created: `${addDays(today, -22)}T12:00:00`, changed: '',
+  touches: ([[22, 'sent'], [12, 'reply'], [10, 'sent'], [6, 'met']] as const).map(([ago, way]) => ({ date: addDays(today, -ago), way })),
+})
 /** Before there is anyone: what this page will show, over the days it will show it on. The thread names its parts and is nobody's. */
 function Beginning({ it, stage, axis, left, top }: { it: Outreach; stage: Stage; axis: Axis; left: number; top: number }) {
-  const ago = (n: number) => addDays(axis.today, -n)
-  const sample = useMemo<Lead>(() => ({
-    id: 'sample', name: '', kind: 'other', stage: 'talking', next: null, created: `${ago(22)}T12:00:00`, changed: '',
-    touches: [{ date: ago(22), way: 'sent' }, { date: ago(12), way: 'reply' }, { date: ago(10), way: 'sent' }, { date: ago(6), way: 'met' }],
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [axis.today])
+  const sample = useMemo(() => sampleOf(axis.today), [axis.today])
   const wide = useMemo(() => axisFor(axis.width + 180, axis.today, 0), [axis])
   const y = top + 118 + Math.max(0, (stage.h - 778) / 4)
   const names: [number, boolean, string][] = [[-22, false, 'what you sent'], [-12, true, 'what came back'], [-6, false, 'a talk'], [5, false, 'what comes next']]

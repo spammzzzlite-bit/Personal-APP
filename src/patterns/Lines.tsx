@@ -5,7 +5,7 @@ import { bodyOf, lineDown, lineValue, padOf, type Scale } from './places'
 import type { View } from './PatternsWorld'
 import { rowOf, type RowId } from './rows'
 import { days, rangeText, shortDate, valueText } from './say'
-import type { Edge } from './usePatterns'
+import type { Edge, Patterns } from './usePatterns'
 
 /** What the hand says while it holds a line: what it means, and how many days are lit. */
 const count = (v: View) => {
@@ -24,7 +24,7 @@ export function useLinePull(view: View) {
   return useCallback((e: React.PointerEvent, id: RowId, edge?: Edge) => {
     const { it, stage, rows, places } = latest.current
     const { live } = it
-    const { scale, lane: { top, high } } = rows.find((r) => r.id === id)!
+    const { scale, lane } = rows.find((r) => r.id === id)!
     const was = live.state.q
     const begun = latest.current.dayAt(e.clientX / stage.k)
     let way: Edge | 'along' | null = edge ?? null
@@ -39,7 +39,7 @@ export function useLinePull(view: View) {
         it.stretch(begun!, to, done, was)
         hand(begun === to ? shortDate(to, it.today) : `${shortDate(begun! < to ? begun! : to, it.today)} to ${shortDate(begun! < to ? to : begun!, it.today)}`)
       } else {
-        const v = lineValue(id, scale, way, (p.y - top - padOf(high)) / bodyOf(high))
+        const v = lineValue(id, scale, way, (p.y - lane.top - padOf(lane.high)) / bodyOf(lane.high))
         it.edge(id, way, v, done, was)
         const r = live.state.q.rules.find((x) => x.row === id)
         hand(r ? rangeText(id, r.from, r.to, it.table) : 'No line')
@@ -54,11 +54,9 @@ export function useLinePull(view: View) {
 }
 export type LinePull = ReturnType<typeof useLinePull>
 
-/** The lines, and at the edge of every row the place where one begins. */
-export function Lines({ view, over, pull }: { view: View; over: string | null; pull: LinePull }) {
-  const { it, rows, places, answer } = view
-  const q = it.live.state.tryout ?? it.live.state.q
-  /** The question before a key was pressed. Holding a key down is one change. */
+/** The arrow keys on a line. Holding one down is one change. */
+export function useLineKeys(it: Patterns) {
+  /** The question before a key was pressed. */
   const was = useRef<Question | null>(null)
   const keys = (e: React.KeyboardEvent, id: RowId, scale: Scale, edge: Edge, v: number | null) => {
     if (e.ctrlKey || e.metaKey) return
@@ -87,6 +85,14 @@ export function Lines({ view, over, pull }: { view: View; over: string | null; p
     if (was.current) it.ask(it.live.state.q, was.current)
     was.current = null
   }
+  return { keys, commit }
+}
+
+/** The lines, and at the edge of every row the place where one begins. */
+export function Lines({ view, over, pull }: { view: View; over: string | null; pull: LinePull }) {
+  const { it, rows, places, answer } = view
+  const q = it.live.state.tryout ?? it.live.state.q
+  const { keys, commit } = useLineKeys(it)
   return (
     <>
       {rows.map(({ id, scale, lane: { top, high } }) => {

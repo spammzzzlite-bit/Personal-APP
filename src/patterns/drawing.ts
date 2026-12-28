@@ -20,6 +20,8 @@ export type Paint = ReturnType<typeof patternsAt>
 /** How far apart the two marks beside a name stand for one step of the usual ups and downs. */
 const APART = 15
 export const TRACK = 80
+/** How high the words above a row are, in a narrow window. */
+export const WORDS = 44
 
 /** The lines of the question on a row, as far down its body as they stand. What they passed over is out. */
 export interface Out { id: RowId; from: number | null; to: number | null }
@@ -61,7 +63,7 @@ export class Lanes extends Moving {
   private marks = new Map<RowId, { lit: number; others: number; there: number }>()
   private signs = skies.map((s) => new Path2D(skyPath(s.id)))
   /** Where a row stands now, for its name, which isn't on the canvas. */
-  onPlace: (id: RowId, middle: number) => void = () => undefined
+  onPlace: (id: RowId, middle: number, top: number) => void = () => undefined
   constructor(canvas: HTMLCanvasElement, public paint: Paint, still: boolean) {
     super(canvas)
     this.still = still
@@ -142,8 +144,8 @@ export class Lanes extends Moving {
     ctx.lineWidth = 1
     ctx.strokeStyle = paint.rule
     ctx.beginPath()
-    for (const { id } of s.rows.slice(1)) {
-      const y = Math.round(this.at.get(id)!.top) + 0.5
+    for (const { id, lane } of s.rows.slice(1)) {
+      const y = Math.round(this.at.get(id)!.top - (lane.head ?? 0)) + 0.5
       ctx.moveTo(p.left, y)
       ctx.lineTo(p.right, y)
     }
@@ -155,9 +157,9 @@ export class Lanes extends Moving {
     ctx.stroke()
     for (const { id, scale } of s.rows) {
       const lane = this.at.get(id)!
-      this.onPlace(id, lane.top + lane.high / 2)
+      this.onPlace(id, lane.top + lane.high / 2, lane.top)
       this.row(s, id, scale, lane, w)
-      this.mark(id, lane, p)
+      this.mark(id, lane, p, !!s.rows.find((r) => r.id === id)!.lane.head)
     }
     ctx.globalAlpha = 1
   }
@@ -168,12 +170,12 @@ export class Lanes extends Moving {
     const { places: p } = s
     const gap = w > 14 ? 1.5 : w > 5 ? 0.75 : -0.15
     const bend = 8
-    const bands = [...s.rows].map(({ id }) => ({ y: this.at.get(id)!.top, on: s.asked.has(id) })).sort((a, b) => a.y - b.y)
+    const bands = s.rows.map(({ id, lane }) => ({ y: this.at.get(id)!.top - (lane.head ?? 0), on: s.asked.has(id) })).sort((a, b) => a.y - b.y)
     const head = (bands[0]?.y ?? p.top) - 5
     const dated = s.asked.has('dates') || s.asked.has('weekday')
     const plain = this.stepped < 0.004
     ctx.fillStyle = this.paint.lit
-    const foot = p.base + 31
+    const foot = p.base + (p.foot ?? 31)
     ctx.save()
     ctx.beginPath()
     ctx.rect(p.lane, head - 1, p.wide, foot - head + 1)
@@ -197,7 +199,7 @@ export class Lanes extends Moving {
       bands.forEach((b, i) => {
         edge.push([at(b.on), i ? b.y + bend : head], [at(b.on), (bands[i + 1]?.y ?? p.base) - (i === bands.length - 1 ? 2 : bend)])
       })
-      edge.push([at(dated), p.base + 6], [at(dated), foot])
+      if (foot > p.base + 6) edge.push([at(dated), p.base + 6], [at(dated), foot])
       ctx.beginPath()
       edge.forEach(([ex, ey], i) => (i ? ctx.lineTo(ex + gap, ey) : ctx.moveTo(ex + gap, ey)))
       for (const [ex, ey] of [...edge].reverse()) ctx.lineTo(ex + w - gap, ey)
@@ -362,11 +364,11 @@ export class Lanes extends Moving {
     this.ctx.fill()
   }
   /** Beside the name: where the lit days typically are and where the others are, in steps of how much the row varies anyway. */
-  private mark(id: RowId, { top, high }: Lane, p: Places) {
+  private mark(id: RowId, { top, high }: Lane, p: Places, above: boolean) {
     const m = this.marks.get(id)!
     if (m.there < 0.01) return
     const { ctx, paint } = this
-    const [mid, y] = [p.left + LABEL - TRACK / 2, top + high / 2 - 8.5]
+    const [mid, y] = above ? [p.right - TRACK / 2, top - WORDS / 2] : [p.left + LABEL - TRACK / 2, top + high / 2 - 8.5]
     const clear = this.scene!.answer?.clear.some((c) => c.id === id)
     ctx.globalAlpha = m.there
     ctx.strokeStyle = paint.edge
