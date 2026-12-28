@@ -38,7 +38,7 @@ export function GymPanel({ stage, gym, title, onBackups }: { stage: Stage; gym: 
   )
 }
 
-function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
+export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
   const { day, today, pinned, hovered, workouts, store, seen } = gym
   const done = on(workouts, day)
   const dayName = day === today ? 'Today' : dayText(day, today)
@@ -88,7 +88,7 @@ const Acts = ({ gym, workout, big }: { gym: Gym; workout: Workout; big?: boolean
 )
 
 /** A new workout, or one being changed: the day, when and how long, each as one word with its usual answer in it. */
-function Composer({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
+export function Composer({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
   const draft = gym.draft!
   const { today, workouts } = gym
   const [open, setOpen] = useState<string | null>(null)
@@ -149,7 +149,7 @@ const ahead: Muscle[] = ['chest', 'biceps', 'abs', 'obliques', 'quads']
 const viewOf = (list: Muscle[]) => (list.filter((m) => behind.includes(m)).length > list.filter((m) => ahead.includes(m)).length ? 'back' : 'front')
 
 /** The workouts you do most. One click picks all of their muscles. */
-function Picks({ gym }: { gym: Gym }) {
+export function Picks({ gym }: { gym: Gym }) {
   const { draft, workouts, today } = gym
   const picks = useMemo(() => quickPicks(workouts, today), [workouts, today])
   return (

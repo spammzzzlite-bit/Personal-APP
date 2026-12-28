@@ -27,6 +27,8 @@ interface Props<T> {
   /** What stands in the field when you click the number, and what it shows while it is empty. */
   typed: string
   hint: string
+  /** Which keyboard a phone brings up. */
+  keys?: 'decimal' | 'numeric'
   /** What the words mean, or why they can't be read. */
   read: (text: string) => { is: T } | { why: string } | null
   onSet: (value: T) => void
@@ -38,7 +40,7 @@ interface Props<T> {
   children?: ReactNode
 }
 /** The name and the number of one part. A click on the number types another one. */
-export function Figure<T>({ name, value, text: say, held, live, typed, hint, read, onSet, onDrop, beside, corner, children }: Props<T>) {
+export function Figure<T>({ name, value, text: say, held, live, typed, hint, keys, read, onSet, onDrop, beside, corner, children }: Props<T>) {
   const [text, setText] = useState<string | null>(null)
   const meant = text?.trim() ? read(text) : null
   const settle = () => {
@@ -56,7 +58,7 @@ export function Figure<T>({ name, value, text: say, held, live, typed, hint, rea
       ) : (
         <span className="typing">
           <input
-            className="big" autoFocus autoComplete="off" value={text} placeholder={hint} aria-label={`${name} that day`} data-puzzled={(!!text.trim() && !(meant && 'is' in meant)) || undefined}
+            className="big" autoFocus autoComplete="off" inputMode={keys} value={text} placeholder={hint} aria-label={`${name} that day`} data-puzzled={(!!text.trim() && !(meant && 'is' in meant)) || undefined}
             onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={settle}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== 'Escape') return

@@ -103,7 +103,7 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
   return <div className="calendar-words" style={{ '--words': `${Math.max(420, Math.round(room))}px` } as React.CSSProperties}>{body()}</div>
 }
 
-function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHeadingElement>; line: (note: ReactNode, buttons: ReactNode) => ReactNode }) {
+export function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHeadingElement>; line: (note: ReactNode, buttons: ReactNode) => ReactNode }) {
   const { timetable: tt, today } = cal
   const { text, reads, turning, current } = tt
   if (turning) {
