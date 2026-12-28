@@ -8,7 +8,7 @@ import type { Module } from '../desk/module'
 import { byTab, DAYS, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
-import { ifText, num, own, readLine } from './read'
+import { ifText, num, own, readLine, type Read } from './read'
 import { comingFor, daysText, inDays, sessionsOf } from './study'
 import { averageOf, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
@@ -291,11 +291,9 @@ export function useCollege() {
     openOne(null)
   }, [current, openOne])
 
-  const enter = useCallback(() => {
-    if (!understood) return
-    const { read: r } = understood
-    if (r.is === 'puzzle' || r.is === 'weigh' || (r.is === 'takes' && r.takes.is !== 'takes')) return setStuck(true)
-    write('')
+  /** Does what a line says, also one from outside this page. false when something in it is missing or can't be. */
+  const take = useCallback((r: Read): boolean => {
+    if (r.is === 'puzzle' || r.is === 'weigh' || (r.is === 'takes' && r.takes.is !== 'takes')) return false
     if (r.is === 'mark') {
       setView('now')
       const m = putMark(r.course, r, r.was)
@@ -318,7 +316,13 @@ export function useCollege() {
       setView('now')
       openOne(r.course.key)
     }
-  }, [understood, write, putMark, suppose, ifs, supposed, aim, setCredits, addTopics, openOne, bend, addSubject, show, putTerm])
+    return true
+  }, [putMark, suppose, ifs, supposed, aim, setCredits, addTopics, openOne, bend, addSubject, show, putTerm])
+  const enter = useCallback(() => {
+    if (!understood) return
+    if (take(understood.read)) write('')
+    else setStuck(true)
+  }, [understood, take, write])
 
   const leave = useCallback(() => {
     setPicked(null)
@@ -398,12 +402,12 @@ export function useCollege() {
   return useMemo(() => ({
     store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status, shelf,
     view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
-    text, write, understood, seen, stuck, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
+    text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
     day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   }), [
     store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, shelf, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
-    text, write, understood, seen, stuck, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
+    text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   ]) satisfies Module & { look: (name: string) => void }
 }

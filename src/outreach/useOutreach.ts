@@ -163,20 +163,26 @@ export function useOutreach() {
     const l = id && stored(id)
     if (l) setView(isOpen(l) ? 'open' : 'closed')
   }, [setNear])
+  /** Saves what was read, also from outside this page, and gives it back with what was said about it. */
+  const take = useCallback((r: Read) => {
+    const at = stamp()
+    const is = apply(r, today, at, crypto.randomUUID())
+    const words = shortly(r, today)
+    keep(r.lead, is, words)
+    return { is, words }
+  }, [today, keep])
   const enter = useCallback(() => {
     const r = read(text, latest.current.leads, today, minutesNow(), latest.current.pinned ?? today)
     if (!isRead(r)) return setTried(true)
     setText('')
     setTried(false)
     if (r.open) return open(r.lead!.id)
-    const at = stamp()
-    const is = apply(r, today, at, crypto.randomUUID())
-    keep(r.lead, is, shortly(r, today))
+    const { is } = take(r)
     setBox(null)
     setOffer(r.touch?.way === 'sent' && r.touch.date === today && !is.next && isOpen(is) ? is.id : null)
     // Someone who was put away and is talked with again stands with the open ones.
     if (!latest.current.opened) setView(isOpen(is) ? 'open' : 'closed')
-  }, [text, today, keep, open])
+  }, [text, today, take, open])
 
   const inView = useMemo(() => leads.filter((l) => isOpen(l) === (view === 'open')), [leads, view])
   const fits = useCallback((l: Lead, but?: 'kind' | 'stage') => (but === 'kind' || !kind || l.kind === kind) && (but === 'stage' || !stage || l.stage === stage) && (!find.trim() || finds(l, find)), [kind, stage, find])
@@ -304,11 +310,11 @@ export function useOutreach() {
   return useMemo(
     () => ({
       store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, views: header,
-      setHovered, setBack, setKind, setStage, setFind, setNear, setBox, setOffer, setView, write, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
+      setHovered, setBack, setKind, setStage, setFind, setNear, setBox, setOffer, setView, write, take, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
     }),
     [
       store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, header,
-      setHovered, setBack, setNear, write, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
+      setHovered, setBack, setNear, write, take, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
     ],
   ) satisfies Module
 }
