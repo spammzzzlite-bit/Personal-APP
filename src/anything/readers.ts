@@ -114,7 +114,7 @@ function bare(text: string, { daily }: World): { line: string; sure: number }[] 
 const day: Reader = {
   id: 'day', area: 'health', by: 'daily',
   read(text, world) {
-    const { today, daily, food, links } = world
+    const { today, daily, food, gym, links } = world
     const aside = dayAside(text, today)
     const date = aside?.date ?? today
     const line = (aside?.rest ?? text).trim().replace(/^(?:i\s+)?(?:took|take|had)\s+(?:all|everything)(?:\s+(?:of them|my (?:supplements|pills)))?$/i, 'all supplements')
@@ -132,6 +132,8 @@ const day: Reader = {
         detail: !many ? one.detail : all ? `taken ${dayIn(date, today)}` : said.map((x) => x.title).join(', '),
         does: () => {
           daily.log(parts, date)
+          // What was added to is said as it is now.
+          if (!many && changes[0].list === 'water' && changes[0].was) return `Logged. ${one.title} ${dayIn(date, today)}.`
           return `Logged ${many ? (all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things`) : one.title}${asideOf(date, today)}.`
         },
       }]
@@ -147,11 +149,14 @@ const day: Reader = {
     if (good.length && good.length === parts.length) {
       const sure = Math.min(...parts.map((p) => {
         if (p.is === 'dose') return daily.dosesBy.get(date)?.has(p.of.id) ? 0.5 : 0.9
+        // With its day said, and there already, it is rather looked for than had twice.
+        if (aside && p.is === 'meal' && food.meals.some((m) => m.date === date && m.name === p.name)) return 0.5
+        if (aside && p.is === 'gym' && gym.workouts.some((w) => w.date === date && nameFor(musclesOf(w)) === nameFor(p.muscles))) return 0.5
         if (p.is === 'meal') return 0.88
         if (p.is === 'gym') return p.minutes || p.lifts.length || aside || world.hour >= EVENING ? 0.88 : 0.72
         return 0.95
       }))
-      return log(parts, parts.length > 1 ? Math.max(sure, 0.9) : sure, 'line')
+      return log(parts, parts.length > 1 ? 0.95 : sure, 'line')
     }
     if (good.length) {
       const [open] = parts.filter((p) => !isGood(p))
@@ -170,7 +175,7 @@ const day: Reader = {
     const [{ name, slot }] = parts
     return [{
       key: 'to-food', area: 'health', verb: 'Open', sure: foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
-      title: `Open in Food: ${upper(name)}`, detail: 'not known yet, so its numbers come next',
+      title: `Open in Food: ${upper(name)}`, detail: 'its numbers aren’t known yet',
       does: () => {
         links.health('food', date)
         food.setWords(line)
@@ -218,7 +223,9 @@ const todo: Reader = {
     const plan = draftOf(read, today, now)
     const words = text.trim().split(/\s+/).length
     const said = read.said.day || read.said.time
-    const out = [reading(plan, 'todo', plan.past ? 0.86 : said ? 0.85 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
+    // "17 november" in December is the one that was, unless you say the year.
+    const far = !/20\d\d/.test(text) && plan.date > addDays(today, 200)
+    const out = [reading(plan, 'todo', plan.past ? 0.86 : far ? 0.3 : said ? 0.85 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     // Late in the day, "study maths 2h" is what you did.
     const then = readTodo(text, today, now, { date: today, done: true })

@@ -8,7 +8,7 @@ import { likely, TRIES } from './likely'
 import type { Look } from './look'
 import { find, indexOf, type Index } from './match'
 import { readAll, type Reading, type Undoer } from './readers'
-import { fold, type Found, type Thing } from './things'
+import { fold, timesOf, type Found, type Thing } from './things'
 import { goTo, waysOf, wayTo, type Way } from './ways'
 import type { World } from './world'
 
@@ -54,10 +54,10 @@ const reading = (r: Reading & { by: Undoer }): Row => ({
 })
 const gone = (way: Way, world: World): Row => ({
   key: `way/${way.key}`, area: way.area, title: way.title, detail: way.about(world), aside: '', marks: true, verb: way.verb ?? 'Go', look: way.look?.(world) ?? { is: 'words', title: way.title, note: way.about(world) },
-  run: async () => { opened(`way/${way.key}`, world); const said = await way.run(world); return said ? { said } : {} },
+  run: async () => { if (way.verb === undefined) opened(`way/${way.key}`, world); const said = await way.run(world); return said ? { said } : {} },
 })
-const found = (f: Found, world: World): Row => ({
-  key: `found/${f.thing.key}`, area: f.thing.area, title: f.thing.title, detail: f.thing.sub || f.thing.kind, aside: f.thing.date ? dayIn(f.thing.date, world.today) : '', ...(f.all.length > 1 ? { times: f.all.length } : {}), marks: true,
+const found = (f: Found, world: World, marks = true): Row => ({
+  key: `found/${f.thing.key}`, area: f.thing.area, title: f.thing.title, detail: f.thing.sub || f.thing.kind, aside: marks && f.thing.date ? dayIn(f.thing.date, world.today) : '', ...(timesOf(f.all, world.today) > 1 ? { times: timesOf(f.all, world.today) } : {}), marks,
   verb: wayTo(f.thing), look: { is: 'thing', found: f }, run: () => { opened(`found/${f.thing.key}`, world); goTo(f.thing, world); return {} },
 })
 const dated = (date: string, world: World): Row => {
@@ -129,19 +129,20 @@ export function rowsFor(text: string, known: Known, world: World, wide: Readonly
   if (paths.length) out.push({ id: 'go', name: 'Go to', sure: help ? 0.9 : ways[0].sure, rows: paths })
 
   const by = new Map<AreaId, Found[]>()
-  const hits = find(known.things, text)
+  // A date is everything on that day, and no number that looks like it.
+  const hits = dates.length ? known.things.things.filter((t) => t.date === dates[0] && t.list !== 'days').map((of) => ({ of, score: 0.6 })) : find(known.things, text)
   // One letter fits nearly everything, and beside something that fits well the far-fetched only is in the way.
   const least = whole.length < 2 ? 0.7 : hits.some((h) => h.score > 0.75) ? 0.45 : LEAST
   for (const f of fold(hits.filter((h) => h.score >= least), today)) by.set(f.thing.area, [...(by.get(f.thing.area) ?? []), f])
   for (const [area, all] of by) {
     const some = wide.has(area) ? all.slice(0, 60) : all.length <= SOME + 1 ? all : all.slice(0, SOME)
-    const rows = some.map((f) => found(f, world))
+    const rows = some.map((f) => found(f, world, !dates.length))
     const [{ thing, score }] = all
     if (all.length > rows.length && !wide.has(area)) {
       rows.push({ key: `more/${area}`, area, title: `${all.length - rows.length} more`, detail: `in ${names[area]}`, aside: '', verb: 'Show them', look: { is: 'words', title: `${all.length - rows.length} more in ${names[area]}`, lines: all.slice(rows.length, rows.length + 6).map((f) => [f.thing.title, f.thing.date ? dayIn(f.thing.date, today) : f.thing.kind]) }, run: () => ({ widen: area }) })
     }
     // Something that was done long ago is rarely meant when you write it down again.
-    out.push({ id: area, name: names[area], sure: score * (thing.list === 'todos' && !thing.open ? 0.56 : 0.8), rows })
+    out.push({ id: area, name: names[area], sure: score * (thing.list === 'todos' && !(thing.open && thing.date! >= today) ? 0.56 : 0.8), rows })
   }
 
   // Without a better idea it can still be a meal for Food to look at.

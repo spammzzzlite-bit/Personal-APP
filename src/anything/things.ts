@@ -29,7 +29,7 @@ export interface Thing extends Fields {
   date: string | null
   /** Things with the same name are one row, like a meal you have had thirty times. */
   fold: string
-  /** Not done yet, or still to come. */
+  /** Not done yet, or not over. */
   open?: boolean
 }
 /** The words a day can be found by: "17 november tuesday 2026". Many things share a day. */
@@ -57,7 +57,7 @@ export function thingsOf(s: Saved['health'], today: string): Thing[] {
     const role = roleOf(t)
     const { date } = placeOf(t, today)
     const kind = role === 'exam' ? 'Exam' : role === 'due' ? 'Deadline' : 'To-do'
-    put('todos', t.id, areaOf(t.kind), kind, date, t.text, '', `${kind} ${t.kind} task ${t.done ? 'done' : 'open'}`, t.text, !t.done && date >= today)
+    put('todos', t.id, areaOf(t.kind), kind, date, t.text, '', `${kind} ${t.kind} task ${t.done ? 'done' : 'open'}`, t.text, !t.done)
   }
   for (const r of s.routines) put('routines', r.id, areaOf(r.kind), 'Daily task', r.until, r.text, daysText(r.days), 'daily task routine every day', r.text, !r.until)
   for (const w of s.workouts) {
@@ -71,7 +71,7 @@ export function thingsOf(s: Saved['health'], today: string): Thing[] {
   const had = new Set(s.meals.map((m) => m.name.toLowerCase()))
   // One you have logged is found by its days, and offers itself from there.
   for (const u of s.usuals) if (!had.has(u.name.toLowerCase())) put('usuals', u.id, 'health', 'Usual meal', null, u.name, u.foods.map((f) => f.name).join(', '), 'usual meal food', u.name)
-  for (const w of s.weights) put('weights', w.id, 'health', 'Weight', w.date, `${weightText(w.value)} ${w.unit}`, 'weighed in', 'weight weigh-in scale', 'weight')
+  for (const w of s.weights) put('weights', w.id, 'health', 'Weight', w.date, `${weightText(w.value)} ${w.unit}`, 'weight', 'weighed weigh-in scale', 'weight')
   for (const x of s.steps) put('steps', x.id, 'health', 'Steps', x.date, `${x.count.toLocaleString()} steps`, '', 'walked walk', 'steps')
   for (const x of s.water) put('water', x.id, 'health', 'Water', x.date, `${mlText(x.ml)} of water`, '', 'drank drink', 'water')
   for (const x of s.sleeps) {
@@ -128,6 +128,9 @@ export interface Found {
   /** All of them, the latest first. */
   all: Thing[]
 }
+/** The ones that happened: what is still open, or was planned and didn't, is no time it was. */
+export const happened = (all: Thing[], today: string) => all.filter((t) => t.date && t.date <= today && !t.open)
+export const timesOf = (all: Thing[], today: string) => happened(all, today).length
 /** To the nearest twentieth, so that nearly the same counts as the same and the newer one comes first. */
 const step = (x: number) => Math.round(x * 20)
 const later = (a: Thing, b: Thing) => (b.date ?? '9999').localeCompare(a.date ?? '9999')

@@ -33,7 +33,7 @@ export function likely(world: World): (Reading & { by: Undoer })[] {
   const usual = (food.offers[slot] ?? []).find((o) => !had.some((m) => m.name === o.name))
   if (usual && !had.some((m) => slotOf(m.time) === slot)) {
     const name = slots.find((s) => s.id === slot)!.name.toLowerCase()
-    log('meal', usual.name, `${kcalText(usual.foods)}, usual for ${name}`, `Logged ${usual.name}.`, [{ is: 'meal', words: '', name: usual.name, slot, ready: usual }])
+    log('meal', `Had ${usual.name}`, `${kcalText(usual.foods)}, usual for ${name}`, `Logged ${usual.name}.`, [{ is: 'meal', words: '', name: usual.name, slot, ready: usual }])
   }
 
   const left = daily.missing(today)

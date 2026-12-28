@@ -37,9 +37,11 @@ function inOrder(a: string, b: string): boolean {
   for (let j = 0; j < b.length && i < a.length; j++) if (a[i] === b[j]) i++
   return i === a.length
 }
-/** How well one typed word fits one that is there, from 0 to 1. A number is that number, or its beginning, and never nearly another one. */
+/** How well one typed word fits one that is there, from 0 to 1. A number is never nearly another one. */
 export function likeness(typed: string, word: string): number {
   if (typed === word) return 1
+  // "17" is not on its way to 178, but "72" is to 72.4 and "820" to 8200.
+  if (isNumber(typed) && typed.length < 3 && word[typed.length] !== '.') return 0
   if (word.startsWith(typed)) return 0.78 + 0.14 * (typed.length / word.length)
   if (isNumber(typed)) return 0
   // "maths" is "math" too.

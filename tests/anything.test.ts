@@ -82,7 +82,7 @@ describe('one word and another', () => {
     expect(of('physcis')).toBeGreaterThan(of('phx'))
     expect(of('maths')).toBe(0)
   })
-  it('never takes one number for another', () => expect([likeness('72', '73'), likeness('17', '117'), likeness('8200', '8300'), likeness('82', '8200')].map((x) => x > 0)).toEqual([false, false, false, true]))
+  it('never takes one number for another', () => expect([likeness('72', '73'), likeness('17', '117'), likeness('8200', '8300'), likeness('17', '178'), likeness('820', '8200'), likeness('72', '72.4')].map((x) => x > 0)).toEqual([false, false, false, false, true, true]))
   it('marks what was typed', () => {
     const cut = (text: string, typed: string) => marksIn(text, typed).map(([a, b]) => text.slice(a, b))
     expect(cut('Data Structures', 'struc')).toEqual(['Struc'])
@@ -154,7 +154,7 @@ describe('what a line can mean', () => {
   it('says what is there already', () => {
     const world = worldAt('14:05')
     expect(said('+500 ml', world)).toEqual(['1.25 l of water | today, 750 ml so far'])
-    expect(saves('+500 ml', world).words).toBe('Logged 1.25 l of water.')
+    expect(saves('+500 ml', world).words).toBe('Logged. 1.25 l of water today.')
     expect(said('slept 1 to 9', world)[0]).toContain('instead of')
   })
   it('two readings of one word, the likelier first', () => {
