@@ -21,6 +21,8 @@ const drawn: Record<string, string> = {
   clear: 'M9.5 20H18A3.2 3.2 0 0 0 18.4 13.7A4.7 4.7 0 0 0 9.5 13A3.5 3.5 0 0 0 9.5 20ZM5.4 12.6A4.3 4.3 0 1 1 12.4 7.9M8.6 2V3.4M3.2 4.2L4.2 5.2M1.6 9.6H3M14 4.2L13 5.2',
   gold: `M12 7.6A4.4 4.4 0 1 0 12 16.4A4.4 4.4 0 1 0 12 7.6Z${rays(7.2, 9.6, [0, 1, 2, 3, 4, 5, 6, 7])}`,
 }
+/** What it is drawn with, in a box of 24, also for a canvas. */
+export const skyPath = (sky: string) => drawn[sky] ?? 'M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7Z'
 export function SkyIcon({ sky, size = 24 }: { sky: string; size?: number }) {
-  return <svg className="sky-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={drawn[sky] ?? 'M12 7A5 5 0 1 0 12 17A5 5 0 1 0 12 7Z'} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></svg>
+  return <svg className="sky-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={skyPath(sky)} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
