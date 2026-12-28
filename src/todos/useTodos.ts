@@ -1,26 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Routine, Todo } from '../data/format'
-import { addDays, dayText, fromKey, minutesNow } from '../data/dates'
+import { addDays, fromKey, minutesNow } from '../data/dates'
 import { useStore } from '../data/store'
 import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
-import { clockText, durationText, minutesOf, timeOf } from '../health/workouts'
+import { clockText, minutesOf, timeOf } from '../health/workouts'
 import { daysText, join } from '../calendar/say'
-import { happened, idOn, planned, routinesOn } from './when'
+import { dayIn, happened, idOn, planned, routinesOn, whenText } from './when'
 import { areaOf, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
-/** "today", "tomorrow", "Fri, Dec 25" */
-const dayIn = (date: string, today: string) => (date === today ? 'today' : date === addDays(today, 1) ? 'tomorrow' : date === addDays(today, -1) ? 'yesterday' : dayText(date, today))
-/** "today at 8:00 PM", "tomorrow", "Fri, Dec 25, 10:00 AM to 12:00 PM" */
-export function whenText(t: Pick<Todo, 'date' | 'time' | 'minutes' | 'rough'>, today: string): string {
-  const day = dayIn(t.date, today)
-  if (!t.time) return t.date === today ? 'any time today' : day
-  // After midnight it is still that night.
-  const late = minutesOf(t.time) >= 1440
-  const when = !late ? day : day === 'today' ? 'tonight' : day === 'yesterday' ? 'last night' : `${day.split(',')[0]} night`
-  if (t.rough) return `${when} around ${clockText(t.time)}${t.minutes ? `, ${durationText(t.minutes)}` : ''}`
-  return t.minutes ? `${when}, ${clockText(t.time)} to ${clockText(timeOf(minutesOf(t.time) + t.minutes))}` : `${when} at ${clockText(t.time)}`
-}
+export { whenText }
 
 /** What is being typed, and what will become of it. */
 export interface Draft extends Read {
@@ -124,8 +113,10 @@ export function useTodos() {
   const stored = (id: string) => latest.current.store.todos.find((x) => x.id === id) ?? null
   const inList = (id: string) => latest.current.store.routines.find((x) => x.id === id) ?? null
 
-  const add = useCallback(() => {
-    const { draft: read, picked: of } = latest.current
+  /** Saves what is being typed, or `given`, which was read somewhere else and leaves this alone. */
+  const add = useCallback((given?: Draft) => {
+    const read = given ?? latest.current.draft
+    const of = given ? null : latest.current.picked
     if (!read) return null
     const at = stamp()
     const { said: _, every, dates, past, date, ...rest } = read
@@ -137,7 +128,7 @@ export function useTodos() {
       }
       const own = of && stored(of.id)
       act([step('routines', r, made), ...(own && !own.done ? [step('todos', own, null)] : [])], `${made.text}, ${daysText(every)}${made.time ? ` at ${clockText(made.time)}` : ''}.`, r ? `${r.text} is as it was.` : `${made.text} taken back.`)
-      cancel()
+      if (!given) cancel()
       return { id: idOn(made, date), date }
     }
     if (of) {
@@ -164,7 +155,7 @@ export function useTodos() {
     const [first] = made
     act(made.map((m) => step('todos', null, m)), `${first.text}, ${dates ? listed(dates, first, today) : whenText(first, today)}${past ? ', done' : ''}.`, `${first.text} taken back.`)
     if (past) pop(first.id)
-    cancel()
+    if (!given) cancel()
     return { id: first.id, date }
   }, [act, cancel, pop, today])
 

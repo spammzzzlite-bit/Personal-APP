@@ -15,7 +15,7 @@ import { journey } from '../steps/walks'
 import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
-import { readLine, type Part } from './line'
+import { readLine, type Known, type Part } from './line'
 import { LATEST, longText, nightOf, nightsTo, offered, savedAs, usualOf, type Night } from './sleep'
 
 /** What the bars along the bottom are about. */
@@ -321,10 +321,12 @@ export function useHabits() {
   }, [targets, today, act, weights, unit])
 
   // The line for the whole day.
-  const parts = useMemo(() => readLine(text, {
-    supplements: list, usuals, meals, workouts, unit, latest: latestOn(on), usual: usualOf(nightsTo(sleptBy, on, 28)),
-    has: { steps: stepsBy.get(on)?.count ?? 0, water: waterBy.get(on)?.ml ?? 0 },
-  }), [text, list, usuals, meals, workouts, unit, on, latestOn, sleptBy, stepsBy, waterBy])
+  /** What it has to know about a day to read it. */
+  const knownOn = useCallback((date: string): Known => ({
+    supplements: list, usuals, meals, workouts, unit, latest: latestOn(date), usual: usualOf(nightsTo(sleptBy, date, 28)),
+    has: { steps: stepsBy.get(date)?.count ?? 0, water: waterBy.get(date)?.ml ?? 0 },
+  }), [list, usuals, meals, workouts, unit, latestOn, sleptBy, stepsBy, waterBy])
+  const parts = useMemo(() => readLine(text, knownOn(on)), [text, on, knownOn])
   const foodsOf = useCallback((p: Mark): Guess | null => (p.ready ? { name: p.ready.name, foods: p.ready.foods, whole: true } : guesses[p.name] ?? null), [guesses])
 
   const write = useCallback((to: string) => {
@@ -367,8 +369,8 @@ export function useHabits() {
     setAsking(null)
   }, [])
 
-  const save = useCallback(() => {
-    const date = on
+  /** What has to be saved for a day that was read. Its meals have to be known by now. */
+  const changesFor = useCallback((parts: Part[], date: string) => {
     const now = stamp()
     const changes: Step[] = []
     const names: string[] = []
@@ -404,15 +406,24 @@ export function useHabits() {
         names.push(name)
       }
     }
-    if (!changes.length) return
+    return { changes, names }
+  }, [meals, workouts, weighed, weighIn, sleptBy, today, numbered, doseOf, foodsOf])
+  /** Saves it as one change. False when there is nothing in it. */
+  const log = useCallback((parts: Part[], date: string) => {
+    const { changes, names } = changesFor(parts, date)
+    if (!changes.length) return false
     const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : 'Logged.'
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
+    return true
+  }, [changesFor, today, act, show])
+  const save = useCallback(() => {
+    if (!log(parts, on)) return
     setText('')
     setGuesses({})
     setTrouble(null)
     setStuck(false)
-  }, [on, parts, meals, workouts, weighed, weighIn, sleptBy, today, numbered, doseOf, foodsOf, act, show])
+  }, [log, parts, on])
   /** Enter in the line: ask about the meals, and once everything is there, save it all. */
   const enter = useCallback(() => {
     if (!parts.length || asking) return
@@ -538,13 +549,13 @@ export function useHabits() {
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, later, setUnit, setWeeks, setSpan,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, missingWeight, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, later, setUnit,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, write, without, enter, cancelAsk, setHovered, setBack,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key,
   ])
 }
