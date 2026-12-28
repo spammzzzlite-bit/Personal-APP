@@ -53,8 +53,8 @@ export function shortMoney(c: number, sign: string): string {
   return n >= 1e6 ? say(1e6, 'M') : n >= 1e3 ? say(1e3, 'k') : String(n)
 }
 
-/** Which days of a month have their number below them: some round ones, and the one it is about. From 0. */
-export function daysToSay(n: number, about: number | null): number[] {
+/** Which days of a month have their number below them: some round ones that are `apart` days from it, and the one it is about. From 0. */
+export function daysToSay(n: number, about: number | null, apart = 2): number[] {
   const round = [0, 4, 9, 14, 19, 24, n - 1]
-  return about === null ? round : [...round.filter((i) => Math.abs(i - about) > 1), about].sort((a, b) => a - b)
+  return about === null ? round : [...round.filter((i) => Math.abs(i - about) >= apart), about].sort((a, b) => a - b)
 }

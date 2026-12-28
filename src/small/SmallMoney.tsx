@@ -1,5 +1,5 @@
 import './money-small.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { World } from '../anything/world'
 import { addDays, dayText } from '../data/dates'
 import { still } from '../calendar/Answers'
@@ -81,7 +81,10 @@ export function SmallMoney({ world: { money: it } }: { world: World }) {
 }
 
 /** Where it went and what is open, or all of one day. What can be taken out of the month goes to the side with a finger too. */
-function Lists({ it, stage }: { it: Money; stage: Stage }) {
+const nothing = () => {}
+function Lists({ it: all, stage }: { it: Money; stage: Stage }) {
+  // A finger that lands on a row to scroll points at nothing. Only a mouse does.
+  const it = useMemo(() => (byFinger() ? { ...all, setPointed: nothing, setNear: nothing } : all), [all])
   const { pinned, at } = it
   const [knows, setKnows] = useState(false)
   useEffect(() => { if (it.lifts.length) setKnows(true) }, [it.lifts.length])
@@ -106,7 +109,8 @@ function Lists({ it, stage }: { it: Money; stage: Stage }) {
 function Stairs({ it }: { it: Money }) {
   const { month, today, text, gone, hovered, pinned, limit } = it
   const width = pageWidth() - SIDES
-  const tall = Math.round(clamp(width * 0.6, 190, 330))
+  // In a low window all of it still fits above the bars.
+  const tall = Math.round(clamp(width * 0.6, 190, Math.max(190, Math.min(330, window.innerHeight * 0.42))))
   const plot: Plot = { left: 0, right: width - SCALE, top: TOP, base: tall - DAYS, width: width - SCALE }
   const { root, holding, lit, n, col, here, until, now, things, blocks, ghosts, all, last, most, high, y, names, marks, planned, lastText, limitText, say } = useStairs(it, plot, 38)
   const on = (date: string | null) => (date && monthOf(date) === month ? Number(date.slice(8)) - 1 : null)
@@ -140,8 +144,8 @@ function Stairs({ it }: { it: Money }) {
         </g>
         <path className="scale-base" d={`M0 ${plot.base}H${plot.right}`} />
       </svg>
-      {marks.map((c) => <span key={c} className="scale-mark" style={{ left: plot.right + 9, top: y(c) }}>{shortMoney(c, it.sign)}</span>)}
-      {daysToSay(n, about).map((i) => <span key={i} className="step-day" data-today={(here && i === until) || undefined} data-later={i > until || undefined} data-on={day === i || undefined} style={{ left: clamp(i * col + col / 2 - 14, -9, width - 28), width: 28, top: plot.base + 4 }}>{i + 1}</span>)}
+      {marks.map((c) => <span key={c} className="scale-mark" data-off={(limit !== null && Math.abs(y(c) - y(limit)) < 10) || undefined} style={{ left: plot.right + 9, top: y(c) }}>{shortMoney(c, it.sign)}</span>)}
+      {daysToSay(n, about, Math.ceil(19 / col)).map((i) => <span key={i} className="step-day" data-today={(here && i === until) || undefined} data-later={i > until || undefined} data-on={day === i || undefined} style={{ left: clamp(i * col + col / 2 - 14, -9, width - 28), width: 28, top: plot.base + 4 }}>{i + 1}</span>)}
       {names.map((b) => {
         const block = all.find((x) => x.id === b.id)!
         return <span key={b.id} className="step-name" data-name={b.id} data-x={b.x} data-off={b.off} data-side={b.side} data-pale={(lit && !lit.has(b.id)) || undefined}><b>{b.what}</b> {block.amount}</span>

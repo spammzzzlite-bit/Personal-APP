@@ -43,7 +43,8 @@
 .s-college .empty-tries button {
   height: 42px;
 }
-.s-first {
+.s-college .s-first,
+.s-money .s-first {
   margin-top: 26px;
 }
 .small-app .headline .s-first .solid {
@@ -51,6 +52,7 @@
   margin-top: 18px;
   background: var(--area);
   color: var(--on-area);
+  text-align: center;
 }
 .s-outline {
   display: flex;
@@ -72,7 +74,11 @@
 /* The scale over the beams stays in sight while they pass under it. */
 .s-courses {
   position: relative;
-  margin-top: 8px;
+  margin-top: 12px;
+}
+/* Room for a line more, so that the beams stay where they are when the words change. */
+.s-college[data-list] .s-top {
+  min-height: 126px;
 }
 .s-cuts {
   position: relative;
@@ -131,7 +137,7 @@
   border-radius: 3px;
 }
 .s-cuts .s-hand {
-  bottom: 34px;
+  bottom: 32px;
   font-style: normal;
 }
 
@@ -598,12 +604,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 56px;
+  height: 58px;
   padding: 0 var(--gap);
 }
-.s-supposing p {
+.small-app .s-supposing p {
   margin: 0;
+  line-height: 22px;
   white-space: nowrap;
+}
+.s-supposing span {
+  display: block;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
 }
 .s-supposing b {
   color: var(--area);

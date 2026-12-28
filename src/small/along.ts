@@ -7,18 +7,21 @@ const LOCK = 7
  * down, so a scroll that begins here changes nothing. A press that never moves stays a click. Escape lets go without a change.
  */
 export function along(e: React.PointerEvent, does: { move: (m: Move, shift: boolean) => void; end: () => void; cancel: () => void }) {
+  const page = (e.currentTarget as Element).closest('.s-page')
   if (e.button) return
   const from = { x: e.clientX, y: e.clientY }
   const finger = e.pointerType !== 'mouse'
   // A mouse would mark words instead.
   if (!finger) e.preventDefault()
   let on = false
+  let free = () => {}
   const move = (ev: PointerEvent) => {
     const [dx, dy] = [ev.clientX - from.x, ev.clientY - from.y]
     if (!on) {
       if (Math.hypot(dx, dy) < (finger ? LOCK : 4)) return
       if (finger && Math.abs(dy) > Math.abs(dx)) return stop()
       on = true
+      free = heldStill(page?.querySelector('.s-top, .desk-head') ?? null)
     }
     does.move({ x: ev.clientX, y: ev.clientY, dx, dy }, ev.shiftKey)
   }
@@ -30,12 +33,14 @@ export function along(e: React.PointerEvent, does: { move: (m: Move, shift: bool
   }
   const up = () => {
     stop()
+    free()
     if (!on) return
     swallowNow()
     does.end()
   }
   const off = () => {
     stop()
+    free()
     if (on) does.cancel()
   }
   const key = (ev: KeyboardEvent) => {
@@ -49,4 +54,10 @@ export function along(e: React.PointerEvent, does: { move: (m: Move, shift: bool
   window.addEventListener('pointerup', up)
   window.addEventListener('pointercancel', off)
   window.addEventListener('keydown', key, true)
+}
+/** The words at the top change with everything that is pulled. As long as it is in your hand they may not push the page away under it. */
+function heldStill(el: Element | null): () => void {
+  if (!(el instanceof HTMLElement)) return () => {}
+  Object.assign(el.style, { height: `${el.offsetHeight}px`, overflow: 'hidden' })
+  return () => Object.assign(el.style, { height: '', overflow: '' })
 }

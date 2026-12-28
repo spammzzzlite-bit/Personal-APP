@@ -149,17 +149,17 @@
   width: 15px;
   height: 15px;
 }
-.s-out {
+.s-money .s-out {
   margin-top: 10px;
 }
-.s-out .taken-one {
+.s-money .s-out .taken-one {
   height: 44px;
   border-radius: 11px;
 }
-.s-out .act {
+.s-money .s-out .act {
   height: 44px;
 }
-.s-in-hand {
+.s-money .s-in-hand {
   position: fixed;
   z-index: 40;
   display: grid;
@@ -174,7 +174,7 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-.s-in-hand[data-out] {
+.s-money .s-in-hand[data-out] {
   background: var(--area);
   color: var(--on-area);
 }
@@ -239,6 +239,7 @@
 .s-money .money-row[data-lined] .row-main b {
   flex: none;
   width: 116px;
+  overflow-wrap: normal;
 }
 .s-money .measure {
   height: 10px;
@@ -297,12 +298,12 @@
 }
 
 /* A year */
-.s-year {
+.s-money .s-year {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }
-.s-year button {
+.s-money .s-year button {
   display: flex;
   align-items: flex-end;
   gap: 12px;
@@ -311,16 +312,16 @@
   padding: 7px 0 0;
   text-align: left;
 }
-.s-year b {
+.s-money .s-year b {
   width: 92px;
   padding-bottom: 4px;
   font-weight: 600;
 }
-.s-year svg {
+.s-money .s-year svg {
   flex: none;
   overflow: visible;
 }
-.s-year span {
+.s-money .s-year span {
   flex: 1;
   padding-bottom: 4px;
   font-weight: 600;
@@ -328,19 +329,19 @@
   text-align: right;
   white-space: nowrap;
 }
-.s-year button[data-now] b {
+.s-money .s-year button[data-now] b {
   color: var(--area);
 }
-.s-year-edge {
+.s-money .s-year-edge {
   fill: none;
   stroke: var(--m0);
   stroke-width: 1.75;
   stroke-linejoin: round;
 }
-.s-year-edge[data-pale] {
+.s-money .s-year-edge[data-pale] {
   stroke: var(--m3);
 }
-.s-year-lit {
+.s-money .s-year-lit {
   fill: var(--m0);
 }
 
@@ -393,4 +394,18 @@
 .s-money-sheet .parts-row .num {
   height: 42px;
   font-size: 16px;
+}
+
+@media (min-width: 430px) {
+  .s-money .money-row[data-lined] .row-main b {
+    width: 134px;
+  }
+}
+@media (max-width: 350px) {
+  .small-app .headline.s-money .desk-head p {
+    min-height: 63px;
+  }
+  .s-money .money-row[data-lined] .row-main b {
+    width: 90px;
+  }
 }

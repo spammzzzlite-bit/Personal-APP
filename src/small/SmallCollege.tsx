@@ -59,7 +59,7 @@ export function SmallCollege({ world }: { world: World }) {
   }, [it.open])
   const all = view === 'all'
   return (
-    <div ref={page} className="s-page headline desk-words s-college" data-if={it.average.supposed || undefined}>
+    <div ref={page} className="s-page headline desk-words s-college" data-list={(!all && !shown && courses.length > 0) || undefined}>
       {!all && shown ? <OneTop it={it} course={shown} title={title} />
         : <div className="s-top">{all ? <Overall it={it} title={title} /> : courses.length ? <About it={it} title={title} /> : <><h1 ref={title} tabIndex={-1}>College</h1><p>No subjects yet. They come with your timetable.</p></>}</div>}
       <Write it={it} />
@@ -73,12 +73,12 @@ export function SmallCollege({ world }: { world: World }) {
 /** As long as something is supposed: what it comes to with that, always in sight, and the way out of it. */
 function Supposing({ it }: { it: College }) {
   const { average: a, all, view } = it
-  // As long as something else is open it is still a range, and that moves with what you pull.
-  const words = view === 'all' ? (all.points === null ? null : `CGPA ${all.points.toFixed(2)}`)
-    : a.supposed && a.points !== null && !a.open.length ? `SGPA ${a.points.toFixed(2)}` : a.low !== null ? `SGPA ${a.low.toFixed(2)} to ${a.high!.toFixed(2)}` : null
+  const range = a.low !== null && a.open.length ? `${a.low.toFixed(2)} to ${a.high!.toFixed(2)}` : null
+  // Until what you suppose settles something, only the range moves with your hand.
+  const words = view === 'all' ? (all.points === null ? null : `CGPA ${all.points.toFixed(2)}`) : a.supposed && a.points !== null ? `SGPA ${a.points.toFixed(2)}` : range && `SGPA ${range}`
   return (
     <div className="of-college s-supposing">
-      <p role="status">{words ? <><small>if</small> <b>{words}</b></> : <b>Only supposed</b>}</p>
+      <p role="status">{words ? <><small>if</small> <b>{words}</b></> : <b>Only supposed</b>}{view === 'now' && a.supposed && range && <span>ends at {range}</span>}</p>
       <button type="button" className="act" {...still} onClick={it.clearIfs}>Clear what ifs</button>
     </div>
   )
