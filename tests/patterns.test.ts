@@ -168,7 +168,7 @@ describe('words', () => {
     ['good or gold days', 'Good or golden days'],
     ['good or better', 'Good or better days'],
     ['mondays', 'Mondays'],
-    ['mon and wed', 'Mondays or Wednesdays'],
+    ['mon and wed', 'Mondays and Wednesdays'],
     ['weekends', 'Weekend days'],
     ['golden mondays, slept over 8 h', 'Golden Mondays you slept 8 h or more'],
     ['slept over 8 h happily', '? slept over 8 h happily: I don’t understand “happily”.'],

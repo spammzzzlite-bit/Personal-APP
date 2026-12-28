@@ -5,18 +5,31 @@ import { rowOf, type Row, type RowId } from './rows'
 
 /** The names of the rows, with where the days are typically. */
 export const LABEL = 196
-/** The tallest a row gets, so that three of them don't fill the page. */
-const TALLEST = 118
-export function patternPlaces(s: Stage, count: number) {
+/** The tallest a row gets, so that three of them don't fill the page, and the least it needs for its two lines of words. */
+const TALLEST = 170
+const LEAST = 35.5
+/** How much more room a row with a line in it gets, so that the line is easy to take hold of. */
+const ROOMY = 2.3
+export interface Lane { top: number; high: number }
+export const padOf = (high: number) => (high > 58 ? 9 : 5.5)
+export const bodyOf = (high: number) => high - 2 * padOf(high)
+/** `roomy` says of every row, from the top, whether a line is in it. */
+export function patternPlaces(s: Stage, roomy: readonly boolean[]) {
   const { free, base } = deskPlaces(s)
   const left = free.left + 4
   const lane = left + LABEL + 14
   const right = s.w - MARGIN
-  const each = Math.min(TALLEST, (base - 118) / Math.max(1, count))
+  const all = base - 118
+  const count = Math.max(1, roomy.length)
+  const more = roomy.filter(Boolean).length
+  let one = Math.min(TALLEST, all / (count + more * (ROOMY - 1)))
+  if (one < LEAST) one = Math.min(LEAST, all / count)
+  const large = more ? Math.min(TALLEST * 1.25, one * ROOMY, (all - one * (count - more)) / more) : 0
   /** The rows stand on the dates. */
-  const top = base - each * count
-  const pad = each > 60 ? 10 : 5.5
-  return { left, lane, right, wide: right - lane, base, each, top, pad, body: each - 2 * pad, strip: top - 34 }
+  const top = base - one * (count - more) - large * more
+  let y = top
+  const lanes = roomy.map((r): Lane => { const high = r ? large : one; y += high; return { top: y - high, high } })
+  return { left, lane, right, wide: right - lane, base, top, lanes, strip: top - 34 }
 }
 export type Places = ReturnType<typeof patternPlaces>
 

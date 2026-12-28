@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 import { hold } from '../desk/kit'
 import { median, type Question } from './ask'
-import { lineDown, lineValue, type Scale } from './places'
+import { bodyOf, lineDown, lineValue, padOf, type Scale } from './places'
 import type { View } from './PatternsWorld'
 import { rowOf, type RowId } from './rows'
 import { days, rangeText, shortDate, valueText } from './say'
@@ -24,9 +24,7 @@ export function useLinePull(view: View) {
   return useCallback((e: React.PointerEvent, id: RowId, edge?: Edge) => {
     const { it, stage, rows, places } = latest.current
     const { live } = it
-    const at = rows.findIndex((r) => r.id === id)
-    const { scale } = rows[at]
-    const top = places.top + at * places.each + places.pad
+    const { scale, lane: { top, high } } = rows.find((r) => r.id === id)!
     const was = live.state.q
     const begun = latest.current.dayAt(e.clientX / stage.k)
     let way: Edge | 'along' | null = edge ?? null
@@ -41,7 +39,7 @@ export function useLinePull(view: View) {
         it.stretch(begun!, to, done, was)
         hand(begun === to ? shortDate(to, it.today) : `${shortDate(begun! < to ? begun! : to, it.today)} to ${shortDate(begun! < to ? to : begun!, it.today)}`)
       } else {
-        const v = lineValue(id, scale, way, (p.y - top) / places.body)
+        const v = lineValue(id, scale, way, (p.y - top - padOf(high)) / bodyOf(high))
         it.edge(id, way, v, done, was)
         const r = live.state.q.rules.find((x) => x.row === id)
         hand(r ? rangeText(id, r.from, r.to, it.table) : 'No line')
@@ -91,12 +89,11 @@ export function Lines({ view, over, pull }: { view: View; over: string | null; p
   }
   return (
     <>
-      {rows.map(({ id, scale }, i) => {
+      {rows.map(({ id, scale, lane: { top, high } }) => {
         const def = rowOf(id)
-        const top = places.top + i * places.each + places.pad
         const r = q.rules.find((x) => x.row === id && !(id === 'sky' && x.from === x.to))
         const edges = (['from', 'to'] as const).filter((edge) => r?.[edge] != null)
-        const mid = (edge: Edge, v: number) => top + lineDown(id, scale, edge, v) * places.body
+        const mid = (edge: Edge, v: number) => top + padOf(high) + lineDown(id, scale, edge, v) * bodyOf(high)
         const grip = (edge: Edge, v: number | null) => (
           <span
             className="pat-grip" role="slider" tabIndex={0} data-arrows data-edge={edge} aria-orientation="vertical" aria-label={`${def.name}, ${edge === 'from' ? 'at least' : 'at most'}`}
@@ -108,7 +105,7 @@ export function Lines({ view, over, pull }: { view: View; over: string | null; p
           <div key={id} className="pat-row" data-over={over === id || undefined}>
             {(edges.length ? edges : (['from'] as const)).map((edge) => {
               const v = r?.[edge] ?? null
-              const y = v === null ? (scale.hangs ? top - places.pad + 3 : top + places.body + places.pad - 3) : mid(edge, v)
+              const y = v === null ? (scale.hangs ? top + 3 : top + high - 3) : mid(edge, v)
               return (
                 <div key={edge} className="pat-line" data-on={v !== null || undefined} style={{ left: places.lane - 11, width: places.wide + 11, transform: `translateY(${y.toFixed(1)}px)` }} title={v === null ? undefined : valueText(id, v, it.table)}>
                   {v !== null && <i className="pat-hair" onPointerDown={(e) => pull(e, id, edge)} />}

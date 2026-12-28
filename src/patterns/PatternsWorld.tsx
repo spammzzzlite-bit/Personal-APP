@@ -1,5 +1,5 @@
 import './patterns.css'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Empty } from '../desk/kit'
 import type { Links } from '../desk/module'
 import { deskPlaces } from '../health/places'
@@ -33,23 +33,29 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
   const span = useLive(live, (s) => s.span)
   const back = useLive(live, (s) => s.back)
   const order = useLive(live, (s) => s.order)
+  const near = useLive(live, (s) => s.near)
+  /** Rows with a line in them get more room, once the hand has let go of it. */
+  const roomy = useLive(live, (s) => (s.hand ? null : s.q.rules))
+  const settled = useRef(roomy ?? [])
+  if (roomy) settled.current = roomy
+  const lined = settled.current
   // A row that was put away is there for as long as it is asked about.
   const look = useMemo(() => it.lookAt(asking), [it, asking])
   const ids = useMemo(() => (order ? look.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b)) : look), [look, order])
   const { from, n } = stretchOf(table, span, back)
   const count = look.length
-  const places = useMemo(() => patternPlaces(stage, count), [stage, count])
+  const places = useMemo(() => patternPlaces(stage, ids.map((id) => lined.some((r) => r.row === id && !(id === 'sky' && r.from === r.to)))), [stage, ids, lined])
   const scales = useMemo(() => new Map(look.map((id) => [id, scaleOf(id, table.rows.get(id)!, from, n)])), [look, table, from, n])
   const on = asking.rules.length > 0
   const answer = on ? it.answerTo(table, asking, { from, n }, look) : null
   const view = useMemo<View>(() => {
     const w = places.wide / n
     return {
-      stage, it, places, from, n, answer, w, after: asking.after && on, asked: new Set(asking.rules.map((r) => r.row)), rows: ids.map((id) => ({ id, scale: scales.get(id)! })),
+      stage, it, places, from, n, answer, w, after: asking.after && on, asked: new Set(asking.rules.map((r) => r.row)), rows: ids.map((id, i) => ({ id, scale: scales.get(id)!, lane: places.lanes[i] })), near,
       out: asking.rules.flatMap((r) => { const scale = isRow(r.row) && !(r.row === 'sky' && r.from === r.to) ? scales.get(r.row) : null; return scale ? [{ id: r.row as RowId, from: r.from === null ? null : lineDown(r.row as RowId, scale, 'from', r.from), to: r.to === null ? null : lineDown(r.row as RowId, scale, 'to', r.to) }] : [] }),
       dayAt: (x) => { const c = Math.floor((x - places.lane) / w); return c < 0 || c >= n || from + c < 0 ? null : dateAt(table, from + c) },
     }
-  }, [stage, it, places, from, n, answer, asking, on, ids, scales, table])
+  }, [stage, it, places, from, n, answer, asking, on, ids, scales, table, near])
 
   const canvas = useRef<HTMLCanvasElement>(null)
   const lanes = useRef<Lanes | null>(null)
@@ -60,7 +66,7 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
     const made = new Lanes(canvas.current!, patternsAt(hour), reducedMotion())
     made.onPlace = (id, y) => {
       const el = names.current?.querySelector<HTMLElement>(`[data-row="${id}"]`)
-      if (el) el.style.transform = `translateY(${y.toFixed(1)}px)`
+      if (el) el.style.transform = `translateY(${(y - 20).toFixed(1)}px)`
     }
     lanes.current = made
     return () => made.stop()
@@ -82,7 +88,7 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
   const pull = useLinePull(view)
   /** A row near the hand shows where its line can be taken hold of. */
   const [over, setOver] = useState<string | null>(null)
-  const rowAt = (y: number) => ids[Math.floor((y - places.top) / places.each)] ?? null
+  const rowAt = (y: number) => ids[places.lanes.findIndex((l) => y >= l.top && y < l.top + l.high)] ?? null
   if (store.problem) return null
   if (!drawn) return <NotYet stage={stage} it={it} />
   return (
@@ -149,7 +155,7 @@ function NotYet({ stage, it }: { stage: Stage; it: Patterns }) {
           {' '}{table.written ? `It begins with ${BEGINS} days. ${table.written === 1 ? 'One is' : `${table.written} are`} written down, so ${left === 1 ? 'one more is' : `${left} more are`} needed.` : `It begins once you have written something down on ${BEGINS} days.`}
         </Empty>
       </div>
-      <div className="pat-first" style={{ left: free.left + 4, right: stage.w - free.right, top: base }}>
+      <div className="pat-first" style={{ left: free.left + 4, right: stage.w - free.right, top: base, '--tall': `${base - free.top - 330}px` } as CSSProperties}>
         {Array.from({ length: BEGINS }, (_, i) => <i key={i} data-there={i < table.written || undefined} />)}
       </div>
     </div>

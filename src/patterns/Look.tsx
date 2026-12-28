@@ -59,11 +59,11 @@ export function Look({ view, links }: { view: View; links: Links }) {
         {i >= table.over && !note?.text && <span>isn’t over yet, so it isn’t counted</span>}
         {here && <span className="pat-ways">{waysOf(table, i, links, date).map((o) => <button key={o.name} type="button" className="quiet" {...still} onClick={o.go}>{o.name}</button>)}</span>}
       </div>
-      {rows.map(({ id }, k) => {
+      {rows.map(({ id, lane }) => {
         const text = dayValue(table, id, i)
         const v = id === 'sky' ? table.rows.get('sky')!.values[i] : 0
         return text !== '–' && (
-          <span key={id} className="pat-value" data-right={right || undefined} style={{ top: places.top + (k + 0.5) * places.each - 11, ...(right ? { right: view.stage.w - x + 7 } : { left: x + 7 }) }}>
+          <span key={id} className="pat-value" data-right={right || undefined} style={{ top: lane.top + lane.high / 2 - 11, ...(right ? { right: view.stage.w - x + 7 } : { left: x + 7 }) }}>
             {id === 'sky' && v > 0 && <SkyIcon sky={skies[v - 1].id} size={17} />}{text}
           </span>
         )

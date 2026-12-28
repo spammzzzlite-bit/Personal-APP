@@ -25,7 +25,8 @@ export function Labels({ view }: { view: View }) {
     const often = rowOf(id).often
     if (own.length) return <b>{join(own.map((r) => rangeText(id, r.from, r.to, table)))}</b>
     const c = answer?.rows.get(id)
-    if (c) return c.few ? 'too few days to say' : <><b>{typicalText(id, c.lit, table)}</b>, others {typicalText(id, c.others, table)}</>
+    // With nothing lit there is nothing to hold against the others.
+    if (c && answer!.lit) return c.few ? 'too few days to say' : <><b>{typicalText(id, c.lit, table)}</b>, others {typicalText(id, c.others, table)}</>
     return Number.isNaN(typical.typical) ? 'nothing in these days' : often ? `${typicalText(id, typical, table)} days` : `typically ${typicalText(id, typical, table)}`
   }
   const grab = (e: React.PointerEvent, id: RowId) => {
@@ -34,7 +35,7 @@ export function Labels({ view }: { view: View }) {
     let next = ids
     hold(e, stage.k, {
       move: (p) => {
-        const to = clamp(Math.floor((p.y - places.top) / places.each), 0, ids.length - 1)
+        const to = clamp(places.lanes.findIndex((l) => p.y < l.top + l.high) + (p.y > places.base ? ids.length : 0), 0, ids.length - 1)
         const rest = ids.filter((x) => x !== id)
         rest.splice(to, 0, id)
         next = rest
@@ -50,13 +51,13 @@ export function Labels({ view }: { view: View }) {
   }
   return (
     <>
-      {rows.map(({ id }, i) => {
+      {rows.map(({ id, lane }) => {
         const { name, area } = rowOf(id)
         return (
           <div
-            key={id} className={`pat-label of-${area}`} data-row={id} data-near={near === id || about === id || undefined} style={{ left: places.left - 10, width: LABEL + 16, height: places.each }}
+            key={id} className={`pat-label of-${area}`} data-row={id} data-near={near === id || about === id || undefined} style={{ left: places.left - 10, width: LABEL + 16 }}
             // Where it stands follows the rows on the canvas, so that both move as one.
-            ref={(el) => { if (el && !el.style.transform) el.style.transform = `translateY(${places.top + i * places.each}px)` }}
+            ref={(el) => { if (el && !el.style.transform) el.style.transform = `translateY(${lane.top + lane.high / 2 - 20}px)` }}
           >
             <button
               type="button" className="pat-name" tabIndex={-1} aria-label={`About ${name}`}

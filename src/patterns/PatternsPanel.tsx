@@ -159,7 +159,8 @@ function Acts({ it, q }: { it: Patterns; q: Question }) {
 function Findings({ it, a, q }: { it: Patterns; a: Answer; q: Question }) {
   const { live, table } = it
   const none = silence(a, q)
-  const few = a.lit < ENOUGH || a.others < ENOUGH
+  const seen = [...a.rows.values()].filter((c) => !c.asked && !c.few).length
+  const few = a.lit < ENOUGH || a.others < ENOUGH || !seen
   return (
     <section className="pat-found" aria-live="polite">
       {none ? <p className="pat-none">{none}</p> : (
@@ -180,7 +181,7 @@ function Findings({ it, a, q }: { it: Patterns; a: Answer; q: Question }) {
           })}
         </ul>
       )}
-      {!few && <p className="pat-why">{none ? `Looked at ${a.rows.size - [...a.rows.values()].filter((c) => c.asked || c.few).length} rows.` : 'What went together. It can’t say why.'}</p>}
+      {!few && <p className="pat-why">{none ? `Looked at ${seen === 1 ? 'one other row' : `${seen} other rows`}.` : 'What went together. It can’t say why.'}</p>}
     </section>
   )
 }

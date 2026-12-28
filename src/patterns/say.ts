@@ -9,6 +9,7 @@ import { fromNumber, isRow, rowOf, type RowId, type Table } from './rows'
 /** All the words of Patterns. Nothing in here claims that one thing makes another: it says "on those days" and "the others". */
 export type Units = Pick<Table, 'unit' | 'currency' | 'today'>
 export const join = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? '')
+const either = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0] ?? '')
 export const days = (n: number) => `${n.toLocaleString()} day${n === 1 ? '' : 's'}`
 const whole = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${n === 1 ? one : many}`
 /** Rupees are grouped the way they are in India, 1,20,000. */
@@ -107,7 +108,7 @@ export function weekdaysText(list: number[], many = true): string {
   if (on.join() === '6,0') return many ? 'weekend days' : 'weekend day'
   // Only English makes many of them with an s.
   const plural = many && dayName(1, 'long') === 'Monday' ? 's' : ''
-  return on.map((d) => dayName(d, on.length > 2 ? 'short' : 'long') + (on.length > 2 ? '' : plural)).join(on.length > 2 ? ', ' : ' or ')
+  return join(on.map((d) => (on.length > 2 ? dayName(d) : dayName(d, 'long') + plural)))
 }
 
 /** The question as a sentence, in parts. A part with `on` is a word you can change: it says which row it is about. */
@@ -118,7 +119,7 @@ export function sentence(q: Question, count: number | null, u: Units): Part[] {
   const [sky, weekday, dates] = ['sky', 'weekday', 'dates'].map((row) => rulesOn(q, row))
   const one = count === 1 && !q.after
   const noun = () => {
-    if (sky.length) say(join2(sky.map((r) => rangeText('sky', r.from, r.to, u))), 'sky')
+    if (sky.length) say(either(sky.map((r) => rangeText('sky', r.from, r.to, u))), 'sky')
     if (weekday.length) say(weekdaysText(weekday.map((r) => r.from!), !one), 'weekday')
     else say(one ? 'day' : 'days')
   }
@@ -145,7 +146,6 @@ export function sentence(q: Question, count: number | null, u: Units): Part[] {
   }
   return out
 }
-const join2 = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list[0] ?? '')
 export const plain = (parts: Part[]) => parts.map((p) => p.text).join(' ').replace(/ ,/g, ',')
 /** What a kept question is called. */
 export const nameOfQuestion = (q: Question, u: Units) => {
@@ -167,10 +167,12 @@ export function findingText(c: Compared, u: Units): { lit: string; others: strin
 /** Why there is nothing to say, or null when there is. */
 export function silence(a: Answer, q: Question): string | null {
   const only = (n: number) => (n === 1 ? 'Only 1 day' : `Only ${n} days`)
-  if (!a.lit) return q.after ? 'Nothing to compare yet.' : 'Try the line a little lower, or more days at the top right.'
+  if (!a.lit) return q.rules.length > 1 ? 'No day was all of that. Take one of them away, or pull a line back a little.' : 'Pull the line back a little, or look at more days.'
   if (a.lit < ENOUGH) return `${only(a.lit)}, too few to say anything.`
   if (a.others < ENOUGH) return a.others ? `Only ${a.others} other day${a.others === 1 ? '' : 's'}, too few to compare them with.` : 'That is all of them, so there is nothing to compare them with.'
-  return a.clear.length ? null : 'Nothing else was clearly different on those days.'
+  if (a.clear.length) return null
+  const rest = [...a.rows.values()].filter((c) => !c.asked)
+  return !rest.length ? 'There is no other row yet to hold against it.' : rest.every((c) => c.few) ? 'The other rows have too few days to say anything.' : 'Nothing else was clearly different on those days.'
 }
 /** What the days are that aren't lit. */
 export function restText(a: Answer, q: Question): string {

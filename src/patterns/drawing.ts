@@ -3,7 +3,7 @@ import { Moving } from '../daily/canvas'
 import { themeAt } from '../day/theme'
 import { clamp } from '../motion'
 import { FITS, OPEN, type Answer } from './ask'
-import { LABEL, downAt, type Places, type Scale } from './places'
+import { bodyOf, downAt, LABEL, padOf, type Lane, type Places, type Scale } from './places'
 import { rowOf, type RowId, type Table } from './rows'
 
 /** The colours of the rows: each in the one of its area, strong for what counts and soft for what carries it. */
@@ -26,7 +26,7 @@ export interface Out { id: RowId; from: number | null; to: number | null }
 export interface Scene {
   table: Table
   places: Places
-  rows: { id: RowId; scale: Scale }[]
+  rows: { id: RowId; scale: Scale; lane: Lane }[]
   from: number
   n: number
   answer: Answer | null
@@ -34,6 +34,8 @@ export interface Scene {
   asked: ReadonlySet<string>
   after: boolean
   out: Out[]
+  /** The row pointed at in the words: its two middles are drawn across it. */
+  near: RowId | null
 }
 
 /** What isn't lit, and everything while nothing is asked. */
@@ -53,11 +55,13 @@ export class Lanes extends Moving {
   private stepped = 0
   /** They come in from left to right. */
   private come = 0
-  private y = new Map<RowId, number>()
+  private at = new Map<RowId, Lane>()
+  private middles = 0
+  private seen: RowId | null = null
   private marks = new Map<RowId, { lit: number; others: number; there: number }>()
   private signs = skies.map((s) => new Path2D(skyPath(s.id)))
   /** Where a row stands now, for its name, which isn't on the canvas. */
-  onPlace: (id: RowId, y: number) => void = () => undefined
+  onPlace: (id: RowId, middle: number) => void = () => undefined
   constructor(canvas: HTMLCanvasElement, public paint: Paint, still: boolean) {
     super(canvas)
     this.still = still
@@ -70,7 +74,9 @@ export class Lanes extends Moving {
       this.lit = Float32Array.from({ length: scene.n }, (_, c) => (scene.answer?.state[c] === FITS ? 1 : 0))
       this.fits = Float32Array.from({ length: scene.n }, (_, c) => scene.answer?.asked[c] ?? 0)
     }
-    if (!was || was.places.each !== scene.places.each || was.places.top !== scene.places.top) this.y.clear()
+    // In another window everything simply stands where it belongs.
+    if (!was || was.places.base !== scene.places.base || was.places.right !== scene.places.right) this.at.clear()
+    if (scene.near) this.seen = scene.near
     this.wake()
   }
   protected move(dt: number) {
@@ -97,9 +103,10 @@ export class Lanes extends Moving {
       this.come = Math.min(2, this.come + dt * 2.6)
       moving = true
     }
-    s.rows.forEach(({ id }, i) => {
-      const to = s.places.top + i * s.places.each
-      this.y.set(id, go(this.y.get(id) ?? to, to, calm, 0.2))
+    this.middles = go(this.middles, s.near ? 1 : 0, calm)
+    for (const { id, lane } of s.rows) {
+      const now = this.at.get(id) ?? lane
+      this.at.set(id, { top: go(now.top, lane.top, calm, 0.2), high: go(now.high, lane.high, calm, 0.2) })
       const c = s.answer?.rows.get(id)
       const there = c && !c.asked && !c.few
       const all = there ? c.lit.n + c.others.n : 1
@@ -108,7 +115,7 @@ export class Lanes extends Moving {
       this.marks.set(id, {
         lit: go(m.lit, there ? reach((c.apart * c.others.n) / all) : 0, calm, 0.1), others: go(m.others, there ? reach((-c.apart * c.lit.n) / all) : 0, calm, 0.1), there: go(m.there, there ? 1 : 0, calm),
       })
-    })
+    }
     return moving
   }
   protected draw() {
@@ -123,20 +130,20 @@ export class Lanes extends Moving {
     ctx.fillStyle = paint.slot
     for (const { id, from, to } of s.out) {
       const at = s.rows.find((r) => r.id === id)!
-      const top = this.y.get(id)!
+      const { top, high } = this.at.get(id)!
       for (const [edge, down] of [['from', from], ['to', to]] as const) {
         if (down === null) continue
-        const y = top + p.pad + down * p.body
+        const y = top + padOf(high) + down * bodyOf(high)
         const up = (edge === 'from') === at.scale.hangs
-        ctx.fillRect(p.lane, up ? top + 1 : y, p.wide, up ? y - top - 1 : top + p.each - y)
+        ctx.fillRect(p.lane, up ? top + 1 : y, p.wide, up ? y - top - 1 : top + high - y)
       }
     }
     ctx.globalAlpha = 1
     ctx.lineWidth = 1
     ctx.strokeStyle = paint.rule
     ctx.beginPath()
-    for (let i = 1; i < s.rows.length; i++) {
-      const y = Math.round(p.top + i * p.each) + 0.5
+    for (const { id } of s.rows.slice(1)) {
+      const y = Math.round(this.at.get(id)!.top) + 0.5
       ctx.moveTo(p.left, y)
       ctx.lineTo(p.right, y)
     }
@@ -147,10 +154,10 @@ export class Lanes extends Moving {
     ctx.lineTo(p.right, p.base + 0.5)
     ctx.stroke()
     for (const { id, scale } of s.rows) {
-      const y = this.y.get(id)!
-      this.onPlace(id, y)
-      this.row(s, id, scale, y, w)
-      this.mark(id, y, p)
+      const lane = this.at.get(id)!
+      this.onPlace(id, lane.top + lane.high / 2)
+      this.row(s, id, scale, lane, w)
+      this.mark(id, lane, p)
     }
     ctx.globalAlpha = 1
   }
@@ -160,15 +167,16 @@ export class Lanes extends Moving {
     const { ctx } = this
     const { places: p } = s
     const gap = w > 14 ? 1.5 : w > 5 ? 0.75 : -0.15
-    const bend = Math.min(9, p.each * 0.2)
-    const bands = [...s.rows].map(({ id }) => ({ y: this.y.get(id)!, on: s.asked.has(id) })).sort((a, b) => a.y - b.y)
+    const bend = 8
+    const bands = [...s.rows].map(({ id }) => ({ y: this.at.get(id)!.top, on: s.asked.has(id) })).sort((a, b) => a.y - b.y)
+    const head = (bands[0]?.y ?? p.top) - 5
     const dated = s.asked.has('dates') || s.asked.has('weekday')
     const plain = this.stepped < 0.004
     ctx.fillStyle = this.paint.lit
     const foot = p.base + 31
     ctx.save()
     ctx.beginPath()
-    ctx.rect(p.lane, p.top - 6, p.wide, foot - p.top + 6)
+    ctx.rect(p.lane, head - 1, p.wide, foot - head + 1)
     ctx.clip()
     for (let c = 0; c < s.n; c++) {
       const on = this.lit[c]
@@ -181,16 +189,13 @@ export class Lanes extends Moving {
       ctx.globalAlpha = on * this.asking
       const x = p.lane + c * w
       if (plain) {
-        ctx.beginPath()
-        if (w > 5) ctx.roundRect(x + gap, p.top - 5, w - 2 * gap, foot - p.top + 5, Math.min(6, w / 4))
-        else ctx.rect(x + gap, p.top - 5, w - 2 * gap, foot - p.top + 5)
-        ctx.fill()
+        this.bar(x + gap, head, w - 2 * gap, foot - head, w > 5 ? [Math.min(6, w / 4)] : null)
         continue
       }
       const at = (asks: boolean) => x - (asks ? this.stepped * w : 0)
       const edge: [number, number][] = []
       bands.forEach((b, i) => {
-        edge.push([at(b.on), i ? b.y + bend : p.top - 5], [at(b.on), (bands[i + 1]?.y ?? p.base) - (i === bands.length - 1 ? 2 : bend)])
+        edge.push([at(b.on), i ? b.y + bend : head], [at(b.on), (bands[i + 1]?.y ?? p.base) - (i === bands.length - 1 ? 2 : bend)])
       })
       edge.push([at(dated), p.base + 6], [at(dated), foot])
       ctx.beginPath()
@@ -201,14 +206,15 @@ export class Lanes extends Moving {
     }
     ctx.restore()
   }
-  private row(s: Scene, id: RowId, scale: Scale, top: number, w: number) {
+  private row(s: Scene, id: RowId, scale: Scale, { top, high }: Lane, w: number) {
     const { ctx } = this
     const { places: p, table, n } = s
     const { drawn } = rowOf(id)
     const row = table.rows.get(id)!
     const colour = this.paint.of(id)
     const strength = s.asked.has(id) ? this.fits : this.lit
-    const [y0, body, foot] = [top + p.pad, p.body, top + p.pad + p.body]
+    const [y0, body] = [top + padOf(high), bodyOf(high)]
+    const foot = y0 + body
     const thick = w > 14 ? w - 10 : w > 5 ? w - 2.4 : Math.max(1, w - 0.5)
     const wideDays = w > 14
     const alphaOf = (c: number) => {
@@ -254,9 +260,7 @@ export class Lanes extends Moving {
       }
       switch (drawn) {
         case 'bars': {
-          ctx.beginPath()
-          ctx.roundRect(x, y, thick, foot - y, wideDays ? [3, 3, 0, 0] : 0)
-          ctx.fill()
+          this.bar(x, y, thick, foot - y, wideDays ? [3, 3, 0, 0] : null)
           if (scale.cut && v > scale.hi && w > 5) {
             // Cut off: two strokes across it.
             ctx.strokeStyle = this.paint.desk
@@ -268,9 +272,7 @@ export class Lanes extends Moving {
           break
         }
         case 'hang':
-          ctx.beginPath()
-          ctx.roundRect(x, y0, thick, y - y0, wideDays ? [0, 0, 4, 4] : 0)
-          ctx.fill()
+          this.bar(x, y0, thick, y - y0, wideDays ? [0, 0, 4, 4] : null)
           break
         case 'beads':
           ctx.fillStyle = colour.soft
@@ -292,13 +294,9 @@ export class Lanes extends Moving {
         case 'discs': this.dot(mid, clamp(y, y0 + 4, foot - 4), w > 5 ? Math.min(6, w * 0.38) : 1.6, colour.strong); break
         case 'share':
           ctx.fillStyle = colour.faint
-          ctx.beginPath()
-          ctx.roundRect(x, y0, thick, body, wideDays ? 3 : 0)
-          ctx.fill()
+          this.bar(x, y0, thick, body, wideDays ? [3, 3, 3, 3] : null)
           ctx.fillStyle = colour.strong
-          ctx.beginPath()
-          ctx.roundRect(x, y, thick, foot - y, wideDays ? (v >= 99 ? 3 : [0, 0, 3, 3]) : 0)
-          ctx.fill()
+          this.bar(x, y, thick, foot - y, wideDays ? (v >= 99 ? [3, 3, 3, 3] : [0, 0, 3, 3]) : null)
           break
         case 'squares': case 'dots': case 'ticks': {
           const many = Math.max(1, scale.hi / 1.04)
@@ -319,7 +317,7 @@ export class Lanes extends Moving {
           const level = Math.round(v)
           ctx.globalAlpha = alpha * (0.55 + 0.09 * level)
           if (wideDays) {
-            const size = Math.min(20, w - 7, p.each * 0.46)
+            const size = Math.min(20, w - 7, high * 0.46)
             ctx.save()
             ctx.translate(mid - size / 2, y - size / 2)
             ctx.scale(size / 24, size / 24)
@@ -333,19 +331,42 @@ export class Lanes extends Moving {
       }
       if (id === 'letters' && table.replies[i]) this.dot(mid, Math.max(y0 + 1, y - 6), Math.min(3, w * 0.36), colour.strong)
     }
+    const c = s.answer?.rows.get(id)
+    if (id !== this.seen || this.middles < 0.01 || !c || rowOf(id).often) return
+    // The middle of the lit days as a line, the one of the others dashed.
+    ctx.strokeStyle = this.paint.ink
+    ctx.lineWidth = 1.5
+    ctx.globalAlpha = this.middles
+    for (const [side, dash] of [[c.lit, []], [c.others, [5, 4]]] as const) {
+      const y = y0 + downAt(scale, side.typical) * body
+      ctx.setLineDash([...dash])
+      ctx.beginPath()
+      ctx.moveTo(p.lane, y)
+      ctx.lineTo(p.right, y)
+      ctx.stroke()
+    }
+    ctx.setLineDash([])
+  }
+  /** Over a year there are thousands of these in every frame, so what is too small to be round is a plain square. */
+  private bar(x: number, y: number, w: number, h: number, round: number[] | null) {
+    if (!round) return this.ctx.fillRect(x, y, w, h)
+    this.ctx.beginPath()
+    this.ctx.roundRect(x, y, w, h, round)
+    this.ctx.fill()
   }
   private dot(x: number, y: number, r: number, colour: string) {
     this.ctx.fillStyle = colour
+    if (r < 1.7) return this.ctx.fillRect(x - r, y - r, 2 * r, 2 * r)
     this.ctx.beginPath()
     this.ctx.arc(x, y, r, 0, 7)
     this.ctx.fill()
   }
   /** Beside the name: where the lit days typically are and where the others are, in steps of how much the row varies anyway. */
-  private mark(id: RowId, top: number, p: Places) {
+  private mark(id: RowId, { top, high }: Lane, p: Places) {
     const m = this.marks.get(id)!
     if (m.there < 0.01) return
     const { ctx, paint } = this
-    const [mid, y] = [p.left + LABEL - TRACK / 2, top + p.each / 2 - 8.5]
+    const [mid, y] = [p.left + LABEL - TRACK / 2, top + high / 2 - 8.5]
     const clear = this.scene!.answer?.clear.some((c) => c.id === id)
     ctx.globalAlpha = m.there
     ctx.strokeStyle = paint.edge
