@@ -54,7 +54,7 @@ export class Live {
   }
 }
 /** One part of it. The part has to stay the same object as long as it is the same. */
-export const useLive = <T,>(live: Live, part: (s: State) => T): T => useSyncExternalStore(live.subscribe, () => part(live.state))
+export const useLive = <T,>(live: Live, part: (s: State) => T): T => useSyncExternalStore(live.subscribe, () => part(live.state), () => part(live.state))
 
 /** The columns: as many days as were chosen, or as there are, and never fewer than four weeks. Days before the first one stay empty. */
 export function stretchOf(t: Table, span: SpanId, back: number): Stretch {

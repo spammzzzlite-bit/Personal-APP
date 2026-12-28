@@ -13,7 +13,8 @@ import { emptyLists, readSaved, type Lead, type Spend } from '../src/data/format
 import { seed } from './seed'
 
 const today = '2026-12-17'
-const saved = readSaved(JSON.parse(JSON.stringify(seed(today)))).health
+// Only the health lists of the seed: money and outreach start earlier, and would move every count here.
+const saved = { ...readSaved(JSON.parse(JSON.stringify(seed(today)))).health, spends: [], settles: [], leads: [] }
 const name = () => 'Push day'
 const logs = (x: Partial<Logs>): Logs => ({ ...emptyLists(), ...x })
 const stamp = { created: '2026-11-01T20:00:00.000Z', changed: '2026-11-01T20:00:00.000Z' }

@@ -31,8 +31,8 @@ export const onHand = (f: () => void) => {
   return () => void listeners.delete(f)
 }
 /** Whether something is in it, for what needn't know where. */
-export const useHolding = () => useSyncExternalStore(onHand, () => !!hand)
-export const useHand = () => useSyncExternalStore(onHand, theHand)
+export const useHolding = () => useSyncExternalStore(onHand, () => !!hand, () => !!hand)
+export const useHand = () => useSyncExternalStore(onHand, theHand, theHand)
 
 /** How far something is pulled until it is out. */
 const FAR = 78
