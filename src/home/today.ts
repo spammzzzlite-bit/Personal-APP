@@ -26,7 +26,7 @@ const LEAST = { lit: 120, open: 42, ghost: 90, done: 40, moment: 40 }
 export const NAMED = 70
 
 /** On a very full day things stand far from their hour. Then the hours along the floor would lie. */
-export const crowded = (list: Standing[], stage: Stage) => list.some((s) => s.live && !s.live.loose && s.at !== undefined && Math.abs(s.x - floorX(stage, s.at)) > 170)
+export const crowded = (list: Standing[], stage: Stage) => list.some((s) => s.live && !s.live.loose && s.at !== undefined && Math.abs(s.x - floorX(stage, s.at)) > 60)
 
 /** Stands at now on a day without a to-do: the place of the first one. */
 export const ADD = 'add'
