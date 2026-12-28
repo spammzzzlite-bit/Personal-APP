@@ -5,8 +5,8 @@ import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { own } from './read'
 import { useSprings } from './springs'
-import { overall, wanted } from './sums'
 import type { College } from './useCollege'
+import { useWish } from './useWish'
 
 /** Room on the right for where it settles, and below for the names. */
 const [END, BELOW, AXIS] = [176, 56, 30]
@@ -15,13 +15,11 @@ const [END, BELOW, AXIS] = [176, 56, 30]
  * the average over all of them at every point, so you see where it settles. Pull the last step, or where it ends.
  */
 export function Semesters({ stage, it }: { stage: Stage; it: College }) {
-  const { all, average, scale } = it
+  const { all, average } = it
   const { free } = deskPlaces(stage)
   const [hand, setHand] = useState<'now' | 'end' | null>(null)
-  /** What was asked for by pulling the end, also when it can't be. */
-  const [asked, setAsked] = useState<number | null>(null)
+  const { best, wish, did, reachFor, setAsked, keys, words } = useWish(it)
   const root = useRef<HTMLDivElement>(null)
-  const best = Math.max(10, ...scale.map((g) => g.points))
   const [x0, x1] = [free.left + AXIS, free.right - END]
   const [top, base] = [free.top + 26, free.bottom - BELOW]
   const y = (points: number) => base - (points / best) * (base - top)
@@ -71,11 +69,6 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
   })
 
   const at = (e: { clientY: number }) => clamp(((base - e.clientY / stage.k) / (base - top)) * best, 0, best)
-  const wish = (points: number) => it.setWish(clamp(Math.round(points * 100) / 100, 0, best))
-  const did = (was: number | null, now: number) => {
-    const words = `If this semester comes to ${own(now)}, your CGPA is ${overall([...all.before, { credits: average.all, points: now }])!.toFixed(2)}.`
-    if (was !== now) it.did(words, 'What you suppose is as it was.', () => it.setWish(was))
-  }
   const pullNow = (e: React.PointerEvent) => {
     const was = it.wish
     let now = all.now?.points ?? at(e)
@@ -92,13 +85,6 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
       cancel: () => { setHand(null); it.setWish(was) },
     })
   }
-  /** The other way round: where all of it should end, and what this semester has to be for that. */
-  const reachFor = (points: number): number => {
-    setAsked(points)
-    const need = clamp(wanted(points, all.before, average.all) ?? 0, 0, best)
-    wish(need)
-    return Math.round(need * 100) / 100
-  }
   const pullEnd = (e: React.PointerEvent) => {
     const was = it.wish
     const start = all.points!
@@ -114,16 +100,6 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
       cancel: () => { setHand(null); setAsked(null); it.setWish(was) },
     })
   }
-  const keys = (value: number, set: (v: number) => void) => (e: React.KeyboardEvent) => {
-    const by = e.shiftKey ? 0.01 : 0.1
-    const next = { ArrowUp: value + by, ArrowRight: value + by, ArrowDown: value - by, ArrowLeft: value - by, Home: 0, End: best }[e.key]
-    if (next === undefined && e.key !== 'Delete' && e.key !== 'Backspace') return
-    e.preventDefault()
-    e.stopPropagation()
-    if (next === undefined) return it.setWish(null)
-    set(clamp(Math.round(next * 100) / 100, 0, best))
-  }
-  const need = asked === null ? null : wanted(asked, all.before, average.all)
   const slider = { role: 'slider', tabIndex: 0, 'data-arrows': true, 'aria-valuemin': 0, 'aria-valuemax': best }
   if (!all.steps.length && !band) {
     return (
@@ -161,7 +137,7 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
         <div className="settled" style={{ left: x1 }} data-if={all.supposed || undefined}>
           <i {...(reach ? { ...slider, 'aria-label': 'What it takes for your CGPA', 'aria-valuenow': all.points, 'aria-valuetext': all.points.toFixed(2), onPointerDown: pullEnd, onKeyDown: keys(all.points, reachFor), onBlur: () => setAsked(null) } : {})} data-pull={reach || undefined} />
           <b>{all.supposed && <small>if</small>}{all.points.toFixed(2)}</b><span>CGPA</span>
-          {hand === 'end' && asked !== null && need !== null && <div className="beam-tip" data-side="right" data-hand>{need > best ? <><b>{asked.toFixed(2)} is out of reach</b><span>{own(best)} everywhere gives {all.points.toFixed(2)}</span></> : need < 0 ? <b>{asked.toFixed(2)} is yours already</b> : <><b>{asked.toFixed(2)} takes {(Math.ceil(need * 100 - 1e-6) / 100).toFixed(2)}</b><span>this semester</span></>}</div>}
+          {hand === 'end' && words && <div className="beam-tip" data-side="right" data-hand><b>{words[0]}</b>{words[1] && <span>{words[1]}</span>}</div>}
         </div>
       )}
     </div>

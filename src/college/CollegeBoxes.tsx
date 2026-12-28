@@ -20,9 +20,10 @@ export function CollegeBoxes({ stage, it }: { stage: Stage; it: College }) {
   const root = document.querySelector('.stage')
   if (!picked || !root) return null
   // Beside the pages and not in this one, so that it stands above the words at the top left.
-  return createPortal(<div className="on-desk of-college college-boxes"><One key={JSON.stringify(picked)} stage={stage} it={it} picked={picked} /></div>, root)
+  return createPortal(<div className="on-desk of-college college-boxes"><CollegeBox key={JSON.stringify(picked)} stage={stage} it={it} picked={picked} /></div>, root)
 }
-function One({ stage, it, picked }: { stage: Stage; it: College; picked: Picked }) {
+/** What is in it, for a narrow window too. */
+export function CollegeBox({ stage, it, picked }: { stage: Stage; it: College; picked: Picked }) {
   const { courses, store } = it
   /** With the keyboard you go into the box, and back to where you were. */
   const [was] = useState(() => document.activeElement as HTMLElement | null)

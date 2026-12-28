@@ -34,7 +34,7 @@ export function MoneyPanel({ it, stage, title, onBackups }: PanelProps & { it: M
   )
 }
 
-function Head({ it, title }: { it: Money; title: PanelProps['title'] }) {
+export function Head({ it, title }: { it: Money; title: PanelProps['title'] }) {
   // While something is in your hand it says already what the month is without it.
   const hand = useHand()
   const { h1, p } = headOf(it, hand && hand.t > 0.5 ? hand : null)
@@ -101,7 +101,7 @@ const outName = (it: Money, l: Lift) => { const name = it.liftName(l); return l.
 
 /* ---------- the line ---------- */
 
-function Write({ it }: { it: Money }) {
+export function Write({ it }: { it: Money }) {
   const [open, setOpen] = useState(false)
   const [own, setOwn] = useState('')
   const { sign, query, parts, stuck } = it
@@ -144,7 +144,7 @@ function Write({ it }: { it: Money }) {
 }
 
 /** What was understood, before anything is saved. The kind is one click, everything supposed is said. */
-function Reads({ it }: { it: Money }) {
+export function Reads({ it }: { it: Money }) {
   const [open, setOpen] = useState<number | null>(null)
   const sum = it.parts.reduce((n, p) => n + (p.is === 'spend' ? p.amount - p.split.reduce((s, x) => s + x.part, 0) : 0), 0)
   return (
@@ -195,7 +195,7 @@ function Row({ it, stage, lift, name, note, more, sum, most, on, id, onClick, on
 }
 
 /** Where the money went, the most first. */
-function Kinds({ it, stage }: { it: Money; stage: Stage }) {
+export function Kinds({ it, stage }: { it: Money; stage: Stage }) {
   const groups = groupsOf(it.things.filter((t) => t.own > 0), (t) => t.kind, (t) => kindName(t.kind))
   const most = groups[0]?.sum
   /** Low enough that all of them are there without scrolling, also in a low window. */
@@ -210,7 +210,7 @@ function Kinds({ it, stage }: { it: Money; stage: Stage }) {
   )
 }
 /** The names behind a kind. */
-function Places({ it, stage, kind }: { it: Money; stage: Stage; kind: string }) {
+export function Places({ it, stage, kind }: { it: Money; stage: Stage; kind: string }) {
   const groups = groupsOf(it.things.filter((t) => t.kind === kind && t.own > 0), (t) => it.place(t.what), (t) => it.placeName(it.place(t.what)))
   return (
     <section className="money-part places-part">
@@ -223,7 +223,7 @@ function Places({ it, stage, kind }: { it: Money; stage: Stage; kind: string }) 
 }
 
 /** One day: everything on it, also what came in and what was settled. */
-function DayList({ it, stage }: { it: Money; stage: Stage }) {
+export function DayList({ it, stage }: { it: Money; stage: Stage }) {
   const day = it.pinned!
   const list = it.days.get(day) ?? []
   const came = it.spends.filter((s) => s.way === 'in' && s.date === day)
@@ -244,13 +244,13 @@ const Plain = ({ it, id, name, note, sum }: { it: Money; id: string; name: strin
   <li className="money-row"><button type="button" className="row-main" data-spend={id} onPointerEnter={() => it.setNear(id)} onPointerLeave={() => it.setNear(null)} onClick={() => !closing.now && it.setOpen({ is: 'spend', id })}><b>{name}</b><small>{note}</small><span>{sum}</span></button></li>
 )
 /** Everything your words are found in, the latest first. */
-function Found({ it }: { it: Money }) {
+export function Found({ it }: { it: Money }) {
   const list = it.spends.filter((s) => it.lit?.has(s.id)).sort((a, b) => b.date.localeCompare(a.date) || b.created.localeCompare(a.created))
   if (!list.length) return <p className="money-none">Nothing has these words.</p>
   return <ul className="money-list" data-scroll>{list.slice(0, 80).map((s) => <Plain key={s.id} it={it} id={s.id} name={s.what} note={`${dayName(s.date, it.today)}${s.split || s.paidBy ? `, ${it.text(cents(s.amount))} in all` : ''}`} sum={`${s.way === 'in' ? '+' : ''}${it.text(s.way === 'in' ? cents(s.amount) : it.all.find((t) => t.id === s.id)?.own ?? 0)}`} />)}</ul>
 }
 /** What came in. */
-const Came = ({ it }: { it: Money }) => (
+export const Came = ({ it }: { it: Money }) => (
   <section className="money-part day-part">
     <button type="button" className="back-to" onClick={() => it.pick(null)}><Way back />{it.view === 'year' ? it.month.slice(0, 4) : monthName(it.month, it.today)}</button>
     {!it.came.length && <p className="money-none">Nothing came in. Like “got 5000 from papa”.</p>}
@@ -259,7 +259,7 @@ const Came = ({ it }: { it: Money }) => (
 )
 
 /** Who owes whom, and what is still due. What there is none of isn't mentioned. */
-function Beside({ it }: { it: Money }) {
+export function Beside({ it }: { it: Money }) {
   const open = [...it.balances.values()].filter((b) => b.sum).sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum))
   if (!open.length && !it.coming.length) return null
   return (

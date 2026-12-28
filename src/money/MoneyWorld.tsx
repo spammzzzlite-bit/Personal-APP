@@ -43,7 +43,7 @@ export function MoneyWorld({ stage, it }: { stage: Stage; it: Money; hour: numbe
 }
 
 /** To the month or the year before, and back. */
-function Going({ it }: { it: Money }) {
+export function Going({ it }: { it: Money }) {
   const { month, current, view } = it
   const by = view === 'year' ? 12 : 1
   const later = addMonths(month, by)
@@ -60,7 +60,7 @@ function Going({ it }: { it: Money }) {
 }
 
 /** The most for a month, only if you want one. The app never suggests a number. */
-function LimitPick({ it }: { it: Money }) {
+export function LimitPick({ it }: { it: Money }) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const { limit, sign } = it
@@ -139,10 +139,12 @@ function InHand({ stage, it }: { stage: Stage; it: Money }) {
   )
 }
 
+/** Lines to begin with, and how high the first steps are drawn. */
+export const tries = ['chai 20', 'auto 80, lunch 120', 'dinner 900 with raj', 'got 5000 from papa', 'rent 6000 every month on the 5th']
+export const steps = [0.05, 0.05, 0.12, 0.16, 0.16, 0.3, 0.34, 0.38, 0.38, 0.45, 0.62, 0.66, 0.7, 0.7, 0.78]
 /** Before anything is written down: what will stand here, as an outline, and lines to begin with. */
 function First({ stage, it }: { stage: Stage; it: Money }) {
   const plot = plotOf(stage)
-  const steps = [0.05, 0.05, 0.12, 0.16, 0.16, 0.3, 0.34, 0.38, 0.38, 0.45, 0.62, 0.66, 0.7, 0.7, 0.78]
   const col = plot.width / steps.length
   const high = (plot.base - plot.top) * 0.86
   return (
@@ -152,7 +154,7 @@ function First({ stage, it }: { stage: Stage; it: Money }) {
         <path className="scale-base" d={`M${plot.left} ${plot.base}H${plot.right}`} />
       </svg>
       <div className="first-words" style={{ left: plot.left, top: plot.top - 20 }}>
-        <Empty title="Your month, as stairs" tries={['chai 20', 'auto 80, lunch 120', 'dinner 900 with raj', 'got 5000 from papa', 'rent 6000 every month on the 5th']} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.money [data-line]')?.focus() }}>
+        <Empty title="Your month, as stairs" tries={tries} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.money [data-line]')?.focus() }}>
           Every day becomes a step, as high as what you spent. Then you can lift things out and see what the month would be without them. It also keeps who owes whom, and what is still due.
         </Empty>
       </div>

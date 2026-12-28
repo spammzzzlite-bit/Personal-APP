@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Stage } from '../layout'
 import { plotOf } from './flight'
-import { grownFrom } from './Month'
+import { grownFrom } from './stairs'
 import { climb, daysIn, dayIn, marksTo, monthName, monthOf, sumOf } from './sums'
 import type { Money } from './useMoney'
 

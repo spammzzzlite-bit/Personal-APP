@@ -19,13 +19,9 @@ const names = (list: Course[]) => (list.length > 3 ? `${list.length} others` : j
 
 /** The left of College: what it comes to and what that is made of, one line to write in, and what is next. */
 export function CollegePanel({ it, stage, title, links, onBackups }: PanelProps & { it: College }) {
-  const { store, view, courses, understood, text, stuck } = it
+  const { store, view, courses, text } = it
   useSomewhere('.college-column h1')
   if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
-  const read = understood?.read
-  const ask = read?.is === 'weigh' ? read : null
-  const some = it.shown ?? courses.find((c) => c.marks.length < 2) ?? courses[0]
-  const hint = view === 'all' ? `sem ${it.all.before.length + 1} 8.2 22 credits` : it.shown ? 'quiz 3 8/10 5%' : some ? `${some.name.split(' ')[0].toLowerCase()} quiz 1 8/10 5%` : 'Physics 4 credits'
   const supposing = Object.keys(it.ifs).length > 0 || it.wish !== null
   return (
     <div className="desk-column college-column" style={{ height: deskPlaces(stage).free.bottom - 82 }}>
@@ -34,14 +30,7 @@ export function CollegePanel({ it, stage, title, links, onBackups }: PanelProps 
         <Said store={store} said={it.said} undoable={it.undoable} undo={it.undo} />
         {supposing && <button type="button" className="act clear-ifs" {...still} onClick={it.clearIfs}>Clear what ifs</button>}
       </div>
-      <Line
-        value={text} onChange={it.write} onEnter={it.enter} label="A mark, credits, a grade or a semester, in one line" hint={hint} button={read?.is === 'open' ? 'Open' : read?.is === 'if' || read?.is === 'takes' ? 'Suppose' : 'Log'}
-        reads={understood?.lines.length ? understood.lines.map((l) => <p key={l} className="reads">{l}</p>) : undefined}
-        puzzled={read?.is === 'puzzle' ? read.why : ask ? (stuck ? 'How much of 100 does it count? Say it or pick it.' : 'How much of 100 does it count?') : null}
-      />
-      {ask && text.trim() && ask.left > 0 && (
-        <div className="offers">{[...new Set([5, 10, 20, 30].filter((n) => n < ask.left))].map((n) => <button key={n} type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${n}`)}>{n}</button>)}<button type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${own(ask.left)}`)}>{own(ask.left)}, all that is left</button></div>
-      )}
+      <Write it={it} />
       {!text.trim() && (view === 'all' ? <Older it={it} /> : it.pinned || (it.hovered && it.hovered !== it.today) ? <Studied it={it} links={links} /> : <Next it={it} links={links} />)}
       <span className="column-room" />
       {view === 'now' && courses.length > 0 && !text.trim() && <p className="rule">A subject counts once its grade can’t change any more, or once you suppose what is left.</p>}
@@ -50,8 +39,29 @@ export function CollegePanel({ it, stage, title, links, onBackups }: PanelProps 
   )
 }
 
+/** The one line, and what is asked back when a mark doesn't say what it counts. */
+export function Write({ it }: { it: College }) {
+  const { view, courses, understood, text, stuck } = it
+  const read = understood?.read
+  const ask = read?.is === 'weigh' ? read : null
+  const some = it.shown ?? courses.find((c) => c.marks.length < 2) ?? courses[0]
+  const hint = view === 'all' ? `sem ${it.all.before.length + 1} 8.2 22 credits` : it.shown ? 'quiz 3 8/10 5%' : some ? `${some.name.split(' ')[0].toLowerCase()} quiz 1 8/10 5%` : 'Physics 4 credits'
+  return (
+    <>
+      <Line
+        value={text} onChange={it.write} onEnter={it.enter} label="A mark, credits, a grade or a semester, in one line" hint={hint} button={read?.is === 'open' ? 'Open' : read?.is === 'if' || read?.is === 'takes' ? 'Suppose' : 'Log'}
+        reads={understood?.lines.length ? understood.lines.map((l) => <p key={l} className="reads">{l}</p>) : undefined}
+        puzzled={read?.is === 'puzzle' ? read.why : ask ? (stuck ? 'How much of 100 does it count? Say it or pick it.' : 'How much of 100 does it count?') : null}
+      />
+      {ask && text.trim() && ask.left > 0 && (
+        <div className="offers">{[...new Set([5, 10, 20, 30].filter((n) => n < ask.left))].map((n) => <button key={n} type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${n}`)}>{n}</button>)}<button type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${own(ask.left)}`)}>{own(ask.left)}, all that is left</button></div>
+      )}
+    </>
+  )
+}
+
 /** The average as it stands, and what it is made of. Nothing in it is guessed. */
-function About({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
+export function About({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
   const { average: a, courses, over } = it
   const n = courses.length
   const from = over ? new Date(`${over.from}T12:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''
@@ -74,7 +84,7 @@ function About({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
   )
 }
 
-function Overall({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
+export function Overall({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
   const { all, average: a } = it
   const { before, now } = all
   const terms = `${before.length === 1 ? before[0].name : `${before.length} semesters`}`
@@ -112,7 +122,7 @@ function Next({ it, links }: { it: College; links: Links }) {
 }
 
 /** What you studied on the day you point at in the bars. */
-function Studied({ it, links }: { it: College; links: Links }) {
+export function Studied({ it, links }: { it: College; links: Links }) {
   const { day, today, studied, shown } = it
   const list = studied.filter((s) => s.date === day && (!shown || s.course?.key === shown.key))
   const minutes = minutesIn(list)
@@ -126,7 +136,7 @@ function Studied({ it, links }: { it: College; links: Links }) {
 }
 
 /** Semesters whose marks stand here, to put into the line. */
-function Older({ it }: { it: College }) {
+export function Older({ it }: { it: College }) {
   return (
     <ul className="older">
       {it.older.map(({ semester: s, average: a, of }) => {

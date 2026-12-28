@@ -77,6 +77,8 @@ export function Bubble({ stage, subject, selector, otherwise, label, onAway, chi
       if (e.button || el.current?.contains(e.target as Node)) return
       // What was typed counts, also when you click on without Enter.
       if (el.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur()
+      // In a narrow window it lies in a sheet, and only that closes it.
+      if (el.current?.closest('.s-sheet')?.contains(e.target as Node)) return
       away.current(e.target as Element)
     }
     window.addEventListener('pointerdown', down, true)

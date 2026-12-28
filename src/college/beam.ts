@@ -1,6 +1,7 @@
 import { deskPlaces } from '../health/places'
 import type { Stage } from '../layout'
-import { valueOf, type Ifs, type Part, type Sum } from './sums'
+import { clamp } from '../motion'
+import { stepOf, valueOf, type Ifs, type Part, type Sum } from './sums'
 
 /* Where everything of the beams stands. Along a beam all is counted in points of 100, up and down in units of the stage. */
 
@@ -61,6 +62,28 @@ export function gripOf(pieces: Piece[], id: string): number | null {
   if (rest.kind === 'open') return rest.x
   // Supposed to give nothing: it stands where the beam ends.
   return pieces.filter((p) => p.kind === 'got' || p.kind === 'if').reduce((n, p) => Math.max(n, p.x + p.w), 0)
+}
+/** What something that isn't known begins with when a hand takes it at `x`. By its end it starts from there; taken in the open, its end comes to the hand. */
+export function takenAt(pieces: Piece[], part: Part, x: number, grip: boolean): number {
+  const open = pieces.find((p) => p.part === part && p.kind === 'open')
+  return part.sup ?? (grip || !open ? 0 : ((x - open.x) / part.weight) * part.most)
+}
+/** Pulled that far. `fine` is in tenths. */
+export function pulledTo(part: Part, to: number, fine: boolean): number {
+  const by = fine ? 0.1 : stepOf(part.most)
+  return clamp(Math.round(to / by) * by, 0, part.most)
+}
+/** What a key makes of it: null supposes nothing any more, and undefined is no key for it. Page up and down go to where the next grade begins, or the one before. */
+export function nudged({ key, shiftKey }: { key: string; shiftKey: boolean }, sum: Sum, part: Part, cuts: number[]): number | null | undefined {
+  const has = part.sup ?? 0
+  const by = shiftKey ? 0.1 : stepOf(part.most)
+  const jump = (way: 1 | -1) => {
+    const base = sum.low - (part.sup === null ? 0 : valueOf(part, part.sup))
+    const all = cuts.map((cut) => Math.ceil((((cut - base) / part.weight) * part.most) / stepOf(part.most) - 1e-6) * stepOf(part.most)).filter((v) => v >= 0 && v <= part.most && (v - has) * way > 1e-6)
+    return all.length ? (way > 0 ? Math.min(...all) : Math.max(...all)) : has
+  }
+  const next = { ArrowRight: has + by, ArrowUp: has + by, ArrowLeft: has - by, ArrowDown: has - by, Home: 0, End: part.most, PageUp: jump(1), PageDown: jump(-1), Delete: null, Backspace: null }[key]
+  return next === null || next === undefined ? next : clamp(Math.round(next * 10) / 10, 0, part.most)
 }
 
 /** A mark by itself, when its subject is open: as wide as it counts, but wide enough to read. */

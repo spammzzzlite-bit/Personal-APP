@@ -60,7 +60,7 @@ function Part({ name, head, width, height, note, aim, children, over }: { name: 
   )
 }
 /** What you can take hold of. The arrow keys do the same. */
-function Knob({ label, at, value, least, most, says, words, along, water, onMove, onEnd, onKey }: {
+export function Knob({ label, at, value, least, most, says, words, along, water, onMove, onEnd, onKey }: {
   label: string; at: [number, number]; value: number; least: number; most: number; says: string; words: string | null; along: boolean; water?: boolean
   onMove: (m: Move) => void; onEnd: (moved: boolean) => void; onKey: (by: number, far: boolean) => void
 }) {

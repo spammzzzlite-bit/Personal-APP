@@ -1,0 +1,411 @@
+/* Money in a narrow window. The stairs, the lists and the line are Money's own; here is only how they stand on a page that scrolls. */
+.small-app .s-money .desk-head {
+  min-height: 0;
+}
+/* The words change under your finger, and the stairs stay where they are. */
+.small-app .headline.s-money .desk-head p {
+  min-height: 42px;
+}
+.small-app .s-money h1 {
+  overflow: visible;
+  white-space: normal;
+}
+.small-app .s-money h1[data-size='long'] {
+  font-size: 25px;
+  line-height: 35px;
+}
+.small-app .s-money h1[data-size='small'] {
+  font-size: 21px;
+  line-height: 35px;
+}
+.s-money .came {
+  position: relative;
+}
+.s-money .came::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
+}
+.s-money .money-write .write {
+  margin-top: 10px;
+}
+.s-money .sign-pick {
+  top: 4px;
+  left: 4px;
+}
+.s-money .sign-pick > button {
+  min-width: 34px;
+  height: 40px;
+}
+.small-app .s-money .drop {
+  max-width: calc(100vw - 32px);
+}
+.s-money .reads {
+  overflow: visible;
+  margin-top: 8px;
+  mask-image: none;
+}
+.s-money .reads li {
+  padding: 10px 0;
+}
+.s-money .reads li > div:first-child {
+  min-height: 34px;
+}
+.s-money .reads li b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.s-money .read-kind {
+  position: relative;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.s-money .read-kind::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+.s-money .reads small .quiet {
+  line-height: 34px;
+}
+
+/* The month */
+.s-month-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 44px;
+  margin-top: 12px;
+}
+.s-month-top .going {
+  flex: none;
+  height: 44px;
+  margin: 0 0 0 -14px;
+}
+.s-month-top .round-button {
+  width: 44px;
+  height: 44px;
+}
+.s-month-top .going b {
+  flex: none;
+  min-width: 0;
+}
+.s-month-top .aim {
+  margin-left: auto;
+}
+.s-month-top .aim > .quiet {
+  height: 44px;
+  font-size: 15px;
+}
+.small-app .s-month-top .aim .drop {
+  right: 0;
+  left: auto;
+}
+.s-stairs {
+  position: relative;
+  user-select: none;
+}
+.s-stairs > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+.s-stairs .scale-mark,
+.s-stairs .step-day,
+.s-stairs .step-name,
+.s-stairs .line-name {
+  font-size: 12.5px;
+}
+.s-stairs .step-day[data-on] {
+  font-weight: 700;
+}
+.s-stairs-touch {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.s-stairs > .s-hand {
+  z-index: 4;
+}
+.s-stairs .limit {
+  z-index: 2;
+}
+.s-stairs .limit-grip {
+  top: -23px;
+  right: -38px;
+  width: 48px;
+  height: 46px;
+}
+.s-stairs .limit-grip i {
+  top: 15px;
+  right: 31px;
+  width: 15px;
+  height: 15px;
+}
+.s-money .s-out {
+  margin-top: 10px;
+}
+.s-money .s-out .taken-one {
+  height: 44px;
+  border-radius: 11px;
+}
+.s-money .s-out .act {
+  height: 44px;
+}
+.s-money .s-in-hand {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  padding: 7px 13px 8px;
+  border-radius: 11px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14px;
+  line-height: 19px;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.s-money .s-in-hand[data-out] {
+  background: var(--area);
+  color: var(--on-area);
+}
+
+/* The lists: as long as they are, with rows for a finger */
+.s-kinds,
+.s-money .money-part {
+  margin-top: 22px;
+}
+.s-money .money-part h2 {
+  margin: 0 0 2px;
+  color: var(--on-desk);
+  font: 650 17px/24px 'Bricolage Grotesque Variable', sans-serif;
+}
+.s-money .money-list,
+.s-money .money-list[data-scroll] {
+  max-height: none;
+  margin: 0;
+  overflow: visible;
+  mask-image: none;
+  animation: none;
+}
+.s-money .money-row {
+  border-radius: 0;
+  touch-action: pan-y;
+}
+.s-money .money-row + .money-row {
+  border-top: 1px solid var(--rule);
+}
+.s-money .money-row:hover {
+  background: none;
+}
+.s-money .row-main {
+  height: auto;
+  min-height: 48px;
+  padding: 6px 0;
+  font-size: 16px;
+}
+.s-money .row-main b {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* A name with what there is to say under it, and the amount beside both */
+.s-money .money-row:not([data-lined]) .row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 56px;
+}
+.s-money .money-row:not([data-lined]) .row-main > span {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.s-money .money-row:not([data-lined]) .row-main > :is(b, small) {
+  grid-column: 1;
+  line-height: 20px;
+  white-space: normal;
+}
+.s-money .money-row[data-lined] .row-main b {
+  flex: none;
+  width: 116px;
+  overflow-wrap: normal;
+}
+.s-money .measure {
+  height: 10px;
+  margin-right: 4px;
+}
+.s-money .measure i {
+  border-radius: 3px;
+}
+.s-money .row-main > span {
+  min-width: 62px;
+  padding: 0;
+}
+.s-money .row-lift {
+  position: static;
+  flex: none;
+  width: 44px;
+  height: 48px;
+  margin-right: -12px;
+  opacity: 1;
+}
+.s-money .row-lift:disabled {
+  opacity: 0.3;
+}
+.s-money .back-to {
+  height: 44px;
+  margin: 0 0 0 -8px;
+  padding: 0 12px 0 8px;
+  font-size: 15px;
+}
+.s-money .coming .num {
+  height: 40px;
+  margin-left: 8px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.s-money .paid {
+  position: relative;
+  height: 40px;
+  margin: 0 0 0 8px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.s-money .paid::after,
+.s-money .coming .num::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+.small-app .headline.s-money .s-kinds .s-note {
+  margin-top: 8px;
+}
+.small-app .headline.s-money .money-none {
+  margin-top: 10px;
+}
+
+/* A year */
+.s-money .s-year {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.s-money .s-year button {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 0 0;
+  text-align: left;
+}
+.s-money .s-year b {
+  width: 92px;
+  padding-bottom: 4px;
+  font-weight: 600;
+}
+.s-money .s-year svg {
+  flex: none;
+  overflow: visible;
+}
+.s-money .s-year span {
+  flex: 1;
+  padding-bottom: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.s-money .s-year button[data-now] b {
+  color: var(--area);
+}
+.s-money .s-year-edge {
+  fill: none;
+  stroke: var(--m0);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.s-money .s-year-edge[data-pale] {
+  stroke: var(--m3);
+}
+.s-money .s-year-lit {
+  fill: var(--m0);
+}
+
+/* The bars along the bottom, when only a part of a day is meant */
+.of-money .s-bar .bar-solid.three {
+  background: linear-gradient(to top, var(--m0) calc(var(--one) * 100%), var(--m3) 0);
+}
+
+/* The first look */
+.s-money .empty {
+  position: static;
+  width: auto;
+  margin-top: 20px;
+}
+.s-money .empty-tries button {
+  height: 42px;
+}
+
+/* The sheets */
+.s-money-sheet {
+  --accent: var(--area);
+  --on-accent: var(--on-area);
+}
+.s-money-sheet .fact-num {
+  height: 42px;
+  font-size: 17px;
+}
+.s-money-sheet .owes-of {
+  max-height: none;
+  overflow: visible;
+  mask-image: none;
+  animation: none;
+}
+.s-money-sheet .owes-of li {
+  border-top: 1px solid var(--rule);
+}
+.s-money-sheet .owes-of li > button:first-child {
+  height: 48px;
+  align-items: center;
+  font-size: 16px;
+}
+.s-money-sheet .owes-of small {
+  color: var(--mute);
+  font-size: 13.5px;
+}
+.s-money-sheet .owes-of .lift-drop {
+  width: 44px;
+  height: 44px;
+}
+.s-money-sheet .parts-row .num {
+  height: 42px;
+  font-size: 16px;
+}
+
+@media (min-width: 430px) {
+  .s-money .money-row[data-lined] .row-main b {
+    width: 134px;
+  }
+}
+@media (max-width: 350px) {
+  .small-app .headline.s-money .desk-head p {
+    min-height: 63px;
+  }
+  .s-money .money-row[data-lined] .row-main b {
+    width: 90px;
+  }
+}
