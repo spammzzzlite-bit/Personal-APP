@@ -5,6 +5,11 @@
   --on-accent: var(--on-area);
 }
 
+/* The page itself lets clicks through. */
+.money-world button {
+  pointer-events: auto;
+}
+
 /* The month as stairs: the strong part is what a day added, the quiet one is what carries it. */
 .steps-body {
   fill: var(--area-tint);
@@ -110,7 +115,6 @@
   text-align: left;
   white-space: nowrap;
   transform: translateY(-50%);
-  pointer-events: auto;
 }
 .scale-in small {
   display: block;
@@ -330,7 +334,6 @@
 .taken .quiet {
   margin-left: 6px;
   font-size: 14.5px;
-  pointer-events: auto;
 }
 .taken-more {
   color: var(--mute);
@@ -544,6 +547,11 @@
 .reads .choices {
   margin: 6px 0 4px;
 }
+.reads small .quiet {
+  margin-left: 7px;
+  color: var(--on-desk);
+  font-size: inherit;
+}
 .read-kind {
   display: inline-flex;
   flex: none;
@@ -732,9 +740,6 @@
   overflow-y: auto;
   scrollbar-width: none;
 }
-.day-part .row-main b {
-  max-width: 150px;
-}
 .back-to {
   display: inline-flex;
   flex: none;
@@ -755,7 +760,7 @@
 }
 .desk-column > .money-beside {
   display: grid;
-  grid-template-columns: 150px 1fr;
+  grid-template-columns: 150px minmax(0, 1fr);
   gap: 0 20px;
   margin-top: 16px;
 }
@@ -763,19 +768,21 @@
   grid-template-columns: 1fr;
 }
 .money-beside .money-list {
-  max-height: 122px;
+  max-height: 126px;
   overflow-y: auto;
   scrollbar-width: none;
 }
+/* A name and its amount, and what there is to say about it under them. */
 .row-main.two {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  flex-wrap: wrap;
   gap: 0 8px;
   align-content: center;
-  height: 40px;
+  height: 42px;
 }
 .row-main.two b {
-  max-width: 100%;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
   line-height: 19px;
 }
 .row-main.two > span {
@@ -783,8 +790,8 @@
   line-height: 19px;
 }
 .row-main.two small {
-  grid-column: 1 / -1;
-  line-height: 16px;
+  flex: 0 0 100%;
+  line-height: 17px;
 }
 .num {
   display: inline-flex;

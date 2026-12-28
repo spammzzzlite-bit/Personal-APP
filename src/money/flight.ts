@@ -47,6 +47,10 @@ export class Flight {
     this.scale.to = most
     this.aim(there)
   }
+  /** Everything is where it belongs at once. */
+  land() {
+    for (const s of [this.scale, ...this.under, ...this.here.values()]) [s.v, s.s] = [s.to, 0]
+  }
   aim(there: (id: string) => number) {
     const sums = new Array<number>(this.under.length).fill(0)
     for (const b of this.blocks) {

@@ -48,6 +48,8 @@ export interface Known {
   spends: Spend[]
   /** Say the day of everything, because the page shows another one. */
   tell?: boolean
+  /** Words you said are no one, folded: "auto 80 with luggage". */
+  things?: Set<string>
 }
 export const blank = (today: string): Known => ({ today, day: today, now: LAST * 60, sign: '₹', people: [], balances: balancesOf([], []), kindFor: guessKind, bills: [], spends: [] })
 
@@ -244,7 +246,7 @@ const nameIn = (known: Known) => `(?:${[...known.people.filter((p) => p.includes
 const asKnown = (who: string, known: Known) => known.people.find((p) => fold(p) === fold(who)) ?? tidy(who)
 const isKnown = (who: string, known: Known) => known.people.some((p) => fold(p) === fold(who))
 const canBeName = (who: string) => !NOT_A_NAME.test(who) && !THINGS.test(who) && !CROWD.test(who)
-const isPerson = (who: string, known: Known) => isKnown(who, known) || (canBeName(who) && !FAMILY.test(who) && NAMES.has(fold(who)))
+const isPerson = (who: string, known: Known) => isKnown(who, known) || (!known.things?.has(fold(who)) && canBeName(who) && !FAMILY.test(who) && NAMES.has(fold(who)))
 
 interface Who { who: string; at: number | null }
 /** The names after "with" or "for", each perhaps with its own part, and how much of the text they take. */
@@ -347,26 +349,26 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   }
 
   /* Someone else paid */
-  let line2 = text.replace(/^\s*(?:i|we)\s+(?=(?:paid|spent|bought|had)\s)/i, ' ')
+  let body = text.replace(/^\s*(?:i|we)\s+(?=(?:paid|spent|bought|had)\s)/i, ' ')
   let paidBy: string | undefined
   let mine = false
-  const theirs = line2.match(new RegExp(`^\\s*(${name})\\s+(?:paid|spent|covered|got|bought)\\s+(?=#|for\\s|the\\s|\\p{L})`, 'iu')) ?? line2.match(new RegExp(`\\s(?:paid\\s+)?by\\s+(${name})(?=\\s|$)`, 'iu')) ?? line2.match(new RegExp(`(?<=#\\d+)\\s+(${name})\\s+paid(?=\\s|$)`, 'iu'))
+  const theirs = body.match(new RegExp(`^\\s*(${name})\\s+(?:paid|spent|covered|got|bought)\\s+(?=#|for\\s|the\\s|\\p{L})`, 'iu')) ?? body.match(new RegExp(`\\s(?:paid\\s+)?by\\s+(${name})(?=\\s|$)`, 'iu')) ?? body.match(new RegExp(`(?<=#\\d+)\\s+(${name})\\s+paid(?=\\s|$)`, 'iu'))
   if (theirs && !NOT_A_NAME.test(theirs[1]) && (guessKind(theirs[1]) === 'other' || isKnown(theirs[1], known))) {
     paidBy = asKnown(theirs[1], known)
-    line2 = ` ${tidy(`${line2.slice(0, theirs.index)} ${line2.slice(theirs.index! + theirs[0].length)}`)} `
-    const own = line2.match(/\sfor\s+(?:just\s+|only\s+)?(me|my(?=\s))(?!\s+(?:and|&))/i)
+    body = ` ${tidy(`${body.slice(0, theirs.index)} ${body.slice(theirs.index! + theirs[0].length)}`)} `
+    const own = body.match(/\sfor\s+(?:just\s+|only\s+)?(me|my(?=\s))(?!\s+(?:and|&))/i)
     if (own) {
       mine = true
-      line2 = own[1].toLowerCase() === 'me' ? line2.replace(own[0], ' ') : line2.replace(own[0], ' ')
+      body = own[1].toLowerCase() === 'me' ? body.replace(own[0], ' ') : body.replace(own[0], ' ')
     }
-    line2 = line2.replace(/\sfor\s+(?:us|both of us|everyone)(?=\s)/i, ' ')
+    body = body.replace(/\sfor\s+(?:us|both of us|everyone)(?=\s)/i, ' ')
   }
-  const owed = paidBy ? null : line2.match(new RegExp(`^\\s*(${name})\\s+owes\\s+(?:me\\s+)?(#\\d+\\s+for\\s.*)$`, 'iu'))
-  const owing = paidBy ? null : line2.match(new RegExp(`^\\s*(?:i\\s+)?owe\\s+(${name})\\s+(#\\d+\\s+for\\s.*)$`, 'iu'))
+  const owed = paidBy ? null : body.match(new RegExp(`^\\s*(${name})\\s+owes\\s+(?:me\\s+)?(#\\d+\\s+for\\s.*)$`, 'iu'))
+  const owing = paidBy ? null : body.match(new RegExp(`^\\s*(?:i\\s+)?owe\\s+(${name})\\s+(#\\d+\\s+for\\s.*)$`, 'iu'))
   if (owing) {
     paidBy = asKnown(owing[1], known)
     mine = true
-    line2 = ` ${owing[2]} `
+    body = ` ${owing[2]} `
   }
 
   /* Shared with whom */
@@ -376,41 +378,41 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   if (owed) {
     who = [{ who: asKnown(owed[1], known), at: null }]
     shared = 'theirs'
-    line2 = ` ${owed[2]} `
+    body = ` ${owed[2]} `
   }
-  const withAt = line2.match(/\s(?:(?:split|shared|divided)\s+(?:it\s+)?)?(?:with|between|among)\s+/i)
+  const withAt = body.match(/\s(?:(?:split|shared|divided)\s+(?:it\s+)?)?(?:with|between|among)\s+/i)
   if (withAt) {
-    const after = line2.slice(withAt.index! + withAt[0].length)
+    const after = body.slice(withAt.index! + withAt[0].length)
     const crowd = after.match(/^((?:(?:the|my|some|all|#\d+|two|three|four|five)\s+)*(?:friends|guys|boys|girls|people|others|everyone|everybody|colleagues|classmates|batchmates|room ?mates|flat ?mates|seniors|juniors|cousins|gang|group|team|family))(?=\s|$)/i)
-    const known1 = (w: string) => isKnown(w, known) || (canBeName(w) && (guessKind(w) === 'other' || NAMES.has(fold(w))))
-    const got = crowd ? null : namesAfter(after, known, known1)
+    const couldBe = (w: string) => isKnown(w, known) || (!known.things?.has(fold(w)) && canBeName(w) && (guessKind(w) === 'other' || NAMES.has(fold(w))))
+    const got = crowd ? null : namesAfter(after, known, couldBe)
     if (crowd) nameless = back(crowd[1], found)
     else if (got!.who.length) {
       who = got!.who
       shared = 'evenly'
-      line2 = ` ${tidy(`${line2.slice(0, withAt.index)} ${after.slice(got!.long)}`)} `
+      body = ` ${tidy(`${body.slice(0, withAt.index)} ${after.slice(got!.long)}`)} `
     }
   } else if (!paidBy && !owed) {
-    const forAt = [...line2.matchAll(/\sfor\s+/gi)].at(-1)
+    const forAt = [...body.matchAll(/\sfor\s+/gi)].at(-1)
     if (forAt) {
-      const after = line2.slice(forAt.index + forAt[0].length)
-      const gift = /\b(?:gifts?|present|birthday)\b/i.test(line2)
-      const first = /^\s*$/.test(line2.slice(0, forAt.index).replace(/\s(?:paid|spent)(?=\s)/i, ' ')) && !gift
+      const after = body.slice(forAt.index + forAt[0].length)
+      const gift = /\b(?:gifts?|present|birthday)\b/i.test(body)
+      const first = /^\s*$/.test(body.slice(0, forAt.index).replace(/\s(?:paid|spent)(?=\s)/i, ' ')) && !gift
       const got = gift ? { who: [], long: 0, me: false } : namesAfter(after, known, (w) => isPerson(w, known) || (first && canBeName(w) && !FAMILY.test(w) && guessKind(w) === 'other'))
       if (got.who.length) {
         who = got.who
         shared = got.me ? 'evenly' : 'theirs'
-        line2 = ` ${tidy(`${line2.slice(0, forAt.index)} ${after.slice(got.long)}`)} `
+        body = ` ${tidy(`${body.slice(0, forAt.index)} ${after.slice(got.long)}`)} `
       }
     }
   }
-  if (nameless && found.length > 1 && /#/.test(withAt ? line2.slice(withAt.index!) : '')) {
-    const m2 = line2.match(/#(\d+)\s+(?:friends|guys|people|others)/i)
-    if (m2) found[Number(m2[1])].value = 0
+  if (nameless && found.length > 1 && /#/.test(withAt ? body.slice(withAt.index!) : '')) {
+    const howMany = body.match(/#(\d+)\s+(?:friends|guys|people|others)/i)
+    if (howMany) found[Number(howMany[1])].value = 0
   }
 
   // "with raj 300 and dev 200": what each of them has to pay. "dinner with raj 900" is the amount itself.
-  const left = [...line2.matchAll(/#(\d+)/g)].map((x) => Number(x[1]))
+  const left = [...body.matchAll(/#(\d+)/g)].map((x) => Number(x[1]))
   const only = who.filter((w) => w.at !== null)
   if (!left.length && only.length === 1) {
     left.push(only[0].at!)
@@ -421,11 +423,11 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   if (!open.length) return puzzle('How much was it?')
   // Which number is the amount goes by where they stand in what is left.
   const again = open.map((i) => found[i])
-  const shape = line2.replace(/#(\d+)/g, (whole, i: string) => (open.includes(Number(i)) ? `#${open.indexOf(Number(i))}` : whole))
+  const shape = body.replace(/#(\d+)/g, (whole, i: string) => (open.includes(Number(i)) ? `#${open.indexOf(Number(i))}` : whole))
   const one = theAmount(again, known.sign, shape)
   if ('why' in one) return puzzle(one.why)
   const amount = one.value
-  const what = called(back(line2, found, open[one.at]).replace(shared ? /^\s*(?:split|shared)\s|\s(?:split|shared)(?=\s*$)/i : /$^/, ' ')) || (shared === 'theirs' ? `For ${who.map((w) => nameText(w.who)).join(' and ')}` : '')
+  const what = called(back(body, found, open[one.at]).replace(shared ? /^\s*(?:split|shared)\s|\s(?:split|shared)(?=\s*$)/i : /$^/, ' ')) || (shared === 'theirs' ? `For ${who.map((w) => nameText(w.who)).join(' and ')}` : '')
   if (!what) return puzzle(paidBy ? `Was it paid back to you, or for something? Like ${fold(paidBy)} gave back ${found[open[one.at]].whole}, or ${fold(paidBy)} paid ${found[open[one.at]].whole} for a cab.` : who.length ? 'What was it for? Like dinner 900 with raj.' : `${found[open[one.at]].whole} for what?`)
 
   // "raj 200" could be anything between the two of you.
@@ -446,8 +448,8 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   } else if (who.length) {
     const said = parts.reduce((sum, w) => sum + found[w.at!].value, 0)
     if (said > amount) return puzzle('Their parts are more than all of it.')
-    const rest2 = who.filter((w) => w.at === null)
-    const even = evenPart(amount - said, rest2.length)
+    const unnamed = who.filter((w) => w.at === null)
+    const even = evenPart(amount - said, unnamed.length)
     split = who.map((w) => ({ who: w.who, part: w.at === null ? even : found[w.at].value }))
     if (parts.length) shared = 'named'
   }

@@ -55,6 +55,8 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
 
   /* What moves */
   const root = useRef<HTMLDivElement>(null)
+  /** What is drawn for each thing, found once after every change and not in every frame. */
+  const drawn = useRef({ blocks: new Map<string, SVGRectElement>(), names: new Map<string, HTMLElement>() })
   const paint = useRef<() => void>(() => undefined)
   const [flight] = useState(() => new Flight(() => paint.current()))
   const old = useRef<{ month: string; ids: Set<string>; ghosts: Ghost[] }>({ month: '', ids: new Set(), ghosts: [] })
@@ -69,14 +71,14 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
       const part = b.own * flight.part(b.id)
       own.set(b.day, (own.get(b.day) ?? 0) + part)
       const tall = Math.max(0, at(from) - at(from + part))
-      const el = box.querySelector<SVGRectElement>(`[data-block="${b.id}"]`)
+      const el = drawn.current.blocks.get(b.id)
       if (el) {
         // A hair between two things of a day, as long as there is something of them.
         const gap = tall > 5 ? 1 : 0
         el.setAttribute('y', (at(from + part) + (gap ? 0.5 : 0)).toFixed(2))
         el.setAttribute('height', Math.max(part > 0 ? 0.8 : 0, tall - gap).toFixed(2))
       }
-      const name = box.querySelector<HTMLElement>(`[data-name="${b.id}"]`)
+      const name = drawn.current.names.get(b.id)
       if (name) {
         name.style.transform = `translate(${name.dataset.x}px, ${(at(from + part / 2) + Number(name.dataset.off)).toFixed(1)}px) translate(${name.dataset.side === 'left' ? '-100%' : '0'}, -50%)`
         name.style.opacity = String(clamp(flight.part(b.id) * 2 - 1))
@@ -97,11 +99,15 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
   }
   useLayoutEffect(() => {
     flight.still = reducedMotion()
+    const map = <T extends Element>(what: string, key: string) => new Map([...(root.current?.querySelectorAll<T & HTMLElement>(what) ?? [])].map((el) => [el.dataset[key]!, el as T]))
+    drawn.current = { blocks: map<SVGRectElement>('[data-block]', 'block'), names: map<HTMLElement>('[data-name]', 'name') }
     const was = old.current
     const fresh = was.month !== month
     // What was an outline a moment ago is there now. It only fills, and nothing jumps.
     const filled = new Set(!fresh && was.ghosts.length > ghosts.length ? was.ghosts.map((g) => g.day) : [])
     flight.set(n, all, most, (id) => there(id), (b) => (fresh ? (was.month ? 1 : 0) : filled.has(b.day) ? 1 : 0))
+    // Out of the year the stairs are there already, only small.
+    if (grownFrom.at) flight.land()
     old.current = { month, ids: new Set(all.map((b) => b.id)), ghosts }
     paint.current()
   })
@@ -142,7 +148,8 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
     let sum = now
     const list = ahead.map((d) => {
       const amount = Math.round(d.bill.amount * 100)
-      const at = { d, day: Math.max(until, Number(d.date.slice(8)) - 1), from: sum, amount }
+      // One from before today that is still open stands on today.
+      const at = { d, day: d.date <= today ? until : Number(d.date.slice(8)) - 1, from: sum, amount }
       sum += amount
       return at
     })
@@ -255,7 +262,7 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
           <path className="steps-were" data-on={gone.size > 0 || undefined} />
           {planned.length > 0 && (
             <g className="steps-ahead">
-              <path d={`M${plot.left + (until + 1) * col} ${y(now)}${planned.map((p) => `H${plot.left + Math.max(p.day, until + 0) * col}V${p.top}H${p.x1}`).join('')}`} />
+              <path d={`M${plot.left + (until + 1) * col} ${y(now)}${planned.map((p) => `H${plot.left + p.day * col}V${p.top}H${p.x1}`).join('')}`} />
               {planned.map((p) => <rect key={`${p.d.bill.id} ${p.d.date}`} data-bill={p.d.bill.id} x={plot.left + p.day * col + 1.25} width={col - 2.5} y={p.top} height={Math.max(1.5, y(p.from) - p.top)} rx={1.5} />)}
             </g>
           )}
@@ -298,7 +305,7 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
       {planned.map((p) => <button key={`${p.d.bill.id} ${p.d.date}`} type="button" className="ahead-touch" data-bill={p.d.bill.id} aria-label={`${p.what}, ${text(p.amount)}, due ${dayText(p.d.date, today)}. Open it`} title={`${p.what}, ${text(p.amount)}, due ${dayText(p.d.date, today)}`} style={{ left: plot.left + p.day * col, width: col, top: p.top - 6, height: Math.max(18, y(p.from) - p.top + 10) }} onClick={() => it.setOpen({ is: 'bill', id: p.d.bill.id })} />)}
 
       {opened && <i className="box-anchor" style={{ left: clamp(plot.left + opened.day * col, plot.left + 210 - col / 2, plot.right - 150), width: col, top: y(under + opened.own), height: Math.max(2, y(under) - y(under + opened.own)) }} />}
-      {shown !== null && !holding && (
+      {shown !== null && !holding && !it.open && (
         <div className="step-note" data-end={noteX > plot.right - 110 ? 'right' : noteX < plot.left + 90 ? 'left' : undefined} style={{ left: noteX, top: topOf(shown) - 10 }} aria-hidden="true">
           <b>{nearThing ? nearThing.what : dayText(dayIn(month, shown), today)}</b>
           <span>{nearThing ? `${text(nearThing.own)}${nearThing.spend.paidBy || nearThing.spend.split?.length ? `, your part of ${text(Math.round(nearThing.spend.amount * 100))}` : ''}` : list.length ? `${text(sumOf(list))}${list.length > 1 ? `, ${list.length} things` : `, ${list[0].what}`}` : gone.size && things[shown].length ? 'nothing without it' : 'nothing'}</span>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { problemWith, type Bill, type Settle, type Spend } from '../src/data/format'
 import { guessKind, kindFrom } from '../src/money/kinds'
+import { namesFor } from '../src/money/flight'
+import { readAmount } from '../src/money/Num'
 import { blank, readMoney, type Known, type Part } from '../src/money/read'
 import { billOf, everyText, incomeOf, sayAll, settleOf, spendOf } from '../src/money/say'
 import { addMonths, balancesOf, byDay, cents, climb, comingUp, cutAt, daysIn, duesOf, evenPart, groupsOf, limitIn, marksTo, moneyText, nth, ownOf, placeKeys, takes, thingsOf } from '../src/money/sums'
@@ -105,6 +107,10 @@ describe('people', () => {
     expect(line('paid electrician 300')).toEqual(['Electrician 300'])
   })
   it('finds the same person whatever the capitals', () => expect(line('Dinner 450 With RAJ')).toEqual(['Dinner 450 raj:225']))
+  it('a word that looks like a name can be said to be none', () => {
+    expect(line('auto 80 with luggage')).toEqual(['Auto 80 luggage:40'])
+    expect(line('auto 80 with luggage', { ...known, things: new Set(['luggage']) })).toEqual(['Auto with luggage 80'])
+  })
   it('cheese is no one, and friends without names are not split', () => {
     expect(line('pizza 400 with cheese')).toEqual(['Pizza with cheese 400'])
     const [p] = read('dinner 900 with 3 friends')
@@ -194,6 +200,22 @@ describe('bills', () => {
   })
   it('in words', () => expect([everyText(bill({})), everyText(bill({ every: 'week', from: '2026-12-21' })), everyText(bill({ every: 'year' }))]).toEqual(['every month on the 5th', 'every Monday', 'every year on Oct 5']))
 })
+
+describe('drawing', () => {
+  const plot = { left: 0, right: 900, base: 500 }
+  const y = (c: number) => 500 - c / 100
+  const block = (id: string, day: number, own: number) => ({ id, day, own, what: `Thing ${id}`, amount: '₹1' })
+  it('names stand beside their step and never on each other', () => {
+    const blocks = [block('a', 0, 4000), block('b', 5, 3000), block('c', 5, 300), block('d', 12, 2000), block('e', 12, 2000), block('f', 29, 5000)]
+    const names = namesFor(blocks, plot, 30, y)
+    expect(names.map((n) => n.id).sort()).toEqual(['a', 'b', 'd', 'e', 'f'])
+    // On the first day there is no sky to the left.
+    expect(names.find((n) => n.id === 'a')!.side).toBe('right')
+    expect(names.find((n) => n.id === 'f')!.side).toBe('left')
+  })
+  it('what is reserved stays free', () => expect(namesFor([block('a', 20, 3000)], plot, 30, y, [{ x0: 0, x1: 900, y0: 0, y1: 500 }])).toEqual([]))
+})
+it.each([['1,200', 120000], ['₹450.50', 45050], ['1.2k', 120000], ['2 lakh', 20000000], ['0', 0], ['abc', null], ['1.234', null], ['', null]])('typed into a field: %s', (typed, c) => expect(readAmount(typed)).toBe(c))
 
 it('the invented data is as it could be saved', () => {
   const { health } = seed(today) as { health: Record<string, unknown[]> }

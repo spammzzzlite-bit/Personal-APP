@@ -3,7 +3,7 @@ import { daysBetween, minutesNow } from '../data/dates'
 import type { Bill, Limit, Settle, Spend } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module, Views } from '../desk/module'
-import { DAYS, useDays, useToday } from '../health/useDays'
+import { byTab, DAYS, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { kindFrom, kindName } from './kinds'
 import { readMoney, type Known, type Part } from './read'
@@ -36,6 +36,8 @@ export function useMoney() {
   const [stuck, setStuck] = useState(false)
   /** The kinds you put right in the line, before it is saved. */
   const [puts, setPuts] = useState<Record<string, string>>({})
+  /** Words in it that look like a name and are none. */
+  const [notPeople, setNotPeople] = useState<string[]>([])
   const [at, setAt] = useState<Focus | null>(null)
   const [pointed, setPointed] = useState<Focus | null>(null)
   /** The one thing you point at. */
@@ -83,7 +85,7 @@ export function useMoney() {
   /* The line */
   /** "/swiggy" looks for words and writes nothing. */
   const query = words.startsWith('/') ? fold(words.slice(1)) : null
-  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned }), [today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, words])
+  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned, things: new Set(notPeople) }), [today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, notPeople, words])
   const parts = useMemo(() => {
     if (query !== null || !words.trim()) return []
     return readMoney(words, known).map((p) => ('kind' in p ? { ...p, kind: puts[`${p.is === 'income' ? 'in' : 'out'} ${fold(p.what)}`] ?? p.kind } : p))
@@ -92,9 +94,13 @@ export function useMoney() {
   const write = useCallback((t: string) => {
     setWords(t)
     setStuck(false)
-    if (!t) setPuts({})
+    if (t) return
+    setPuts({})
+    setNotPeople([])
   }, [])
   const putKind = useCallback((way: 'out' | 'in', what: string, kind: string) => setPuts((p) => ({ ...p, [`${way} ${fold(what)}`]: kind })), [])
+
+  const noOne = useCallback((who: string) => setNotPeople((all) => [...all, fold(who)]), [])
 
   /* What is lit, and what is lifted out */
   const matches = useMemo(() => {
@@ -140,7 +146,7 @@ export function useMoney() {
   const before = addMonths(month, -1)
   const lastClimb = useMemo(() => climb(days, before), [days, before])
   const without = useCallback((t: Thing) => gone.has(t.id), [gone])
-  const now1 = useMemo(() => climb(days, month, without), [days, month, without])
+  const upTo = useMemo(() => climb(days, month, without), [days, month, without])
 
   /* Doing */
   const land = useCallback((date: string) => {
@@ -148,11 +154,10 @@ export function useMoney() {
     setMonthAt(monthOf(date) === monthOf(today) ? null : monthOf(date))
     setView('month')
   }, [today])
-  const enter = useCallback(() => {
-    if (query !== null || !parts.length) return
+  /** Saves what was read, all of it with one undo. Nothing is saved by halves: false when something in it can't be read. */
+  const keep = useCallback((parts: Part[]): boolean => {
     const good = parts.filter((p): p is Exclude<Part, { is: 'puzzle' }> => p.is !== 'puzzle')
-    // Nothing is saved by halves: what can't be read is put right first.
-    if (good.length < parts.length) return setStuck(true)
+    if (!good.length || good.length < parts.length) return false
     const steps: Step[] = good.map((p) => (p.is === 'spend' ? step('spends', null, spendOf(p)) : p.is === 'income' ? step('spends', null, incomeOf(p)) : p.is === 'settle' ? step('settles', null, settleOf(p)) : step('bills', p.instead ?? null, billOf(p))))
     act(steps, doneText(good, sign), good.length > 1 ? 'All of it taken back.' : 'Taken back.')
     const on = good.flatMap((p) => (p.is === 'spend' ? [p.date] : []))
@@ -160,17 +165,29 @@ export function useMoney() {
       land(on.at(-1)!)
       if (pinned && !on.includes(pinned)) setPinned(null)
     }
-    setPuts({})
+    return true
+  }, [act, sign, land, pinned, setPinned])
+  const enter = useCallback(() => {
+    if (query !== null || !parts.length) return
+    if (!keep(parts)) return setStuck(true)
     write('')
-  }, [parts, query, act, sign, land, pinned, setPinned, write])
+  }, [parts, query, keep, write])
+  /** The same from outside this page: what a line would be read as, and writing it down. */
+  const readFor = useCallback((line: string) => {
+    const parts = readMoney(line, { ...known, day: today, now: minutesNow(), tell: false })
+    return { parts, reads: sayAll(parts, known) }
+  }, [known, today])
+  const logLine = useCallback((line: string) => keep(readFor(line).parts), [keep, readFor])
 
   const change = useCallback((s: Spend, by: Partial<Spend>) => {
     const is = { ...s, ...by, changed: now() }
     for (const k of ['split', 'paidBy', 'bill', 'due'] as const) if (is[k] === undefined) delete is[k]
     if (JSON.stringify({ ...is, changed: '' }) === JSON.stringify({ ...s, changed: '' })) return
     act([step('spends', s, is)], 'Changed.', 'Changed back.')
-    if (is.date !== s.date) land(is.date)
-  }, [act, land])
+    if (is.date === s.date) return
+    land(is.date)
+    if (pinned) setPinned(is.date)
+  }, [act, land, pinned, setPinned])
   const drop = useCallback((s: Spend) => {
     setOpen(null)
     setNear(null)
@@ -242,7 +259,11 @@ export function useMoney() {
     setOpen(null)
     if (date) goTo(monthOf(date))
   }, [setPinned, setSaid, goTo])
-  const choose = useCallback((date: string) => { if (date <= today) pin(pinned === date ? null : date) }, [today, pin, pinned])
+  const choose = useCallback((date: string) => {
+    if (date > today) return
+    setView('month')
+    pin(pinned === date ? null : date)
+  }, [today, pin, pinned])
   const look = useCallback((date: string) => {
     setView('month')
     setAt(null)
@@ -292,6 +313,11 @@ export function useMoney() {
       return true
     }
     if (typing) return false
+    // Something is in the line: Enter means that, unless you walked to a button with Tab.
+    if (e.key === 'Enter' && parts.length && !open && !byTab()) {
+      enter()
+      return true
+    }
     if (e.key === 'PageUp' || e.key === 'PageDown') {
       const by = e.key === 'PageUp' ? -1 : 1
       show(view === 'year' ? [addMonths(month, by * 12), current].sort()[0] : addMonths(month, by))
@@ -304,7 +330,7 @@ export function useMoney() {
     // Whatever you start typing is something to write down.
     if (e.key.length === 1 && e.key !== ' ' && !el.closest('[role="dialog"]')) document.querySelector<HTMLElement>('.money [data-line]')?.focus()
     return e.key.length > 1 && !!el.closest('[data-arrows]') && e.key.startsWith('Arrow')
-  }, [undo, open, words, write, at, pinned, setPinned, lifts, monthAt, show, current, view, month, drop, spends])
+  }, [undo, enter, parts, open, words, write, at, pinned, setPinned, lifts, monthAt, show, current, view, month, drop, spends])
 
   /* For the main page */
   const mainSteps = useMemo(() => {
@@ -319,8 +345,8 @@ export function useMoney() {
   const first = useMemo(() => [...spends].reduce((least, s) => (s.date < least ? s.date : least), today), [spends, today])
   /** How far back the row of days can go. */
   const far = Math.max(0, daysBetween(first, today) - DAYS + 1)
-  const list = { store, spends, today, day, pinned, hovered, back, far, first, said, turn, undoable, month, current, before, view, sign, words, stuck, query, parts, reads, puts, at, pointed, focus, near, lifts, taken, gone, lit, open, aiming, burst, days, all, place, placeName, things, came, income, balances, people,
-    coming, ahead, limit, limitOf, total, less, lastClimb, climb: now1, stairs, status, views, text, liftName, write, putKind, enter, change, drop, settle, dropSettle, pay, changeBill, skip, stop, setLimit, setSign, show, pin, choose, look, pick, setPointed, setNear, setHovered, setBack, setOpen, setView, lift, putBack, undo, forget, leave, key }
+  const list = { store, spends, today, day, pinned, hovered, back, far, said, turn, undoable, month, current, before, view, sign, words, stuck, query, parts, reads, puts, at, pointed, focus, near, lifts, taken, gone, lit, open, aiming, burst, days, all, place, placeName, things, came, income, balances, people,
+    coming, ahead, limit, limitOf, total, less, lastClimb, climb: upTo, stairs, status, views, text, liftName, write, putKind, noOne, enter, readFor, logLine, change, drop, settle, dropSettle, pay, changeBill, skip, stop, setLimit, setSign, show, pin, choose, look, pick, setPointed, setNear, setHovered, setBack, setOpen, setView, lift, putBack, undo, forget, leave, key }
   // One object as long as nothing in it changes, so that what isn't touched isn't drawn again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => list satisfies Module, Object.values(list))

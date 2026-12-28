@@ -107,9 +107,24 @@ function Write({ it }: { it: Money }) {
   const { sign, query, parts, stuck } = it
   const pick = (value: string) => { if (value.trim()) it.setSign(value.trim().slice(0, 4)); setOpen(false) }
   return (
-    <div className="money-write" data-long={sign.length > 1 || undefined}>
+    <div
+      className="money-write" data-long={sign.length > 1 || undefined}
+      // Lines from a note stay things of their own.
+      onPaste={(e) => {
+        const pasted = e.clipboardData.getData('text').trim()
+        if (!/\n/.test(pasted) || !(e.target as HTMLElement).matches('[data-line]')) return
+        e.preventDefault()
+        it.write([it.words.trim(), pasted.replace(/\s*[\r\n]+\s*/g, ', ')].filter(Boolean).join(', ').slice(0, 300))
+      }}
+    >
       <Line
-        value={it.words} onChange={it.write} onEnter={it.enter} label="What you spent, in one line" hint={it.pinned ? 'chai 20, auto 80' : 'chai 20, auto 80, dinner 900 with raj'} button={query === null ? (parts.length > 1 ? 'Log all' : 'Log') : 'Clear'}
+        value={it.words} onChange={it.write} onEnter={() => {
+          if (query === null) return it.enter()
+          // Enter leaves what was found standing, the button clears it.
+          const el = document.activeElement as HTMLElement | null
+          if (el?.matches('[data-line]')) el.blur()
+          else it.write('')
+        }} label="What you spent, in one line" hint={it.pinned ? 'chai 20, auto 80' : 'chai 20, auto 80, dinner 900 with raj'} button={query === null ? (parts.length > 1 ? 'Log all' : 'Log') : 'Clear'}
         puzzled={stuck && parts.some((p) => p.is === 'puzzle') ? 'Put right what is marked. Nothing is saved until then.' : null}
       />
       <span className="answer sign-pick">
@@ -137,7 +152,7 @@ function Reads({ it }: { it: Money }) {
       <ul>
         {it.parts.map((p, i) => {
           const said = it.reads[i]
-          if (p.is === 'puzzle' || !said) return <li key={i} data-puzzle><div><b>{p.words}</b></div><small>{p.is === 'puzzle' && p.why}</small></li>
+          if (p.is === 'puzzle' || !said) return <li key={i} data-puzzle><div><b>{p.words}</b></div><small>{p.is === 'puzzle' && p.why}{p.is === 'puzzle' && it.spends.some((s) => fold(s.what).includes(fold(p.words)) && fold(p.words)) && <button type="button" className="quiet" {...still} onClick={() => it.write(`/${p.words}`)}>Look for it instead</button>}</small></li>
           const { kind } = said
           return (
             <li key={i}>
@@ -147,7 +162,7 @@ function Reads({ it }: { it: Money }) {
                 <span>{it.text(said.amount)}</span>
               </div>
               {open === i && kind && <div className="choices">{(kind.way === 'in' ? incomes : kinds).map((k) => <Choice key={k.id} on={k.id === kind.id} onClick={() => { it.putKind(kind.way, said.what, k.id); setOpen(null) }}>{k.name}</Choice>)}</div>}
-              {said.notes.length > 0 && <small>{said.notes.join(' ')}</small>}
+              {said.notes.length > 0 && <small>{said.notes.join(' ')}{p.is === 'spend' && !p.paidBy && p.split.filter((x) => !it.people.some((w) => fold(w) === fold(x.who))).map((x) => <button key={x.who} type="button" className="quiet" {...still} onClick={() => it.noOne(x.who)}>{nameText(x.who)} isn’t a person</button>)}</small>}
             </li>
           )
         })}
@@ -160,18 +175,19 @@ function Reads({ it }: { it: Money }) {
 /* ---------- lists ---------- */
 
 /** Something with an amount: a click opens or lights it, and it can be pulled out of the month from here too. */
-function Row({ it, stage, lift, name, note, sum, all, most, on, id, onClick, onPoint }: {
-  it: Money; stage: Stage; lift: Lift; name: string; note?: string; sum: number; all?: number; most?: number; on?: boolean; id?: string; onClick: () => void; onPoint?: (on: boolean) => void
+function Row({ it, stage, lift, name, note, more, sum, most, on, id, onClick, onPoint }: {
+  it: Money; stage: Stage; lift: Lift; name: string; note?: string; more?: string | null; sum: number; most?: number; on?: boolean; id?: string; onClick: () => void; onPoint?: (on: boolean) => void
 }) {
   const out = it.lifts.some((l) => sameLift(l, lift))
   const gone = out || (id ? it.gone.has(id) : false)
   return (
     <li className="money-row" data-on={on || undefined} data-gone={gone || undefined} data-lined={most !== undefined || undefined} onPointerEnter={() => onPoint?.(true)} onPointerLeave={() => onPoint?.(false)}>
-      <button type="button" className="row-main" data-spend={id} aria-pressed={on} onPointerDown={(e) => { e.preventDefault(); if (!gone) takeHold(e, stage, it, lift) }} onFocus={() => onPoint?.(true)} onBlur={() => onPoint?.(false)} onClick={onClick}>
+      <button type="button" className={more ? 'row-main two' : 'row-main'} data-spend={id} aria-pressed={on} onPointerDown={(e) => { e.preventDefault(); if (!gone) takeHold(e, stage, it, lift) }} onFocus={() => onPoint?.(true)} onBlur={() => onPoint?.(false)} onClick={onClick}>
         <b><u>{name}</u></b>
-        {most !== undefined && <i className="measure" aria-hidden="true"><i style={{ width: `${Math.max(0.6, (sum / Math.max(1, most)) * 100)}%` }} />{all !== undefined && all > sum && <em style={{ width: `${(all / Math.max(1, most)) * 100}%` }} />}</i>}
-        {note && <small>{note}</small>}
+        {most !== undefined && <i className="measure" aria-hidden="true"><i style={{ width: `${Math.max(0.6, (sum / Math.max(1, most)) * 100)}%` }} /></i>}
+        {note && !more && <small>{note}</small>}
         <span>{it.text(sum)}</span>
+        {more && <small>{[note, more].filter(Boolean).join('. ')}</small>}
       </button>
       {sum > 0 && <button type="button" className="row-lift" aria-label={out ? `Put ${name} back` : `See it without ${name}`} title={out ? 'Put it back' : 'See it without this'} {...still} disabled={gone && !out} onClick={() => (out ? it.putBack(lift) : it.lift(lift))}><svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><path d={out ? 'M7.5 2V9.500M4.200 6.400L7.500 9.700L10.800 6.400M2.500 13H12.500' : 'M7.500 9.700V2.200M4.200 5.500L7.500 2.200L10.800 5.500M2.500 13H12.500'} /></svg></button>}
     </li>
@@ -184,7 +200,7 @@ function Kinds({ it, stage }: { it: Money; stage: Stage }) {
   const most = groups[0]?.sum
   /** Low enough that all of them are there without scrolling, also in a low window. */
   const row = clamp((deskPlaces(stage).free.bottom - 82 - 174 - 160) / Math.max(1, groups.length), 23, 32)
-  if (!groups.length) return <p className="money-none">Nothing was spent {it.view === 'year' ? `in ${it.month.slice(0, 4)}` : `in ${monthName(it.month, it.today)}`}.</p>
+  if (!groups.length) return null
   return (
     <ul className="money-list kinds-list" data-scroll aria-label="Where it went" style={{ '--row': `${row}px` } as CSSProperties}>
       {groups.map((g) => (
@@ -217,7 +233,7 @@ function DayList({ it, stage }: { it: Money; stage: Stage }) {
       <button type="button" className="back-to" onClick={() => it.pin(null)}><Way back />{monthName(it.month, it.today)}</button>
       {!list.length && !came.length && !settled.length && <p className="money-none">Nothing on this day. What you write now goes here.</p>}
       <ul className="money-list" data-scroll>
-        {list.map((t) => <Row key={t.id} it={it} stage={stage} id={t.id} lift={{ by: 'thing', id: t.id }} name={t.what} note={[kindName(t.kind), t.spend.time && clockText(t.spend.time), shareText(t.spend, t.own, it.sign)].filter(Boolean).join(', ')} sum={t.own} onClick={() => !closing.now && it.setOpen({ is: 'spend', id: t.id })} onPoint={(on) => it.setNear(on ? t.id : null)} />)}
+        {list.map((t) => <Row key={t.id} it={it} stage={stage} id={t.id} lift={{ by: 'thing', id: t.id }} name={t.what} note={[kindName(t.kind), t.spend.time && clockText(t.spend.time)].filter(Boolean).join(', ')} more={shareText(t.spend, t.own, it.sign)} sum={t.own} onClick={() => !closing.now && it.setOpen({ is: 'spend', id: t.id })} onPoint={(on) => it.setNear(on ? t.id : null)} />)}
         {came.map((s) => <Plain key={s.id} it={it} id={s.id} name={s.what} note="Came in" sum={`+${it.text(cents(s.amount))}`} />)}
         {settled.map((s) => <li key={s.id} className="money-row"><button type="button" className="row-main" data-person={fold(s.who)} onClick={() => it.setOpen({ is: 'person', id: fold(s.who) })}><b>{s.way === 'got' ? `From ${nameText(s.who)}` : `To ${nameText(s.who)}`}</b><small>Neither spent nor earned</small><span>{it.text(cents(s.amount))}</span></button></li>)}
       </ul>
@@ -252,14 +268,14 @@ function Beside({ it }: { it: Money }) {
         <section className="money-part">
           <h2>Who owes whom</h2>
           <ul className="money-list" data-scroll>
-            {open.map((b) => <li key={fold(b.who)} className="money-row"><button type="button" className="row-main two" data-person={fold(b.who)} onClick={() => !closing.now && it.setOpen({ is: 'person', id: fold(b.who) })}><b>{b.sum > 0 ? nameText(b.who) : 'You'}</b><small>{b.sum > 0 ? 'owes you' : `owe ${nameText(b.who)}`}</small><span>{it.text(Math.abs(b.sum))}</span></button></li>)}
+            {open.map((b) => <li key={fold(b.who)} className="money-row"><button type="button" className="row-main two" data-person={fold(b.who)} onClick={() => !closing.now && it.setOpen({ is: 'person', id: fold(b.who) })}><b>{b.sum > 0 ? nameText(b.who) : 'You'}</b><span>{it.text(Math.abs(b.sum))}</span><small>{b.sum > 0 ? 'owes you' : `owe ${nameText(b.who)}`}</small></button></li>)}
           </ul>
         </section>
       )}
       {it.coming.length > 0 && (
         <section className="money-part">
           <h2>Coming up</h2>
-          <ul className="money-list" data-scroll>{it.coming.map((d) => <Coming key={`${d.bill.id} ${d.date}`} it={it} due={d} />)}</ul>
+          <ul className="money-list" data-scroll>{it.coming.map((d) => <Coming key={`${d.bill.id} ${d.date} ${d.bill.amount}`} it={it} due={d} />)}</ul>
         </section>
       )}
     </div>
