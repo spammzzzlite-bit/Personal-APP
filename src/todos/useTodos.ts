@@ -4,18 +4,14 @@ import { addDays, fromKey, minutesNow } from '../data/dates'
 import { useStore } from '../data/store'
 import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
-import { clockText, minutesOf, timeOf } from '../health/workouts'
+import { clockText, timeOf } from '../health/workouts'
 import { daysText, join } from '../calendar/say'
-import { dayIn, happened, idOn, planned, routinesOn, whenText } from './when'
+import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
 import { areaOf, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
 export { whenText }
+export type { Draft }
 
-/** What is being typed, and what will become of it. */
-export interface Draft extends Read {
-  /** It is over already, so it is saved as done. */
-  past?: boolean
-}
 const stamp = () => new Date().toISOString()
 const omit = <T extends object, K extends keyof T>(x: T, ...keys: K[]): Omit<T, K> => {
   const out = { ...x }
@@ -54,14 +50,7 @@ export function useTodos() {
     const now = minutesNow()
     const read = picked ? changed(picked, text, today, now) : readTodo(text, today, now, aim ?? facing ?? { date: today })
     if (!read) return null
-    let { date } = read
-    // A daily task first comes on the first of its days.
-    if (read.every) while (!read.every.includes(fromKey(date).getDay())) date = addDays(date, 1)
-    const isRole = role ?? read.role
-    const over = date < today || (date === today && !!read.minutes && !!read.time && minutesOf(read.time) + read.minutes <= now)
-    const happened = !!(aim ?? facing)?.done && (date < today || (date === today && (!read.time || minutesOf(read.time) < now)))
-    const past = (over || happened) && !picked && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
-    return { ...omit(read, 'role'), date, kind: kind ?? read.kind, ...(isRole ? { role: isRole } : {}), ...(past ? { past } : {}) }
+    return draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
   }, [text, kind, role, today, aim, facing, picked])
   const latest = useRef({ draft, picked, store })
   latest.current = { draft, picked, store }
