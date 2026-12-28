@@ -268,9 +268,9 @@ function Row({ it, lead: saved, tryout, axis, k, y, tall, as, lit, words, day, w
           }}
         />
         <i className="cord-end" style={{ left: clamp(axis.now, 0, axis.width) - 8, top: band / 2 - 8 }} />
-        {as !== 'slim' && (planned && x !== null ? x <= axis.width && x >= 0 && (
+        {as !== 'slim' && (planned && x !== null && x <= axis.width ? x >= 0 && (flip || room >= Math.min(wide, 90)) && (
           <span className="next-words" data-flip={flip || undefined} style={flip ? { top: band / 2 - 21, right: axis.width - x - 7, width: x - axis.now - 2 } : { top: band / 2 + 3, left: x + 16, width: room }}><b>{planned.what}</b>{when && <i>{when}</i>}</span>
-        ) : planned && x !== null && x > axis.width ? <span className="next-words" data-flip style={{ top: band / 2 - 21, right: 0, width: Math.max(0, axis.width - axis.now - 8) }}><b>{planned.what}</b><i>{dayName(planned.date!, today)}</i></span>
+        ) : planned && x !== null ? axis.width - axis.now > 120 && <span className="next-words" data-flip style={{ top: band / 2 - 21, right: 0, width: Math.max(0, axis.width - axis.now - 8) }}><b>{planned.what}</b><i>{dayName(planned.date!, today)}</i></span>
           : isOpen(lead) && !trial && axis.now < axis.width && <button type="button" className="next-none" data-fact style={{ left: axis.now + 14, top: band / 2 - 13 }} onClick={() => setBox({ what: 'next', id: lead.id })}>Nothing planned</button>)}
       </div>
       {open && <Story it={it} lead={lead} room={tall - 82} onDay={onDay} />}

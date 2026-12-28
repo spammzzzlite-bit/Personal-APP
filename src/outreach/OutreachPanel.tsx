@@ -62,7 +62,7 @@ export function After({ it, lead, onDone }: { it: Outreach; lead: Lead; onDone?:
   return (
     <div className="lead-after" role="group" aria-label={`If ${lead.name} doesn’t answer, follow up`}>
       <span>Follow up?</span>
-      <button type="button" className="choice" {...still} onClick={at(4)}>In 4 days</button>
+      <button type="button" className="choice" data-first {...still} onClick={at(4)}>In 4 days</button>
       <button type="button" className="choice" {...still} onClick={at(7)}>In a week</button>
       <button type="button" className="choice" {...still} onClick={() => { it.setOffer(null); onDone?.() }}>None</button>
     </div>
