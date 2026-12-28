@@ -305,6 +305,8 @@ export interface Subject {
   credits: number | null
   /** From how many of 100 each grade begins, the best one first, when this subject has its own. Without them your usual ones count. */
   cuts?: number[]
+  /** It stands in the timetable but is no subject: a club, or the gym. */
+  out?: boolean
   created: string
   changed: string
 }

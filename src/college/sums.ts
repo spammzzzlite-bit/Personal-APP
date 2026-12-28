@@ -75,6 +75,7 @@ export function coursesOf(store: Data, semester: string, scale: Grade[]): Course
   for (const l of store.classes.filter((l) => l.semester === semester).sort((a, b) => first(a).localeCompare(first(b)) || a.id.localeCompare(b.id))) if (!names.has(keyOf(l.name))) names.set(keyOf(l.name), l.name)
   const taught = new Set(names.keys())
   for (const s of [...saved.values()].sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id))) if (!taught.has(keyOf(s.name))) names.set(keyOf(s.name), s.name)
+  for (const [key, s] of saved) if (s.out) names.delete(key)
   return [...names].map(([key, name]) => {
     const subject = saved.get(key) ?? null
     return {
