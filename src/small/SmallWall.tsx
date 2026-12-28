@@ -18,7 +18,7 @@ export function SmallWall({ world: { wall, today, openBackups } }: { world: Worl
   const { pieces, front, lit, turned } = wall
   const n = pieces.length
   const width = pageWidth()
-  const room = { w: width - 56, h: clamp(window.innerHeight * 0.44, 200, 460) }
+  const room = { w: width - 56, h: clamp(Math.min(window.innerHeight * 0.44, window.innerHeight - 330), 150, 460) }
   const [dx, setDx] = useState<number | null>(null)
   const speed = useRef({ x: 0, t: 0, v: 0 })
   const at = front ? pieces.indexOf(front) : 0

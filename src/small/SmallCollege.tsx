@@ -6,12 +6,17 @@ import { examNote, examWhen } from '../calendar/say'
  * FIRST VERSION. College was built at the same time as this layout. It shows what the Calendar knows about it: today's
  * classes, and the exams and deadlines ahead. The real page for a narrow window goes here.
  */
-export function SmallCollege({ world: { college, calendar: cal, today, links } }: { world: World }) {
+export function SmallCollege({ world: { calendar: cal, today, links } }: { world: World }) {
   const slots = cal.days.on(today).slots
+  const on = slots.filter((s) => !s.off).length
+  const next = cal.exams[0]
   return (
     <div className="s-page headline desk-words s-later">
       <h1 tabIndex={-1}>College</h1>
-      <p>{college.status}.</p>
+      <p>
+        {on ? `${on} ${on === 1 ? 'class' : 'classes'} today.` : 'No classes today.'}
+        {next && ` ${next.todo.text} ${next.days === 0 ? 'is today' : next.days === 1 ? 'is tomorrow' : `in ${next.days} days`}.`}
+      </p>
       {slots.length > 0 && (
         <section aria-label="Classes today">
           <h2 className="s-h2">Classes today</h2>
@@ -28,6 +33,7 @@ export function SmallCollege({ world: { college, calendar: cal, today, links } }
           ))}
         </section>
       )}
+      {!cal.timetable.list.length && <button type="button" className="act" onClick={() => { links.go('calendar'); cal.show('timetable') }}>Add your timetable</button>}
       <p className="s-note">Subjects, marks and topics need a wider window for now.</p>
     </div>
   )

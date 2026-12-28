@@ -717,6 +717,8 @@
   min-width: 0;
 }
 .s-now h1 button {
+  display: block;
+  width: 100%;
   text-align: left;
 }
 .s-now .s-tick.big {
@@ -2274,13 +2276,38 @@
   font-weight: 650;
 }
 .s-thing small {
+  color: inherit;
   font-size: 13px;
   opacity: 0.82;
+}
+/* Three beside each other: the circle stands over the name, which takes the lines it needs */
+.s-thing[data-tight]:not([data-low]) .s-thing-body {
+  padding: 5px 8px;
+}
+.s-thing[data-tight]:not([data-low]) .s-thing-body[data-tick] {
+  padding: 32px 8px 5px;
+}
+.s-thing[data-tight]:not([data-low]) b,
+.s-thing[data-tight]:not([data-low]) small {
+  font-size: 13px;
+  line-height: 16px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.s-thing[data-tight][data-low] small {
+  display: none;
+}
+.s-thing[data-tight][data-low] .s-thing-body[data-tick] {
+  padding-left: 34px;
+  padding-right: 4px;
 }
 .s-thing .s-tick {
   position: absolute;
   top: -7px;
   left: -2px;
+}
+.s-thing[data-tight] .s-tick {
+  left: -6px;
 }
 .s-thing[data-low] .s-tick {
   top: calc(50% - 22px);
@@ -2582,6 +2609,9 @@
 .small .calendar-words .quiet {
   height: 40px;
 }
+.s-later > .act {
+  margin: 14px 0 8px;
+}
 .s-school section,
 .s-later section {
   margin-top: 20px;
@@ -2731,6 +2761,18 @@
   }
 }
 @media (max-height: 580px) and (min-width: 600px) {
+  .s-tabs {
+    height: 46px;
+    font-size: 13px;
+  }
+  .s-tabs button {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .s-tabs .sign {
+    width: 20px;
+    height: 20px;
+  }
   .s-dock:has(> .switch) {
     display: flex;
     align-items: center;

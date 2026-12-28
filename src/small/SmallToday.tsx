@@ -54,7 +54,7 @@ export function SmallToday({ world }: { world: World }) {
 function AddBar({ world }: { world: World }) {
   return (
     <div className="s-add">
-      <button type="button" onClick={() => world.todos.begin()}><Plus /><span>Add something, like “Pay rent 8pm”</span></button>
+      <button type="button" onClick={() => world.todos.begin()}><Plus /><span>Add something, like “Rent 8pm”</span></button>
     </div>
   )
 }

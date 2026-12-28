@@ -12,7 +12,7 @@ import { minutesOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { USUAL } from '../todos/words'
 import { lanesOf } from './rows'
-import { byFinger } from './touch'
+import { byFinger, pageWidth } from './touch'
 
 /** How tall an hour is, and the least something takes: a name has to fit. */
 const HOUR = 54
@@ -71,6 +71,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ghost?.from])
 
+  const wide = pageWidth() - 90
   const hourAt = (clientY: number) => {
     const el = box.current!
     return clamp(from + (clientY - el.getBoundingClientRect().top + el.scrollTop) / HOUR, from, LAST - 0.25)
@@ -184,7 +185,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
           return (
             <div key={t.key}>
               {differs && <i className="s-plan" style={{ ...inkOf(t.block!.kind), ...place, top: y(plan[0]), height: Math.max(LEAST, plan[1] - plan[0]) * HOUR - 3 }} />}
-              <div className="s-thing" data-id={t.key} data-as={t.as} data-done={done || undefined} data-off={t.off || undefined} data-held={!!mine || undefined} data-low={tall < 40 || undefined} style={{ ...(t.block ? inks(t.block.area) : {}), ...place, top: y(a), height: tall } as CSSProperties}>
+              <div className="s-thing" data-id={t.key} data-as={t.as} data-done={done || undefined} data-off={t.off || undefined} data-held={!!mine || undefined} data-low={tall < 40 || undefined} data-tight={wide / of < 120 || undefined} style={{ ...(t.block ? inks(t.block.area) : {}), ...place, top: y(a), height: tall } as CSSProperties}>
                 <button
                   type="button" className="s-thing-body" data-arrows={t.as !== 'class' || undefined} data-tick={canTick || undefined} aria-label={t.about} onPointerDown={(e) => grab(e, t, 'move')} onContextMenu={(e) => byFinger() && e.preventDefault()} onClick={() => pick(t)}
                   onKeyDown={(e) => {
