@@ -1,4 +1,4 @@
-import { addDays, dayText, daysBetween, todayKey } from '../data/dates'
+import { addDays, dayText, daysBetween, fromKey, todayKey } from '../data/dates'
 import type { Lead, Todo, Touch } from '../data/format'
 import { minutesOf } from '../health/workouts'
 import { guessRole, readTodo } from '../todos/words'
@@ -61,6 +61,8 @@ export function dayWords(date: string, today: string): string {
 export const upper = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 /** "Today", "Tomorrow", "Fri, Dec 18" */
 export const dayName = (date: string, today: string) => upper(dayWords(date, today).replace(/^on /, ''))
+/** "Wed 23", where the month stands beside it. */
+export const shortDay = (date: string) => `${fromKey(date).toLocaleDateString(undefined, { weekday: 'short' })} ${fromKey(date).getDate()}`
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** The day something was planned for, once that day has come: "for today", "planned for Monday". A fact, and never a reproach. */
 export function plannedText(date: string, today: string): string {

@@ -9,7 +9,7 @@ import { deskPlaces } from '../health/places'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { Cord } from './Cord'
-import { countText, dayName, dueOf, foundIn, inOrder, isOpen, plannedText, saidWay, WRITE } from './leads'
+import { countText, dayName, dueOf, foundIn, inOrder, isOpen, plannedText, saidWay, shortDay, WRITE } from './leads'
 import { LeadBox } from './LeadBox'
 import { stageOf } from './stages'
 import { Story } from './Story'
@@ -192,9 +192,6 @@ function Threads({ stage, it, axis, left, top, width, height, held, setHand, onD
     </>
   )
 }
-
-/** "Wed 23". The month stands above it. */
-const shortDay = (date: string) => `${fromKey(date).toLocaleDateString(undefined, { weekday: 'short' })} ${fromKey(date).getDate()}`
 
 interface RowProps {
   it: Outreach

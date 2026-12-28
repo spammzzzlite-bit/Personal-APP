@@ -82,7 +82,7 @@ describe('someone who is there', () => {
 })
 
 describe('a day in an answer', () => {
-  it.each([['Hello,\nlet us talk on Monday', { date: '2026-12-21', what: 'Talk' }], ['Could you send two samples by tuesday?', null], ['Thanks, we will see.', null]])('%s', (t, next) => (next ? expect(stepFrom(t, today, now)).toEqual(next) : expect(stepFrom(t, today, now)?.date ?? null).toBe(t.includes('tuesday') ? '2026-12-22' : null)))
+  it.each([['Hello,\nlet us talk on Monday', { date: '2026-12-21', what: 'Talk' }], ['Can you do a call on tuesday?', { date: '2026-12-22', what: 'Call' }], ['Thanks, we will see.', null]])('%s', (t, next) => expect(stepFrom(t, today, now)).toEqual(next))
 })
 
 describe('what can’t be read is said', () => {

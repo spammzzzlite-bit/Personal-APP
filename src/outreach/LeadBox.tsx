@@ -7,7 +7,7 @@ import type { Lead } from '../data/format'
 import { Cross } from '../desk/kit'
 import type { Stage } from '../layout'
 import { byTab } from '../health/useDays'
-import { dayName, dueOf, FOLLOW, readLink, todoOf, wayOf, WRITE, type Way } from './leads'
+import { dayName, dayWords, dueOf, FOLLOW, plannedText, readLink, todoOf, wayOf, WRITE, type Way } from './leads'
 import { After } from './OutreachPanel'
 import { kinds, stageOf, stages } from './stages'
 import type { Box, Outreach } from './useOutreach'
@@ -47,7 +47,7 @@ export function LeadBox({ stage, it, box, onDay }: { stage: Stage; it: Outreach;
               : box.what === 'plan' ? (
                 <>
                   <Head name={`${box.next.what}, ${dayName(box.next.date, it.today)}?`} close={close} />
-                  <p>{lead.name} named a day. {lead.next ? `Now it is ${lead.next.what}, ${dayName(lead.next.date, it.today)}.` : 'Nothing is planned yet.'}</p>
+                  <p>{lead.name} named a day. {lead.next ? `Now it is “${lead.next.what}”, ${lead.next.date <= it.today ? plannedText(lead.next.date, it.today) : dayWords(lead.next.date, it.today)}.` : 'Nothing is planned yet.'}</p>
                   <div className="acts">
                     <button type="button" className="solid" data-first onClick={() => { it.plan(lead.id, box.next); close() }}>Plan it</button>
                     <button type="button" className="act" onClick={close}>No</button>

@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Fact as Word, still } from '../calendar/Answers'
+import { addDays } from '../data/dates'
 import type { Lead } from '../data/format'
 import { Cross } from '../desk/kit'
-import { dayName, dayWords, inOrder, isOpen, plannedText, saidWay, siteOf, todoOf, type Told, type Way } from './leads'
+import { dayName, dayWords, inOrder, isOpen, saidWay, shortDay, siteOf, todoOf, type Told, type Way } from './leads'
 import { kindOf, stageOf } from './stages'
 import type { Fact, Outreach } from './useOutreach'
 
@@ -54,7 +55,7 @@ function Known({ it, lead, onDay }: { it: Outreach; lead: Lead; onDay: (date: st
         {!shut && (
           <div>
             <dt>Next</dt>
-            <dd><Word {...f} id="next" label={lead.next ? `Next: ${lead.next.what}, ${dayName(lead.next.date, today)}` : 'Plan the next step'}><span data-none={!lead.next || undefined}>{lead.next ? `${lead.next.what}, ${lead.next.date < today ? plannedText(lead.next.date, today) : dayName(lead.next.date, today)}` : 'Nothing planned'}</span></Word></dd>
+            <dd><Word {...f} id="next" label={lead.next ? `Next: ${lead.next.what}, ${dayName(lead.next.date, today)}` : 'Plan the next step'}><span data-none={!lead.next || undefined}>{lead.next ? lead.next.date < today ? lead.next.what : `${lead.next.what}, ${lead.next.date <= addDays(today, 1) ? dayWords(lead.next.date, today) : shortDay(lead.next.date)}` : 'Nothing planned'}</span></Word></dd>
           </div>
         )}
         {rows.map(([id, name, value]) => (
