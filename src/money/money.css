@@ -1,1 +1,915 @@
-/* Money */
+/* Money. What it shares with the other pages is in desk/kit.css and health/desk.css. */
+.money-world,
+.money-column {
+  --accent: var(--area);
+  --on-accent: var(--on-area);
+}
+
+/* The page itself lets clicks through. */
+.money-world button {
+  pointer-events: auto;
+}
+
+/* The month as stairs: the strong part is what a day added, the quiet one is what carries it. */
+.steps-body {
+  fill: var(--area-tint);
+}
+.steps-edge,
+.steps-were,
+.steps-last,
+.scale-line,
+.scale-base {
+  fill: none;
+  stroke-linejoin: round;
+}
+.steps-edge {
+  stroke: var(--area-line);
+  stroke-width: 1.25;
+}
+.steps-last {
+  stroke: var(--mute);
+  stroke-width: 1.25;
+  opacity: 0.55;
+}
+.month-stairs[data-out] .steps-last {
+  opacity: 0.25;
+}
+.steps-were {
+  stroke: var(--on-desk);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 5;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.steps-were[data-on] {
+  opacity: 0.55;
+}
+.scale-line {
+  stroke: var(--rule);
+}
+.scale-base {
+  stroke: var(--edge);
+}
+.block {
+  fill: var(--m0);
+  transition: fill 0.16s;
+}
+.block[data-pale] {
+  fill: var(--m3);
+}
+.block[data-near] {
+  fill: var(--on-desk);
+}
+.block.new {
+  fill: var(--desk);
+  stroke: var(--m0);
+  stroke-width: 1.5;
+}
+.steps-ahead path,
+.steps-ahead rect {
+  fill: none;
+  stroke: var(--area-line);
+  stroke-width: 1.4;
+  stroke-dasharray: 3.5 4;
+}
+.steps-ahead rect {
+  fill: var(--area-tint);
+  fill-opacity: 0.45;
+  stroke: none;
+}
+.steps-column {
+  fill: color-mix(in oklab, var(--slot) 62%, transparent);
+}
+.steps-column[data-fixed] {
+  fill: var(--slot);
+}
+.scale-mark,
+.step-day,
+.step-name,
+.line-name {
+  position: absolute;
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.scale-mark {
+  transform: translateY(-50%);
+}
+.scale-mark[data-off] {
+  display: none;
+}
+.scale-came {
+  fill: var(--on-desk);
+}
+.scale-in {
+  position: absolute;
+  padding: 1px 0;
+  color: var(--on-desk);
+  font-size: 13.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.scale-in small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 500;
+}
+.scale-in:hover small {
+  color: var(--on-desk);
+}
+.step-day {
+  text-align: center;
+}
+.step-day[data-later] {
+  opacity: 0.55;
+}
+.step-day[data-today] {
+  color: var(--area);
+  font-weight: 700;
+  opacity: 1;
+}
+.step-day[data-on] {
+  color: var(--on-desk);
+}
+.step-name {
+  top: 0;
+  left: 0;
+  transition: color 0.16s;
+}
+.step-name[data-side='left'],
+.step-name[data-due] {
+  padding: 0 2px 0 4px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--desk) 78%, transparent);
+}
+.step-name b {
+  color: var(--on-desk);
+  font-weight: 600;
+}
+.step-name[data-pale] {
+  opacity: 0.4 !important;
+}
+.step-name[data-near] b {
+  font-weight: 700;
+}
+.line-name {
+  padding: 0 4px;
+  background: color-mix(in oklab, var(--desk) 72%, transparent);
+  border-radius: 4px;
+}
+.month-touch {
+  position: absolute;
+  outline: none;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+.month-touch[data-on] {
+  cursor: grab;
+}
+.month-touch:focus-visible {
+  outline: 2px solid var(--edge);
+  outline-offset: 2px;
+}
+.ahead-touch {
+  position: absolute;
+  border-radius: 4px;
+}
+.ahead-touch:hover {
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+}
+/* Where the box about a thing stands: at its step, but never over the lists on the left. */
+.box-anchor {
+  position: absolute;
+  pointer-events: none;
+}
+.step-note {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge);
+  color: var(--mute);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.step-note[data-end='right'] {
+  transform: translate(calc(-100% + 18px), -100%);
+}
+.step-note[data-end='left'] {
+  transform: translate(-16px, -100%);
+}
+.step-note b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+
+/* The most you want to spend, once you set it */
+.limit {
+  position: absolute;
+  height: 0;
+  border-top: 1.5px dashed color-mix(in oklab, var(--on-desk) 60%, transparent);
+  pointer-events: none;
+}
+.limit .line-name {
+  bottom: 3px;
+  left: -4px;
+  color: var(--on-desk);
+  font-weight: 600;
+}
+.limit[data-held] .line-name {
+  z-index: 4;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.limit-grip {
+  position: absolute;
+  top: -13px;
+  right: -6px;
+  /* Over the days, or it couldn't be taken hold of. */
+  z-index: 3;
+  width: 34px;
+  height: 24px;
+  outline: none;
+  cursor: ns-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+.limit-grip i {
+  position: absolute;
+  top: 7px;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--on-desk);
+  transition: transform 0.15s;
+}
+.limit-grip:hover i,
+.limit[data-held] .limit-grip i {
+  transform: scale(1.35);
+}
+.limit-grip:focus-visible i {
+  outline: 2px solid var(--on-desk);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+
+/* Above the stairs: which month, and what was taken out of it */
+.money-look {
+  z-index: 6;
+}
+.money-look > * {
+  pointer-events: auto;
+}
+.going {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  margin-right: -8px;
+}
+.going b {
+  min-width: 116px;
+  font: 650 17px/34px 'Bricolage Grotesque Variable', sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+.going .round-button:disabled {
+  opacity: 0.25;
+  background: none;
+}
+.taken {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  white-space: nowrap;
+}
+.taken-one {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px 0 13px;
+  border-radius: 9px;
+  background: var(--area);
+  color: var(--on-area);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.taken-one b {
+  max-width: 170px;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.taken-one .sign {
+  opacity: 0.75;
+}
+.taken-one:hover .sign {
+  opacity: 1;
+}
+.taken .quiet {
+  margin-left: 6px;
+  font-size: 14.5px;
+}
+.taken-more {
+  color: var(--mute);
+  font-size: 14.5px;
+}
+.taken-how {
+  position: absolute;
+  margin: 0;
+  color: var(--mute);
+  font-size: 14.5px;
+  line-height: 22px;
+}
+.money-hand {
+  z-index: 40;
+}
+.money-hand[data-out] {
+  background: var(--area);
+  color: var(--on-area);
+}
+
+/* The year: twelve flights on one scale */
+.year-limit {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 1.3;
+  stroke-dasharray: 3 4;
+  opacity: 0.6;
+}
+.year-stairs .steps-edge {
+  stroke-width: 1;
+}
+.year-month {
+  position: absolute;
+  border-radius: 9px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.year-month:not(:disabled):hover {
+  background: color-mix(in oklab, var(--slot) 45%, transparent);
+}
+.year-month:disabled {
+  opacity: 0.5;
+}
+.year-sum,
+.year-name {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+}
+.year-sum {
+  color: var(--on-desk);
+  font-size: 13.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.year-name {
+  bottom: 2px;
+}
+.year-month[data-now] .year-name {
+  color: var(--area);
+  font-weight: 700;
+}
+
+/* Before there is anything */
+.first-steps {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 5;
+  stroke-linejoin: round;
+}
+.first-words {
+  position: absolute;
+}
+
+/* The bars. One that stands far above the others is cut, and shows it. */
+.money-world .bar-solid.three {
+  opacity: 1;
+  background: linear-gradient(to top, var(--m0) calc(var(--one) * 100%), var(--m3) 0);
+}
+.money-world .bar-day[data-later] .bar-solid.three {
+  opacity: 0.28;
+}
+.bar-solid.cut::after {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: -3px;
+  left: -3px;
+  height: 4px;
+  background: var(--desk);
+  transform: rotate(-9deg);
+}
+
+/* The left: the line, what it was read as, and the lists */
+.money-column .desk-head {
+  min-height: 104px;
+  margin-bottom: 0;
+}
+.money-column h1[data-size='long'] {
+  font-size: 29px;
+}
+.money-column h1[data-size='small'] {
+  overflow: hidden;
+  font-size: 24px;
+  text-overflow: ellipsis;
+}
+.money-column h1 {
+  white-space: nowrap;
+}
+.money-column .less {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.money-column .came {
+  color: var(--on-desk);
+  font-size: inherit;
+  font-weight: 600;
+}
+.money-write {
+  position: relative;
+  z-index: 5;
+}
+.money-write .write {
+  margin-top: 14px;
+}
+.money-write .write-line {
+  padding-left: 40px;
+}
+.money-write[data-long] .write-line {
+  padding-left: 58px;
+}
+.sign-pick {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+}
+.sign-pick > button {
+  min-width: 30px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--mute);
+  font-size: 16px;
+  font-weight: 650;
+}
+.sign-pick > button:hover,
+.sign-pick > button[aria-expanded='true'] {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.sign-pick .room-field {
+  width: 92px;
+}
+.desk-words .sign-pick .drop p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 19px;
+}
+.desk-words .money-none {
+  margin-top: 16px;
+  font-size: 15px;
+}
+.desk-column > .reads {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.reads ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reads li {
+  padding: 8px 2px 9px;
+  border-bottom: 1px solid var(--rule);
+}
+.reads li > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  font-size: 15.5px;
+}
+.reads li b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reads li span {
+  flex: none;
+  margin-left: auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.reads small {
+  display: block;
+  margin-top: 1px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 19px;
+}
+.reads [data-puzzle] small {
+  color: var(--area);
+}
+.reads .choices {
+  margin: 6px 0 4px;
+}
+.reads small .quiet {
+  margin-left: 7px;
+  color: var(--on-desk);
+  font-size: inherit;
+}
+.read-kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--slot);
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.read-kind:hover {
+  color: var(--on-desk);
+}
+.read-kind path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk-words .reads-sum {
+  margin-top: 9px;
+  font-size: 14.5px;
+}
+
+.money-list {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+/* While there is more below, the last row fades. */
+.money-list[data-scroll],
+.reads[data-scroll],
+.owes-of[data-scroll] {
+  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
+  animation: more 1s linear;
+  animation-timeline: scroll(self);
+}
+.desk-column > .kinds-list,
+.desk-column > .money-list {
+  flex: 0 1 auto;
+  min-height: 62px;
+  margin-top: 14px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.money-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: background 0.12s;
+}
+.money-row:hover {
+  background: var(--slot);
+}
+.row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: var(--row, 32px);
+  padding: 0 4px 0 8px;
+  font-size: 15px;
+  text-align: left;
+  white-space: nowrap;
+}
+.row-main b {
+  flex: none;
+  max-width: 190px;
+  margin-left: -6px;
+  padding-left: 6px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.row-main small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+}
+.row-main > span {
+  flex: none;
+  min-width: 78px;
+  margin-left: auto;
+  padding-right: 4px;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.money-row[data-lined] b {
+  width: 119px;
+}
+.measure {
+  position: relative;
+  flex: 1;
+  margin-right: 22px;
+  height: 6px;
+}
+.measure i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--m0);
+  transition:
+    width 0.35s var(--ease, ease-out),
+    background 0.16s;
+}
+.row-main u {
+  margin-left: -6px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  text-decoration: inherit;
+  transition:
+    background 0.14s,
+    color 0.14s;
+}
+.money-row[data-on] u {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.money-row[data-gone] .row-main > span,
+.money-row[data-gone] b {
+  color: var(--mute);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.money-row[data-gone] .measure i {
+  background: none;
+  box-shadow: inset 0 0 0 1.2px var(--area-line);
+}
+/* Beside the amount, where nothing else stands. */
+.row-lift {
+  position: absolute;
+  top: 0;
+  right: 88px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 100%;
+  border-radius: 7px;
+  color: var(--mute);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.money-row:hover .row-lift,
+.money-row:focus-within .row-lift,
+.money-row[data-gone] .row-lift:enabled {
+  opacity: 1;
+}
+.row-lift:hover {
+  color: var(--on-desk);
+}
+.row-lift path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk-column > .money-part {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 150px;
+  margin-top: 14px;
+}
+.desk-column > .places-part {
+  flex: 0 1 auto;
+}
+.money-part h2 {
+  flex: none;
+  margin: 0 0 3px;
+  color: var(--mute);
+  font: 600 13.5px/18px 'Instrument Sans Variable', sans-serif;
+}
+.money-part .money-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.back-to {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  height: 28px;
+  margin: 0 0 4px -8px;
+  padding: 0 10px 0 8px;
+  border-radius: 7px;
+  color: var(--mute);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.back-to:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.desk-column > .money-beside {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 0 20px;
+  margin-top: 16px;
+}
+.desk-column > .money-beside[data-one] {
+  grid-template-columns: 1fr;
+}
+.money-beside .money-list {
+  max-height: 126px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* A name and its amount, and what there is to say about it under them. */
+.row-main.two {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-content: center;
+  height: 42px;
+}
+.row-main.two b {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  line-height: 19px;
+}
+.row-main.two > span {
+  min-width: 0;
+  line-height: 19px;
+}
+.row-main.two small {
+  flex: 0 0 100%;
+  line-height: 17px;
+}
+.num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-size: 14.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.num i {
+  font-style: normal;
+}
+.num input {
+  min-width: 1em;
+  max-width: 7em;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  user-select: text;
+}
+.num:hover {
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}
+.num:focus-within {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.paid {
+  flex: none;
+  height: 28px;
+  margin: 0 8px 0 6px;
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--area);
+  color: var(--on-area);
+  font-size: 14px;
+  font-weight: 650;
+}
+.paid:hover {
+  filter: brightness(1.08);
+}
+
+/* The box */
+.money-world .bubble {
+  --pill: var(--area);
+  --pill-text: var(--on-area);
+}
+.money-box .fact-num {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+.sharing {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.sharing .choices small {
+  margin-right: 4px;
+}
+.parts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  font-size: 15px;
+}
+.parts-row > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.owes-of {
+  max-height: 172px;
+  margin: 0 -8px;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.owes-of li {
+  display: flex;
+  align-items: center;
+}
+.owes-of li > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 9px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 15px;
+  text-align: left;
+  white-space: nowrap;
+}
+.owes-of li > button:enabled:first-child:hover {
+  background: var(--slot);
+}
+.owes-of b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.owes-of span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.owes-of .lift-drop {
+  margin: 0;
+}
