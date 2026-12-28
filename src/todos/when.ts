@@ -1,7 +1,7 @@
 import type { Routine, Todo } from '../data/format'
-import { addDays, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
-import { minutesOf, timeOf } from '../health/workouts'
-import { endOf, roleOf } from './words'
+import { addDays, dayText, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
+import { clockText, durationText, minutesOf, timeOf } from '../health/workouts'
+import { endOf, roleOf, type Read } from './words'
 import type { Span } from '../data/dates'
 
 /** Ordinary tasks. Unfinished, they come along to the next day even if they had a time. Study, the gym, appointments and exams stay where they were. */
@@ -75,4 +75,35 @@ export function happened(t: Todo, today: string, now: number): { start: string; 
   }
   const end = Math.min(LAST * 60, five(now))
   return Math.abs(end - to) < 5 ? undefined : { start: t.time, minutes: Math.max(5, end - from) }
+}
+
+/** What was typed, and what will become of it. */
+export interface Draft extends Read {
+  /** It is over already, so it is saved as done. */
+  past?: boolean
+}
+/** What words that were read come to. `done` says that it happened, and `held` that something that is there is being changed. */
+export function draftOf(read: Read, today: string, now: number, { kind, role, done, held }: { kind?: string | null; role?: string | null; done?: boolean; held?: boolean } = {}): Draft {
+  let { date } = read
+  // A daily task first comes on the first of its days.
+  if (read.every) while (!read.every.includes(fromKey(date).getDay())) date = addDays(date, 1)
+  const isRole = role ?? read.role
+  const over = date < today || (date === today && !!read.minutes && !!read.time && minutesOf(read.time) + read.minutes <= now)
+  const was = !!done && (date < today || (date === today && (!read.time || minutesOf(read.time) < now)))
+  const past = (over || was) && !held && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
+  const { role: _, ...rest } = read
+  return { ...rest, date, kind: kind ?? read.kind, ...(isRole ? { role: isRole } : {}), ...(past ? { past } : {}) }
+}
+
+/** "today", "tomorrow", "Fri, Dec 25" */
+export const dayIn = (date: string, today: string) => (date === today ? 'today' : date === addDays(today, 1) ? 'tomorrow' : date === addDays(today, -1) ? 'yesterday' : dayText(date, today))
+/** "today at 8:00 PM", "tomorrow", "Fri, Dec 25, 10:00 AM to 12:00 PM" */
+export function whenText(t: Pick<Todo, 'date' | 'time' | 'minutes' | 'rough'>, today: string): string {
+  const day = dayIn(t.date, today)
+  if (!t.time) return t.date === today ? 'any time today' : day
+  // After midnight it is still that night.
+  const late = minutesOf(t.time) >= 1440
+  const when = !late ? day : day === 'today' ? 'tonight' : day === 'yesterday' ? 'last night' : `${day.split(',')[0]} night`
+  if (t.rough) return `${when} around ${clockText(t.time)}${t.minutes ? `, ${durationText(t.minutes)}` : ''}`
+  return t.minutes ? `${when}, ${clockText(t.time)} to ${clockText(timeOf(minutesOf(t.time) + t.minutes))}` : `${when} at ${clockText(t.time)}`
 }
