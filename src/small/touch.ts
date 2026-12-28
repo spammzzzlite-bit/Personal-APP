@@ -16,6 +16,12 @@ export function swallow() {
   window.addEventListener('click', stop, { capture: true, once: true })
   window.addEventListener('pointerup', () => setTimeout(() => window.removeEventListener('click', stop, true), 80), { once: true })
 }
+/** The same once you have let go already. Most of the time no click comes then, and the next one is a new press. */
+export function swallowNow() {
+  const stop = (e: Event) => e.stopPropagation()
+  window.addEventListener('click', stop, { capture: true, once: true })
+  setTimeout(() => window.removeEventListener('click', stop, true), 60)
+}
 
 export interface Move { x: number; y: number; dx: number; dy: number }
 /** Follows one press until it is let go, in pixels of the window. A press that never moves is a tap, and `end` hears so. */
@@ -75,7 +81,7 @@ export function useSideways(root: RefObject<HTMLElement | null>, step: ((by: num
         window.removeEventListener('pointercancel', end)
         if (page()) page()!.style.transform = ''
         if (way !== 'along' || ev.type === 'pointercancel') return
-        swallow()
+        swallowNow()
         if (Math.abs(dx) > FAR) go(dx < 0 ? 1 : -1)
       }
       window.addEventListener('pointermove', move)

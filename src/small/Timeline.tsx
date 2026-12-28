@@ -12,7 +12,7 @@ import { minutesOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { USUAL } from '../todos/words'
 import { lanesOf } from './rows'
-import { byFinger, pageWidth } from './touch'
+import { byFinger, pageWidth, swallowNow } from './touch'
 
 /** How tall an hour is, and the least something takes: a name has to fit. */
 const HOUR = 54
@@ -216,10 +216,4 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
       {sums.length > 0 && <div className="s-sums" aria-label="From Health">{sums.map((s) => <button key={s.place + s.small} type="button" onClick={() => links.health(s.place, date)}><b>{s.big}</b> {s.small}</button>)}</div>}
     </div>
   )
-}
-/** Letting go is a click too, which must not open what was moved. */
-const swallowNow = () => {
-  const stop = (e: Event) => e.stopPropagation()
-  window.addEventListener('click', stop, { capture: true, once: true })
-  setTimeout(() => window.removeEventListener('click', stop, true), 60)
 }
