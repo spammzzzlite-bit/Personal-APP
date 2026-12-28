@@ -81,7 +81,7 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
 /** What is there already is replaced, and that is said before it happens. */
 const instead = (was: number | undefined, is: number, say: (n: number) => string) => (was && was !== is ? `instead of ${say(was)}` : '')
 const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', water: 'Water', weight: 'Weight', sleep: 'Sleep', dose: 'Supplement', meal: 'Meal', puzzle: '?' }
-function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
+export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
   const guess = p.is === 'meal' ? habits.foodsOf(p) : null
   const thinking = p.is === 'meal' && habits.asking === p.name
   const weighed = habits.weighed.get(habits.on)

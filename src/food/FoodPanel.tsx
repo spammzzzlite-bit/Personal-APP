@@ -42,7 +42,7 @@ export function FoodPanel({ stage, food, title, onBackups }: Props) {
 
 const rolled = (guess: boolean, unit: string) => (n: number) => `${guess && n > 0 ? '~' : ''}${Math.round(n).toLocaleString()} ${unit}`
 
-function About({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
+export function About({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
   const { shown, day, today, pinned, hovered, store, lens, aimOn } = food
   const steady = !hovered || hovered === (pinned ?? today)
   const foods = shown.flatMap((m) => m.foods)
@@ -66,7 +66,7 @@ function About({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement
 }
 
 /** The words, the photo and the camera. Your own meals appear as you type. */
-function Box({ food }: { food: FoodState }) {
+export function Box({ food }: { food: FoodState }) {
   const { words, usuals, meals, trouble, camera, slot } = food
   const chooser = useRef<HTMLInputElement>(null)
   const [at, setAt] = useState(0)
@@ -153,7 +153,7 @@ function Box({ food }: { food: FoodState }) {
 /** How many meals stand beside each other. */
 const ROOM = 3
 /** Breakfast, lunch, snacks and dinner: what you had, and with one click what you usually have. */
-function Slots({ food }: { food: FoodState }) {
+export function Slots({ food }: { food: FoodState }) {
   const { offers, meals, day, today, hovered, pinned } = food
   // Running along the bars shows other days, but what you can click stays what it is for the day you are on.
   const steady = !hovered || hovered === (pinned ?? today)
@@ -205,7 +205,7 @@ function Chip({ spot, food, off, onLog }: { spot: Spot; food: FoodState; off: bo
 }
 
 /** Claude is working and nothing has arrived yet. */
-function Waiting({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
+export function Waiting({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
   const { draft, photo } = food
   return (
     <>
@@ -221,7 +221,7 @@ function Waiting({ food, title }: { food: FoodState; title: Ref<HTMLHeadingEleme
 const Dots = () => <span className="thinking" aria-hidden="true"><i /><i /><i /></span>
 
 /** A meal: its name, the day and when, each as one word with its usual answer in it. */
-function Composer({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
+export function Composer({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
   const draft = food.draft!
   const { today, meals, asking } = food
   const [open, setOpen] = useState<string | null>(null)
@@ -275,7 +275,7 @@ function Composer({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElem
 }
 
 /** Every food with its numbers, to check and type over. */
-function Table({ food }: { food: FoodState }) {
+export function Table({ food }: { food: FoodState }) {
   const draft = food.draft!
   const { asking, near, usuals } = food
   const { items } = draft

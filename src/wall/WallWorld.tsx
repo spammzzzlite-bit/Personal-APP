@@ -16,9 +16,9 @@ import type { WallState } from './useWall'
 
 const mod = (a: number, n: number) => ((a % n) + n) % n
 /** The words of a picture stand under it and on its back, not in its border. */
-const bare = (p: Piece): Piece => (p.kind === 'picture' ? { ...p, text: '' } : p)
+export const bare = (p: Piece): Piece => (p.kind === 'picture' ? { ...p, text: '' } : p)
 const said = (key: string) => fromKey(key).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
-const nameOf = (p: Piece) => p.text || (p.kind === 'picture' ? 'Picture' : p.kind === 'line' ? 'Line' : 'Postcard')
+export const nameOf = (p: Piece) => p.text || (p.kind === 'picture' ? 'Picture' : p.kind === 'line' ? 'Line' : 'Postcard')
 
 /** How a piece stands at this moment. It is always a little on its way to where it should be. */
 interface Now { x: number; y: number; s: number; o: number; fog: number; rx: number; ry: number; rz: number }
@@ -384,7 +384,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
 }
 
 /** The back of a piece: its words, to write over, and where it comes from. */
-function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
+export function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
   const walk = piece.kind === 'postcard' ? walkOf(piece.card) : null
   return (
     <>

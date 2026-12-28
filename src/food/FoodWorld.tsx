@@ -11,7 +11,7 @@ import { readPhoto } from './photo'
 import type { FoodState, Lens } from './useFood'
 import { Viewfinder } from './Viewfinder'
 
-const lenses: { id: Lens; name: string }[] = [{ id: 'calories', name: 'Calories' }, { id: 'protein', name: 'Protein' }, { id: 'carbs', name: 'Carbs' }, { id: 'fat', name: 'Fat' }]
+export const lenses: { id: Lens; name: string }[] = [{ id: 'calories', name: 'Calories' }, { id: 'protein', name: 'Protein' }, { id: 'carbs', name: 'Carbs' }, { id: 'fat', name: 'Fat' }]
 
 /** Food: the threads of the day, what they and the bars show, and the camera. */
 export function FoodWorld({ stage, food, hour, active, here }: { stage: Stage; food: FoodState; hour: number; active: boolean; here: () => number }) {
@@ -38,7 +38,7 @@ export function FoodWorld({ stage, food, hour, active, here }: { stage: Stage; f
 }
 
 /** A target, only if you want one. The app never suggests a number. */
-function Aim({ food, lens }: { food: FoodState; lens: 'calories' | 'protein' }) {
+export function Aim({ food, lens }: { food: FoodState; lens: 'calories' | 'protein' }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const value = food.aimOn(lens, food.today)
@@ -66,7 +66,7 @@ function Aim({ food, lens }: { food: FoodState; lens: 'calories' | 'protein' }) 
 }
 
 /** A photo can be pasted or dropped anywhere in Food. Returns whether one is being held over the page. */
-function usePhotos({ use, setTrouble, store }: FoodState, active: boolean) {
+export function usePhotos({ use, setTrouble, store }: FoodState, active: boolean) {
   const [over, setOver] = useState(false)
   useEffect(() => {
     if (!active || store.problem) return

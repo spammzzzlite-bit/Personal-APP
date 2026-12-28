@@ -22,6 +22,7 @@ import { useOutreach } from './outreach/useOutreach'
 import { PatternsPanel } from './patterns/PatternsPanel'
 import { PatternsWorld } from './patterns/PatternsWorld'
 import { usePatterns } from './patterns/usePatterns'
+import { Sheet } from './small/Sheet'
 import { isSmall, Small } from './small/Small'
 import { derive } from './data/derive'
 import { describe, headline, status } from './data/copy'
@@ -465,7 +466,7 @@ export function App() {
       <>
         <FigureCuts />
         <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} />
-        {backups && <div className="small-backups"><BackupPanel onClose={closeBackups} onRestored={restored} /></div>}
+        {backups && <Sheet label="Backups" onClose={closeBackups}><BackupPanel onClose={closeBackups} onRestored={restored} /></Sheet>}
         {line}
       </>
     )

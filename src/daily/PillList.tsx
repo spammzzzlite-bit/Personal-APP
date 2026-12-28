@@ -114,7 +114,7 @@ export function PillList({ habits }: { habits: Habits }) {
 const Tick = () => <svg className="pill-tick" width="14" height="12" viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 6.5L5 10L12.500 1.500" /></svg>
 const Pencil = () => <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><path d="M2 13L2.700 9.800L10.500 2L13 4.500L5.200 12.300Z" /></svg>
 
-function Editor({ habits }: { habits: Habits }) {
+export function Editor({ habits }: { habits: Habits }) {
   const { editing } = habits
   if (!editing) return null
   const { of } = editing
