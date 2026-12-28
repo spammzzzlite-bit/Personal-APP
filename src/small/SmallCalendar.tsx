@@ -69,6 +69,7 @@ function Top({ cal, hour }: { cal: Calendar; hour: number }) {
             <button type="button" className="s-way" aria-label={big ? 'The next week' : 'The next day'} onClick={() => cal.by(1)}><Arrow to="right" /></button>
           </>
         )}
+        {planning && <button type="button" className="solid" onClick={() => cal.plan(false)}>Done</button>}
         {near && !planning && <span className="near">{near}</span>}
         {!sees && !planning && <button type="button" className="act" onClick={() => cal.look(today)}>Today</button>}
         {view === 'day' && day.note && !planning && <span className="note-sky" title={skyOf(day.note.sky).name}><SkyIcon sky={day.note.sky} size={24} /></span>}

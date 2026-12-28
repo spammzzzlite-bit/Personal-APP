@@ -26,8 +26,9 @@
 .s-over button {
   touch-action: manipulation;
 }
-.small :focus-visible,
-.s-over :focus-visible {
+/* Lines to write in show it their own way */
+.small :focus-visible:not(input),
+.s-over :focus-visible:not(input) {
   outline: 2px solid var(--on-desk);
   outline-offset: 2px;
 }
@@ -2002,6 +2003,22 @@
   height: 44px;
   margin-left: -12px;
 }
+.s-date-row > h1:first-child {
+  flex: 1;
+  padding-left: 14px;
+}
+.small .headline .s-date-row .solid,
+.small .s-today .solid {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.small .headline .s-date-row .solid {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 38px;
+}
 .small .s-date h1 {
   margin: 0 -2px;
   font-size: 24px;
@@ -2133,6 +2150,9 @@
 }
 .s-idea .icon {
   color: var(--line);
+}
+.s-idea :is(b, small) {
+  white-space: nowrap;
 }
 .s-idea b {
   font-weight: 600;
@@ -2285,7 +2305,8 @@
   padding: 5px 8px;
 }
 .s-thing[data-tight]:not([data-low]) .s-thing-body[data-tick] {
-  padding: 32px 8px 5px;
+  padding-top: 32px;
+  padding-left: 8px;
 }
 .s-thing[data-tight]:not([data-low]) b,
 .s-thing[data-tight]:not([data-low]) small {
@@ -2433,11 +2454,9 @@
 .s-tray .plan-next {
   line-height: 42px;
 }
+/* While you plan, Done stands beside the headline, where it doesn't scroll away */
 .s-tray .plan-next.solid {
-  --pill: var(--accent);
-  --pill-text: var(--on-accent);
-  padding: 0 16px;
-  font: 650 15px/42px 'Instrument Sans Variable', sans-serif;
+  display: none;
 }
 .s-tray .tray > * {
   flex: none;
