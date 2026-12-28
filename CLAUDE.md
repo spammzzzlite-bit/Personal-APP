@@ -9,8 +9,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Health** is real: Gym, Food, Daily (sleep, weight, water, steps and supplements in one) and Wall. All four have the professional look
   ("The new look of Health"). The Wall is a first version: the user said they will change details of it later.
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
-- **College and Money** still show invented samples, and the header says so. The samples only feed the numbers of those two
-  (`src/data/sample.ts`). They never appear on the main page's floor or in the Calendar. The real timetable is not shown in College yet.
+- **College, Money, Outreach and Patterns** are real since 28 December 2026, and so is the line for everything (Ctrl K, `src/anything/`). The invented samples are gone.
+- **Small windows** have a layout of their own (`src/small/`). It uses the same hooks as the large pages: change what something means there, never twice.
+- What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: the quiet ground").
 
 ## The day, and the person's nights
 
@@ -199,7 +200,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 - **It looks professional.** The look before this one was called childish. A neutral ground, hairlines, and colour only on what is on the day (`deskAt` in
   `theme.ts`: `--desk`, `--panel`, `--slot`, `--rule`, `--on-desk`, `--mute`, `--accent`, and `tint`, `line`, `full` per area). Light by day, dark from 8 PM to 6 AM. No drawings, no confetti,
-  no gradients, no green floor here. The rest of the app keeps its own look. It may later hold internships, freelancing and meeting slots: **keep that in mind, don't build it unasked.**
+  no gradients, no green floor here. The rest of the app keeps its own look. Internships and freelancing have their own page, Outreach: the user asked for it on 28 December 2026. Its next steps come into the Calendar only when asked.
 - **The whole day is always there**, 6 AM to 6 AM, left to right, in the day and in the week (`calendarStage` in `shapes.ts`). No start or end of the day to set: `day-starts` and `day-ends`
   in old settings are kept in the file and not read. **Never write how many hours are free.**
 - A day (`DayRow.tsx`): classes in a grey row of their own, below it everything with an hour as bars, below that what has no hour (`Tasks.tsx`), and at the bottom a line of Health's numbers, which open

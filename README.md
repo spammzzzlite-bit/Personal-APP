@@ -1,7 +1,10 @@
 # Personal App
 
 A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Daily (sleep, weight,
-water, steps, supplements) and your Wall. So are your to-dos and the Calendar. College and Money still show invented sample data.
+water, steps, supplements) and your Wall. So are your to-dos and the Calendar. College (marks, grades, topics), Money (what you spend and
+who owes whom), Outreach (who you wrote to and what is next) and Patterns (your days beside each other) are real too, and start empty.
+
+Ctrl K opens one line that finds, opens and logs anything, on every page. `?` in it shows all keys.
 
 ## Run it
 
@@ -89,7 +92,6 @@ it is one file with your pictures inside.
 | `server/claude.ts` | Asks Claude Code to estimate a meal. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
-| `src/data/sample.ts` | The sample data of College and Money. |
 | `src/data/derive.ts` | Every number on the main page and in the Calendar, from what you logged, your to-dos, and the time. |
 | `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
@@ -102,7 +104,9 @@ it is one file with your pictures inside.
 | `src/data/copy.ts` | The sentences. |
 | `src/day/theme.ts` | The four palettes and the blending between them. |
 | `src/day/` | The line of today inside every area, its hours, the parts of the day, and the clock. |
-| `src/areas/` | The opening views of College and Money. |
+| `src/college/`, `src/money/`, `src/outreach/`, `src/patterns/` | The four newer areas. |
+| `src/anything/` | The line for everything (Ctrl K). |
+| `src/small/` | The layout for small windows. |
 | `src/art/` | The illustrations. |
 
 ## Add a module
