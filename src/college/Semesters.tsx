@@ -5,7 +5,7 @@ import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { own } from './read'
 import { useSprings } from './springs'
-import { wanted } from './sums'
+import { overall, wanted } from './sums'
 import type { College } from './useCollege'
 
 /** Room on the right for where it settles, and below for the names. */
@@ -63,7 +63,9 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
       }
       const grip = el.querySelector<HTMLElement>('.term-grip')
       if (grip) grip.style.transform = `translate(${(x0 + get('x:now') + get('w:now') / 2).toFixed(2)}px, ${y(get('p:now')).toFixed(2)}px)`
-      el.querySelector('.settling path')?.setAttribute('d', d)
+      const [line, on] = el.querySelectorAll('.settling path')
+      line?.setAttribute('d', d)
+      on?.setAttribute('d', band && all.points !== null ? `M${(x0 + x).toFixed(1)} ${y(all.points).toFixed(1)}H${x1}` : '')
       el.querySelector<HTMLElement>('.settled')?.style.setProperty('transform', `translateY(${y(get('end')).toFixed(2)}px)`)
     },
   })
@@ -71,7 +73,7 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
   const at = (e: { clientY: number }) => clamp(((base - e.clientY / stage.k) / (base - top)) * best, 0, best)
   const wish = (points: number) => it.setWish(clamp(Math.round(points * 100) / 100, 0, best))
   const did = (was: number | null, now: number) => {
-    const words = `If this semester comes to ${now.toFixed(2).replace(/0$/, '')}.`
+    const words = `If this semester comes to ${own(now)}, your CGPA is ${overall([...all.before, { credits: average.all, points: now }])!.toFixed(2)}.`
     if (was !== now) it.did(words, 'What you suppose is as it was.', () => it.setWish(was))
   }
   const pullNow = (e: React.PointerEvent) => {
@@ -140,7 +142,7 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
       <i className="points base" style={{ top: base, left: x0, width: x1 - x0 }} />
       {all.steps.map((s) => (
         <button
-          key={s.id} type="button" className="term" data-term={s.id} data-if={(s.now && all.supposed) || undefined} data-now={s.now || undefined} aria-label={`${s.name}, average ${s.points.toFixed(2)}, ${own(s.credits)} credits`}
+          key={s.id} type="button" className="term" data-term={s.id} data-if={(s.now && all.supposed) || undefined} data-now={s.now || undefined} data-narrow={s.credits * unit < 84 || undefined} aria-label={`${s.name}, average ${s.points.toFixed(2)}, ${own(s.credits)} credits`}
           onPointerDown={(e) => s.now && pullNow(e)} onClick={() => (s.now ? it.show('now') : it.setPicked({ is: 'term', id: s.id }))}
         >
           <b>{s.now && all.supposed && <small>if</small>}{s.points.toFixed(2).replace(/0$/, '')}</b>
@@ -154,12 +156,12 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
         </button>
       )}
       {all.now && <i className="term-grip" data-if={all.supposed || undefined} {...slider} aria-label="What if, the average of this semester" aria-valuenow={all.now.points} aria-valuetext={`${all.supposed ? 'if ' : ''}${all.now.points.toFixed(2)}`} onPointerDown={pullNow} onKeyDown={keys(all.now.points, wish)} />}
-      {all.points !== null && <svg className="settling" width={stage.w} height={stage.h} aria-hidden="true"><path /></svg>}
+      {all.points !== null && <svg className="settling" width={stage.w} height={stage.h} aria-hidden="true"><path /><path /></svg>}
       {all.points !== null && (
         <div className="settled" style={{ left: x1 }} data-if={all.supposed || undefined}>
           <i {...(reach ? { ...slider, 'aria-label': 'What it takes for your CGPA', 'aria-valuenow': all.points, 'aria-valuetext': all.points.toFixed(2), onPointerDown: pullEnd, onKeyDown: keys(all.points, reachFor), onBlur: () => setAsked(null) } : {})} data-pull={reach || undefined} />
           <b>{all.supposed && <small>if</small>}{all.points.toFixed(2)}</b><span>CGPA</span>
-          {hand === 'end' && asked !== null && need !== null && <p className="beam-tip" data-side="right" data-hand>{need > best ? <><b>{asked.toFixed(2)} is out of reach</b><span>{own(best)} everywhere gives {all.points.toFixed(2)}</span></> : need < 0 ? <b>{asked.toFixed(2)} is yours already</b> : <><b>{asked.toFixed(2)} takes {(Math.ceil(need * 100 - 1e-6) / 100).toFixed(2)}</b><span>this semester</span></>}</p>}
+          {hand === 'end' && asked !== null && need !== null && <div className="beam-tip" data-side="right" data-hand>{need > best ? <><b>{asked.toFixed(2)} is out of reach</b><span>{own(best)} everywhere gives {all.points.toFixed(2)}</span></> : need < 0 ? <b>{asked.toFixed(2)} is yours already</b> : <><b>{asked.toFixed(2)} takes {(Math.ceil(need * 100 - 1e-6) / 100).toFixed(2)}</b><span>this semester</span></>}</div>}
         </div>
       )}
     </div>

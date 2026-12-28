@@ -7,7 +7,7 @@ import { useStore } from '../data/store'
 import type { Module } from '../desk/module'
 import { byTab, DAYS, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
-import { moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
+import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
 import { ifText, num, own, readLine } from './read'
 import { comingFor, daysText, inDays, sessionsOf } from './study'
 import { averageOf, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
@@ -100,6 +100,32 @@ export function useCollege() {
   }), [semesters, current, terms, data, saved, today])
 
   const understood = useMemo(() => readLine(text, { courses, open: shown, scale, terms, ifs, today }), [text, courses, shown, scale, terms, ifs, today])
+  /** The id the mark you are typing will have, so that it stays the same one when it is saved. */
+  const typing = useRef(crypto.randomUUID() as string)
+  /** What the beams show: everything as it is, and what you are typing as if it were there already. Nothing of it is saved. */
+  const seen = useMemo(() => {
+    const now = { courses, sums, ifs, scale, trying: null as string | null }
+    const r = understood?.read
+    const swap = (key: string, by: (c: Course) => Course) => courses.map((c) => (c.key === key ? by(c) : c))
+    const count = (list: Course[], all: Ifs) => new Map(list.map((c, i) => [c.key, c === courses[i] && all === ifs ? sums.get(c.key)! : sumOf(c, all)]))
+    if (r?.is === 'mark') {
+      const { course, was, name, got, most, weight } = r
+      const m: Mark = { id: was?.id ?? typing.current, subject: was?.subject ?? '', name, got, most, weight, created: '', changed: '' }
+      const list = swap(course.key, (c) => ({ ...c, marks: was ? c.marks.map((x) => (x.id === was.id ? m : x)) : [...c.marks, m] }))
+      return { ...now, courses: list, sums: count(list, ifs), trying: m.id }
+    }
+    if (r?.is === 'if' || (r?.is === 'takes' && r.takes.is === 'takes')) {
+      const all: Ifs = { ...ifs, ...(r.is === 'if' ? { [r.id]: r.got } : r.takes.is === 'takes' ? r.takes.ifs : {}) }
+      return { ...now, ifs: all, sums: count(courses, all) }
+    }
+    if (r?.is === 'cut') {
+      const cuts = moveCut(r.course?.cuts ?? scale.map((g) => g.from), r.grade, r.from)
+      const grades = r.course ? scale : scale.map((g, i) => ({ ...g, from: cuts[i] }))
+      const list = r.course ? swap(r.course.key, (c) => ({ ...c, cuts })) : courses.map((c) => (c.own ? c : { ...c, cuts: cutsOf(c.subject, grades) }))
+      return { ...now, scale: grades, courses: list, sums: count(list, ifs) }
+    }
+    return now
+  }, [courses, sums, ifs, scale, understood])
   const write = useCallback((t: string) => {
     setText(t)
     setStuck(false)
@@ -117,7 +143,8 @@ export function useCollege() {
     const { subject, steps } = has(c)
     const now = stamp()
     const { date, ...rest } = m
-    const is: Mark = dated(was ? { ...was, ...rest, changed: now } : { id: crypto.randomUUID(), subject: subject.id, ...rest, created: now, changed: now }, date ?? null)
+    const is: Mark = dated(was ? { ...was, ...rest, changed: now } : { id: typing.current, subject: subject.id, ...rest, created: now, changed: now }, date ?? null)
+    typing.current = crypto.randomUUID()
     act([...steps, step('marks', was, is)], `${c.name}, ${is.name}: ${is.got === null ? `out of ${own(is.most)}, not known yet` : `${own(is.got)} of ${own(is.most)}`}.`, was ? `${is.name} is as it was.` : `${is.name} is gone again.`)
     return is
   }, [act, has])
@@ -371,12 +398,12 @@ export function useCollege() {
   return useMemo(() => ({
     store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status, shelf,
     view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
-    text, write, understood, stuck, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
+    text, write, understood, seen, stuck, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
     day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   }), [
     store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, shelf, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
-    text, write, understood, stuck, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
+    text, write, understood, seen, stuck, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   ]) satisfies Module & { look: (name: string) => void }
 }

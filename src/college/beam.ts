@@ -130,7 +130,7 @@ export function beamPlaces(stage: Stage, count: number, at: number): Places {
   const height = foot - 8 - top
   const pitch = Math.max(58, Math.min(108, height / Math.max(1, count)))
   const thick = Math.min(40, Math.max(28, pitch - 50))
-  const slim = Math.min(26, Math.max(17, (height - 330) / Math.max(1, count - 1)))
+  const slim = Math.min(26, Math.max(17, (height - 400) / Math.max(1, count - 1)))
   // The letters above all of them make room, because the open one has its own.
   const start = at < 0 ? top : top - 28
   const big = Math.max(260, foot - 8 - start - slim * (count - 1) - (count > 1 ? 18 : 0))

@@ -41,11 +41,13 @@ export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; 
       ) : (
         <div className="college-empty" style={{ left: free.left + 40, top: free.top + (free.bottom - free.top) * 0.2 }}>
           <Outline />
-          <Empty title="Every subject is a beam here" tries={['Physics 4 credits']} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.headline input[data-line]')?.focus() }}>
-            Its marks fill it up, you can pull what you don’t know yet, and it says what a grade takes. The subjects are the names of the classes in your timetable, or add one yourself.
+          <Empty title="Every subject is a beam here">
+            Its marks fill it up, you can pull what you don’t know yet, and it says what a grade takes. The subjects are the names of the classes in your timetable.
           </Empty>
-          <button type="button" className="act" onClick={links.timetable}>Open the timetable</button>
-          {it.outs.length > 0 && <button type="button" className="act" onClick={() => it.setPicked({ is: 'new' })}>Bring one back</button>}
+          <div className="empty-acts">
+            <button type="button" className="solid" onClick={links.timetable}>Open the timetable</button>
+            <button type="button" className="act add-subject" onClick={() => it.setPicked({ is: 'new' })}>Or add a subject here</button>
+          </div>
         </div>
       )}
       <Bars

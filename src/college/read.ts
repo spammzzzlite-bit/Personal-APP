@@ -67,6 +67,9 @@ function meant(words: string[], courses: Course[]): Course[] {
   const exact = courses.filter((c) => wordsOf(c.name).join(' ') === words.join(' '))
   if (exact.length) return exact
   const list = courses.filter((c) => fits(words, c.name))
+  // "data" is Data Structures sooner than Databases.
+  const whole = list.filter((c) => words.every((w, i) => wordsOf(c.name)[i] === w))
+  if (whole.length) return whole
   return list.length || words.length > 1 || GENERIC.has(words[0]) ? list : courses.filter((c) => alike(words[0], wordsOf(c.name)[0] ?? ''))
 }
 /** Takes the subject from the front of the words, or from anywhere in them. */

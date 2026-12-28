@@ -245,6 +245,17 @@
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
+/* Room for what stands a little over the edge. */
+.beam-rows[data-scroll] {
+  left: -12px;
+}
+.beam-rows[data-scroll] > * {
+  left: 12px;
+}
+[data-below] .beam-tip {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
 .grade-lines {
   position: absolute;
   top: 0;
@@ -252,7 +263,7 @@
   overflow: visible;
   pointer-events: none;
 }
-.grade-lines [data-line] {
+.grade-lines [data-cut] {
   fill: none;
   stroke: var(--edge);
   stroke-width: 1;
@@ -291,6 +302,10 @@
   height: 24px;
   white-space: nowrap;
   transition: opacity 0.18s;
+}
+/* The grade lines run behind the words. */
+.beam-head > * {
+  background: var(--desk);
 }
 [data-slim] .beam-head {
   opacity: 0;
@@ -395,10 +410,10 @@
   background: var(--m0);
 }
 .stretch[data-kind='got'] {
-  color: var(--on-college-full);
+  color: var(--on-area);
 }
 .stretch[data-kind='got'][data-near]::before {
-  background: var(--area-full);
+  background: color-mix(in oklab, var(--m0) 80%, var(--on-desk));
 }
 .stretch[data-kind='if']::before {
   border: 1.5px dashed var(--area-line);
@@ -418,6 +433,18 @@
 }
 .stretch[data-kind='open'][data-rest] {
   color: var(--mute);
+}
+/* What you are typing, before it is saved */
+.stretch[data-try]::before {
+  border: 1.5px dashed var(--on-desk);
+  background: var(--area-tint);
+}
+.stretch[data-try] {
+  color: var(--on-college-tint);
+}
+[data-try] > .slot-box i {
+  border: 1.5px dashed var(--on-desk);
+  background: var(--area-tint);
 }
 /* Its words cover the grade line behind them. */
 .stretch[data-kind='open'] span {
@@ -535,7 +562,7 @@
 }
 .outcome b.none {
   color: var(--mute);
-  font: 600 16px/30px 'Instrument Sans Variable', sans-serif;
+  font: 500 14.5px/48px 'Instrument Sans Variable', sans-serif;
 }
 .outcome-words {
   display: block;
@@ -664,7 +691,7 @@ section[data-slim]:hover .outcome-words {
   background: none;
 }
 [data-near][data-kind='got'] > .slot-box i {
-  background: var(--area-full);
+  background: color-mix(in oklab, var(--m0) 80%, var(--on-desk));
 }
 .slot-box:focus-visible {
   outline-offset: 2px;
@@ -799,13 +826,13 @@ section[data-slim]:hover .outcome-words {
 .topics ul {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-auto-rows: 34px;
   gap: 0 18px;
   min-height: 0;
   margin: 8px 0 0;
   padding: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: none;
   list-style: none;
   pointer-events: auto;
@@ -852,6 +879,7 @@ section[data-slim]:hover .outcome-words {
   height: 34px;
   font-size: 15px;
   font-weight: 500;
+  line-height: 34px;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -903,11 +931,22 @@ section[data-slim]:hover .outcome-words {
   position: static;
   width: 500px;
 }
-.college-empty .empty + .act {
-  margin-top: 14px;
+.empty-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
 }
-.college-empty .act + .act {
-  margin-left: 8px;
+.college-empty .solid {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9px;
+  background: var(--area);
+  color: var(--on-area);
+  font: 650 15px/36px 'Instrument Sans Variable', sans-serif;
+  pointer-events: auto;
+}
+.college-empty .solid:hover {
+  filter: brightness(1.08);
 }
 .beam-outline {
   display: block;
@@ -1015,6 +1054,20 @@ section[data-slim]:hover .outcome-words {
   color: var(--mute);
   font-size: 13.5px;
 }
+/* The last one has room beside it. */
+.term:is([data-now], .band) .term-name {
+  right: auto;
+}
+.term:is([data-now], .band) .term-name > * {
+  overflow: visible;
+}
+.term[data-narrow] > b {
+  left: 8px;
+  font-size: 17px;
+}
+.term[data-narrow] > b small {
+  display: none;
+}
 .term.band::before {
   inset: 0 2px 0 0;
   border: 1.5px solid var(--area-line);
@@ -1064,6 +1117,11 @@ section[data-slim]:hover .outcome-words {
   stroke: var(--on-desk);
   stroke-width: 2.5;
   stroke-linejoin: round;
+}
+/* As long as this semester doesn't count, it goes on as it was. */
+.settling path + path {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
 }
 .settled {
   position: absolute;
@@ -1118,11 +1176,16 @@ section[data-slim]:hover .outcome-words {
 .box .says {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
-  align-items: center;
+  gap: 6px 20px;
   color: var(--on-desk);
   font-size: 15.5px;
   line-height: 30px;
+}
+.says > span {
+  white-space: nowrap;
+  display: flex;
+  gap: 6px;
+  align-items: center;
 }
 .college-boxes .dial {
   margin: 0;

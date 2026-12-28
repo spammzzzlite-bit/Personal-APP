@@ -80,7 +80,7 @@ export function coursesOf(store: Data, semester: string, scale: Grade[]): Course
     const subject = saved.get(key) ?? null
     return {
       key, name, subject, taught: taught.has(key), credits: subject?.credits ?? null, cuts: cutsOf(subject, scale), own: !!subject?.cuts,
-      marks: subject ? store.marks.filter((m) => m.subject === subject.id).sort((a, b) => least(a.date ?? '~', a.created).localeCompare(least(b.date ?? '~', b.created)) || a.id.localeCompare(b.id)) : [],
+      marks: subject ? store.marks.filter((m) => m.subject === subject.id).sort((a, b) => least(a.date ?? '~', a.created).localeCompare(least(b.date ?? '~', b.created)) || a.name.localeCompare(b.name, undefined, { numeric: true })) : [],
       topics: subject ? store.topics.filter((t) => t.subject === subject.id).sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id)) : [],
     }
   })

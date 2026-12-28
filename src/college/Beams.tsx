@@ -35,7 +35,9 @@ const cutsKey = (key: string, i: number) => `c:${key}:${i}`
  * where a subject has its own. Open one and its beam comes apart into its marks.
  */
 export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College; near: Near | null; setNear: (near: Near | null) => void }) {
-  const { courses, sums, scale, ifs, shown, bent } = it
+  const { bent } = it
+  const { courses, sums, scale, ifs, trying } = it.seen
+  const shown = courses.find((c) => c.key === it.open) ?? null
   const [hand, setHand] = useState<Hand | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const at = shown ? courses.indexOf(shown) : -1
@@ -102,7 +104,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
     }
     // Each grade line goes straight down through a beam, and bends between two where they don't agree.
     usual.forEach((_, k) => {
-      const path = el.querySelector(`[data-line="${k}"]`)
+      const path = el.querySelector(`[data-cut="${k}"]`)
       if (!path) return
       const f = (n: number) => n.toFixed(1)
       let y = -10
@@ -111,6 +113,11 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
       beams.forEach(({ c }) => {
         const top = get(`y:${c.key}`) + get(`b:${c.key}`)
         const next = get(cutsKey(c.key, k)) * unit
+        // An open one has its letters above its beam, and its lines begin there.
+        if (c === shown) {
+          d += `M${f(next)} ${f(top - 6)}`
+          x = next
+        }
         const [a, b] = [top - (get(`t:${c.key}`) < 20 ? 3 : 7), top + get(`t:${c.key}`) + (get(`t:${c.key}`) < 20 ? 3 : 7)]
         d += Math.abs(next - x) < 0.3 ? `V${f(b)}` : `C${f(x)} ${f((y + a) / 2)} ${f(next)} ${f((y + a) / 2)} ${f(next)} ${f(a)}V${f(b)}`
         x = next
@@ -250,7 +257,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
     <div className="beams" ref={root} style={{ left: places.x, top: 0, width: places.width }} data-open={!!shown || undefined} data-hand={!!hand || undefined}>
       <div className="letters" style={{ top: places.top - 30 }} inert={!!shown}>{letters(null, usual)}</div>
       <div className="beam-rows" data-scroll={places.long || undefined} style={{ top: places.top, height: (shown ? places.end : places.foot) - places.top }}>
-        <svg className="grade-lines" width={places.width} height="1" aria-hidden="true">{scale.slice(0, -1).map((g, k) => <path key={g.name} data-line={k} />)}{beams.flatMap(({ c, pieces }) => (c !== shown ? [] : pieces.filter((p) => p.kind !== 'gone').map((p) => <path key={`${p.part.id}${p.kind}`} className="ribbon" data-ribbon={p.part.id} data-kind={p.kind} data-near={near?.id === p.part.id || undefined} />)))}</svg>
+        <svg className="grade-lines" width={places.width} height="1" aria-hidden="true">{scale.slice(0, -1).map((g, k) => <path key={g.name} data-cut={k} />)}{beams.flatMap(({ c, pieces }) => (c !== shown ? [] : pieces.filter((p) => p.kind !== 'gone').map((p) => <path key={`${p.part.id}${p.kind}`} className="ribbon" data-ribbon={p.part.id} data-kind={p.kind} data-near={near?.id === p.part.id || undefined} />)))}</svg>
         {beams.map(({ c, sum, pieces }, i) => {
           const row = places.rows[i]
           const on = near?.key === c.key ? near : null
@@ -258,7 +265,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
           const lit = typeof on?.id === 'string' ? sum.parts.find((p) => p.id === on.id) ?? null : null
           const isOpen = c === shown
           return (
-            <section key={c.key} data-course={c.key} aria-label={c.name} data-slim={row.slim || undefined} data-opened={isOpen || undefined} style={{ height: row.h }} onPointerEnter={() => !hand && setNear({ key: c.key, id: null })} onPointerLeave={() => !hand && setNear(null)}>
+            <section key={c.key} data-course={c.key} aria-label={c.name} data-slim={row.slim || undefined} data-opened={isOpen || undefined} data-below={(places.long && !i) || undefined} style={{ height: row.h }} onPointerEnter={() => !hand && setNear({ key: c.key, id: null })} onPointerLeave={() => !hand && setNear(null)}>
               {!isOpen && <button type="button" className="beam-air" tabIndex={-1} aria-hidden="true" onClick={() => it.openOne(c.key)} />}
               <div className="beam-head" inert={row.slim}>
                 <button type="button" className="beam-name" aria-expanded={isOpen} title={isOpen ? 'Close it (Esc)' : undefined} onClick={() => it.openOne(isOpen ? null : c.key)}>{c.name}</button>
@@ -286,7 +293,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                   const key = `${c.key}:${p.part.id}:${p.kind}`
                   const room = p.w * unit
                   return (
-                    <i key={key} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-id={p.part.id} data-near={lit === p.part || undefined} data-x={`x:${key}`} data-w={`w:${key}`}>
+                    <i key={key} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} data-id={p.part.id} data-near={lit === p.part || undefined} data-x={`x:${key}`} data-w={`w:${key}`}>
                       {!row.slim && <span>{labelOf(p, room)}</span>}
                     </i>
                   )
@@ -305,8 +312,8 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
               <button type="button" className="outcome" tabIndex={-1} style={{ left: places.width + 20 }} aria-label={`${c.name}: ${gradeWords(sum, scale.map((g) => g.name))}`} onClick={() => it.openOne(isOpen ? null : c.key)}>
                 {row.slim && !sum.settled ? null : sum.settled || sum.weight > 0 || sum.supposed ? (
                   <b data-if={sum.supposed || undefined} data-open={!sum.settled || undefined}>{sum.supposed && <small>if</small>}{sum.settled ? <span key={sum.from}>{scale[sum.from].name}</span> : <><span key={sum.from}>{scale[sum.from].name}</span><em>to</em><span key={`to${sum.to}`}>{scale[sum.to].name}</span></>}</b>
-                ) : <b className="none">Open</b>}
-                <span className="outcome-words">{row.slim ? c.name : sum.low === sum.high ? `${num(sum.low)} of ${own(Math.max(100, sum.weight))}` : sum.weight > 0 || sum.supposed ? `${num(sum.low)} to ${num(sum.high)}` : 'No marks yet'}</span>
+                ) : <b className="none">No marks yet</b>}
+                <span className="outcome-words">{row.slim ? c.name : sum.low === sum.high ? `${num(sum.low)} of ${own(Math.max(100, sum.weight))}` : sum.weight > 0 || sum.supposed ? `${num(sum.low)} to ${num(sum.high)}` : ''}</span>
               </button>
               {isOpen && (
                 <div className="opened">
@@ -314,8 +321,9 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                     {slots.map(({ part: p, w }) => {
                       const per = w / p.most
                       const has = p.got ?? p.sup
+                      const narrow = w < 88
                       return (
-                        <li key={p.id} data-x={`sx:${p.id}`} data-w={`sw:${p.id}`} data-unit data-kind={p.got !== null ? 'got' : p.sup !== null ? 'if' : 'open'} data-rest={!p.mark || undefined} data-near={lit === p || undefined} data-slot={p.id}>
+                        <li key={p.id} data-x={`sx:${p.id}`} data-w={`sw:${p.id}`} data-unit data-kind={p.got !== null ? 'got' : p.sup !== null ? 'if' : 'open'} data-rest={!p.mark || undefined} data-try={p.id === trying || undefined} data-near={lit === p || undefined} data-slot={p.id}>
                           <button
                             type="button" className="slot-box" style={{ height: places.slotHeight }} aria-label={`Change ${nameOf(p)}`} data-pull={p.got === null || undefined}
                             onPointerEnter={() => !hand && setNear({ key: c.key, id: p.id, slot: true })} onPointerLeave={() => !hand && setNear({ key: c.key, id: null })}
@@ -328,13 +336,13 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                           {p.mark ? (
                             <button type="button" className="slot-words" tabIndex={-1} onClick={() => pick(c, p)}>
                               <b>{p.name}</b>
-                              <span data-if={p.sup !== null || undefined}>{has === null ? `out of ${own(p.most)}` : `${p.sup !== null ? 'if ' : ''}${own(has)} of ${own(p.most)}`}</span>
-                              <small>{has === null ? `counts ${own(p.weight)}` : `${num(valueOf(p, has))} of its ${own(p.weight)}`}</small>
+                              <span data-if={p.sup !== null || undefined}>{has === null ? `${narrow ? '' : 'out '}of ${own(p.most)}` : `${p.sup !== null ? 'if ' : ''}${own(has)} of ${own(p.most)}`}</span>
+                              <small>{has === null ? `counts ${own(p.weight)}` : `${num(valueOf(p, has))} of ${narrow ? '' : 'its '}${own(p.weight)}`}</small>
                             </button>
                           ) : (
                             <button type="button" className="slot-words" onClick={() => pick(c, p)}>
                               <b className="add"><Plus /> Mark</b>
-                              <span data-if={p.sup !== null || undefined}>{p.sup !== null ? `if ${own(p.sup)} of ${own(p.weight)}` : `${own(p.weight)} not said yet`}</span>
+                              <span data-if={p.sup !== null || undefined}>{p.sup !== null ? `if ${own(p.sup)} of ${own(p.weight)}` : `${own(p.weight)} ${narrow ? 'left' : 'not said yet'}`}</span>
                             </button>
                           )}
                         </li>

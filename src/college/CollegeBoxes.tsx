@@ -46,7 +46,7 @@ function One({ stage, it, picked }: { stage: Stage; it: College; picked: Picked 
     const t = store.terms.find((x) => x.id === picked.id)
     return t ? box(t.id, `.college-world [data-term="${id(t.id)}"]`, t.name, <TermBox it={it} id={t.id} />) : null
   }
-  return box('new', '.college-world .add-subject, .college-world .empty', 'A new subject', <NewSubject it={it} />)
+  return box('new', '.college-world .add-subject', 'A new subject', <NewSubject it={it} />)
 }
 
 const Close = ({ it }: { it: College }) => <button type="button" className="bubble-close" aria-label="Close" onClick={() => it.setPicked(null)}><Cross /></button>
@@ -157,9 +157,9 @@ function MarkBox({ it, mark: m, course }: { it: College; mark: Mark; course: Cou
     <div className="box">
       <div className="box-name"><Name value={m.name} label="Its name" onSet={(name) => it.changeMark(m, { name })} /><Close it={it} /></div>
       <p className="says">
-        Got <Dial value={m.got} label="What you got" least={-10_000} most={m.most * 2} step={stepOf(m.most)} focus={m.got === null} onSet={(got) => { it.changeMark(m, { got }); if (got !== null) it.suppose(m.id, null) }} />
-        of <Dial value={m.most} label="Out of" least={0.5} most={10_000} step={5} onSet={(most) => most !== null && most > 0 && it.changeMark(m, { most, got: m.got === null ? null : Math.min(m.got, most * 2) })} />, counts
-        <Dial value={m.weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={(weight) => weight !== null && it.changeMark(m, { weight })} /> of 100
+        <span>Got <Dial value={m.got} label="What you got" least={-10_000} most={m.most * 2} step={stepOf(m.most)} focus={m.got === null} onSet={(got) => { it.changeMark(m, { got }); if (got !== null) it.suppose(m.id, null) }} />
+        of <Dial value={m.most} label="Out of" least={0.5} most={10_000} step={5} onSet={(most) => most !== null && most > 0 && it.changeMark(m, { most, got: m.got === null ? null : Math.min(m.got, most * 2) })} /></span>
+        <span>Counts <Dial value={m.weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={(weight) => weight !== null && it.changeMark(m, { weight })} /> of 100</span>
       </p>
       <div className="facts"><Fact {...f} id="day" label={`When it was: ${date}`}>{date}</Fact>{open === 'day' && m.date && <button type="button" className="quiet" onClick={() => { it.changeMark(m, { date: null }); setOpen(null) }}>No date</button>}</div>
       {open === 'day' && <MonthGrid value={m.date ?? null} today={today} onPick={(d) => { it.changeMark(m, { date: d }); setOpen(null) }} />}
@@ -188,9 +188,9 @@ function NewMark({ it, course }: { it: College; course: Course }) {
     <form className="box" onSubmit={(e) => { e.preventDefault(); if (!fine || twice) return; it.setPicked(null); it.putMark(course, { name: name.trim().replace(/^./, (x) => x.toUpperCase()), got, most: out, weight }, null) }}>
       <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Quiz 1, midsem, lab" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
       <p className="says">
-        Got <Dial live value={got} label="What you got" least={-10_000} most={10_000} step={0.5} onSet={setGot} />
-        of <Dial live value={most ?? weight} label="Out of" least={0.5} most={10_000} step={5} onSet={setMost} />, counts
-        <Dial live value={weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={setWeight} /> of 100
+        <span>Got <Dial live value={got} label="What you got" least={-10_000} most={10_000} step={0.5} onSet={setGot} />
+        of <Dial live value={most ?? weight} label="Out of" least={0.5} most={10_000} step={5} onSet={setMost} /></span>
+        <span>Counts <Dial live value={weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={setWeight} /> of 100</span>
       </p>
       <p>{twice ? 'There is one with that name already.' : got === null ? 'Leave what you got empty while you don’t know it.' : weight !== null && weight > unsaid ? `Only ${own(unsaid)} of 100 are left.` : `${course.name}, ${own(unsaid)} of 100 not said yet.`}</p>
       <div className="acts"><button type="submit" className="solid" disabled={!fine || twice}>Add</button></div>
@@ -202,8 +202,8 @@ function SubjectBox({ it, course: c }: { it: College; course: Course }) {
   return (
     <div className="box">
       <div className="box-name"><Name value={c.name} label="Its name" fixed={c.taught} onSet={(name) => it.rename(c, name)} /><Close it={it} /></div>
-      <p className="says">Has <Dial value={c.credits} label="Credits" least={0} most={LIMITS.credits} step={1} focus={c.credits === null} onSet={(n) => it.setCredits(c, n)} /> credits{c.credits === 0 && ', so it doesn’t count in an average'}</p>
-      {c.taught && <p>Its name is that of its class in the timetable.</p>}
+      <p className="says"><span>Has <Dial value={c.credits} label="Credits" least={0} most={LIMITS.credits} step={1} focus={c.credits === null} onSet={(n) => it.setCredits(c, n)} /> credits</span></p>
+      {(c.taught || c.credits === 0) && <p>{c.credits === 0 ? 'Without credits it doesn’t count in an average.' : 'It has the name of its class in the timetable.'}</p>}
       <div className="acts">
         {c.own && <button type="button" className="act" {...still} onClick={() => it.changeSubject(c, { cuts: undefined }, `${c.name} has the usual cut-offs again.`, `${c.name} has its own cut-offs again.`)}>Use the usual cut-offs</button>}
         <button type="button" className="act" {...still} onClick={() => it.dropSubject(c)}>{c.taught ? 'Not a subject' : 'Delete'}</button>
@@ -231,8 +231,8 @@ function GradeBox({ it, at, course }: { it: College; at: number; course: Course 
     <div className="box">
       <div className="box-name"><Name value={g.name} label="The grade" fixed={!!course} onSet={(name) => put(swap({ name: name.replace(/[\s,]/g, '').slice(0, 4) }), `${g.name} is called ${name} now.`)} /><Close it={it} /></div>
       <p className="says">
-        Begins at <Dial value={cuts[at]} label="Begins at, of 100" least={0} most={100} step={1} onSet={(n) => n !== null && it.bend(course?.key ?? null, at, n, true)} /> of 100
-        {!course && <>, is <Dial value={g.points} label="Grade points" least={0} most={LIMITS.points} step={1} onSet={(points) => points !== null && put(swap({ points }), `${g.name} is ${own(points)} points.`)} /> points</>}
+        <span>Begins at <Dial value={cuts[at]} label="Begins at, of 100" least={0} most={100} step={1} onSet={(n) => n !== null && it.bend(course?.key ?? null, at, n, true)} /> of 100</span>
+        {!course && <span>Is <Dial value={g.points} label="Grade points" least={0} most={LIMITS.points} step={1} onSet={(points) => points !== null && put(swap({ points }), `${g.name} is ${own(points)} points.`)} /> points</span>}
       </p>
       <p>{course ? `Only in ${course.name}.` : it.guess ? 'In every subject without its own cut-offs. A guess until you set it.' : 'In every subject without its own cut-offs.'}</p>
       <div className="acts">
@@ -253,8 +253,8 @@ function TermBox({ it, id }: { it: College; id: string }) {
     <div className="box">
       <div className="box-name"><Name value={t.name} label="Its name" onSet={(name) => it.putTerm({ ...t, name: name.slice(0, 60) }, t)} /><Close it={it} /></div>
       <p className="says">
-        Average <Dial value={t.points} label="Average" least={0} most={best} step={0.1} onSet={(points) => points !== null && it.putTerm({ ...t, points }, t)} />, from
-        <Dial value={t.credits} label="Credits" least={0} most={1000} step={1} onSet={(credits) => credits !== null && it.putTerm({ ...t, credits }, t)} /> credits
+        <span>Average <Dial value={t.points} label="Average" least={0} most={best} step={0.1} onSet={(points) => points !== null && it.putTerm({ ...t, points }, t)} /></span>
+        <span>From <Dial value={t.credits} label="Credits" least={0} most={1000} step={1} onSet={(credits) => credits !== null && it.putTerm({ ...t, credits }, t)} /> credits</span>
       </p>
       <div className="acts">
         {inside && <button type="button" className="act" {...still} onClick={() => it.into(id)}>Open its subjects</button>}
@@ -274,7 +274,7 @@ function NewSubject({ it }: { it: College }) {
   return (
     <form className="box" onSubmit={(e) => { e.preventDefault(); if (!words || twice) return; it.setPicked(null); it.addSubject(words, credits) }}>
       <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Design project" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
-      <p className="says">Has <Dial live value={credits} label="Credits" least={0} most={LIMITS.credits} step={1} onSet={setCredits} /> credits</p>
+      <p className="says"><span>Has <Dial live value={credits} label="Credits" least={0} most={LIMITS.credits} step={1} onSet={setCredits} /> credits</span></p>
       <p>{twice ? 'There is one with that name already.' : 'For something without a class. The names in your timetable are here by themselves.'}</p>
       <div className="acts">
         <button type="submit" className="solid" disabled={!words || twice}>Add</button>
