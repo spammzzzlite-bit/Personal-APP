@@ -303,7 +303,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                 {lit && !on!.slot && !row.slim && it.picked?.is !== 'mark' && <Tip x={tipAt(pieces, lit, !!hand) * unit} width={places.width} hand={!!hand}><PartWords part={lit} sum={sum} hand={hand?.id === lit.id} /></Tip>}
               </div>
               <button type="button" className="outcome" tabIndex={-1} style={{ left: places.width + 20 }} aria-label={`${c.name}: ${gradeWords(sum, scale.map((g) => g.name))}`} onClick={() => it.openOne(isOpen ? null : c.key)}>
-                {sum.settled || sum.weight > 0 || sum.supposed ? (
+                {row.slim && !sum.settled ? null : sum.settled || sum.weight > 0 || sum.supposed ? (
                   <b data-if={sum.supposed || undefined} data-open={!sum.settled || undefined}>{sum.supposed && <small>if</small>}{sum.settled ? <span key={sum.from}>{scale[sum.from].name}</span> : <><span key={sum.from}>{scale[sum.from].name}</span><em>to</em><span key={`to${sum.to}`}>{scale[sum.to].name}</span></>}</b>
                 ) : <b className="none">Open</b>}
                 <span className="outcome-words">{row.slim ? c.name : sum.low === sum.high ? `${num(sum.low)} of ${own(Math.max(100, sum.weight))}` : sum.weight > 0 || sum.supposed ? `${num(sum.low)} to ${num(sum.high)}` : 'No marks yet'}</span>
@@ -323,7 +323,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                           >
                             <i data-share={`sf:${p.id}`} />
                           </button>
-                          {p.got === null && <span className="slot-grip" data-share={`sf:${p.id}`}><i {...slide(c, sum, p)} onPointerDown={(e) => pull(e, c, p, p.sup ?? 0, per, true)} /></span>}
+                          {p.got === null && <span className="slot-grip" data-share={`sf:${p.id}`} style={{ height: places.slotHeight }}><i {...slide(c, sum, p)} onPointerDown={(e) => pull(e, c, p, p.sup ?? 0, per, true)} /></span>}
                           {hand?.slot && hand.id === p.id && <Tip x={clamp((p.sup ?? 0) / p.most) * w} width={w} hand free><PartWords part={p} sum={sum} hand /></Tip>}
                           {p.mark ? (
                             <button type="button" className="slot-words" tabIndex={-1} onClick={() => pick(c, p)}>

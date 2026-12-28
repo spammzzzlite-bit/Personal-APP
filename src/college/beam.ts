@@ -91,6 +91,8 @@ export function slotsOf(parts: Part[], width: number, gap: number, wanted: numbe
   })
 }
 
+/** Where the beam of an open subject begins, below its name and its letters. */
+const OPEN = 60
 /** How wide the grade and the numbers at the end of a beam are. */
 const END = 168
 export const HEADER = 34
@@ -129,14 +131,20 @@ export function beamPlaces(stage: Stage, count: number, at: number): Places {
   const pitch = Math.max(58, Math.min(108, height / Math.max(1, count)))
   const thick = Math.min(40, Math.max(28, pitch - 50))
   const slim = Math.min(26, Math.max(17, (height - 330) / Math.max(1, count - 1)))
-  const big = Math.max(260, height - slim * (count - 1) - (count > 1 ? 18 : 0))
-  let y = top
+  // The letters above all of them make room, because the open one has its own.
+  const start = at < 0 ? top : top - 28
+  const big = Math.max(260, foot - 8 - start - slim * (count - 1) - (count > 1 ? 18 : 0))
+  /** What is left over goes to the marks first. */
+  const spare = Math.max(0, big - 340)
+  const [ribbon, tall] = [44 + Math.min(52, spare * 0.3), 40 + Math.min(12, spare * 0.08)]
+  const slots = OPEN + 42 + ribbon
+  let y = start
   const rows = Array.from({ length: count }, (_, i): Row => {
     if (at < 0) return { y: top + i * pitch, h: pitch, beam: 27, thick, slim: false }
     const open = i === at
-    const row = { y: open && i ? y + 8 : y, h: open ? big : slim, beam: open ? 44 : 6, thick: open ? 42 : 11, slim: !open }
+    const row = { y: open && i ? y + 8 : y, h: open ? big : slim, beam: open ? OPEN : 6, thick: open ? 42 : 11, slim: !open }
     y = row.y + row.h + (open ? 10 : 0)
     return row
   })
-  return { x: free.left, width: free.right - free.left - END, top, foot, rows, long: at < 0 ? pitch * count > height + 1 : y > foot + 40, slots: 44 + 42 + 44, slotHeight: 40, below: 44 + 42 + 44 + 40 + 62, end: free.bottom }
+  return { x: free.left, width: free.right - free.left - END, top, foot, rows, long: at < 0 ? pitch * count > height + 1 : y > foot + 40, slots, slotHeight: tall, below: slots + tall + 70, end: free.bottom }
 }

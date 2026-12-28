@@ -12,6 +12,16 @@
 }
 .college-column .desk-head {
   position: relative;
+  min-height: 176px;
+}
+.college-column .clear-ifs {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 32px;
 }
 .college-column .desk-head p {
   text-wrap: pretty;
@@ -20,9 +30,6 @@
   margin-top: 2px;
   font-size: 14.5px;
   line-height: 20px;
-}
-.college-column .clear-ifs {
-  margin-top: 12px;
 }
 .desk-words .reads {
   margin: 0;
@@ -196,7 +203,7 @@
   transition: opacity 0.2s;
 }
 .letters[inert] {
-  opacity: 0.4;
+  opacity: 0;
 }
 .grade-letter {
   position: absolute;
@@ -412,8 +419,17 @@
 .stretch[data-kind='open'][data-rest] {
   color: var(--mute);
 }
+/* Its words cover the grade line behind them. */
 .stretch[data-kind='open'] span {
-  left: 16px;
+  left: 11px;
+  padding: 0 5px;
+  background: color-mix(in oklab, var(--panel) 45%, var(--desk));
+}
+.stretch[data-kind='open'][data-rest] span {
+  background: var(--desk);
+}
+.stretch[data-kind='open'][data-near] span {
+  background: none;
 }
 .stretch[data-kind='open'][data-near]::before {
   background: var(--area-tint);
@@ -532,20 +548,23 @@
 }
 [data-slim] .outcome {
   display: flex;
+  flex-direction: row-reverse;
   gap: 8px;
   align-items: center;
+  justify-content: space-between;
   top: calc(var(--beam) + var(--thick) / 2 - 11px);
   height: 22px;
   pointer-events: none;
 }
 [data-slim] .outcome b {
-  gap: 3px;
   flex: none;
-  min-width: 26px;
+  gap: 4px;
+  height: 22px;
   font-size: 14.5px;
+  line-height: 22px;
 }
-[data-slim] .outcome b em {
-  font-size: 12px;
+[data-slim] .outcome b small {
+  font-size: 13px;
 }
 [data-slim] .outcome-words {
   color: var(--on-desk);
@@ -593,11 +612,8 @@ section[data-slim]:hover .outcome-words {
 
 /* One subject, open */
 .letters.own {
-  top: 32px;
+  top: 31px;
   right: 168px;
-}
-.letters.own .grade-letter {
-  top: -11px;
 }
 .opened {
   animation: fade 0.25s 0.05s backwards;
@@ -657,12 +673,12 @@ section[data-slim]:hover .outcome-words {
   position: absolute;
   top: 0;
   left: 0;
-  height: 40px;
   pointer-events: none;
 }
 .slot-grip i {
   position: absolute;
-  top: 8px;
+  top: 50%;
+  margin-top: -12px;
   right: -5px;
   width: 8px;
   height: 24px;

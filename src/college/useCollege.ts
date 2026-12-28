@@ -215,8 +215,8 @@ export function useCollege() {
   const supposed = useCallback((c: Course, was: Ifs, now: Ifs, words?: string) => {
     const s = sumOf(c, now)
     const parts = s.parts.filter((p) => p.sup !== null)
-    const grade = s.settled ? `${c.name} is ${scale[s.from].name}` : `${c.name} has ${num(s.low)}`
-    did(words ?? (parts.length ? `If ${parts.length > 2 ? 'it goes like that' : parts.map((p) => ifText(p.name, p.sup!, p.most)).join(' and ')}, ${grade}.` : `Nothing is supposed in ${c.name}.`), 'What you suppose is as it was.', () => setIfs(was))
+    const ends = `${c.name} comes to ${s.settled ? scale[s.from].name : num(s.low)}`
+    did(words ?? (parts.length > 1 ? `${ends} like that.` : parts.length ? `If ${ifText(parts[0].name, parts[0].sup!, parts[0].most)}, ${ends}.` : `Nothing is supposed in ${c.name}.`), 'What you suppose is as it was.', () => setIfs(was))
   }, [did, scale])
   const aim = useCallback((c: Course, grade: number) => {
     const t = takes(sumOf(c, ifs), c.cuts[grade])

@@ -11,7 +11,7 @@ import { clockText, durationText } from '../health/workouts'
 import { Roll } from '../Roll'
 import { own } from './read'
 import { minutesIn } from './study'
-import type { Average, Course } from './sums'
+import type { Course } from './sums'
 import type { College } from './useCollege'
 
 const two = (n: number) => n.toFixed(2)
@@ -56,24 +56,23 @@ function About({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
   const n = courses.length
   const from = over ? new Date(`${over.from}T12:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''
   const none = courses.every((c) => !c.marks.length)
-  const bare = a.bare.length > 0 && a.bare.length < n && `${names(a.bare)} ${a.bare.length > 1 ? 'have' : 'has'} no credits yet, so ${a.bare.length > 1 ? 'they aren’t' : 'it isn’t'} counted.`
+  const bare = a.bare.length > 0 && a.bare.length < n && `${names(a.bare)} ${a.bare.length > 1 ? 'have' : 'has'} no credits yet.`
+  const from1 = a.counts.length === n ? `all ${n} subjects` : a.counts.length > 1 ? `${a.counts.length} of ${n} subjects` : names(a.counts)
   return (
     <>
       <h1 ref={title} tabIndex={-1} data-if={a.supposed || undefined}>
         {a.points !== null ? <>{a.supposed && <small>if </small>}SGPA <Roll value={a.points} text={two} /></> : a.low !== null && !none ? `SGPA ${two(a.low)} to ${two(a.high!)}` : `${n} subject${n > 1 ? 's' : ''}`}
       </h1>
       <p>
-        {a.points !== null ? <>{a.supposed ? 'With what you suppose, from ' : 'From '}{a.counts.length === n ? `all ${n} subjects` : a.counts.length > 2 ? `${a.counts.length} of ${n} subjects` : names(a.counts)}.{a.open.length > 0 && ` ${a.open.length === 1 ? `${a.open[0].name} is` : `${a.counts.length > 2 ? 'The others' : `${a.open.length} others`} are`} still open.`}</>
+        {a.points !== null ? `${a.supposed ? 'With what you suppose, from' : 'From'} ${from1}${a.open.length ? `. With the others it can still end between ${two(a.low!)} and ${two(a.high!)}` : ''}.`
           : a.low !== null && !none ? 'That is where it can still end. Pull a beam to see what it takes.'
             : none ? 'No marks yet. Write one down, or pull a beam to see what it would come to.' : 'Say how many credits they have, and there is an average.'}
       </p>
       {bare && a.low !== null && <p className="also">{bare}</p>}
-      {a.points !== null && a.open.length > 0 && <Span a={a} />}
       {over && <p className="also">Your semester from {from}. <button type="button" className="quiet" onClick={() => it.into(null)}>Back to this one</button></p>}
     </>
   )
 }
-const Span = ({ a }: { a: Average }) => <p className="also">Together they can still end between {two(a.low!)} and {two(a.high!)}.</p>
 
 function Overall({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {
   const { all, average: a } = it
