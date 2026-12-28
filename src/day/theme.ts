@@ -161,6 +161,8 @@ function deskAt(hour: number): Record<string, string> {
     ? {
         desk: ground, panel: at(0.25), slot: at(0.292), rule: at(0.285), edge: at(0.4), 'on-desk': [0.94, 0.006, 200], mute: [0.74, 0.012, 215],
         accent: [0.8, 0.105, 168], 'on-accent': [0.2, 0.03, 168],
+        // The days a question lights up in Patterns.
+        'patterns-lit': [0.305, 0.017, 225],
         'health-accent': [0.735, 0.145, 30], 'on-health-accent': [0.19, 0.03, 30],
         // The body: muscle at rest, hands, head and feet, and what shows between them. Then one red, from today to four days ago.
         body: [0.345, 0.016, 215], limb: [0.3, 0.014, 215], seam: at(0.175),
@@ -169,6 +171,7 @@ function deskAt(hour: number): Record<string, string> {
     : {
         desk: ground, panel: at(0.994, 0.002), slot: at(l - 0.055), rule: at(l - 0.06), edge: at(l - 0.17), 'on-desk': [0.24, 0.022, 215], mute: [0.475, 0.02, 215],
         accent: [0.44, 0.085, 168], 'on-accent': [0.985, 0.008, 168],
+        'patterns-lit': [0.995, 0.012, 95],
         'health-accent': [0.515, 0.17, 29], 'on-health-accent': [0.99, 0.006, 30],
         body: [0.825, 0.014, 215], limb: [0.875, 0.01, 215], seam: at(0.985, 0.003),
         m0: [0.56, 0.19, 29], m1: [0.655, 0.165, 30], m2: [0.735, 0.125, 32], m3: [0.795, 0.085, 34], m4: [0.835, 0.05, 38],
