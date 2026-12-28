@@ -14,12 +14,14 @@ import { LeadBox } from './LeadBox'
 import { stageOf } from './stages'
 import { Story } from './Story'
 import { ALL, axisFor, xOf, type Axis } from './strands'
-import type { Outreach } from './useOutreach'
+import { TRYOUT, type Outreach } from './useOutreach'
 
 /** How wide the names are, and what is between them and the threads. */
 const [NAMES, GAP] = [238, 18]
 /** A row, the slim one beside something open, the story itself, and the line under the last row. */
 const [LOW, HIGH, SLIM, STORY, FOOT] = [46, 66, 23, 330, 34]
+/** The words of a step may go a little further than the days do. */
+const BRIM = 36
 const TRIES = ['Kite Labs growth intern', 'wrote to Kite Labs', 'Kite Labs replied, wants a call friday 4pm', 'follow up Kite Labs in 5 days']
 
 /** Everything of Outreach but its words: who is in the picture, a thread for each through six weeks, and the letters of each day. */
@@ -33,11 +35,11 @@ export function OutreachWorld({ stage, it, links }: { stage: Stage; it: Outreach
   if (it.store.problem) return null
   return (
     <div className="outreach-world" data-holding={!!hand || undefined}>
-      {leads.length ? (
+      {leads.length || it.tryout ? (
         <>
-          <Sorts it={it} left={free.left} right={stage.w - free.right} top={free.top - 6} />
+          {leads.length > 0 && <Sorts it={it} left={free.left} right={stage.w - free.right} top={free.top - 6} />}
           <Days axis={axis} left={free.left + NAMES + GAP} top={free.top + 38} height={free.bottom - free.top - 38} day={day} hand={hand} empty={!list.length} />
-          <Threads stage={stage} it={it} axis={axis} top={free.top + 66} height={free.bottom - free.top - 60} left={free.left} width={width} setHand={setHand} onDay={links.day} />
+          <Threads stage={stage} it={it} axis={axis} top={free.top + 66} height={free.bottom - free.top - 60} left={free.left} width={width} held={hand?.id ?? null} setHand={setHand} onDay={links.day} />
           {hand && (
             <div className="in-hand" style={{ transform: `translate(${Math.min(hand.x + 18, stage.w - 190).toFixed(0)}px, ${(hand.y - 58).toFixed(0)}px)` }}>
               <b>{hand.done ? 'Done' : dayName(hand.date, today)}</b><span>{hand.done ? 'and say what happened' : daysBetween(today, hand.date) > 1 ? `in ${daysBetween(today, hand.date)} days` : hand.date === today ? 'it waits for you' : 'the next day'}</span>
@@ -73,8 +75,9 @@ function Sorts({ it, left, right, top }: { it: Outreach; left: number; right: nu
   )
   return (
     <div className="sorts" style={{ left: left - 10, right, top }}>
-      <div role="group" aria-label="Only this kind">{sorts.kinds.map((x) => word(x, kind, it.setKind))}</div>
-      <div role="group" aria-label="Only this far">{sorts.stages.map((x) => word(x, stage, it.setStage))}</div>
+      {/* One word alone leaves nothing out. */}
+      {(sorts.kinds.length > 1 || kind) && <div role="group" aria-label="Only this kind">{sorts.kinds.map((x) => word(x, kind, it.setKind))}</div>}
+      {(sorts.stages.length > 1 || stage) && <div role="group" aria-label="Only this far">{sorts.stages.map((x) => word(x, stage, it.setStage))}</div>}
       <label className="sorts-find" data-on={!!find || undefined}>
         <svg className="sign" width="15" height="15" viewBox="0 0 17 17" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" /><path d="M11.300 11.300L15 15" /></svg>
         <input data-find value={find} maxLength={80} placeholder="Find" aria-label="Find by name, person, role or what was said" autoComplete="off" spellCheck={false} onChange={(e) => it.setFind(e.target.value)} />
@@ -98,7 +101,7 @@ function Days({ axis, left, top, height, day, hand, empty }: { axis: Axis; left:
         const x = xOf(axis, d)
         const own = fromKey(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
         const text = own.replace(/[^\d\s]+/g, '').trim() && month === d.slice(0, 7) ? String(fromKey(d).getDate()) : own
-        const hidden = Math.abs(x - axis.now) < 46 || (held !== null && Math.abs(x - held) < 56) || (hand && x < axis.now && x > axis.now - 170)
+        const hidden = Math.abs(x - axis.now) < 46 || (held !== null && Math.abs(x - held) < 56) || (hand && x < axis.now && x > axis.now - 200)
         if (!hidden) month = d.slice(0, 7)
         return <i key={d} className="day-line" style={{ left: x - axis.step / 2 }}>{!hidden && <span style={{ left: axis.step / 2 }}>{text}</span>}</i>
       })}
@@ -109,17 +112,19 @@ function Days({ axis, left, top, height, day, hand, empty }: { axis: Axis; left:
   )
 }
 
-interface ThreadsProps { stage: Stage; it: Outreach; axis: Axis; left: number; top: number; width: number; height: number; setHand: (at: { id: string; x: number; y: number; date: string; done: boolean } | null) => void; onDay: (date: string) => void }
+interface ThreadsProps { stage: Stage; it: Outreach; axis: Axis; left: number; top: number; width: number; height: number; held: string | null; setHand: (at: { id: string; x: number; y: number; date: string; done: boolean } | null) => void; onDay: (date: string) => void }
 /** All the threads, in the one order there is. The one you open grows in its place, and the others make themselves slim. */
-function Threads({ stage, it, axis, left, top, width, height, setHand, onDay }: ThreadsProps) {
-  const { list, inView, leads, opened, near, find, day, today, view, burst } = it
+function Threads({ stage, it, axis, left, top, width, height, held, setHand, onDay }: ThreadsProps) {
+  const { list, inView, leads, opened, near, find, day, today, view, burst, tryout } = it
   const scroller = useRef<HTMLDivElement>(null)
   const [scroll, setScroll] = useState(0)
   const away = view === 'open' ? leads.filter((l) => !isOpen(l)).length : 0
   const foot = away || list.length < inView.length ? FOOT : 0
   const one = list.some((l) => l.id === opened)
   const row = one ? SLIM : clamp((height - foot - 6) / Math.max(1, list.length), LOW, HIGH)
-  const story = Math.max(STORY, height - foot - 10 - (list.length - 1) * SLIM)
+  /** As high as what was said needs, as long as there is room. */
+  const said = leads.find((l) => l.id === opened)?.touches.reduce((n, t) => n + 10 + 22 * Math.ceil(Math.max(1, (t.text?.length ?? 0) / 70)), 150) ?? 0
+  const story = Math.max(STORY, Math.min(said, height - foot - 10 - (list.length - 1) * SLIM))
   let sum = 0
   const places = list.map((l) => {
     const tall = one && l.id === opened ? story : row
@@ -166,12 +171,12 @@ function Threads({ stage, it, axis, left, top, width, height, setHand, onDay }: 
   }
   return (
     <>
-      <div ref={scroller} className="threads" data-scroll={all > height + 1 || undefined} data-one={one || undefined} role="list" aria-label="Everyone you are in touch with" style={{ left: left - 12, top, width: width + 12, height }} onScroll={(e) => setScroll(e.currentTarget.scrollTop)}>
-        <div style={{ height: all }}>
+      <div ref={scroller} className="threads" data-scroll={all > height + 1 || undefined} data-one={one || undefined} role="list" aria-label="Everyone you are in touch with" style={{ left: left - 12, top, width: width + 12 + BRIM, height }} onScroll={(e) => setScroll(e.currentTarget.scrollTop)}>
+        <div style={{ height: all, width: width + 12 }}>
           {list.map((l, i) => (
             <Row
-              key={l.id} it={it} lead={l} axis={axis} k={stage.k} y={places[i].y} tall={places[i].tall} as={l.id === opened ? 'open' : one ? 'slim' : 'row'} setHand={setHand} onDay={onDay} onKey={(e) => key(e, i)}
-              lit={near?.id === l.id ? near : null} words={find} day={day === today ? null : day} wave={burst?.id === l.id ? burst.key : 0}
+              key={l.id} it={it} lead={l} tryout={tryout?.id === l.id ? tryout : null} axis={axis} k={stage.k} y={places[i].y} tall={places[i].tall} as={l.id === opened ? 'open' : one ? 'slim' : 'row'} setHand={setHand} onDay={onDay} onKey={(e) => key(e, i)}
+              lit={near?.id === l.id ? near : null} words={find} day={day === today ? null : day} wave={burst?.id === l.id ? burst.key : 0} held={held === l.id}
             />
           ))}
           {!list.length && <p className="threads-none">{find || it.kind || it.stage ? 'No one fits that.' : view === 'closed' ? 'No one is closed.' : 'No one is open.'}{(find || it.kind || it.stage) && <button type="button" className="quiet" onClick={() => { it.setFind(''); it.setKind(null); it.setStage(null) }}>Show all</button>}</p>}
@@ -194,6 +199,8 @@ const shortDay = (date: string) => `${fromKey(date).toLocaleDateString(undefined
 interface RowProps {
   it: Outreach
   lead: Lead
+  /** How it would be with what is being typed. */
+  tryout: Lead | null
   axis: Axis
   k: number
   y: number
@@ -203,12 +210,16 @@ interface RowProps {
   words: string
   day: string | null
   wave: number
+  held: boolean
   setHand: ThreadsProps['setHand']
   onDay: (date: string) => void
   onKey: (e: React.KeyboardEvent) => void
 }
-function Row({ it, lead, axis, k, y, tall, as, lit, words, day, wave, setHand, onDay, onKey }: RowProps) {
+function Row({ it, lead: saved, tryout, axis, k, y, tall, as, lit, words, day, wave, held, setHand, onDay, onKey }: RowProps) {
   const { today, setNear, setBox } = it
+  const lead = tryout ?? saved
+  const trial = tryout && { i: tryout.touches.length > (saved === tryout ? 0 : saved.touches.length) ? tryout.touches.length - 1 : null, next: saved === tryout || (!!tryout.next && (tryout.next.date !== saved.next?.date || tryout.next.what !== saved.next.what)) }
+  const fresh = saved.id === TRYOUT
   const step = dueOf(lead, today)
   const next = step ? today : lead.next?.date ?? null
   const planned = lead.next ?? step
@@ -219,11 +230,11 @@ function Row({ it, lead, axis, k, y, tall, as, lit, words, day, wave, setHand, o
   const about = [stageOf(lead.stage).name, lead.role ?? lead.person].filter(Boolean).join(', ')
   const when = !planned ? '' : planned.date === null ? '' : planned.date <= today ? plannedText(planned.date, today) : daysBetween(today, planned.date) < 2 ? 'tomorrow' : shortDay(planned.date)
   /** The words stand on the right of the open knot. Where that ends they stand over the way to it. */
-  const room = x === null ? 0 : axis.width - x + 20
+  const room = x === null ? 0 : axis.width - x - 16 + BRIM
   const wide = (planned?.what.length ?? 0) * 7 + when.length * 6.7 + 8
   const flip = x !== null && wide > room && x - axis.now > Math.min(wide, 120)
   return (
-    <div className="lead-row" data-row={lead.id} data-as={as} data-due={!!step || undefined} data-shut={!isOpen(lead) || undefined} data-near={!!lit || undefined} role="listitem" style={{ height: tall, transform: `translateY(${y}px)` }}>
+    <div className="lead-row" data-row={lead.id} data-as={as} data-due={!!step || undefined} data-shut={!isOpen(lead) || undefined} data-near={!!lit || undefined} data-held={held || undefined} data-trial={!!trial || undefined} inert={fresh} role="listitem" style={{ width: NAMES + GAP + 12 + axis.width, height: tall, transform: `translateY(${y}px)` }}>
       {open ? (
         <span className="lead-title">
           <input
@@ -236,7 +247,12 @@ function Row({ it, lead, axis, k, y, tall, as, lit, words, day, wave, setHand, o
       ) : (
         <button
           type="button" className="lead-name" style={{ width: NAMES + 12 }} data-arrows aria-label={`${lead.name}, ${about}${planned ? `. ${planned.what}${when ? `, ${when}` : ''}` : ''}. Open it`}
-          onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setNear(lead.id)} onPointerLeave={() => setNear(null)} onFocus={(e) => e.target.matches(':focus-visible') && setNear(lead.id)} onBlur={() => setNear(null)} onKeyDown={onKey} onClick={() => it.open(lead.id)}
+          onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setNear(lead.id)} onPointerLeave={() => setNear(null)} onFocus={(e) => e.target.matches(':focus-visible') && setNear(lead.id)} onBlur={() => setNear(null)} onKeyDown={onKey}
+          onClick={(e) => {
+            it.open(lead.id)
+            // With the keyboard you go on in what opened.
+            if (!e.detail) setTimeout(() => document.querySelector<HTMLElement>('[data-say]')?.focus({ preventScroll: true }))
+          }}
         >
           <b>{lead.name}</b>{as === 'row' && <span>{about}</span>}
         </button>
@@ -244,9 +260,9 @@ function Row({ it, lead, axis, k, y, tall, as, lit, words, day, wave, setHand, o
       {open && axis.now < axis.width && <i className="story-now" style={{ left: NAMES + GAP + 12 + axis.now }} />}
       <div className="lead-thread" style={{ left: NAMES + GAP + 12, width: axis.width, height: band }}>
         <Cord
-          lead={lead} axis={axis} k={k} height={band} slim={as === 'slim'} due={!!step} next={next} lit={lit?.i ?? null} found={found} day={day} wave={wave}
-          onPoint={as === 'slim' ? undefined : (i) => setNear(lead.id, i)} onClick={open || as === 'slim' ? undefined : () => it.open(lead.id)}
-          knob={as === 'slim' || !planned ? undefined : {
+          lead={lead} axis={axis} k={k} height={band} slim={as === 'slim'} due={!!step} next={next} lit={lit?.i ?? null} found={found} day={trial ? null : day} trial={trial} wave={wave}
+          onPoint={as === 'slim' ? undefined : (i) => setNear(lead.id, i)} onClick={open ? undefined : () => it.open(lead.id)}
+          knob={as === 'slim' || !planned || trial ? undefined : {
             label: `${planned.what === WRITE ? 'Write to' : `${planned.what},`} ${lead.name}`, value: next === today ? 'Today' : dayName(next!, today),
             onMove: (at) => setHand(at && { id: lead.id, ...at }),
             onDrop: (date, done) => (done ? setBox({ what: 'happened', id: lead.id }) : date !== next && it.plan(lead.id, { date, what: planned.what })),
@@ -258,7 +274,7 @@ function Row({ it, lead, axis, k, y, tall, as, lit, words, day, wave, setHand, o
         {as !== 'slim' && (planned && x !== null ? x <= axis.width && x >= 0 && (
           <span className="next-words" data-flip={flip || undefined} style={flip ? { top: band / 2 - 21, right: axis.width - x - 7, width: x - axis.now - 2 } : { top: band / 2 + 3, left: x + 16, width: room }}><b>{planned.what}</b>{when && <i>{when}</i>}</span>
         ) : planned && x !== null && x > axis.width ? <span className="next-words" data-flip style={{ top: band / 2 - 21, right: 0, width: Math.max(0, axis.width - axis.now - 8) }}><b>{planned.what}</b><i>{dayName(planned.date!, today)}</i></span>
-          : isOpen(lead) && axis.now < axis.width && <button type="button" className="next-none" data-fact style={{ left: axis.now + 14, top: band / 2 - 13 }} onClick={() => setBox({ what: 'next', id: lead.id })}>Nothing planned</button>)}
+          : isOpen(lead) && !trial && axis.now < axis.width && <button type="button" className="next-none" data-fact style={{ left: axis.now + 14, top: band / 2 - 13 }} onClick={() => setBox({ what: 'next', id: lead.id })}>Nothing planned</button>)}
       </div>
       {open && <Story it={it} lead={lead} room={tall - 82} onDay={onDay} />}
     </div>

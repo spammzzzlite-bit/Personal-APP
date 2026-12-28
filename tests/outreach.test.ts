@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Lead, Todo, Touch } from '../src/data/format'
 import { problemWith } from '../src/data/format'
 import { dueOf, factLine, finds, happen, headline, ordered, perDay, plannedText, readLink, startOf, statusOf, todoFor, todoOf } from '../src/outreach/leads'
-import { apply, isRead, read } from '../src/outreach/read'
+import { apply, isRead, read, stepFrom } from '../src/outreach/read'
 import { seedOutreach } from './seed-outreach'
 
 const today = '2026-12-17' // a Thursday
@@ -78,7 +78,11 @@ describe('someone who is there', () => {
     expect(saved('nova pays $12 an hour').pay).toBe('$12 an hour')
     expect(saved('nova https://nova.example/jobs').link).toBe('https://nova.example/jobs')
   })
-  it('says what a new step replaces', () => expect(got('call mira monday', [{ ...leads[0], next: { date: '2026-12-20', what: 'Follow up' } }]).says).toBe('Call, Mon, Dec 21. Instead of the follow-up, Sun, Dec 20.'))
+  it('says what a new step replaces', () => expect(got('call mira monday', [{ ...leads[0], next: { date: '2026-12-20', what: 'Follow up' } }]).says).toBe('Call, Mon, Dec 21. Instead of the follow-up on Sun, Dec 20.'))
+})
+
+describe('a day in an answer', () => {
+  it.each([['Hello,\nlet us talk on Monday', { date: '2026-12-21', what: 'Talk' }], ['Could you send two samples by tuesday?', null], ['Thanks, we will see.', null]])('%s', (t, next) => (next ? expect(stepFrom(t, today, now)).toEqual(next) : expect(stepFrom(t, today, now)?.date ?? null).toBe(t.includes('tuesday') ? '2026-12-22' : null)))
 })
 
 describe('what can’t be read is said', () => {

@@ -1,4 +1,4 @@
-import { useMemo, useState, type Ref } from 'react'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { Choice, still } from '../calendar/Answers'
 import { addDays, dayText } from '../data/dates'
@@ -28,7 +28,7 @@ export function OutreachPanel({ stage, title, onBackups, it }: PanelProps & { it
       <div className="desk-head"><About it={it} title={title} steady={steady} /></div>
       <Line
         value={it.text} onChange={it.write} onEnter={it.enter} label="Who, and what happened" hint={it.leads.length ? 'wrote to…, or a new name' : 'Kite Labs growth intern'} button={isRead(reading) && reading.open ? 'Open' : 'Log'}
-        reads={isRead(reading) ? <p className="lead-reads"><b>{reading.who}</b> {reading.says}</p> : reading && !it.tried ? <p className="lead-reads" data-unsure>{reading.why}</p> : undefined}
+        reads={isRead(reading) ? <p className="lead-reads"><b>{reading.who}:</b> {reading.says}</p> : reading && !it.tried ? <p className="lead-reads" data-unsure>{reading.why}</p> : undefined}
         puzzled={it.tried && reading && !isRead(reading) ? reading.why : it.tried && !reading ? 'Write a name, or what happened with someone.' : null}
       />
       {it.day !== it.today ? <ThatDay it={it} /> : <Today it={it} room={Math.floor((height - 168 - 56 - (it.text ? 60 : 0) - 34) / ROW)} />}
@@ -71,7 +71,21 @@ export function After({ it, lead, onDone }: { it: Outreach; lead: Lead; onDone?:
 
 /** What waits for you, each with the button that says it is done. Under it what comes next, if there is room. */
 function Today({ it, room }: { it: Outreach; room: number }) {
-  const { due, leads, today } = it
+  const { leads, today } = it
+  /** While you are in the list everything keeps its place, so that a second click never hits the next one. */
+  const [kept, setKept] = useState<Outreach['due'] | null>(null)
+  const due = kept ?? it.due
+  const list = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!kept) return
+    const away = (e: Event) => { if (!list.current?.contains(e.target as Node)) setKept(null) }
+    window.addEventListener('pointermove', away)
+    window.addEventListener('focusin', away)
+    return () => {
+      window.removeEventListener('pointermove', away)
+      window.removeEventListener('focusin', away)
+    }
+  }, [kept])
   const shown = due.length > room ? due.slice(0, Math.max(1, room - 1)) : due
   const left = room - shown.length - (due.length ? 0.6 : 0)
   const coming = useMemo(() => leads.filter((l) => l.next && l.next.date > today).sort((a, b) => a.next!.date.localeCompare(b.next!.date) || a.name.localeCompare(b.name)), [leads, today])
@@ -79,9 +93,9 @@ function Today({ it, room }: { it: Outreach; room: number }) {
   return (
     <>
       {due.length > 0 && (
-        <section className="lead-list" aria-label="Today">
+        <section ref={list} className="lead-list" aria-label="Today" onClickCapture={() => setKept((was) => was ?? it.due)}>
           <h2>Today</h2>
-          <ul>{shown.map((d) => <Due key={d.lead.id} it={it} lead={d.lead} what={d.what} when={d.when} />)}</ul>
+          <ul>{shown.map((d) => <Due key={d.lead.id} it={it} lead={leads.find((l) => l.id === d.lead.id) ?? d.lead} what={d.what} when={d.when} done={!it.due.some((x) => x.lead.id === d.lead.id)} />)}</ul>
           {shown.length < due.length && <p className="lead-rest">And {due.length - shown.length} more, on top of the threads.</p>}
         </section>
       )}
@@ -102,14 +116,14 @@ function Today({ it, room }: { it: Outreach; room: number }) {
 }
 
 const answers: { way: Way; name: string }[] = [{ way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
-function Due({ it, lead, what, when }: { it: Outreach; lead: Lead; what: string; when: string }) {
+function Due({ it, lead, what, when, done }: { it: Outreach; lead: Lead; what: string; when: string; done: boolean }) {
   const [open, setOpen] = useState<'other' | 'day' | null>(null)
   const way = wayOf(what)
   const close = () => setOpen(null)
   return (
     <li className="lead-due" data-near={it.near?.id === lead.id || undefined} data-open={!!open || undefined} onPointerEnter={() => it.setNear(lead.id)} onPointerLeave={() => it.setNear(null)}>
       <button type="button" className="lead-what" onClick={() => it.open(lead.id)} aria-label={`${what === WRITE ? 'Write to' : `${what},`} ${lead.name}. Open it`}><b>{lead.name}</b><span>{[what === WRITE && !lead.next ? 'To write' : what, when].filter(Boolean).join(', ')}</span></button>
-      <span className="answer lead-acts">
+      {done ? <span className="lead-was">{lead.next ? dayName(lead.next.date, it.today) : 'Done'}</span> : <span className="answer lead-acts">
         <button type="button" className="act" onClick={() => it.log(lead.id, way, { done: true, at: 'words' })}>{way === 'met' ? 'We talked' : 'I wrote'}</button>
         <button type="button" className="act fact lead-other" aria-label={`Something else with ${lead.name}`} aria-expanded={!!open} {...still} onClick={() => setOpen(open ? null : 'other')}><svg width={10} height={7} viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.2L5 5.4L9 1.2" /></svg></button>
         {open && (
@@ -123,7 +137,7 @@ function Due({ it, lead, what, when }: { it: Outreach; lead: Lead; what: string;
             )}
           </Drop>
         )}
-      </span>
+      </span>}
     </li>
   )
 }

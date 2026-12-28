@@ -18,18 +18,22 @@ export function LeadBox({ stage, it, box, onDay }: { stage: Stage; it: Outreach;
   const root = useRef<HTMLDivElement>(null)
   const { setBox } = it
   const subject = JSON.stringify(box)
-  // With the keyboard you go on inside it, and come back to where you were.
-  useEffect(() => {
-    const from = document.activeElement as HTMLElement | null
-    if (byTab() || from?.matches('.knob')) (root.current?.querySelector<HTMLElement>('[data-first]') ?? root.current?.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })
-    return () => {
-      if (document.activeElement === document.body || root.current?.contains(document.activeElement)) from?.focus({ preventScroll: true })
-    }
-  }, [subject])
-  if (!lead) return null
   const id = CSS.escape(box.id)
   const selector = box.what === 'fact' ? `.story-known [data-fact="${box.fact}"]` : box.what === 'day' ? `[data-told="${box.i}"] .told-day` : it.opened === box.id && box.what === 'next' ? '.story-known [data-fact="next"]' : `[data-row="${id}"] .knob`
+  // With the keyboard you go on inside it, and come back to where you were.
+  const [from] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => {
+    const box = root.current
+    if (byTab() || from?.matches('.knob, .box *')) (root.current?.querySelector<HTMLElement>('[data-first]') ?? root.current?.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })
+    return () => {
+      if (document.activeElement !== document.body && !box?.contains(document.activeElement)) return
+      const back = from?.isConnected && from !== document.body ? from : document.querySelector<HTMLElement>(selector)
+      back?.focus({ preventScroll: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subject])
   const close = () => setBox(null)
+  if (!lead) return null
   return (
     <Bubble
       stage={stage} subject={subject} selector={selector} otherwise={`[data-row="${id}"] .cord-end`} label={lead.name}
@@ -40,7 +44,16 @@ export function LeadBox({ stage, it, box, onDay }: { stage: Stage; it: Outreach;
         {box.what === 'next' ? <Next it={it} lead={lead} onDay={onDay} close={close} />
           : box.what === 'happened' ? <Happened it={it} lead={lead} close={close} />
             : box.what === 'after' ? <><Head name={`You wrote to ${lead.name}`} close={close} /><After it={it} lead={lead} onDone={close} /></>
-              : box.what === 'day' ? <MonthGrid value={lead.touches[box.i]?.date ?? it.today} today={it.today} max={it.today} focus={byTab()} onPick={(date) => { it.amend(lead.id, box.i, { date }); close() }} />
+              : box.what === 'plan' ? (
+                <>
+                  <Head name={`${box.next.what}, ${dayName(box.next.date, it.today)}?`} close={close} />
+                  <p>{lead.name} named a day. {lead.next ? `Now it is ${lead.next.what}, ${dayName(lead.next.date, it.today)}.` : 'Nothing is planned yet.'}</p>
+                  <div className="acts">
+                    <button type="button" className="solid" data-first onClick={() => { it.plan(lead.id, box.next); close() }}>Plan it</button>
+                    <button type="button" className="act" onClick={close}>No</button>
+                  </div>
+                </>
+              ) : box.what === 'day' ? <MonthGrid value={lead.touches[box.i]?.date ?? it.today} today={it.today} max={it.today} focus={byTab()} onPick={(date) => { it.amend(lead.id, box.i, { date }); close() }} />
                 : <About it={it} lead={lead} fact={box.fact} close={close} />}
       </div>
     </Bubble>

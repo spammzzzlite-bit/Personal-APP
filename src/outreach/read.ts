@@ -93,8 +93,7 @@ export function hourText(time: string): string {
 interface When { rest: string; date: string | null; time: string | null }
 /** Takes a day that is still to come out of the words, and an hour. */
 function ahead(text: string, today: string, now: number): When {
-  // "friday for the call" and "call on friday with the team": it only counts where it stands clear, so it is moved to the end.
-  const read = readTodo(`X ${text}`, today, now)
+  const read = readTodo(`X ${text.replace(/\?/g, ' ')}`, today, now)
   if (!read || read.every || (!read.said.day && !read.said.time)) return { rest: tidy(text), date: null, time: null }
   return { rest: tidy(read.text.replace(/^X\b/, '')), date: read.dates?.[0] ?? read.date, time: read.said.time ? read.time : null }
 }
@@ -124,6 +123,12 @@ function stepIn(words: string, time: string | null, otherwise = FOLLOW): string 
   const own = tidy(words.replace(/^(?:and\s+)?(?:they\s+)?(?:wants?|would like|asked|asks|asking|needs?|said|says)\b(?:\s+me)?(?:\s+(?:for|to))?(?:\s+(?:a|an|the|my))?\s*/i, '').replace(/^(?:until|till|by|due|before|on)\b\s*|\s+(?:until|till|by|due|before|on|at|for)$/gi, ''))
   const what = kind ? upper(kind.toLowerCase()) : own && own.length <= 48 ? upper(own) : otherwise
   return `${what}${time ? ` at ${hourText(time)}` : ''}`.slice(0, 200)
+}
+
+/** What an answer asks for, when it names a day: "could we talk on monday at 11". Only offered, never planned by itself. */
+export function stepFrom(text: string, today: string, now: number): { date: string; what: string } | null {
+  const when = ahead(text.replace(/\s+/g, ' ').trim(), today, now)
+  return when.date && when.date >= today ? { date: when.date, what: stepIn(when.rest, when.time) } : null
 }
 
 const PER = '(?:\\s*(?:/|per\\b|an?\\b|each\\b)\\s*(?:h|hr|hour|day|week|wk|month|mo|year|yr|project|piece)\\b|\\s*(?:lpa|p\\.?m\\.?|monthly|hourly)(?=$|[\\s,]))'
@@ -243,7 +248,7 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
       const next = { date: when.date, what: `${what}${when.time ? ` at ${hourText(when.time)}` : ''}`.slice(0, 200) }
       return { lead, next, who: lead!.name, says: `${stepText(next, today)}.${instead(lead!, today)}` }
     }
-    const named = tidy(when.rest.replace(PLAN, '').replace(/^\s*(?:with|to|for|at)\s+/i, ''))
+    const named = tidy(when.rest.replace(PLAN, '').replace(/^\s*(?:with|to|for|at)(?:\s+|$)/i, ''))
     // "Finish Line growth intern" is a name.
     if (!named) return { why: 'With whom?' }
     if (!ROLE.test(named.split(/\s+/).at(-1)!)) return { why: `Nobody here is called ${quoted(named)}. Write only the name first, to begin with them.` }
@@ -310,7 +315,7 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
   if (who.many.length) return which(who.many)
   return start(text, leads, today, now)
 }
-const instead = (l: Lead, today: string) => (l.next ? ` Instead of ${l.next.what === FOLLOW ? 'the follow-up' : quoted(l.next.what)}, ${dayWords(l.next.date, today).replace(/^on /, '')}.` : '')
+const instead = (l: Lead, today: string) => (l.next ? ` Instead of ${l.next.what === FOLLOW ? 'the follow-up' : quoted(l.next.what)} ${l.next.date < today ? `planned ${dayWords(l.next.date, today)}` : dayWords(l.next.date, today)}.` : '')
 
 /** A letter or a talk, with someone who is there or someone new. */
 function happened(words: string, way: 'sent' | 'met', date: string, object: string, leads: Lead[], today: string): Read | Unread | null {

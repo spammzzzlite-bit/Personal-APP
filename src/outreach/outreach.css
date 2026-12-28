@@ -188,11 +188,15 @@
 /* The threads */
 .threads {
   position: absolute;
-  overflow: hidden auto;
+  overflow: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
 }
 .threads[data-scroll] {
   pointer-events: auto;
+  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
+  animation: more 1s linear;
+  animation-timeline: scroll(self);
 }
 .threads > div {
   position: relative;
@@ -201,7 +205,6 @@
   position: absolute;
   top: 0;
   left: 0;
-  width: 100%;
   transition:
     transform 0.34s var(--ease),
     height 0.34s var(--ease);
@@ -270,6 +273,9 @@
   inset: 3px 0;
   cursor: pointer;
   pointer-events: auto;
+}
+.cord-touch[data-still] {
+  cursor: default;
 }
 .cord path {
   fill: none;
@@ -355,8 +361,22 @@
 }
 .cord:has(.knob:hover) .open-knot circle,
 .cord:has(.knob:focus-visible) .open-knot circle,
-[data-holding] .open-knot circle {
+[data-held] .open-knot circle {
   fill: var(--area-tint);
+}
+/* What is being typed is there as a trial, before it is saved. */
+.lead-row[data-trial] .lead-name {
+  background: var(--slot);
+}
+.knot[data-trial] circle,
+.open-knot[data-trial] circle {
+  fill: var(--desk) !important;
+  stroke: var(--on-desk) !important;
+  stroke-width: 1.8 !important;
+  stroke-dasharray: 2.4 2;
+}
+.knot[data-trial] path {
+  stroke: var(--on-desk);
 }
 .knob {
   position: absolute;
@@ -426,6 +446,9 @@
 [data-holding] .lead-words {
   opacity: 0.25;
 }
+[data-held] .next-words {
+  opacity: 0 !important;
+}
 .threads-foot,
 .threads-none {
   position: absolute;
@@ -437,6 +460,7 @@
   height: 34px;
   color: var(--mute);
   font-size: 14px;
+  white-space: nowrap;
 }
 .threads-none {
   height: 60px;
@@ -724,7 +748,8 @@
   min-height: 0;
   margin: 10px 0 0;
   padding: 0;
-  overflow-y: auto;
+  overflow: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
   list-style: none;
   mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
@@ -753,6 +778,15 @@
   line-height: 22px;
   text-align: left;
   white-space: nowrap;
+}
+/* The day stands beside the first of its things. */
+[data-again] .told-day {
+  opacity: 0;
+}
+[data-again]:hover .told-day,
+[data-again] .told-day:focus-visible,
+[data-again] .told-day[aria-expanded='true'] {
+  opacity: 1;
 }
 .told-day:hover {
   color: var(--on-desk);
@@ -944,6 +978,11 @@
   font-weight: 650;
   line-height: 21px;
 }
+.lead-was {
+  padding: 0 10px;
+  color: var(--mute);
+  font-size: 14px;
+}
 .lead-acts {
   display: flex;
   flex: none;
@@ -1064,7 +1103,4 @@
   line-height: 20px;
   white-space: nowrap;
   transform: translateX(-50%);
-}
-.thread-sample .cord-touch {
-  cursor: default;
 }

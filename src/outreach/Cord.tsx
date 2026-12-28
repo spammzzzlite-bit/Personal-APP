@@ -25,6 +25,8 @@ export interface CordProps {
   found?: Set<number> | null
   /** A day you point at below. What came later stands back. */
   day: string | null
+  /** What is only being typed: this knot, and the next step. */
+  trial?: { i: number | null; next: boolean } | null
   /** Goes up when something was just done with it. */
   wave: number
   onPoint?: (i: number | null) => void
@@ -37,7 +39,7 @@ export interface CordProps {
  * One thread through time. What was sent hangs below it and what came stands above it; where both write it is a cord of
  * three strands, and where nothing happens it runs thin. It swings when you run over it, and sleeps while nothing moves.
  */
-export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, wave, onPoint, onClick, knob }: CordProps) {
+export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, trial, wave, onPoint, onClick, knob }: CordProps) {
   const svg = useRef<SVGSVGElement>(null)
   const knots = useMemo(() => knotsOf(lead, axis, !!slim), [lead, axis, slim])
   const live = useMemo(() => lively(lead, axis), [lead, axis])
@@ -111,7 +113,8 @@ export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, 
     knot.there = !!seen
     draw()
     if (seen && !knot.held && (knot.x !== seen.x || knot.y !== seen.y)) wake()
-  })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, to, live, knots, slim, height, seen?.x, seen?.y])
   useLayoutEffect(() => () => cancelAnimationFrame(move.current.frame), [])
   const waved = useRef(wave)
   useLayoutEffect(() => {
@@ -177,13 +180,13 @@ export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, 
         {from > 0 && <circle className="begins" cx={from} r={slim ? 1.6 : 2.4} />}
         {!open && last && <path className="ends" d={`M${to} -6V6`} />}
         {knots.map((n) => (
-          <g key={n.i} className="knot" data-way={n.way} data-lit={lit === n.i || undefined} data-back={(!!found && !found.has(n.i)) || (!!day && n.date > day) || undefined} data-day={day === n.date || undefined}>
+          <g key={n.i} className="knot" data-way={n.way} data-lit={lit === n.i || undefined} data-back={(!!found && !found.has(n.i)) || (!!day && n.date > day) || undefined} data-day={day === n.date || undefined} data-trial={trial?.i === n.i || undefined}>
             {n.way === 'met' ? <circle r={slim ? 3 : 5.6} /> : n.way === 'note' ? <circle r={slim ? 1.4 : 2.6} /> : <><path d={`M0 0V${n.y}`} /><circle cy={n.y} r={slim ? 2.2 : 4.6} /></>}
           </g>
         ))}
-        {seen && <g className="open-knot"><circle r={slim ? 3 : 7} /></g>}
+        {seen && <g className="open-knot" data-trial={trial?.next || undefined}><circle r={slim ? 3 : 7} /></g>}
       </svg>
-      {!slim && <div className="cord-touch" onPointerMove={over} onPointerLeave={() => { was.current = null; onPoint?.(null) }} onClick={onClick} />}
+      <div className="cord-touch" data-still={!onClick || undefined} onPointerMove={slim ? undefined : over} onPointerLeave={slim ? undefined : () => { was.current = null; onPoint?.(null) }} onClick={onClick} />
       {knob && rest && seen && (
         <span
           className="knob" role="slider" tabIndex={0} data-arrows data-knob={lead.id} aria-label={knob.label} aria-valuenow={daysBetween(axis.today, next!)} aria-valuetext={knob.value}

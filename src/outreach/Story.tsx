@@ -143,7 +143,7 @@ function Item({ it, lead, t, again, lit }: { it: Outreach; lead: Lead; t: Told; 
   const dayOpen = it.box?.what === 'day' && it.box.i === t.i
   return (
     <li data-told={t.i} data-way={t.way} data-lit={lit || undefined} data-again={again || undefined} onPointerEnter={() => it.setNear(lead.id, t.i)} onPointerLeave={() => it.setNear(lead.id)}>
-      <button type="button" className="told-day" data-fact aria-expanded={dayOpen} aria-label={`${dayName(t.date, it.today)}. Another day`} {...still} onClick={() => it.setBox(dayOpen ? null : { what: 'day', id: lead.id, i: t.i })}>{again ? '' : dayName(t.date, it.today)}</button>
+      <button type="button" className="told-day" data-fact aria-expanded={dayOpen} aria-label={`${dayName(t.date, it.today)}. Another day`} {...still} onClick={() => it.setBox(dayOpen ? null : { what: 'day', id: lead.id, i: t.i })}>{dayName(t.date, it.today)}</button>
       <i className="told-mark" />
       <div className="told">
         <b>{saidWay[t.way]}</b>
@@ -157,7 +157,9 @@ function Item({ it, lead, t, again, lit }: { it: Outreach; lead: Lead; t: Told; 
                 e.preventDefault()
                 e.stopPropagation()
                 left.current = e.key === 'Escape'
+                const row = e.currentTarget.closest('li')
                 e.currentTarget.blur()
+                setTimeout(() => row?.querySelector<HTMLElement>('.told-text')?.focus({ preventScroll: true }))
               }}
             />
           </span>

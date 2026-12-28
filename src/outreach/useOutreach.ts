@@ -6,21 +6,25 @@ import type { Module, Views } from '../desk/module'
 import { useDays, useToday } from '../health/useDays'
 import { step, useUndo } from '../health/useUndo'
 import { byEnd, dayWords, dueOf, finds, FOLLOW, happen, isOpen, ordered, perDay, plannedText, statusOf, todoFor, todoOf, type Happened, type Way } from './leads'
-import { apply, isRead, read, type Read } from './read'
+import { apply, isRead, read, stepFrom, type Read } from './read'
 import { kindOf, kinds, stageOf, stages } from './stages'
 
 /** The one small box, and what it is about. */
 export type Box =
-  /** What is planned, to change it. `fresh` while nothing is. */
+  /** What is planned, to change it, or something to plan. */
   | { what: 'next'; id: string }
   /** The step is done: what was it? */
   | { what: 'happened'; id: string }
   /** A letter went out: write again when? */
   | { what: 'after'; id: string }
+  /** An answer names a day: is that the next step? */
+  | { what: 'plan'; id: string; next: NonNullable<Lead['next']> }
   | { what: 'fact'; id: string; fact: Fact }
   /** The day of something that was said. */
   | { what: 'day'; id: string; i: number }
 export type Fact = 'stage' | 'kind' | 'role' | 'person' | 'pay' | 'link'
+/** Someone who is only being typed. */
+export const TRYOUT = 'tryout'
 export type View = 'open' | 'closed'
 const views: Views['all'] = [{ id: 'open', name: 'Open' }, { id: 'closed', name: 'Closed' }]
 const stamp = () => new Date().toISOString()
@@ -74,6 +78,9 @@ export function useOutreach() {
   // What it says about a day or an hour goes with the clock, so it is read anew with every letter.
   const reading = useMemo(() => read(text, leads, today, minutesNow(), pinned ?? today), [text, leads, today, pinned])
 
+  /** How it would look, drawn as a trial on its thread before anything is saved. */
+  const tryout = useMemo(() => (isRead(reading) && !reading.open ? apply(reading, today, new Date().toISOString(), TRYOUT) : null), [reading, today])
+
   /** Saves someone changed, and says it. */
   const keep = useCallback((was: Lead | null, is: Lead, words: string, undone?: string) => {
     act([step('leads', was, { ...is, changed: stamp() })], words, undone ?? (was ? `${was.name} is as it was.` : `${is.name} taken back.`))
@@ -99,7 +106,8 @@ export function useOutreach() {
     keep(was, is, `${did}${off ? ` ${off.what === FOLLOW ? 'The follow-up' : off.what} for ${dayText(off.date, today)} is off.` : ''}`)
     const ask = way === 'sent' && !is.next && isOpen(is) && date === today
     setOffer(ask && more.at !== 'box' ? id : null)
-    setBox(ask && more.at === 'box' ? { what: 'after', id } : null)
+    const step = way === 'reply' && more.text && date === today && isOpen(is) ? stepFrom(more.text, today, minutesNow()) : null
+    setBox(ask && more.at === 'box' ? { what: 'after', id } : step && (step.date !== is.next?.date || step.what !== is.next.what) ? { what: 'plan', id, next: step } : null)
   }, [keep, today])
   const plan = useCallback((id: string, next: Lead['next']) => {
     const was = stored(id)
@@ -175,8 +183,9 @@ export function useOutreach() {
   /** Those you see, in the one order there is. The one you opened stays, whatever becomes of it. */
   const list = useMemo(() => {
     const shown = [...inView.filter((l) => fits(l) || l.id === opened), ...leads.filter((l) => l.id === opened && !inView.includes(l))]
-    return view === 'open' ? ordered(shown, today) : byEnd(shown)
-  }, [inView, leads, fits, opened, view, today])
+    if (view === 'closed') return byEnd(shown)
+    return ordered(tryout?.id === TRYOUT && !opened ? [...shown, tryout] : shown, today)
+  }, [inView, leads, fits, opened, view, today, tryout])
   /** The words above the threads, with how many there are of each. */
   const sorts = useMemo(() => {
     const count = (of: 'kind' | 'stage') => {
@@ -294,11 +303,11 @@ export function useOutreach() {
   const header = useMemo<Views | null>(() => (leads.length ? { label: 'In Outreach', at: view, all: views, go: show } : null), [leads.length > 0, view, show])
   return useMemo(
     () => ({
-      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, box, offer, burst, list, inView, sorts, due, done, letters, status, half, views: header,
+      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, views: header,
       setHovered, setBack, setKind, setStage, setFind, setNear, setBox, setOffer, setView, write, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
     }),
     [
-      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, box, offer, burst, list, inView, sorts, due, done, letters, status, half, header,
+      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, header,
       setHovered, setBack, setNear, write, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
     ],
   ) satisfies Module
