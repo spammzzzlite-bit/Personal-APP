@@ -16,6 +16,10 @@ Done and joined: the shared look, the main page as a room, College, Money, Outre
 
 Stopped here because the free credit no longer covered all of the work. Next, in this order:
 
+0. **First: a wholly new home page** (asked for on 29 December, for after the reset at 2:30 PM). The user finds the present Today page weak in its theme, its motion and the way things are shown. What they want: a Home that opens
+   first and leads into each section, not the usual dashboard, with the most creativity and interactivity, ideas learned from well-known sites and apps (never copied), and own judgment rather than only what they said.
+   So the room with its doorways is not sacred any more. What the page does stays (to-dos, the day, quick logging), and old links keep working. Way: three clearly different working directions, scored in the running app, pictures of
+   all three to the user with a pick, then the best one built fully.
 1. A separate critical reviewer uses the running app and scores design, originality, polish and function. Fix, then review again. **Not done yet, so there are no scores.**
 2. Known weak spots: the empty pages of Food (right half), Daily (its lines look like data), College (a large void), Calendar ("Nothing more planned today" is wrong for someone new) and Patterns (rows without names). In a small window the bars of Outreach have the colours of Food. "wifi" and "wi-fi" are two bills in Money. A bill can't be split.
 3. Then make Gym, Food, Daily, the Calendar and saving even better (the user asked for this as the last step, after the first round of fixes).
