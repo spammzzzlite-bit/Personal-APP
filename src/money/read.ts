@@ -46,6 +46,8 @@ export interface Known {
   kindFor: (what: string, way: 'out' | 'in') => string
   bills: Bill[]
   spends: Spend[]
+  /** Say the day of everything, because the page shows another one. */
+  tell?: boolean
 }
 export const blank = (today: string): Known => ({ today, day: today, now: LAST * 60, sign: '₹', people: [], balances: balancesOf([], []), kindFor: guessKind, bills: [], spends: [] })
 

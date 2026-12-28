@@ -131,7 +131,7 @@ it('says what it understood, with everything it supposed', () => {
   expect(said('raj paid 600 for cab', fresh)).toEqual(['Cab: Raj paid. Split evenly: your part ₹300, you owe Raj ₹300.'])
   expect(said('netflix 199 monthly')).toEqual(['Netflix: A bill, every month on the 17th. You named no day, so it is first due today.'])
   expect(said('dinner 900 with friends')).toEqual(['Dinner with friends: All of it counts as yours. Name them to split it.'])
-  expect(said('chai 20 yesterday')).toEqual(['Chai: Yesterday'])
+  expect(said('chai 20 yesterday')).toEqual(['Chai: Yesterday.'])
 })
 it('what is read can be saved', () => {
   for (const p of read('chai 20.50 1pm, dinner 100 with raj and dev, raj paid 100 for cab, for raj 200, got 5000 from papa, raj gave back 450, netflix 199 monthly')) {

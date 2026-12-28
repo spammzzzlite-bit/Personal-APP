@@ -32,7 +32,7 @@ export function sayPart(p: Part, known: Known, owes: Map<string, number>): Said 
     owes.set(key, sum)
     return sum
   }
-  const when = 'date' in p && (p.date !== known.day || ('time' in p && p.time)) ? [[p.date !== known.day ? dayName(p.date, known.today) : '', 'time' in p && p.time ? clockText(p.time) : ''].filter(Boolean).join(', ')] : []
+  const when = 'date' in p ? [[known.tell || p.date !== known.day ? dayName(p.date, known.today) : '', 'time' in p && p.time ? clockText(p.time) : ''].filter(Boolean).join(', ')].filter(Boolean).map((w) => `${w}.`) : []
   if (p.is === 'bill') {
     return { what: p.what, amount: p.amount, kind: { id: p.kind, way: 'out' }, notes: [
       `A bill, ${everyText(p)}. ${p.said ? 'First' : p.instead ? 'Next' : 'You named no day, so it is first'} due ${dayName(p.next, known.today).replace(/^To/, 'to')}.`,
