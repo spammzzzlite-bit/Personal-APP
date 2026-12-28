@@ -162,6 +162,8 @@ export function answer(t: Table, q: Question, over: Stretch, look: readonly RowI
   let unknown = 0
   for (let c = 0; c < over.n; c++) {
     const i = over.from + c
+    // Before the first day there is nothing, also nothing to leave out.
+    if (i < 0) { state[c] = UNKNOWN; continue }
     asked[c] = fits(t, q.rules, i) === FITS && (i < t.over || q.after) ? 1 : 0
     const s = i >= t.over ? OPEN : fits(t, q.rules, q.after ? i - 1 : i)
     state[c] = s

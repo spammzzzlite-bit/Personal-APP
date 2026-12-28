@@ -48,7 +48,7 @@ export function dayValue(t: Table, id: RowId, i: number): string {
   if (id === 'gym') return more ? `${more}, ${durationText(v)}` : '–'
   if (id === 'taken') return more ?? '–'
   if (id === 'letters' && t.replies[i]) return `${v ? `${valueText(id, v, t)}, ` : ''}${whole(t.replies[i], 'reply', 'replies')}`
-  if (!v && row!.def.blank.includes('counts as') && id !== 'classes') return id === 'spent' ? 'nothing' : 'none'
+  if (!v && row!.def.blank.includes('counts as')) return id === 'spent' ? 'nothing' : 'none'
   return about + valueText(id, id === 'spent' && v >= 1000 ? Math.round(v) : v, t, true)
 }
 
@@ -176,7 +176,8 @@ export function silence(a: Answer, q: Question): string | null {
 export function restText(a: Answer, q: Question): string {
   const about = q.rules.filter((r) => isRow(r.row)).map((r) => rowOf(r.row as RowId))
   const missing = about.length === 1 ? { sky: 'no word on how it was', sleep: 'no night written down', bed: 'no night written down', weight: 'no weigh-in', water: 'no water written down', steps: 'no steps written down', calories: 'no meal', protein: 'no meal' }[about[0].id as string] ?? 'nothing known' : 'something not written down'
-  return [a.others ? `The others are ${days(a.others)}.` : '', a.unknown ? `${a.unknown === 1 ? 'One day has' : `${a.unknown} days have`} ${missing} and ${a.unknown === 1 ? 'is' : 'are'} left out.` : ''].filter(Boolean).join(' ')
+  const [one, have, out] = a.unknown === 1 ? ['One day', q.after ? 'comes after one with' : 'has', 'is'] : [`${a.unknown} days`, q.after ? 'come after ones with' : 'have', 'are']
+  return [a.others ? `The others are ${days(a.others)}.` : '', a.unknown ? `${one} ${have} ${missing} and ${out} left out.` : ''].filter(Boolean).join(' ')
 }
 /** What hangs on the Wall: the question, what was found, and until when that was so. */
 export function wallText(q: Question, a: Answer, u: Units): string {

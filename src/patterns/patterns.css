@@ -1,1 +1,591 @@
-/* Patterns */
+/* Patterns: every row over the same days, in quiet ink, and the days that fit a question lit through all of them. */
+.pat {
+  --slide: 0.22s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.pat-canvas,
+.pat-lanes,
+.pat-dates,
+.pat-week,
+.pat-legend,
+.pat-gone,
+.pat-line,
+.pat-at,
+.pat-day,
+.pat-value,
+.pat-wait,
+.pat-first {
+  position: absolute;
+}
+/* Over the names, so that what lies behind a name doesn't hide the marks beside it. */
+.pat-canvas {
+  z-index: 1;
+  pointer-events: none;
+}
+.of-patterns .of-health {
+  --m0: var(--health-m0);
+}
+.of-patterns .of-calendar {
+  --m0: var(--calendar-m0);
+}
+.of-patterns .of-patterns {
+  --m0: var(--on-desk);
+}
+.pat-lanes,
+.pat-dates {
+  pointer-events: auto;
+  touch-action: none;
+}
+.pat-dates,
+.pat-week,
+.pat-day,
+.pat-legend {
+  z-index: 2;
+}
+.pat-lanes {
+  cursor: crosshair;
+}
+/* A sign is clicked, not drawn across. */
+.pat-lanes[data-row='sky'] {
+  cursor: pointer;
+}
+
+/* The names */
+.pat-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.pat-name {
+  width: 100%;
+  padding: 2px 6px 2px 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: grab;
+}
+.pat-name span,
+.pat-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pat-name span {
+  width: 108px;
+}
+.pat-name small {
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+}
+.pat-name small b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.pat-name:hover,
+.pat-label[data-near] .pat-name {
+  background: var(--slot);
+}
+
+/* A line, and where one begins */
+.pat-line {
+  z-index: 2;
+  top: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pat-hair {
+  position: absolute;
+  top: -7px;
+  right: 0;
+  left: 11px;
+  height: 14px;
+  cursor: ns-resize;
+  pointer-events: auto;
+}
+.pat-hair::before {
+  content: '';
+  position: absolute;
+  top: 6.25px;
+  right: 0;
+  left: 0;
+  height: 1.5px;
+  background: var(--on-desk);
+}
+.pat-grip {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  width: 26px;
+  height: 20px;
+  cursor: ns-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pat-grip i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 11px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--edge);
+  transition:
+    width 0.15s,
+    height 0.15s,
+    background 0.15s;
+}
+.pat-row[data-over] .pat-grip i,
+.pat-grip:hover i,
+.pat-grip:focus-visible i {
+  width: 15px;
+  height: 5px;
+  background: var(--on-desk);
+}
+.pat-line[data-on] .pat-grip i {
+  width: 16px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--on-desk);
+}
+.pat-grip:focus-visible {
+  outline-width: 2px;
+  outline-offset: -1px;
+}
+
+/* The dates, and the days of the week beside them */
+.pat-dates {
+  cursor: ew-resize;
+}
+.pat-dates span {
+  position: absolute;
+  top: 9px;
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.pat-dates span[data-lit],
+.pat-dates span[data-today] {
+  color: var(--on-desk);
+  font-weight: 700;
+}
+.pat-dates .pat-month {
+  top: 25px;
+}
+.pat-dates span i {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 1px;
+  height: 8px;
+  background: var(--edge);
+}
+.pat-week {
+  display: flex;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+.pat-week button {
+  width: 24px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.pat-week button:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.pat-week button[aria-pressed='true'] {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+
+/* One day through all rows */
+.pat-at {
+  z-index: 2;
+  left: 0;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--on-desk);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.pat-at[data-pinned] {
+  opacity: 1;
+}
+.pat-day,
+.pat-legend,
+.pat-gone {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.pat-day {
+  gap: 9px;
+  color: var(--mute);
+  pointer-events: none;
+}
+.pat-day b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.pat-text {
+  overflow: hidden;
+  max-width: 440px;
+  text-overflow: ellipsis;
+}
+.pat-ways {
+  display: flex;
+  gap: 13px;
+  margin-left: 6px;
+  color: var(--on-desk);
+  pointer-events: auto;
+}
+.pat-ways .quiet,
+.pat-gone .quiet {
+  font-size: 14px;
+}
+.pat-value {
+  z-index: 3;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--rule);
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pat-legend {
+  gap: 7px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.pat-legend i {
+  display: block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--on-desk);
+}
+.pat-legend i + i,
+.pat-legend i:not(:first-child) {
+  margin-left: 11px;
+}
+.pat-legend i[data-is='others'] {
+  background: none;
+  box-shadow: inset 0 0 0 1.6px var(--mute);
+}
+.pat-legend i[data-is='clear'] {
+  width: 18px;
+  height: 2.5px;
+  border-radius: 2px;
+}
+.pat-gone {
+  z-index: 12;
+  color: var(--mute);
+  pointer-events: auto;
+}
+
+/* What a row is about */
+.pat-about {
+  gap: 7px;
+}
+.pat-about > b {
+  font-size: 16px;
+}
+.pat-about .pat-usual {
+  color: var(--on-desk);
+}
+.pat-about .acts {
+  margin-top: 5px;
+}
+.pat .bubble:not(:has([data-held])) {
+  pointer-events: none;
+}
+.pat-dots .lit {
+  fill: var(--m0);
+}
+.pat-dots .others {
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.4;
+}
+.pat-dots .mid {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 2;
+}
+.pat-dots .ground {
+  fill: none;
+  stroke: var(--rule);
+}
+
+/* The words on the left */
+.desk-words h1.pat-asks {
+  font-size: 27px;
+  letter-spacing: -0.01em;
+  line-height: 36px;
+  white-space: normal;
+  text-wrap: pretty;
+}
+.pat-column .desk-head {
+  min-height: 150px;
+}
+.pat-column .desk-head p .quiet {
+  font-size: inherit;
+}
+.desk-words .fact-word {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border-radius: 4px;
+  background: none;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 2.5px;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 5px;
+  white-space: normal;
+}
+.desk-words .fact-word:hover,
+.desk-words .fact-word[aria-expanded='true'] {
+  box-shadow: none;
+  text-decoration-color: currentColor;
+}
+.pat-column h1 .drop {
+  font: 500 15.5px/1.35 'Instrument Sans Variable', sans-serif;
+  letter-spacing: 0;
+}
+.pat-change {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.pat-change .month {
+  width: 100%;
+}
+.pat-skies .choice {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.pat-fields {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.desk-words .room-field[aria-invalid] {
+  box-shadow: inset 0 0 0 2px var(--health-accent);
+}
+.pat-away {
+  font-size: 14.5px;
+}
+.desk-words .pat-reads {
+  margin: 0;
+  color: var(--on-desk);
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.desk-words .pat-acts {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.desk-words .pat-acts .act {
+  height: 34px;
+  line-height: 34px;
+}
+.pat-found {
+  margin-top: 18px;
+}
+.pat-found ul,
+.pat-kept ul {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.pat-finding {
+  display: block;
+  position: relative;
+  width: 100%;
+  padding: 8px 10px 9px 26px;
+  border-radius: 9px;
+  font-size: 15.5px;
+  line-height: 21px;
+}
+.pat-finding::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--m0);
+}
+.pat-finding > b,
+.pat-both {
+  display: block;
+}
+.pat-finding > b {
+  font-weight: 650;
+}
+.pat-both {
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.pat-both b {
+  color: var(--on-desk);
+  font-weight: 600;
+}
+.pat-finding small {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.pat-finding:hover,
+.pat-offer:hover,
+.pat-line-kept:not(:disabled):hover {
+  background: var(--slot);
+}
+.desk-words .pat-none {
+  margin: 0;
+  color: var(--on-desk);
+  font-size: 16px;
+}
+.desk-words .pat-why {
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 19px;
+}
+.pat-offers,
+.pat-kept {
+  margin-top: 20px;
+}
+.desk-words .pat-kept {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.pat-kept ul {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.pat-offers h2,
+.pat-kept h2 {
+  margin: 0 0 4px;
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.pat-offer {
+  display: flex;
+  align-items: center;
+  width: calc(100% + 20px);
+  height: 40px;
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 15.5px;
+}
+.pat-offer b {
+  flex: 1;
+  font-weight: 600;
+}
+.pat-offer span {
+  color: var(--mute);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pat-kept li {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+}
+.pat-kept li[data-on] {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.pat-line-kept {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px 7px;
+  border-radius: 9px;
+}
+.pat-line-kept b,
+.pat-line-kept span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pat-line-kept b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.pat-line-kept span {
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.pat-kept .lift-drop {
+  margin: 0 8px 0 2px;
+  opacity: 0;
+}
+.pat-kept li:hover .lift-drop,
+.pat-kept li[data-on] .lift-drop,
+.pat-kept .lift-drop:focus-visible {
+  opacity: 1;
+}
+
+/* Not enough days yet */
+.pat-first {
+  display: flex;
+  gap: 8px;
+  height: 0;
+  border-top: 1px solid var(--edge);
+}
+.pat-first i {
+  width: 54px;
+  height: 190px;
+  border-radius: 8px 8px 0 0;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  transform: translateY(-100%);
+}
+.pat-first i[data-there] {
+  background: var(--patterns-lit);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+}

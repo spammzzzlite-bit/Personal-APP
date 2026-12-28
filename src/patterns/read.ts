@@ -168,3 +168,8 @@ export function readQuestion(text: string, today: string, unit: Unit): Read {
   }
   return out
 }
+/** One number typed for a row, like "7 h 20" or "1:30 am". */
+export const readValue = (text: string, id: RowId, unit: Unit): number | null => {
+  const got = numbersIn(text.toLowerCase().replace(/(\d),(?=\d{2,3}\b)/g, '$1'), id, unit)
+  return got?.length === 1 ? got[0] : null
+}
