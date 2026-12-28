@@ -10,8 +10,9 @@ export interface Block {
   own: number
 }
 
+export interface Plot { left: number; right: number; top: number; base: number; width: number }
 /** Where the stairs stand: beside the words, with room for the scale on the right and for the days below. */
-export function plotOf(stage: Stage) {
+export function plotOf(stage: Stage): Plot {
   const { free } = deskPlaces(stage)
   const [left, right] = [free.left, free.right - 70]
   return { left, right, top: free.top + 76, base: free.bottom - 24, width: right - left }
@@ -124,7 +125,7 @@ const HIGH = 17
  * Which things have their name beside them. No two days are ever at the same height, so left of a step there is only sky,
  * and right of it only what the later days stand on: a name there covers nothing. The largest things come first.
  */
-export function namesFor(blocks: (Block & { what: string; amount: string })[], plot: { left: number; right: number; base: number }, col: number, y: (c: number) => number, taken: Rect[] = []): Name[] {
+export function namesFor(blocks: (Block & { what: string; amount: string })[], plot: Pick<Plot, 'left' | 'right' | 'base'>, col: number, y: (c: number) => number, taken: Rect[] = []): Name[] {
   const grounds = new Map<number, number>()
   const tops: { b: (typeof blocks)[number]; from: number; ground: number }[] = []
   let sum = 0
