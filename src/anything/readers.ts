@@ -1,0 +1,323 @@
+import type { Dose, Meal, Sleep, Steps, Water, Weight, Workout } from '../data/format'
+import { addDays, fromKey, minutesNow, type Span } from '../data/dates'
+import { aboutLesson, breakDates, daysText, join } from '../calendar/say'
+import { usualMinutes } from '../calendar/days'
+import { usualPart } from '../calendar/pieces'
+import { skies, skyOf } from '../calendar/skies'
+import { readLine, type Part } from '../daily/line'
+import { longText, nightOf, spanText } from '../daily/sleep'
+import { litres, mlText } from '../daily/useHabits'
+import { roughly } from '../day/parts'
+import { kindOf as foodOf } from '../food/kinds'
+import { kcalText } from '../food/meals'
+import { setText } from '../health/lifts'
+import { step, type Step } from '../health/useUndo'
+import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime, timeOf } from '../health/workouts'
+import type { AreaId } from '../modules'
+import { doseText } from '../supplements/kinds'
+import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
+import { areaOf, kindOf, readLesson, readTodo } from '../todos/words'
+import { valueIn, weightText } from '../weight/trend'
+import { dayAside } from './dated'
+import type { Look } from './look'
+import type { World } from './world'
+
+/** From this hour on something without a time has rather happened than is planned. */
+const EVENING = 20
+
+/** One way to understand what is typed, said exactly before anything is saved. */
+export interface Reading {
+  key: string
+  area: AreaId
+  /** What will be there afterwards: "8,200 steps", "To-do: Pay rent". */
+  title: string
+  /** The day, the hour, and what it takes the place of. */
+  detail: string
+  /** How likely it is meant, from 0 to 1. Below 0.25 it only shows when nothing else fits. */
+  sure: number
+  /** Does it, and says what was done. An empty sentence means that you were taken somewhere else to finish it. */
+  does: () => string
+  /** What the pane beside the list draws. Without one it says the title and the detail. */
+  look?: Look
+  /** What Enter does with it, on the bar at the bottom. "Log" without one. */
+  verb?: string
+}
+/** Whose undo takes it back. */
+export type Undoer = 'daily' | 'todos' | 'wall' | 'college' | 'money' | 'outreach'
+export interface Reader {
+  id: string
+  area: AreaId
+  by: Undoer
+  /** Every way this one can understand the words. None is the usual answer, and it has to be quick: it runs with every letter. */
+  read: (text: string, world: World) => Reading[]
+}
+
+const upper = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
+/** "today", or ", yesterday" behind something that isn't about today. */
+const asideOf = (date: string, today: string) => (date === today ? '' : `, ${dayIn(date, today)}`)
+
+/** What one change to a day says, as it will be saved. */
+export function sayChange(s: Step, world: World, date: string): { title: string; detail: string } | null {
+  const { today, daily } = world
+  const day = dayIn(date, today)
+  if (!s.is) return null
+  if (s.list === 'steps') {
+    const [was, is] = [s.was as Steps | null, s.is as Steps]
+    return { title: `${is.count.toLocaleString()} steps`, detail: `${day}${was ? `, instead of ${was.count.toLocaleString()}` : ''}` }
+  }
+  if (s.list === 'water') {
+    const [was, is] = [s.was as Water | null, s.is as Water]
+    return { title: `${litres(is.ml)} of water`, detail: `${day}${was ? `, ${mlText(was.ml)} so far` : ''}` }
+  }
+  if (s.list === 'weights') {
+    const [was, is] = [s.was as Weight | null, s.is as Weight]
+    const say = (w: Weight) => `${weightText(valueIn(w, daily.unit))} ${daily.unit}`
+    return { title: say(is), detail: `weighed ${day}${was ? `, instead of ${say(was)}` : ''}` }
+  }
+  if (s.list === 'sleeps') {
+    const n = nightOf(s.is as Sleep)
+    return { title: `${longText(n.to - n.from)} of sleep`, detail: `${spanText(n)}, up ${day}${s.was ? `, instead of ${longText(nightOf(s.was as Sleep).to - nightOf(s.was as Sleep).from)}` : ''}` }
+  }
+  if (s.list === 'doses') {
+    const d = s.is as Dose
+    const had = daily.dosesBy.get(date)?.get(d.supplement)?.length ?? 0
+    return { title: doseText(d), detail: `taken ${date === today && d.time === nowTime() ? 'now' : `${day} at ${aboutTime(d.time)}`}${had ? ', one more: it is down for this day already' : ''}` }
+  }
+  if (s.list === 'workouts') {
+    const w = s.is as Workout
+    return { title: nameFor(musclesOf(w)), detail: `${durationText(w.minutes)}, ${whenText({ date, time: w.start, rough: w.rough }, today)}${w.lifts?.length ? `, ${w.lifts.map((l) => `${l.name} ${setText(l)}`).join(', ')}` : ''}` }
+  }
+  if (s.list === 'meals') {
+    const m = s.is as Meal
+    return { title: m.name, detail: `${kcalText(m.foods)}, ${whenText({ date, time: m.time, rough: m.rough }, today)}` }
+  }
+  return null
+}
+
+/** Sentences of the day line that say it belongs somewhere else, which is no help here: this line is for everything. */
+const ELSEWHERE = /Calendar|can’t be read|isn’t written down/
+/** What a number without a unit can be. The numbers of a day are all of very different sizes. */
+function bare(text: string, { daily }: World): { line: string; sure: number }[] {
+  if (!/^\+?\s*\d[\d.,]*\s*k?$/i.test(text)) return []
+  const n = Number(text.replace(/[+,\s]/g, '').replace(/k$/i, '')) * (/k$/i.test(text) ? 1000 : 1)
+  if (!Number.isFinite(n) || n <= 0) return []
+  const kg = daily.last && valueIn(daily.last, daily.unit)
+  const more = text.trim().startsWith('+')
+  return [
+    ...(kg && Math.abs(n - kg) < kg * 0.08 && !more ? [{ line: `${n} ${daily.unit}`, sure: 0.86 }] : []),
+    ...(n >= 1000 && n <= 60_000 && Number.isInteger(n) ? [{ line: `${more ? '+' : ''}${n} steps`, sure: 0.8 }] : []),
+    ...(n >= 100 && n <= 3000 && n % 50 === 0 ? [{ line: `+${n} ml`, sure: 0.7 }] : []),
+  ]
+}
+
+/** What happened to your body: the one line of Daily, for any day that is over or today. */
+const day: Reader = {
+  id: 'day', area: 'health', by: 'daily',
+  read(text, world) {
+    const { today, daily, food, links } = world
+    const aside = dayAside(text, today)
+    const date = aside?.date ?? today
+    const line = (aside?.rest ?? text).trim().replace(/^(?:i\s+)?(?:took|take|had)\s+(?:all|everything)(?:\s+(?:of them|my (?:supplements|pills)))?$/i, 'all supplements')
+    const known = daily.knownOn(date)
+    const log = (parts: Part[], sure: number, id: string): Reading[] => {
+      const { changes } = daily.changesFor(parts, date)
+      const said = changes.flatMap((c) => sayChange(c, world, date) ?? [])
+      if (!said.length) return []
+      const [one] = said
+      const many = said.length > 1
+      const all = parts.every((p) => p.is === 'dose')
+      return [{
+        key: `log-${id}`, area: 'health', sure, look: { is: 'log', date, changes },
+        title: !many ? one.title : all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things for ${dayIn(date, today)}`,
+        detail: !many ? one.detail : all ? `taken ${dayIn(date, today)}` : said.map((x) => x.title).join(', '),
+        does: () => {
+          daily.log(parts, date)
+          return `Logged ${many ? (all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things`) : one.title}${asideOf(date, today)}.`
+        },
+      }]
+    }
+    const numbers = bare(line, world)
+    if (numbers.length) return numbers.flatMap(({ line, sure }) => log(readLine(line, known), sure, line))
+
+    const parts = readLine(line, known)
+    // At eight tonight it hasn't happened yet.
+    const ahead = (p: Part) => p.is === 'gym' && !!p.time && date === today && minutesOf(p.time) > minutesNow()
+    const isGood = (p: Part) => p.is !== 'puzzle' && !(p.is === 'meal' && !p.ready) && !ahead(p)
+    const good = parts.filter(isGood)
+    if (good.length && good.length === parts.length) {
+      const sure = Math.min(...parts.map((p) => {
+        if (p.is === 'dose') return daily.dosesBy.get(date)?.has(p.of.id) ? 0.5 : 0.9
+        if (p.is === 'meal') return 0.88
+        if (p.is === 'gym') return p.minutes || p.lifts.length || aside || world.hour >= EVENING ? 0.88 : 0.72
+        return 0.95
+      }))
+      return log(parts, parts.length > 1 ? Math.max(sure, 0.9) : sure, 'line')
+    }
+    if (good.length) {
+      const [open] = parts.filter((p) => !isGood(p))
+      return [{
+        key: 'to-daily', area: 'health', sure: 0.8, verb: 'Open', title: 'Go on in Daily', detail: `${good.length} of ${parts.length} read. ${open.is === 'puzzle' && !ELSEWHERE.test(open.why) ? open.why : `“${open.words}” isn’t known here.`}`,
+        look: { is: 'log', date, changes: daily.changesFor(good, date).changes, left: parts.filter((p) => !isGood(p)).map((p) => p.words) },
+        does: () => {
+          links.health('daily', date)
+          daily.write(line)
+          return ''
+        },
+      }]
+    }
+    // Only words nobody knows yet, as a meal: Food can ask Claude about them, or take your own numbers.
+    if (parts.length !== 1 || parts[0].is !== 'meal') return []
+    const [{ name, slot }] = parts
+    return [{
+      key: 'to-food', area: 'health', verb: 'Open', sure: foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
+      title: `Open in Food: ${upper(name)}`, detail: 'not known yet, so its numbers come next',
+      does: () => {
+        links.health('food', date)
+        food.setWords(line)
+        return ''
+      },
+    }]
+  },
+}
+/** What is missing before a line can be logged, like when a night ended. Said under the line, and nothing is done. */
+export function missingIn(text: string, world: World): string | null {
+  if (!/\s|\d/.test(text.trim()) && !/^(?:slept|water)$/i.test(text.trim())) return null
+  if (bare(text, world).length) return null
+  const aside = dayAside(text, world.today)
+  const parts = readLine(aside?.rest ?? text, world.daily.knownOn(aside?.date ?? world.today))
+  const [p] = parts
+  return parts.length === 1 && p.is === 'puzzle' && !ELSEWHERE.test(p.why) ? p.why : null
+}
+
+const roles: Record<string, string> = { exam: 'Exam', due: 'Deadline' }
+/** When a to-do is for, in words, also one that comes back or is on several days. */
+export function draftWhen(d: Draft, today: string): string {
+  const at = d.time ? whenText({ ...d, date: today }, today).replace(/^(?:today|tonight)/, '') : ''
+  if (d.every) return `${daysText(d.every)}${at}`
+  if (d.dates) return `${join(d.dates.map((x) => (x === today ? 'today' : fromKey(x).toLocaleDateString(undefined, { weekday: 'short' }))))}${at}`
+  return whenText(d, today)
+}
+/** What you do of an evening and write down afterwards. */
+const DONE = new Set(['study', 'fun', 'walk', 'read', 'people', 'home', 'shop', 'call'])
+/** Something to do, or something you did. */
+const todo: Reader = {
+  id: 'todo', area: 'calendar', by: 'todos',
+  read(text, world) {
+    const { today, todos, calendar, gym: { store } } = world
+    const now = minutesNow()
+    const read = readTodo(text, today, now, { date: today })
+    if (!read || !/\p{L}{2}/u.test(read.text)) return []
+    const reading = (d: Draft, key: string, sure: number): Reading => ({
+      key, sure, area: areaOf(d.kind), look: { is: 'plan', draft: d }, verb: d.past ? 'Log' : 'Add',
+      title: `${d.past ? 'Done' : d.every ? 'Daily task' : roles[d.role ?? ''] ?? 'To-do'}: ${d.text}`, detail: draftWhen(d, today),
+      does: () => {
+        todos.add(d)
+        return `${d.past ? 'Written down' : 'Added'}: ${d.text}, ${draftWhen(d, today)}.`
+      },
+    })
+    const plan = draftOf(read, today, now)
+    const words = text.trim().split(/\s+/).length
+    const said = read.said.day || read.said.time
+    const out = [reading(plan, 'todo', plan.past ? 0.86 : said ? 0.85 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
+
+    // Late in the day, "study maths 2h" is what you did.
+    const then = readTodo(text, today, now, { date: today, done: true })
+    if (!then || plan.past || then.date !== today || then.every || then.dates || then.role || then.kind === 'gym' || then.kind === 'meal') return out
+    if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study')) || (then.time && minutesOf(then.time) >= now)) return out
+    const minutes = then.minutes ?? usualMinutes(store, then.kind)
+    const busy = calendar.days.on(today).blocks.flatMap((b): Span[] => (b.did ? [b.did] : []))
+    const time = then.time ?? timeOf(Math.round(roughly(usualPart(store, then.kind), minutes, busy, { before: now / 60 }) * 60))
+    const did = draftOf({ ...then, time, minutes, ...(then.time ? {} : { rough: true }) }, today, now, { done: true })
+    if (did.past) out.push(reading(did, 'did', DONE.has(did.kind) && world.hour >= EVENING ? 0.88 : 0.5))
+    return out
+  },
+}
+
+/** A class with its days, or days off: the timetable checks and saves them. */
+const lesson: Reader = {
+  id: 'lesson', area: 'college', by: 'todos',
+  read(text, world) {
+    if (!/\d/.test(text) || text.trim().split(/\s+/).length < 3) return []
+    const { today, links, calendar } = world
+    const read = readLesson(text, today)
+    if (!read) return []
+    const off = read.what === 'break'
+    if (off && (read.from === read.until || !/break|holiday|off|vacation|leave|recess/i.test(text))) return []
+    const sure = off ? 0.9 : read.place ? 0.9 : read.slots.some((s) => s.days.length > 1) && kindOf(read.name) === 'plain' ? 0.6 : 0
+    if (!sure) return []
+    return [{
+      key: 'lesson', area: off ? 'calendar' : 'college', sure, verb: 'Open',
+      title: off ? `Days off: ${read.text}` : `Class: ${read.name}`,
+      detail: `${off ? breakDates({ ...read, id: '', created: '', changed: '' }, today) : aboutLesson({ ...read.slots[0], ...(read.place ? { place: read.place } : {}) } as Parameters<typeof aboutLesson>[0])}, to check in the timetable`,
+      does: () => {
+        links.go('calendar')
+        calendar.show('timetable')
+        calendar.timetable.begin(text.trim())
+        return ''
+      },
+    }]
+  },
+}
+
+const SKY = new RegExp(`^(?:(?:it was|today was|had)\\s+)?(?:an?\\s+)?(rough|grey|gray|okay|ok|good|golden)\\s+day(?:\\s*[,:.]\\s*(.+))?$`, 'i')
+/** How the day was: "good day", or "rough day: the lab broke". */
+const sky: Reader = {
+  id: 'sky', area: 'calendar', by: 'todos',
+  read(text, { today, todos, gym: { store } }) {
+    const aside = dayAside(text, today)
+    const date = aside?.date ?? today
+    const found = (aside?.rest ?? text).trim().match(SKY)
+    if (!found) return []
+    const word = { gray: 'grey', ok: 'okay' }[found[1].toLowerCase()] ?? found[1].toLowerCase()
+    const { id, name } = skies.find((s) => s.name.toLowerCase().includes(` ${word} `))!
+    const line = found[2]?.trim()
+    const was = store.days.find((d) => d.id === date) ?? null
+    return [{
+      key: 'sky', area: 'calendar', sure: 0.92, title: name, detail: `how ${dayIn(date, today)} was${was && was.sky !== id ? `, instead of ${skyOf(was.sky).name.toLowerCase()}` : ''}${line ? `: “${line}”` : ''}`, look: { is: 'day', date },
+      does: () => {
+        const now = new Date().toISOString()
+        todos.act([step('days', was, { ...(was ?? { id: date, date, created: now }), sky: id, ...(line ? { text: line } : {}), changed: now })], `${name}. Kept with ${dayIn(date, today)}.`, was ? 'As it was before.' : 'Taken back.')
+        return `${name}. Kept with ${dayIn(date, today)}.`
+      },
+    }]
+  },
+}
+
+/** Words in quotes, or after "wall", are a line for the Wall. */
+const wall: Reader = {
+  id: 'wall', area: 'health', by: 'wall',
+  read(text, { wall }) {
+    const line = text.trim().match(/^[“"„](.{3,}?)[”"“]?$/)?.[1] ?? text.trim().match(/^(?:wall|hang)\s*[: ]\s*(.{3,})$/i)?.[1]
+    if (!line) return []
+    return [{
+      key: 'wall', area: 'health', sure: 0.9, verb: 'Hang it up', title: `“${line}”`, detail: 'a new line on your wall', look: { is: 'line', text: line },
+      does: () => {
+        wall.addLine(line)
+        return 'It hangs on your wall.'
+      },
+    }]
+  },
+}
+
+/*
+ * Three places to fill in once these areas have their own line. Each one reads with the parser of its page and saves with
+ * its hook (`world.money`, `world.college`, `world.outreach`), so that undo is the same one.
+ */
+/** MONEY: "chai 20", "dinner 900 with raj". */
+const money: Reader = { id: 'money', area: 'money', by: 'money', read: () => [] }
+/** COLLEGE: "physics midsem 34/50 30%". */
+const college: Reader = { id: 'college', area: 'college', by: 'college', read: () => [] }
+/** OUTREACH: "wrote to kite labs". */
+const outreach: Reader = { id: 'outreach', area: 'outreach', by: 'outreach', read: () => [] }
+
+export const readers: Reader[] = [day, money, college, outreach, todo, lesson, sky, wall]
+
+/** Everything the words can mean, the likeliest first. */
+export function readAll(text: string, world: World): (Reading & { by: Undoer })[] {
+  if (text.trim().length < 2) return []
+  const all = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: r.by }))).sort((a, b) => b.sure - a.sure)
+  // "8,200 steps" is no to-do.
+  return all.filter((x) => x.sure >= 0.4 || all[0].sure < 0.93).slice(0, 4)
+}
+/** For the pane, which draws the days before. */
+export const before = (date: string, days: number) => Array.from({ length: days }, (_, i) => addDays(date, i - days + 1))
