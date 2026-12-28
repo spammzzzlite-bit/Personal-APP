@@ -3,7 +3,7 @@ import { save } from '../data/store'
 import { dayLine, inDays, longDay } from '../calendar/say'
 import type { AreaId } from '../modules'
 import { dayIn } from '../todos/when'
-import { datesIn } from './dated'
+import { datesIn, dayAside } from './dated'
 import { likely, TRIES } from './likely'
 import type { Look } from './look'
 import { find, indexOf, type Index } from './match'
@@ -131,8 +131,11 @@ export function rowsFor(text: string, known: Known, world: World, wide: Readonly
   if (paths.length) out.push({ id: 'go', name: 'Go to', sure: help ? 0.9 : ways[0].sure, rows: paths })
 
   const by = new Map<AreaId, Found[]>()
+  // "dal rice yesterday" is looked for on that day, if it is there.
+  const aside = dates.length || problem ? null : dayAside(text, today)
+  const onDay = aside && find(known.things, aside.rest).filter((h) => h.of.date === aside.date)
   // A date is everything on that day, and no number that looks like it.
-  const hits = dates.length ? known.things.things.filter((t) => t.date === dates[0] && t.list !== 'days').map((of) => ({ of, score: 0.6 })) : find(known.things, text)
+  const hits = dates.length ? known.things.things.filter((t) => t.date === dates[0] && t.list !== 'days').map((of) => ({ of, score: 0.6 })) : onDay?.length ? onDay : find(known.things, text)
   // One letter fits nearly everything, and beside something that fits well the far-fetched only is in the way.
   const least = whole.length < 2 ? 0.7 : hits.some((h) => h.score > 0.75) ? 0.45 : LEAST
   for (const f of fold(hits.filter((h) => h.score >= least), today)) by.set(f.thing.area, [...(by.get(f.thing.area) ?? []), f])

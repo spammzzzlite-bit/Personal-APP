@@ -240,7 +240,7 @@ describe('the list', () => {
   const first = (text: string, world = worldAt('14:05')) => { const s = rowsFor(text, knownFrom(thingsOf(world.gym.store, today), world), world, none); return [s[0]?.id, s[0]?.rows[0].title] }
   it.each([
     ['food', 'go', 'Food'], ['mo', 'go', 'Money'], ['timetable', 'go', 'Timetable'], ['17 nov', 'day', 'Tuesday, November 17'], ['physics exam', 'college', 'Physics exam'], ['8200 steps', 'write', '8,200 steps'], ['pay rent 8pm', 'write', 'To-do: Pay rent'],
-    ['keys', 'go', 'All keys'], ['back up', 'go', 'Back up now'], ['curd', 'health', 'Dal rice'], ['last friday', 'day', 'Friday, December 11'], ['tomorrow', 'day', 'Friday, December 18'], ['gym', 'go', 'Gym'], ['weight', 'health', '72.1 kg'], ['dal 17 november', 'health', 'Dal rice'], ['call home', 'calendar', 'Call home'],
+    ['keys', 'go', 'All keys'], ['back up', 'go', 'Back up now'], ['curd', 'health', 'Dal rice'], ['last friday', 'day', 'Friday, December 11'], ['tomorrow', 'day', 'Friday, December 18'], ['gym', 'go', 'Gym'], ['weight', 'health', '72.1 kg'], ['dal 17 november', 'health', 'Dal rice'], ['dal rice yesterday', 'health', 'Dal rice'], ['leg day 17 nov', 'health', 'Leg day'], ['call home', 'calendar', 'Call home'],
   ])('%s', (text, id, title) => { expect(first(text)).toEqual([id, title]) })
   it('every row has a name of its own', () => {
     const world = worldAt('21:00')

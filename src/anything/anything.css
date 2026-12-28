@@ -502,6 +502,8 @@ h2 ~ .any-big {
 
 .any-foot {
   display: flex;
+  position: relative;
+  background: var(--panel);
   flex: none;
   gap: 20px;
   align-items: center;

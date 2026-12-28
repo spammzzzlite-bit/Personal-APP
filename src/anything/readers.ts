@@ -325,7 +325,10 @@ export const readers: Reader[] = [day, money, college, outreach, todo, lesson, s
 /** Everything the words can mean, the likeliest first. */
 export function readAll(text: string, world: World): (Reading & { by: Undoer })[] {
   if (text.trim().length < 2) return []
-  const all = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: r.by }))).sort((a, b) => b.sure - a.sure)
+  const found = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: r.by })))
+  // What Health can write down properly is no done to-do as well.
+  const logs = found.some((x) => x.key.startsWith('log-'))
+  const all = found.filter((x) => !(logs && x.look?.is === 'plan' && x.look.draft.past)).sort((a, b) => b.sure - a.sure)
   // "8,200 steps" can be nothing else, and what is to be done at five is no meal.
   const [first] = all
   return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && (x.key !== 'to-food' || first.by !== 'todos' || first.sure < 0.6)).slice(0, 4)
