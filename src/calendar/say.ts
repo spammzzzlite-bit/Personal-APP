@@ -142,7 +142,7 @@ export function weekLine(week: Day[], exams: Exam[], today: string): string {
   const trained = week.flatMap((d) => d.blocks).filter((b) => b.workout).length
   const counts = [studied ? `${long(studied)} studied` : '', planned ? `${long(planned)} of study planned` : '', trained ? `${trained} workout${trained > 1 ? 's' : ''}` : ''].filter(Boolean)
   const [e] = exams
-  const soon = from <= today && to >= today && e && e.days <= 14 ? `${cut(e.todo.text, 30)} ${e.role === 'due' ? 'due ' : ''}${inDays(e.days)}.` : ''
+  const soon = from <= today && to >= today && e && e.days <= 14 ? `${cut(e.todo.text, 30)} ${e.role === 'due' && !/\bdue\b/i.test(e.todo.text) ? 'due ' : ''}${inDays(e.days)}.` : ''
   return [soon, sentence(join(counts))].filter(Boolean).join(' ') || (to < today ? 'Nothing written down for this week.' : 'Nothing planned yet.')
 }
 /** "Dec 21 – 27", "Dec 28 – Jan 3" */

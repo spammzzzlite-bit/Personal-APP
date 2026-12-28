@@ -142,8 +142,14 @@ export type Days = ReturnType<typeof makeDays>
 const PREPARE = /\b(?:lectures?|class|seminars?|tutorials?|labs?)\b/i
 const GENERIC = new Set('exam exams test tests quiz midterm midterms midsem endsem finals final viva report essay lab labs assignment project paper due deadline submit hand part work write study revise revision practice practise read learn prepare the for and with chapter notes do my a an of on in to'.split(' '))
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-/** "math" and "maths" are the same subject. */
-const alike = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)))
+/** Four letters that stand for a longer word. Any other four, like "data", are a word of their own, and "databases" is another. */
+const SHORT = new Set('chem phys econ stat algo comp elec mech prob calc trig geom hist phil prog'.split(' '))
+/** "math" and "maths" are the same subject, and so are "chem" and "chemistry". */
+export function alike(a: string, b: string): boolean {
+  if (a === b) return true
+  const [short, long] = a.length < b.length ? [a, b] : [b, a]
+  return short.length >= 4 && long.startsWith(short) && (long.length - short.length <= 2 || short.length > 4 || SHORT.has(short))
+}
 /** Whether a study session is about an exam, going by its words. */
 function about(text: string, exam: string): boolean {
   const said = wordsOf(text)
