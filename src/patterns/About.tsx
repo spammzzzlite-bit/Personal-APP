@@ -31,7 +31,7 @@ export function About({ view }: { view: View }) {
   const compared = answer?.rows.get(id)
   const flip = () => r && it.rule(id, [{ from: r.to, to: r.from }])
   return (
-    <Bubble stage={stage} subject={id} selector={`.pat-label[data-row="${id}"] .pat-name`} label={def.name} onAway={(el) => { if (held && !el.closest('.pat-name')) live.set({ about: null }) }}>
+    <Bubble stage={stage} subject={id} selector={`.pat-label[data-row="${id}"] .pat-name`} label={def.name} onAway={(el) => { if (held && !el.closest('.pat-name')) live.close() }}>
       <div className={`box pat-about of-${def.area}`} data-held={held || undefined}>
         <b>{def.name}</b>
         <p>{def.about}</p>

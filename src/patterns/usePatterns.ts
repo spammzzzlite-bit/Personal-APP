@@ -14,7 +14,7 @@ import { NOTHING, sameQuestion, type Question, type Rule } from './ask'
 import { answers, daysOf, Live, readOrder, spans, stretchOf, useLive, writeOrder, type SpanId } from './live'
 import { offersFor, type Offer } from './offers'
 import { readQuestion } from './read'
-import { dateAt, dayNumber, fromNumber, gather, isRow, rowOf, type RowId } from './rows'
+import { dayNumber, fromNumber, gather, isRow, rowOf, type RowId } from './rows'
 import { days, nameOfQuestion, wallText } from './say'
 
 const ORDER = 'patterns-rows'
@@ -282,7 +282,7 @@ export function usePatterns() {
 
   const status = table.written ? `${days(table.written)} written down` : 'All your days'
   return useMemo(() => ({
-    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, finds, answerTo, lookAt, dateOf: (i: number) => dateAt(table, i),
+    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, finds, answerTo, lookAt,
     ask, open, without, clear, rule, edge, toggle, stretch, setAfter, play, setBack, pin, look, putAway, bringBack, moveTo, keep, letGo, hang, write, enter,
   } satisfies Module & Record<string, unknown>), [
     store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, finds, answerTo, lookAt,

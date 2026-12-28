@@ -53,8 +53,8 @@ export function Dates({ view }: { view: View }) {
       </div>
       <div
         className="pat-dates" style={{ left: places.lane, top: places.base, width: places.wide, height: stage.h - places.base }} title="Pull along for a stretch of days"
-        onPointerDown={pull} onPointerMove={(e) => (e.movementX || e.movementY) && live.set({ hovered: view.dayAt(e.clientX / stage.k) })} onPointerLeave={() => live.set({ hovered: null })}
-        onClick={(e) => { const d = view.dayAt(e.clientX / stage.k); if (d) it.pin(d) }}
+        onPointerDown={pull}
+        onClick={(e) => { const d = view.dayAt(e.clientX / stage.k); if (d && !live.closing) it.pin(d) }}
       >
         {named.map(({ c, text, month }) => {
           const date = dateAt(table, from + c)

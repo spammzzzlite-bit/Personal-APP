@@ -35,7 +35,14 @@ const START: State = { q: NOTHING, tryout: null, span: '28', back: 0, hovered: n
  */
 export class Live {
   state = START
+  /** The click that is on its way closed a small box. It does nothing else. */
+  closing = false
   private listeners = new Set<() => void>()
+  close() {
+    this.set({ about: null })
+    this.closing = true
+    window.addEventListener('pointerup', () => setTimeout(() => (this.closing = false)), { once: true })
+  }
   set(next: Partial<State>) {
     if (Object.entries(next).every(([k, v]) => Object.is(this.state[k as keyof State], v))) return
     this.state = { ...this.state, ...next }

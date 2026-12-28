@@ -1,4 +1,3 @@
-import './patterns.css'
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Empty } from '../desk/kit'
 import type { Links } from '../desk/module'
@@ -92,18 +91,24 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
   if (store.problem) return null
   if (!drawn) return <NotYet stage={stage} it={it} />
   return (
-    <div className="fill pat" data-scroll onWheel={(e) => wheel(e, it)}>
+    <div
+      className="fill pat" data-scroll onWheel={(e) => wheel(e, it)}
+      // Here and not on the days themselves, so that crossing a line doesn't let go of the day.
+      onPointerMove={(e) => {
+        const [x, y] = [e.clientX / stage.k, e.clientY / stage.k]
+        const beside = y < places.top || !!(e.target as Element).closest('.bubble, .drop, .pat-day')
+        setOver(beside || x < places.lane - 16 ? null : rowAt(y))
+        // Only when you move: what comes up under your hand changes nothing.
+        if (e.movementX || e.movementY) live.set({ hovered: beside ? null : view.dayAt(x) })
+      }}
+      onPointerLeave={() => { setOver(null); live.set({ hovered: null }) }}
+    >
       <canvas ref={canvas} className="pat-canvas" aria-hidden="true" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
       <div
         className="pat-lanes" data-row={over ?? undefined} style={{ left: places.lane, top: places.top, width: places.wide, height: places.base - places.top }}
-        onPointerMove={(e) => {
-          setOver(rowAt(e.clientY / stage.k))
-          // Only when you move: what comes up under your hand changes nothing.
-          if (e.movementX || e.movementY) live.set({ hovered: view.dayAt(e.clientX / stage.k) })
-        }}
-        onPointerLeave={() => { setOver(null); live.set({ hovered: null }) }}
         onPointerDown={(e) => { const id = rowAt(e.clientY / stage.k); if (id) pull(e, id) }}
         onClick={(e) => {
+          if (live.closing) return
           const [date, id] = [view.dayAt(e.clientX / stage.k), rowAt(e.clientY / stage.k)]
           const c = date ? Math.floor((e.clientX / stage.k - places.lane) / view.w) : 0
           // A sign is a question by itself: all days like this one.
