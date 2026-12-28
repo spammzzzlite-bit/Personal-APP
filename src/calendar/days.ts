@@ -141,8 +141,8 @@ export function makeDays(store: Store, today: string, hour: number) {
 export type Days = ReturnType<typeof makeDays>
 
 const PREPARE = /\b(?:lectures?|class|seminars?|tutorials?|labs?)\b/i
-const GENERIC = new Set('exam exams test tests quiz midterm midterms midsem endsem finals final viva report essay lab labs assignment project paper due deadline submit hand part work write study revise revision practice practise read learn prepare the for and with chapter notes do my a an of on in to'.split(' '))
-const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+export const GENERIC = new Set('exam exams test tests quiz midterm midterms midsem endsem finals final viva report essay lab labs assignment project paper due deadline submit hand part work write study revise revision practice practise read learn prepare the for and with chapter notes do my a an of on in to'.split(' '))
+export const wordsOf = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 /** Four letters that stand for a longer word. Any other four, like "data", are a word of their own, and "databases" is another. */
 const SHORT = new Set('chem phys econ stat algo comp elec mech prob calc trig geom hist phil prog'.split(' '))
 /** "math" and "maths" are the same subject, and so are "chem" and "chemistry". */
