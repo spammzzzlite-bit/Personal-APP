@@ -577,7 +577,7 @@
 .s-lead .story-list li {
   padding: 7px 0 9px;
 }
-.s-lead .story-list li + li:not([data-again], .told-box) {
+.s-lead .story-list li + li:not([data-again], .s-told-box) {
   border-top: 1px solid var(--rule);
   border-radius: 0;
 }
@@ -630,13 +630,13 @@
   inset: -4px 0;
 }
 .s-lead-box,
-.s-lead .story-list .told-box {
+.s-lead .story-list .s-told-box {
   margin: 4px -8px 10px;
   padding: 12px;
   border-radius: 13px;
   background: var(--desk);
 }
-.s-lead .story-list .told-box {
+.s-lead .story-list .s-told-box {
   display: block;
 }
 .s-lead .story-list .s-lead-box {

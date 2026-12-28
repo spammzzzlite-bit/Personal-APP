@@ -500,3 +500,8 @@
     font-size: 13px;
   }
 }
+
+/* The page gives way by itself while you pull, see SmallPatterns. */
+.small-app .s-main.of-patterns {
+  overflow-anchor: none;
+}

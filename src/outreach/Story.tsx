@@ -30,7 +30,7 @@ export function Story({ it, lead, room, onDay, box }: { it: Outreach; lead: Lead
         <Say key={lead.id} it={it} lead={lead} />
         {told.length ? (
           <ul ref={list} className="story-list" data-scroll style={{ maxHeight: room - 52 }}>
-            {told.map((t, n) => <Fragment key={t.i}><Item it={it} lead={lead} t={t} again={told[n - 1]?.date === t.date} lit={lit === t.i} />{box && it.box?.what === 'day' && it.box.i === t.i && <li className="told-box">{box}</li>}</Fragment>)}
+            {told.map((t, n) => <Fragment key={t.i}><Item it={it} lead={lead} t={t} again={told[n - 1]?.date === t.date} lit={lit === t.i} />{box && it.box?.what === 'day' && it.box.i === t.i && <li className="s-told-box">{box}</li>}</Fragment>)}
           </ul>
         ) : <p className="story-none">Nothing said yet. The first letter begins the thread.</p>}
       </div>
