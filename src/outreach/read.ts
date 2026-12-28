@@ -100,22 +100,22 @@ function ahead(text: string, today: string, now: number): When {
 }
 const NUMBER: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
 /** Takes the day something was on out of the end or the beginning of the words: "yesterday", "on monday", "3 days ago", "12 dec". */
-function before(text: string, today: string): { rest: string; date: string } {
+function before(text: string, today: string): { rest: string; date: string | null } {
   const ago = text.match(/(?:^|\s)(a|an|one|two|three|four|five|six|\d{1,3})\s+(days?|weeks?)\s+ago(?=$|[\s,.])/i)
   if (ago) return { rest: tidy(text.replace(ago[0], ' ')), date: addDays(today, -(NUMBER[ago[1].toLowerCase()] ?? Number(ago[1])) * (/week/i.test(ago[2]) ? 7 : 1)) }
   const DAY = '(?:last\\s+(?:night|evening)|yesterday|today|tonight|just now|(?:on\\s+|last\\s+)?(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:on\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{4}-\\d\\d-\\d\\d))(?:\\s+(?:morning|afternoon|evening|night))?'
   const found = text.match(new RegExp(`^\\s*(${DAY})(?=$|[\\s,.:;])`, 'i')) ?? text.match(new RegExp(`\\s(${DAY})[\\s.!]*$`, 'i'))
-  if (!found) return { rest: tidy(text), date: today }
+  if (!found) return { rest: tidy(text), date: null }
   const words = found[1].toLowerCase().replace(/\s+(?:morning|afternoon|evening|night)$/, '').replace(/^last\s+(?=[mtwfs])/, 'on ')
   const rest = tidy(text.replace(found[0], ' '))
   if (/^(?:today|tonight|just now)/.test(words)) return { rest, date: today }
   if (/^(?:last|yesterday)/.test(words)) return { rest, date: addDays(today, -1) }
   const read = readTodo(`X ${words}`, today, 0)
-  if (!read?.said.day) return { rest: tidy(text), date: today }
+  if (!read?.said.day) return { rest: tidy(text), date: null }
   // It has happened, so it is the last such day and not the next one.
   let { date } = read
   if (date > today) date = daysBetween(today, date) <= 7 ? addDays(date, -7) : `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`
-  return date > today ? { rest: tidy(text), date: today } : { rest, date }
+  return date > today ? { rest: tidy(text), date: null } : { rest, date }
 }
 
 /** What to do then, out of what they said: "wants a call" is Call. */
@@ -199,11 +199,12 @@ const TURNS: [RegExp, StageId][] = [
   [/^(.+?)[\s,]+(?:went\s+|is\s+|has\s+gone\s+)?(?:quiet|silent|ghosted(?:\s+me)?|no\s+answer)(?=$|[,:.])[\s:,]*(.*)$/i, 'quiet'],
 ]
 
-export function read(typed: string, leads: Lead[], today: string, now: number): Read | Unread | null {
+/** `on` is the day something was when its words don't say: today, or the day you are looking at. */
+export function read(typed: string, leads: Lead[], today: string, now: number, on = today): Read | Unread | null {
   const text = typed.replace(/\s+/g, ' ').trim()
   if (tokens(text).join('').length < 2) return null
   const turnedRound = text.match(/^(?:an?\s+)?offer\s+from\s+([^,]+)(.*)$/i)
-  if (turnedRound) return read(`${turnedRound[1]} offer ${turnedRound[2]}`, leads, today, now)
+  if (turnedRound) return read(`${turnedRound[1]} offer ${turnedRound[2]}`, leads, today, now, on)
   const forced = text.match(/^(?:new|add)\s+(.+)$/i)
   if (forced) return start(forced[1], leads, today, now)
 
@@ -220,7 +221,7 @@ export function read(typed: string, leads: Lead[], today: string, now: number): 
       object = tidy((to[1] ?? '').replace(/^(?:(?:a|an|the|my|another)\s+)?(?:e-?mail|mail|letter|message|note)$/i, ''))
       words = to[2]
     }
-    return happened(words, way, date, object, leads, today)
+    return happened(words, way, date ?? on, object, leads, today)
   }
 
   // What is to be done: "follow up kite labs in 5 days", "call with mira tomorrow 6pm"
@@ -254,14 +255,14 @@ export function read(typed: string, leads: Lead[], today: string, now: number): 
     const who = found && whoIn(tokens(found[1]), leads, true)
     if (!who || (!who.lead && !who.many.length)) continue
     if (!who.lead) return which(who.many)
-    return turned(who.lead, stage, tidy(found[2]), today, now)
+    return turned(who.lead, stage, tidy(found[2]), today, now, on)
   }
 
   // What they did: "kite labs replied, wants a call friday 4pm"
   const talked = text.match(TALKED)
   if (talked && whoIn(tokens(talked[1]), leads, true).used) {
     const { rest, date } = before(talked[2], today)
-    return happened(talked[1], 'met', date, rest, leads, today)
+    return happened(talked[1], 'met', date ?? on, rest, leads, today)
   }
   const answer = text.match(ANSWER)
   if (answer) {
@@ -274,11 +275,11 @@ export function read(typed: string, leads: Lead[], today: string, now: number): 
       // Right behind the word, or the whole rest, it is the day they answered. Otherwise it belongs to what they want.
       const first = answer[3].match(/^\s*(?:(?:on|last)\s+)?[\w-]+(?:\s+(?:ago|days? ago|weeks? ago|night|[a-z]{3,9}))?(?=\s*(?:$|[,:;.]))/i)
       const past = first ? before(first[0], today) : null
-      const dated = past && (!past.rest || past.date !== today)
+      const dated = !!past?.date
       const rest = tidy(dated ? answer[3].slice(first![0].length) : answer[3])
       const said = upper(tidy(`${bare ? '' : answer[2]} ${rest}`.replace(/^\s*(?:that|and)\s+/i, '')))
       const when = ahead(said, today, now)
-      const date = dated ? past.date : today
+      const date = past?.date ?? on
       const lead = who.lead
       const f = lead ? null : fresh(answer[1])
       if (!lead && !f) return null
@@ -303,9 +304,9 @@ export function read(typed: string, leads: Lead[], today: string, now: number): 
   // "nova: they moved offices" is about whoever begins with it.
   const colon = text.match(/^([^:]+):\s+(.+)$/)
   const noted = colon && whoIn(tokens(colon[1]), leads, true)
-  if (noted?.lead) return told(noted.lead, colon![2], true, today, now)
+  if (noted?.lead) return told(noted.lead, colon![2], true, today, now, on)
   if (noted?.many.length) return which(noted.many)
-  if (who.lead && more && who.used < words.length) return told(who.lead, more, false, today, now)
+  if (who.lead && more && who.used < words.length) return told(who.lead, more, false, today, now, on)
   if (who.many.length) return which(who.many)
   return start(text, leads, today, now)
 }
@@ -331,7 +332,7 @@ function happened(words: string, way: 'sent' | 'met', date: string, object: stri
   const about = aboutFresh(f)
   return { lead: null, fresh: f, touch, who: f.name, says: `New${about ? `: ${about}` : ''}. ${did}` }
 }
-function turned(lead: Lead, stage: StageId, rest: string, today: string, now: number): Read {
+function turned(lead: Lead, stage: StageId, rest: string, today: string, now: number, on: string): Read {
   const paid = takePay(` ${rest}`)
   const pay = stage === 'offer' && rest ? (paid.pay ?? (/\d/.test(rest) && !/[,]/.test(rest) ? rest.replace(/^of\s+/i, '') : undefined)) : undefined
   const left = tidy((pay ? (paid.pay ? paid.rest : '') : rest).replace(/^\s*(?:of|for)(?=$|\s)/i, ''))
@@ -341,12 +342,12 @@ function turned(lead: Lead, stage: StageId, rest: string, today: string, now: nu
   const text = `${name}${pay ? `, ${pay}` : ''}${left ? `: ${left}` : ''}`
   const goes = stageOf(stage).closed && lead.next ? ` ${lead.next.what} goes.` : ''
   return {
-    lead, change: { stage, ...(pay ? { pay: pay.slice(0, 120) } : {}) }, touch: { date: today, way: 'note', text }, ...(next ? { next } : {}), who: lead.name,
+    lead, change: { stage, ...(pay ? { pay: pay.slice(0, 120) } : {}) }, touch: { date: on, way: 'note', text }, ...(next ? { next } : {}), who: lead.name,
     says: `${text}${stageOf(stage).closed ? '. It is put away with the closed ones' : ''}.${next ? ` Next: ${stepText(next, today)}.` : ''}${goes}`,
   }
 }
 /** What else there is to say about someone: a day makes it a step, money what it pays, an address its link. The rest is a note. */
-function told(lead: Lead, more: string, note: boolean, today: string, now: number): Read {
+function told(lead: Lead, more: string, note: boolean, today: string, now: number, on: string): Read {
   const base = { lead, who: lead.name }
   const link = readLink(more)
   if (link && /^(?:https?:|www\.)/i.test(more)) return { ...base, change: { link }, says: `Its link is ${siteOf(link)}.` }
@@ -358,7 +359,7 @@ function told(lead: Lead, more: string, note: boolean, today: string, now: numbe
     return { ...base, next, says: `${stepText(next, today)}.${instead(lead, today)}` }
   }
   const text = upper(more.replace(/^note[\s:]+/i, ''))
-  return { ...base, touch: { date: today, way: 'note', text }, says: `A note: ${quoted(text)}.${note ? '' : ' For another one with this name, begin with “new”.'}` }
+  return { ...base, touch: { date: on, way: 'note', text }, says: `A note: ${quoted(text)}.${note ? '' : ' For another one with this name, begin with “new”.'}` }
 }
 function start(text: string, leads: Lead[], today: string, now: number): Read | Unread | null {
   const when = ahead(text, today, now)
