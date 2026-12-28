@@ -12,26 +12,36 @@ export function boxOf(p: Pick<Piece, 'kind' | 'text' | 'shape' | 'size'>) {
   }
   const { size, lines } = lettering(p.text)
   const longest = Math.max(...lines.map((l) => l.length))
-  return { w: (Math.max(130, longest * size * 0.5) + 44) * p.size, h: (lines.length * size * 1.14 + 46) * p.size }
+  const w = Math.max(150, longest * size * 0.5) + 48
+  // A poster, never a strip: with little to say there is more ground above the words.
+  return { w: w * p.size, h: Math.max(w * 0.78, lines.length * size * 1.08 + 48) * p.size }
 }
 
-/** Breaks a line of yours into rows of about the same length, big when it is short. */
+/** A line of yours in rows, big when it is short. */
 export function lettering(text: string): { size: number; lines: string[] } {
   const n = text.length
-  const size = n < 24 ? 34 : n < 60 ? 27 : n < 130 ? 21 : 17
-  const wide = n < 24 ? 13 : n < 60 ? 18 : n < 130 ? 26 : 36
-  const lines: string[] = []
-  for (const part of text.split('\n')) {
-    let row = ''
-    for (const word of part.split(/\s+/)) {
-      if (row && `${row} ${word}`.length > wide) {
-        lines.push(row)
-        row = word
-      } else row = row ? `${row} ${word}` : word
+  const size = n < 24 ? 40 : n < 60 ? 32 : n < 130 ? 24 : n < 230 ? 19 : 16
+  const wide = n < 24 ? 12 : n < 60 ? 15 : n < 130 ? 22 : n < 230 ? 28 : 38
+  return { size, lines: text.split('\n').flatMap((part) => rows(part.split(/\s+/), wide)) }
+}
+/** As few rows as fit, and those as even as they get, so that no short word stands alone. */
+function rows(words: string[], wide: number): string[] {
+  const long = (from: number, to: number) => words.slice(from, to).join(' ').length
+  // For the words up to each one: how many rows, how uneven, and where the last row begins.
+  const best = [{ n: 0, off: 0, from: 0 }]
+  for (let to = 1; to <= words.length; to++) {
+    let at = { n: Infinity, off: Infinity, from: to - 1 }
+    for (let from = to - 1; from >= 0; from--) {
+      const w = long(from, to)
+      if (w > wide && from < to - 1) break
+      const [n, off] = [best[from].n + 1, best[from].off + (wide - Math.min(wide, w)) ** 2]
+      if (n < at.n || (n === at.n && off < at.off)) at = { n, off, from }
     }
-    lines.push(row)
+    best.push(at)
   }
-  return { size, lines }
+  const out: string[] = []
+  for (let to = words.length; to > 0; to = best[to].from) out.unshift(words.slice(best[to].from, to).join(' '))
+  return out
 }
 
 /** The wall as it is measured for finding room, about what it is on any screen. */

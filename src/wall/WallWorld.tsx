@@ -1,19 +1,22 @@
 import './wall.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { dateKey, fromKey } from '../data/dates'
 import type { Piece } from '../data/format'
 import { pictureUrl } from '../data/store'
+import { Empty } from '../desk/kit'
 import type { Stage } from '../layout'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import { View } from '../steps/Postcard'
 import { walkOf } from '../steps/walks'
 import { useSwipe } from '../useSwipe'
 import { PieceArt, posterOf } from './PieceArt'
-import { boxOf } from './pieces'
+import { boxOf, lettering } from './pieces'
 import { wallPlaces } from './places'
 import type { WallState } from './useWall'
 
+/** How many can be seen at once. The ones further on come out of the wall as you walk along. */
+const SEEN = 8
 const mod = (a: number, n: number) => ((a % n) + n) % n
 /** The words of a picture stand under it and on its back, not in its border. */
 export const bare = (p: Piece): Piece => (p.kind === 'picture' ? { ...p, text: '' } : p)
@@ -37,7 +40,6 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   const els = useRef(new Map<string, HTMLDivElement>())
   const thumbs = useRef(new Map<string, HTMLButtonElement>())
   const now = useRef(new Map<string, Now>())
-  const glow = useRef<HTMLDivElement>(null)
   /** Which one is in front, as a number that runs on, also halfway between two. */
   const c = useRef({ at: 0, speed: 0, id: null as string | null })
   const light = useRef({ x: p.front.x, y: 60, tx: p.front.x, ty: 60, row: -1 })
@@ -49,7 +51,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   /** How big each one is drawn: as it is in front. Behind it is made smaller, so it is always sharp. */
   const sizes = useMemo(() => new Map(pieces.map((x) => {
     const one = boxOf({ ...bare(x), size: 1 })
-    const k = Math.min(p.front.w / one.w, p.front.h / one.h, 2.7)
+    const k = Math.min(p.front.w / one.w, p.front.h / one.h)
     return [x.id, { k, w: one.w * k, h: one.h * k }]
   })), [pieces, p])
 
@@ -61,8 +63,37 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
     if (px - half < p.words.right) py = Math.max(py, p.words.bottom + half * 0.5)
     return { x: clamp(px, 70, stage.w - 60), y: clamp(py, 84 + tall, Math.max(84 + tall, p.area.y + p.area.h + 40 - tall)) }
   }
+  /**
+   * Where each one hangs behind the front: at its own place, or as near to it as nothing covers it. Only the ones that can
+   * be seen together have to share the room, so it holds with sixty as with six.
+   */
+  const spots = useMemo(() => {
+    const out: { x: number; y: number; w: number; h: number }[] = []
+    const over = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y))
+    const stand = { x: p.front.x, y: p.front.y, w: p.front.w * 0.94, h: p.front.h }
+    pieces.forEach((x, i) => {
+      const one = boxOf(bare(x))
+      const [w, h] = [one.w * 0.86, one.h * 0.86]
+      const own = spot(x, w / 2, h / 2)
+      const near = [...out.slice(Math.max(0, i - SEEN)), ...(i > n - SEEN ? out.slice(0, i + SEEN - n) : [])]
+      const cost = (at: { x: number; y: number }) => {
+        const me = { ...at, w: w + 26, h: h + 26 }
+        return near.reduce((sum, o) => sum + over(me, o), over({ ...at, w, h }, stand) * 1.6) + Math.hypot(at.x - own.x, at.y - own.y) * 14
+      }
+      let best = { ...own, worth: cost(own) }
+      for (let px = 80 + w / 2; px <= stage.w - 40 - w / 2; px += 38) {
+        for (let py = 92 + h / 2; py <= p.row.base - p.row.height - 24 - h / 2; py += 34) {
+          if (px - w / 2 < p.words.right && py - h / 2 < p.words.bottom) continue
+          const worth = cost({ x: px, y: py })
+          if (worth < best.worth) best = { x: px, y: py, worth }
+        }
+      }
+      out.push({ x: best.x, y: best.y, w, h })
+    })
+    return new Map(pieces.map((x, i) => [x.id, out[i]]))
+  }, [pieces, p, stage, n])
   const slot = useMemo(() => {
-    const step = Math.min(50, (stage.w - 120) / Math.max(1, n))
+    const step = Math.min(56, (stage.w - 120) / Math.max(1, n))
     const x0 = clamp(p.front.x - ((n - 1) * step) / 2, 60 + step / 2, stage.w)
     return { step, x: (i: number) => Math.max(60 + step / 2, Math.min(x0, stage.w - 60 - (n - 1) * step)) + i * step }
   }, [stage, n, p])
@@ -79,7 +110,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   }
 
   useFrame((dt) => {
-    if (!front || !glow.current) return
+    if (!front) return
     // To the one that should be in front, the short way round.
     const s = c.current
     const goal = pieces.indexOf(front)
@@ -111,7 +142,6 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
       if (Math.hypot(h.x, h.y) < 0.3 && Math.hypot(h.vx, h.vy) < 4) hand.current = null
     }
     const [mx, my] = reduced ? [0, 0] : [(l.x - stage.w / 2) / (stage.w / 2), (l.y - stage.h / 2) / (stage.h / 2)]
-    glow.current.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`
 
     // With its back to you it stays nearly still, so that you can write on it and hit its button.
     const calm = 1 - clamp(f.at) * 0.85
@@ -136,13 +166,13 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
         const e = smooth(Math.min(1, d))
         const deep = Math.max(0, d - 1)
         const small = (boxOf(bare(x)).w * 0.94) / size.w / (1 + deep * 0.085)
-        const at = spot(x, (size.w * small) / 2, (size.h * small) / 2)
+        const at = spots.get(x.id)!
         // What is further away moves less when you look around.
         const away = 26 / (1 + deep * 0.3)
         const near = 1 - progress(Math.hypot(at.x - l.x, at.y - l.y), 60, 430)
         Object.assign(to, {
           x: lerp(to.x, at.x - mx * away, e), y: lerp(to.y, at.y - my * away * 0.6, e), s: lerp(1, small * (1 + near * 0.07), e),
-          o: (1 - progress(d, 14, 16)) * (d > n - 1 ? 1 - progress(d, n - 0.45, n) : 1), fog: e * clamp(0.1 + deep * 0.1 - near * 0.6, 0, 0.8),
+          o: (1 - progress(d, SEEN - 0.6, SEEN + 0.4)) * (d > n - 1 ? 1 - progress(d, n - 0.45, n) : 1), fog: e * clamp(0.06 + deep * 0.09 - near * 0.6, 0, 0.7),
           rx: -my * 6, ry: lerp(to.ry, (at.x < p.front.x ? 15 : -15) + mx * 8, e),
         })
       }
@@ -175,6 +205,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
       const z = String(mine ? 900 : leaving ? 800 : 700 - Math.round(d * 10))
       if (el.style.zIndex !== z) el.style.zIndex = z
       const card = el.children[1] as HTMLElement
+      if (first) (card.children[1] as HTMLElement).style.visibility = f.at > 0.01 ? '' : 'hidden'
       const tilt = `perspective(1300px) rotateX(${was.rx.toFixed(2)}deg) rotateY(${(was.ry + spin).toFixed(2)}deg) rotateZ(${was.rz.toFixed(2)}deg)`
       if (card.style.transform !== tilt) card.style.transform = tilt
       // The shadow falls away from the light, and further from what is further in front.
@@ -330,12 +361,14 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   const size = front && sizes.get(front.id)
   return (
     <div className="wall-room on-desk" data-over={over || undefined}>
-      <div ref={glow} className="wall-glow" />
       {!front && (
-        <button type="button" className="wall-empty" style={{ left: p.front.x, top: p.front.y }} onClick={() => document.querySelector<HTMLElement>('[data-chooser]')?.click()}>
-          <b>Hang something here</b><span>Drop a picture, paste one, click to choose one, or just type a line.</span>
-        </button>
+        <div className="wall-empty" style={{ left: p.front.x, top: p.front.y, width: p.front.w, height: Math.min(p.front.h, p.front.w * 0.78) }}>
+          <Empty title="Hang something here" tries={['One page.', 'Sleep first.', 'Again tomorrow.']} onTry={(line) => { wall.setText(line); document.querySelector<HTMLElement>('[data-line]')?.focus() }}>
+            A line you want to see, or a picture: type it, drop it, paste it, or <button type="button" className="quiet" onClick={() => document.querySelector<HTMLElement>('[data-chooser]')?.click()}>choose one</button>. One stands in front each day, here and on the main page.
+          </Empty>
+        </div>
       )}
+      {wall.text.trim() && !turned && <Tryout text={wall.text.trim()} front={p.front} />}
       {pieces.map((x) => {
         const { k, w, h } = sizes.get(x.id)!
         const first = x.id === front?.id
@@ -383,6 +416,18 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   )
 }
 
+/** The line you are writing, as it will hang. */
+function Tryout({ text, front }: { text: string; front: { x: number; y: number; w: number; h: number } }) {
+  const one = boxOf({ kind: 'line', text, size: 1 })
+  const k = Math.min(front.w / one.w, front.h / one.h)
+  const { size, lines } = lettering(text)
+  return (
+    <div className="wall-try" aria-hidden="true" style={{ left: front.x - (one.w * k) / 2, top: front.y - (one.h * k) / 2 }}>
+      <div className="sheet" style={{ width: one.w * k, height: one.h * k, '--k': k, fontSize: size * k } as CSSProperties}>{lines.map((l, i) => <span key={i}>{l || ' '}</span>)}</div>
+    </div>
+  )
+}
+
 /** The back of a piece: its words, to write over, and where it comes from. */
 export function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
   const walk = piece.kind === 'postcard' ? walkOf(piece.card) : null
@@ -390,7 +435,7 @@ export function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
     <>
       {piece.kind === 'postcard' ? <p className="back-words">{piece.text}{walk ? `, ${walk.where}` : ''}</p> : (
         <input
-          data-back className="back-words" defaultValue={piece.text} maxLength={400} autoComplete="off" aria-label="Its words" placeholder="Write on the back"
+          data-back className="back-words" data-long={piece.text.length > 60 || undefined} defaultValue={piece.text} maxLength={400} autoComplete="off" aria-label="Its words" placeholder="Write on the back"
           onBlur={(e) => wall.reword(piece, e.target.value)}
         />
       )}

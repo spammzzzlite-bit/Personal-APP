@@ -3,13 +3,6 @@
   position: absolute;
   inset: 0;
 }
-.wall-glow {
-  position: absolute;
-  width: 1300px;
-  height: 1300px;
-  margin: -650px;
-  background: radial-gradient(closest-side, var(--panel), transparent);
-}
 .piece {
   position: absolute;
   top: 0;
@@ -71,6 +64,9 @@
   font: 650 25px/1.3 'Bricolage Grotesque Variable', sans-serif;
   outline: none;
   user-select: text;
+}
+.back-words[data-long] {
+  font-size: 18px;
 }
 input.back-words:focus {
   border-color: var(--health-accent);
@@ -135,10 +131,20 @@ input.back-words:focus {
   left: 0;
   pointer-events: auto;
 }
+/* They stand on a rail along the wall */
+.wall-row::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1.5px;
+  left: 0;
+  height: 1.5px;
+  background: var(--edge);
+}
 .mini {
   position: absolute;
   bottom: 0;
-  height: 40px;
+  height: 46px;
   overflow: hidden;
   border-radius: 3px;
   background: var(--slot);
@@ -154,7 +160,7 @@ input.back-words:focus {
   position: absolute;
   inset: 5px 4px;
   overflow: hidden;
-  font: 700 8px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font: 700 9px/1.1 'Bricolage Grotesque Variable', sans-serif;
   text-align: left;
   word-break: break-word;
 }
@@ -171,32 +177,27 @@ input.back-words:focus {
 
 .wall-empty {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 440px;
-  height: 320px;
-  text-align: center;
-  margin: -160px -220px;
+  display: grid;
+  place-items: center;
   border: 1.5px dashed var(--edge);
-  color: var(--mute);
   pointer-events: auto;
-  transition: border-color 0.2s, scale 0.3s var(--ease);
+  transform: translate(-50%, -50%);
 }
-.wall-empty:hover {
-  border-color: var(--on-desk);
-  scale: 1.02;
+.wall-empty .empty {
+  position: static;
+  width: 380px;
 }
-.wall-empty b {
+.wall-try {
+  position: absolute;
+  z-index: 890;
+  outline: 1.5px dashed var(--on-desk);
+  outline-offset: 7px;
+  background: var(--desk);
   color: var(--on-desk);
-  font: 650 24px 'Bricolage Grotesque Variable', sans-serif;
+  pointer-events: none;
 }
-.wall-empty span {
-  max-width: 280px;
-  font-size: 15.5px;
-  text-wrap: balance;
+.wall-try .sheet {
+  background: var(--panel);
 }
 .wall-room[data-over]::after {
   content: 'Let go, and it hangs here';
