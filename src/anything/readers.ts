@@ -16,7 +16,7 @@ import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime, timeOf
 import type { AreaId } from '../modules'
 import { doseText } from '../supplements/kinds'
 import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
-import { areaOf, kindOf, readLesson, readTodo } from '../todos/words'
+import { areaOf, atNight, kindOf, readLesson, readTodo } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
 import { dayAside } from './dated'
 import type { Look } from './look'
@@ -210,7 +210,7 @@ const todo: Reader = {
   read(text, world) {
     const { today, todos, calendar, gym: { store } } = world
     const now = minutesNow()
-    const read = readTodo(text, today, now, { date: today })
+    const read = atNight(readTodo(text, today, now, { date: today }), text)
     if (!read || !/\p{L}{2}/u.test(read.text)) return []
     const reading = (d: Draft, key: string, sure: number): Reading => ({
       key, sure, area: areaOf(d.kind), look: { is: 'plan', draft: d }, verb: d.past ? 'Log' : 'Add',
@@ -228,7 +228,7 @@ const todo: Reader = {
     const out = [reading(plan, 'todo', plan.past ? 0.86 : far ? 0.3 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     // Late in the day, "study maths 2h" is what you did.
-    const then = readTodo(text, today, now, { date: today, done: true })
+    const then = atNight(readTodo(text, today, now, { date: today, done: true }), text)
     if (!then || plan.past || then.date !== today || then.every || then.dates || then.role || then.kind === 'gym' || then.kind === 'meal') return out
     if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study')) || (then.time && minutesOf(then.time) >= now)) return out
     const minutes = then.minutes ?? usualMinutes(store, then.kind)

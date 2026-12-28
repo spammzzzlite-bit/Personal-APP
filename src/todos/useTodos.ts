@@ -7,7 +7,7 @@ import { step, useUndo, type Step } from '../health/useUndo'
 import { clockText, timeOf } from '../health/workouts'
 import { daysText, join } from '../calendar/say'
 import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
-import { areaOf, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
+import { areaOf, atNight, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
 export { whenText }
 export type { Draft }
@@ -48,7 +48,7 @@ export function useTodos() {
   const draft = useMemo((): Draft | null => {
     if (!text?.trim()) return null
     const now = minutesNow()
-    const read = picked ? changed(picked, text, today, now) : readTodo(text, today, now, aim ?? facing ?? { date: today })
+    const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, aim ?? facing ?? { date: today }), text)
     if (!read) return null
     return draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
   }, [text, kind, role, today, aim, facing, picked])

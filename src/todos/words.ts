@@ -386,6 +386,13 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   }
 }
 
+/** "Dinner friday at 8" is in the evening, though eight o'clock on another day mostly is in the morning. A half that was said stays. */
+export function atNight(read: Read | null, typed: string): Read | null {
+  if (!read?.time || !read.said.time || !/\b(?:dinner|supper|drinks)\b/i.test(read.text) || /\d\s*a\.?m\b|\bmorning\b|\b0\d[:.]/i.test(typed)) return read
+  const at = minutesOf(read.time)
+  return at >= 420 && at < 660 ? { ...read, time: timeOf(at + 720) } : read
+}
+
 /** A class as it is typed, or days off. */
 export type LessonRead =
   | { what: 'class'; name: string; place?: string; slots: { days: number[]; start: string; minutes: number }[] }
