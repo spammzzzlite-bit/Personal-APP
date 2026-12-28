@@ -17,9 +17,11 @@ interface Props {
   views: Views | null
   backups: boolean
   onBackups: () => void
+  /** Changes the server hasn't got yet. They are kept in the browser until it answers. */
+  waiting: number
   onAsk: () => void
 }
-export function Header({ page, place, day, onGo, views, backups, onBackups, onAsk }: Props) {
+export function Header({ page, place, day, onGo, views, backups, onBackups, waiting, onAsk }: Props) {
   return (
     <header>
       <nav aria-label="Pages">
@@ -31,6 +33,7 @@ export function Header({ page, place, day, onGo, views, backups, onBackups, onAs
         ))}
       </nav>
       <span className="header-room" />
+      {waiting > 0 && <p className="header-waits" role="status" title="The app was closed. Open start.bat again, and they are saved by themselves. Until then they are kept here.">{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for start.bat</p>}
       {page === 'health' && (
         <div className="places" role="group" aria-label="In Health">
           <Thumb at={place} />

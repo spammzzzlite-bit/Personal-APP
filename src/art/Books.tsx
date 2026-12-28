@@ -38,7 +38,7 @@ export function Books({ books, lifted }: { books: Volume[]; lifted?: boolean }) 
               {book.slip && (
                 <g transform={`translate(${Math.max(0, (t - SLIP.w) / 2)} ${-l})`} data-soon={book.soon || undefined} className="book-slip">
                   <path d={`M0 12V${-SLIP.h + 5}Q0 ${-SLIP.h} 5 ${-SLIP.h}H${Math.min(t, SLIP.w) - 5}Q${Math.min(t, SLIP.w)} ${-SLIP.h} ${Math.min(t, SLIP.w)} ${-SLIP.h + 5}V12Z`} />
-                  <text x={Math.min(t, SLIP.w) / 2} y={-SLIP.h / 2 + 2} dominantBaseline="central" textAnchor="middle" fontSize={Math.min(24, (Math.min(t, SLIP.w) - 6) / (book.slip.length * 0.5))}>{book.slip}</text>
+                  <text x={Math.min(t, SLIP.w) / 2} y={-SLIP.h / 2 + 2} dominantBaseline="central" textAnchor="middle" fontSize={Math.min(24, (Math.min(t, SLIP.w) - 6) / (book.slip.length * 0.54))}>{book.slip}</text>
                 </g>
               )}
               <path d={`M0 10V${-l + 6}Q0 ${-l} 6 ${-l}H${t - 6}Q${t} ${-l} ${t} ${-l + 6}V10Z`} fill={`var(--book${i % 7})`} className="book" />

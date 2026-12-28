@@ -521,7 +521,7 @@ export function App() {
 
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
-    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem,
+    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem, gym.store.waiting,
     ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, onPick, gym.look, tonesToday,
   ]
 
@@ -588,7 +588,7 @@ export function App() {
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       <div className="top on-desk">
-        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} onAsk={() => setAsking(true)} /></Still>
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} waiting={gym.store.waiting} onAsk={() => setAsking(true)} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
           {words ? (
             <>

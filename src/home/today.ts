@@ -21,15 +21,36 @@ export interface Standing {
   /** Its hour, when it has one. */
   at?: number
 }
-const LEAST = { lit: 120, open: 42, ghost: 90, done: 34, moment: 34 }
+const LEAST = { lit: 120, open: 42, ghost: 90, done: 40, moment: 40 }
 /** With less room than this a name can't be read, so only its hour is there. The name comes when you point at it. */
 export const NAMED = 70
 
 /** On a very full day things stand far from their hour. Then the hours along the floor would lie. */
-export const crowded = (list: Standing[], stage: Stage) => list.some((s) => s.live && !s.live.loose && s.at !== undefined && Math.abs(s.x - floorX(stage, s.at)) > 110)
+export const crowded = (list: Standing[], stage: Stage) => list.some((s) => s.live && !s.live.loose && s.at !== undefined && Math.abs(s.x - floorX(stage, s.at)) > 170)
 
 /** Stands at now on a day without a to-do: the place of the first one. */
 export const ADD = 'add'
+
+/** Moves what stands too close apart, each as little as it can: both ways, not only on to later. Sorted by x. */
+function apart(list: { x: number; room: number }[]): number[] {
+  const groups: { sum: number; n: number; from: number }[] = []
+  const before: number[] = []
+  let all = 0
+  list.forEach((s, i) => {
+    before.push(all + s.room / 2)
+    all += s.room
+    groups.push({ sum: s.x - before[i], n: 1, from: i })
+    while (groups.length > 1 && groups.at(-2)!.sum / groups.at(-2)!.n > groups.at(-1)!.sum / groups.at(-1)!.n) {
+      const last = groups.pop()!
+      groups.at(-1)!.sum += last.sum
+      groups.at(-1)!.n += last.n
+    }
+  })
+  return list.map((_, i) => {
+    const g = groups.filter((g) => g.from <= i).at(-1)!
+    return g.sum / g.n + before[i]
+  })
+}
 
 /** Places the day along the floor by the hour. What would stand on something else steps aside. */
 export function standingOf(stage: Stage, data: Snapshot, lit: string | null, draft: Read | null, today: string, add = false): Standing[] {
@@ -85,6 +106,7 @@ export function standingOf(stage: Stage, data: Snapshot, lit: string | null, dra
     fixed.sort((a, b) => a.x - b.x)
   }
   list.sort((a, b) => a.x - b.x)
+  for (const [i, x] of apart(list).entries()) list[i].x = x
   let edge = left
   for (const s of list) {
     s.x = Math.max(s.x, edge + s.room / 2)
