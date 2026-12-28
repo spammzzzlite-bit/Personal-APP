@@ -13,9 +13,9 @@ interface Ghost extends Block { what: string; amount: string }
 
 /**
  * The month as stairs, wherever they stand: what is drawn, on which scale, what has its name beside it, and how it moves.
- * It draws into `root`, where the parts have the names Month.tsx gives them.
+ * It draws into `root`, where the parts have the names Month.tsx gives them. `apart` is about how far two amounts on the scale are from each other.
  */
-export function useStairs(it: Money, plot: Plot) {
+export function useStairs(it: Money, plot: Plot, apart = 84) {
   const { month, today, days, text, gone, limit, lastClimb, ahead, aiming, income } = it
   const holding = useHolding()
   // While something is in your hand it is about that, and nothing else steps back.
@@ -128,7 +128,7 @@ export function useStairs(it: Money, plot: Plot) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, lastText, limit, limitText, plot, most])
   const names = useMemo(() => namesFor(all.filter((b) => !gone.has(b.id)), plot, col, y, reserved), [all, gone, plot, col, most, reserved]) // eslint-disable-line react-hooks/exhaustive-deps
-  const marks = useMemo(() => marksTo(most, Math.max(3, Math.floor(high / 84))), [most, high])
+  const marks = useMemo(() => marksTo(most, Math.max(3, Math.floor(high / apart))), [most, high, apart])
   /** What came in, on the scale. Above the top of it there is an arrow. */
   const cameAt = income > most ? plot.top + 8 : y(income)
   const planned = useMemo(() => {
