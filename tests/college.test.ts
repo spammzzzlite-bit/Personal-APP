@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Lesson, Mark, Semester, Subject, Term } from '../src/data/format'
+import { beamPlaces, gripOf, piecesOf, slotsOf } from '../src/college/beam'
+import { stageFor } from '../src/layout'
 import { cutsOf, fitsScale, gradeAt, moveCut, readScale, scaleText, USUAL } from '../src/college/grades'
 import { readLine, takesText, type Known } from '../src/college/read'
 import { whose } from '../src/college/study'
@@ -222,5 +224,61 @@ describe('the line', () => {
     expect(read('2-1 22 units 8.45')!.read).toMatchObject({ is: 'term', name: '2-1', points: 8.45, credits: 22 })
     expect(read('sem 2 8.2')!.read.is).toBe('puzzle')
     expect(read('sem 2 82 22 credits')!.read.is).toBe('puzzle')
+  })
+})
+
+describe('a beam', () => {
+  const c = course('Physics', [mark('Quiz', 8, 10, 10), mark('Endsem', null, 40, 40), mark('Lab', 15, 20, 20), mark('Viva', null, 10, 10)])
+  const [quiz, end, lab, viva] = c.marks.map((m) => m.id)
+  const rest = restOf('physics')
+  const laid = (ifs: Ifs, held: string | null = null) => piecesOf(sumOf(c, ifs), ifs, held)
+  const kinds = (ifs: Ifs, held: string | null = null) => laid(ifs, held).map((p) => [p.part.id, p.kind, Math.round(p.x * 10) / 10, Math.round(p.w * 10) / 10])
+  it('is what is sure, then what is open, then what is gone', () => {
+    expect(kinds({})).toEqual([[quiz, 'got', 0, 8], [lab, 'got', 8, 15], [end, 'open', 23, 40], [viva, 'open', 63, 10], [rest, 'open', 73, 20], [quiz, 'gone', 93, 2], [lab, 'gone', 95, 5]])
+  })
+  it('always ends where it should, without holes', () => {
+    for (const ifs of [{}, { [end]: 20 }, { [viva]: 3, [end]: 40 }, { [rest]: 0, [viva]: 10 }] as Ifs[]) for (const held of [null, end, viva]) {
+      const all = laid(ifs, held)
+      let at = 0
+      for (const p of all) {
+        expect(p.x).toBeCloseTo(at)
+        at += p.w
+      }
+      expect(at).toBeCloseTo(100)
+      const s = sumOf(c, ifs)
+      if (!held) expect(all.filter((p) => p.kind === 'got' || p.kind === 'if').reduce((n, p) => n + p.w, 0)).toBeCloseTo(s.low)
+    }
+  })
+  it('what you suppose stands in the order you supposed it, and joins the beam when you let go', () => {
+    expect(kinds({ [viva]: 5, [end]: 20 }).filter((p) => p[1] === 'if')).toEqual([[viva, 'if', 23, 5], [end, 'if', 28, 20]])
+    // In the hand it fills up where it stood.
+    expect(gripOf(laid({ [viva]: 5 }, viva), viva)).toBeCloseTo(68)
+    expect(gripOf(laid({ [viva]: 5 }), viva)).toBeCloseTo(28)
+    expect(gripOf(laid({ [end]: 0 }), end)).toBeCloseTo(23)
+  })
+  it('a minus shortens it, and a bonus goes over', () => {
+    const d = course('X', [mark('a', 10, 10, 30), mark('b', -5, 20, 20), mark('c', 12, 10, 10)])
+    const s = sumOf(d, {})
+    const got = piecesOf(s, {}).filter((p) => p.kind === 'got')
+    expect(got.reduce((n, p) => n + p.w, 0)).toBeCloseTo(s.sure)
+  })
+  it('its marks are wide enough to read, and fill the row', () => {
+    const wide = slotsOf(sumOf(c, {}).parts, 1000, 10, 104)
+    expect(wide.every((x) => x.w >= 104 - 1e-6)).toBe(true)
+    expect(wide.at(-1)!.x + wide.at(-1)!.w).toBeCloseTo(1000)
+    const many = slotsOf(Array.from({ length: 30 }, (_, i) => ({ ...sumOf(c, {}).parts[0], id: String(i), weight: i })), 1000, 10, 104)
+    expect(many.at(-1)!.x + many.at(-1)!.w).toBeCloseTo(1000)
+  })
+  it('there is room for all of them in every window', () => {
+    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const n of [1, 5, 8]) {
+      const stage = stageFor(w, h)
+      const p = beamPlaces(stage, n, -1)
+      expect(p.long).toBe(false)
+      expect(p.rows.at(-1)!.y + p.rows.at(-1)!.h).toBeLessThanOrEqual(p.foot + 1)
+      const open = beamPlaces(stage, n, Math.floor(n / 2))
+      expect(open.long).toBe(false)
+      open.rows.forEach((r, i) => i && expect(r.y).toBeGreaterThanOrEqual(open.rows[i - 1].y + open.rows[i - 1].h - 1e-6))
+      expect(open.rows[Math.floor(n / 2)].h).toBeGreaterThanOrEqual(open.below + 60)
+    }
   })
 })

@@ -4,7 +4,7 @@ import type { Links } from '../desk/module'
 import { Bars } from '../health/Bars'
 import { deskPlaces } from '../health/places'
 import { DAYS } from '../health/useDays'
-import type { Stage } from '../layout'
+import { MARGIN, type Stage } from '../layout'
 import { beamPlaces } from './beam'
 import { Beams, type Near } from './Beams'
 import { CollegeBoxes } from './CollegeBoxes'
@@ -24,8 +24,12 @@ export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; 
     for (const s of studied) if (!about || s.course?.key === about) out.set(s.date, [...(out.get(s.date) ?? []), s])
     return out
   }, [studied, about])
+  const inSight = studied.filter((s) => it.dayIn(s.date) && (!about || s.course?.key === about))
+  const name = about && courses.find((c) => c.key === about)?.name
   if (store.problem) return null
-  const foot = beamPlaces(stage, courses.length, -1).foot
+  const places = beamPlaces(stage, courses.length, -1)
+  const last = places.rows.at(-1)
+  const foot = Math.min(places.foot, last ? last.y + last.h + 6 : places.foot)
   return (
     <div className="college-world fill">
       {view === 'all' ? <Semesters stage={stage} it={it} /> : courses.length ? (
@@ -59,7 +63,10 @@ export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; 
         onHover={it.setHovered} onRun={(date) => it.setPinned(date === today ? null : date)} onChoose={(date) => it.setPinned(pinned === date || date === today ? null : date)}
         onBack={(to) => it.setBack((b) => Math.min(to(b), Math.max(b, it.first)))}
       />
-      {it.first === 0 && !studied.length && <p className="bars-empty" style={{ left: 48, top: deskPlaces(stage).base - 34 }}>How long you study each day, once a study to-do is done.</p>}
+      {/* The day you point at has words of its own there. */}
+      <p className="bars-say" data-away={(day !== today || !!pinned) || undefined} style={{ left: MARGIN, top: deskPlaces(stage).top - 27 }}>
+        {!studied.length ? 'How long you study shows here, once a study to-do is done.' : `${inSight.length ? `${studyWords(inSight, false)} studied` : 'Nothing studied'}${name ? ` for ${name}` : ''} in ${back ? 'these' : 'the last'} 4 weeks`}
+      </p>
       <CollegeBoxes stage={stage} it={it} />
     </div>
   )

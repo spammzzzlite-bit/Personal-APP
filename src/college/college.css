@@ -59,7 +59,7 @@
   flex: 1 1 0;
 }
 .desk-words .rule {
-  margin: 0;
+  margin: 0 0 14px;
   font-size: 13.5px;
   line-height: 18px;
   text-wrap: pretty;
@@ -102,7 +102,10 @@
 .coming .days b {
   font: 700 18px/20px 'Bricolage Grotesque Variable', sans-serif;
 }
-.coming li:has(.days) .days small {
+.coming .days[data-word] b {
+  font: 650 13px/20px 'Instrument Sans Variable', sans-serif;
+}
+.coming .days small {
   font-size: 12px;
   line-height: 13px;
 }
@@ -332,8 +335,7 @@
   font: 650 24px/28px 'Bricolage Grotesque Variable', sans-serif;
 }
 .beam-credits,
-.beam-over,
-.beam-studied {
+.beam-over {
   color: var(--mute);
   font-size: 14px;
   line-height: 24px;
@@ -962,10 +964,17 @@ section[data-slim]:hover .outcome-words {
 .beam-outline .hair {
   stroke: var(--edge);
 }
-.bars-empty {
+.bars-say {
   position: absolute;
+  margin: 0;
   color: var(--mute);
-  font-size: 14.5px;
+  font-size: 13.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  transition: opacity 0.12s;
+}
+.bars-say[data-away] {
+  opacity: 0;
 }
 
 /* All semesters */
@@ -1055,10 +1064,10 @@ section[data-slim]:hover .outcome-words {
   font-size: 13.5px;
 }
 /* The last one has room beside it. */
-.term:is([data-now], .band) .term-name {
+.term:is([data-end], .band) .term-name {
   right: auto;
 }
-.term:is([data-now], .band) .term-name > * {
+.term:is([data-end], .band) .term-name > * {
   overflow: visible;
 }
 .term[data-narrow] > b {

@@ -140,9 +140,9 @@ export function Semesters({ stage, it }: { stage: Stage; it: College }) {
     <div className="semesters" ref={root}>
       {[2, 4, 6, 8, 10].filter((n) => n <= best).map((n) => <i key={n} className="points" style={{ top: y(n), left: x0, width: x1 - x0 }}><span>{n}</span></i>)}
       <i className="points base" style={{ top: base, left: x0, width: x1 - x0 }} />
-      {all.steps.map((s) => (
+      {all.steps.map((s, i) => (
         <button
-          key={s.id} type="button" className="term" data-term={s.id} data-if={(s.now && all.supposed) || undefined} data-now={s.now || undefined} data-narrow={s.credits * unit < 84 || undefined} aria-label={`${s.name}, average ${s.points.toFixed(2)}, ${own(s.credits)} credits`}
+          key={s.id} type="button" className="term" data-term={s.id} data-if={(s.now && all.supposed) || undefined} data-now={s.now || undefined} data-end={(i === all.steps.length - 1 && !band) || undefined} data-narrow={s.credits * unit < 84 || undefined} aria-label={`${s.name}, average ${s.points.toFixed(2)}, ${own(s.credits)} credits`}
           onPointerDown={(e) => s.now && pullNow(e)} onClick={() => (s.now ? it.show('now') : it.setPicked({ is: 'term', id: s.id }))}
         >
           <b>{s.now && all.supposed && <small>if</small>}{s.points.toFixed(2).replace(/0$/, '')}</b>

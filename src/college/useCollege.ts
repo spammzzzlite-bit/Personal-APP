@@ -77,7 +77,7 @@ export function useCollege() {
   const coming = useMemo(() => comingFor(store, mine, today, hour), [store.todos, mine, today, hour])
   const studied = useMemo(() => sessionsOf(store, courses, today), [store.todos, courses.map((c) => c.key).join(), today])
   const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
-  const next = coming.find((c) => c.course && c.days <= NEAR) ?? null
+  const next = coming.find((c) => c.course && c.todo.date >= today && c.days <= NEAR) ?? null
   const slip = next && `${next.course!.key} ${next.days}`
   const shelf = useMemo((): Volume[] => mine.map((c) => ({ name: c.name, ...(next?.course === c ? { slip: daysText(next.days) } : {}) })), [mine.map((c) => c.name).join('\n'), slip])
   const status = next ? `${next.course!.name} ${next.role === 'exam' ? 'exam' : 'due'} ${inDays(next.days)}`
@@ -347,7 +347,6 @@ export function useCollege() {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(typing && (el as HTMLInputElement).value)) return takeBack(), true
     if (e.ctrlKey || e.metaKey || e.altKey) return false
     if (el.closest('[role="dialog"]')) return true
-    const inLine = el.matches('[data-line]')
     if (e.key === 'Escape') {
       if (picked) setPicked(null)
       else if (typing) el.blur()
@@ -361,8 +360,9 @@ export function useCollege() {
       else return false
       return true
     }
-    // The line sends itself.
-    if (e.key === 'Enter' && text && !typing && (!byTab() || el.tagName !== 'BUTTON')) return enter(), true
+    // The line and the small boxes send themselves.
+    if (e.key === 'Enter' && typing) return false
+    if (e.key === 'Enter' && text && (!byTab() || el.tagName !== 'BUTTON')) return enter(), true
     if (!typing && !picked && e.key.length === 1 && /[\p{L}\p{N}+]/u.test(e.key)) {
       e.preventDefault()
       // At once, or the next key is still lost.
@@ -383,7 +383,7 @@ export function useCollege() {
       }
       return true
     }
-    return (typing && !(inLine && e.key === 'Enter')) || !!el.closest('[data-arrows]')
+    return typing || !!el.closest('[data-arrows]')
   }, [takeBack, picked, text, write, pinned, setPinned, chosen, into, enter, view])
 
   const first = useMemo(() => studied.reduce((most, s) => Math.max(most, daysBetween(s.date, today)), 0), [studied, today])

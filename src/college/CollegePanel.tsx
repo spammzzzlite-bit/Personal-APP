@@ -45,7 +45,7 @@ export function CollegePanel({ it, stage, title, links, onBackups }: PanelProps 
       {!text.trim() && (view === 'all' ? <Older it={it} /> : it.pinned || (it.hovered && it.hovered !== it.today) ? <Studied it={it} links={links} /> : <Next it={it} links={links} />)}
       <span className="column-room" />
       {view === 'now' && courses.length > 0 && !text.trim() && <p className="rule">A subject counts once its grade can’t change any more, or once you suppose what is left.</p>}
-      {view === 'all' && it.all.steps.length > 0 && !text.trim() && <p className="rule">Weighed by credits. Pull this semester, or the end of the line, to see what it takes.</p>}
+      {view === 'all' && it.all.steps.length > 0 && !text.trim() && <p className="rule">Weighed by credits.{it.all.here && it.average.all > 0 && ' Pull this semester, or the end of the line, to see what it takes.'}</p>}
     </div>
   )
 }
@@ -101,7 +101,7 @@ function Next({ it, links }: { it: College; links: Links }) {
       {list.slice(0, 5).map(({ todo: t, days }) => (
         <li key={t.id}>
           <button type="button" {...still} onClick={() => links.day(t.date < today ? today : t.date)} aria-label={`${t.text}, ${dayText(t.date, today)}. Open that day`}>
-            <span className="days"><b>{days || 'Now'}</b><small>{days === 1 ? 'day' : days ? 'days' : 'today'}</small></span>
+            <span className="days" data-word={!days || undefined}><b>{days || (t.date < today ? 'Open' : 'Today')}</b>{days > 0 && <small>{days === 1 ? 'day' : 'days'}</small>}</span>
             <span className="what"><b>{t.text}</b><small>{dayText(t.date, today)}{t.time ? `, ${clockText(t.time)}` : ''}</small></span>
           </button>
         </li>

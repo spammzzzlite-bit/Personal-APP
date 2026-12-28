@@ -1,12 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { hold, Plus } from '../desk/kit'
-import { durationText } from '../health/workouts'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { beamPlaces, gripOf, piecesOf, slotsOf, type Piece } from './beam'
 import { ifText, num, own, takesText } from './read'
 import { useSprings, type Springs } from './springs'
-import { minutesIn } from './study'
 import { stepOf, takes, valueOf, type Course, type Ifs, type Part, type Sum } from './sums'
 import { Topics } from './Topics'
 import type { College } from './useCollege'
@@ -272,9 +270,8 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                 <button type="button" className="beam-credits" data-credits={c.key} data-bare={c.credits === null || undefined} onClick={() => it.setPicked({ is: 'subject', key: c.key })}>{c.credits === null ? 'Credits?' : `${own(c.credits)} credit${c.credits === 1 ? '' : 's'}`}</button>
                 {c.own && <button type="button" className="beam-credits" onClick={() => it.setPicked({ is: 'subject', key: c.key })}>Own cut-offs</button>}
                 {sum.weight > 100 && <span className="beam-over">Its marks count {own(sum.weight)} of 100 together</span>}
-                {isOpen && <Studied it={it} course={c} />}
               </div>
-              {isOpen && <div className="letters own" inert={it.picked?.is === 'mark'}>{letters(c.key, c.cuts)}</div>}
+              {isOpen && <div className="letters own">{letters(c.key, c.cuts)}</div>}
               <div
                 className="ray" onPointerDown={row.slim ? undefined : (e) => grab(e, c, sum, pieces)}
                 onPointerMove={(e) => {
@@ -307,7 +304,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                 ))}
                 {!row.slim && sum.parts.filter((p) => p.got === null).map((p) => <i key={p.id} className="handle" data-x={`g:${c.key}:${p.id}`} data-if={p.sup !== null || undefined} data-near={lit === p || undefined} {...(isOpen ? {} : slide(c, sum, p))} />)}
                 {line !== null && !hand && <Tip x={c.cuts[line] * unit} width={places.width}><b>{takesText(scale[line].name, takes(sum, c.cuts[line]))}</b>{takes(sum, c.cuts[line]).is === 'takes' && <span>Click to suppose it</span>}</Tip>}
-                {lit && !on!.slot && !row.slim && it.picked?.is !== 'mark' && <Tip x={tipAt(pieces, lit, !!hand) * unit} width={places.width} hand={!!hand}><PartWords part={lit} sum={sum} hand={hand?.id === lit.id} /></Tip>}
+                {lit && !on!.slot && !row.slim && !it.picked && <Tip x={tipAt(pieces, lit, !!hand) * unit} width={places.width} hand={!!hand}><PartWords part={lit} sum={sum} hand={hand?.id === lit.id} /></Tip>}
               </div>
               <button type="button" className="outcome" tabIndex={-1} style={{ left: places.width + 20 }} aria-label={`${c.name}: ${gradeWords(sum, scale.map((g) => g.name))}`} onClick={() => it.openOne(isOpen ? null : c.key)}>
                 {row.slim && !sum.settled ? null : sum.settled || sum.weight > 0 || sum.supposed ? (
@@ -388,10 +385,4 @@ function PartWords({ part: p, sum, hand }: { part: Part; sum: Sum; hand: boolean
 function Tip({ x, width, hand, free, children }: { x: number; width: number; hand?: boolean; free?: boolean; children: React.ReactNode }) {
   const side = free ? undefined : x < 150 ? 'left' : x > width - 60 ? 'right' : undefined
   return <div className="beam-tip" data-side={side} data-hand={hand || undefined} style={{ left: side === 'left' ? Math.max(0, x - 40) : side === 'right' ? Math.min(width + 160, x + 100) : x }} role={hand ? 'status' : undefined}>{children}</div>
-}
-/** How long you studied for it in the last four weeks. The days are the bars below. */
-function Studied({ it, course }: { it: College; course: Course }) {
-  const list = it.studied.filter((s) => s.course?.key === course.key && it.dayIn(s.date))
-  if (!list.length) return null
-  return <span className="beam-studied">{durationText(minutesIn(list))} studied in {it.back ? 'those' : 'the last'} 4 weeks</span>
 }

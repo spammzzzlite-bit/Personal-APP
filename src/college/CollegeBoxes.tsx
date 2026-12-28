@@ -6,6 +6,7 @@ import { MonthGrid } from '../calendar/MonthGrid'
 import { dayText } from '../data/dates'
 import { LIMITS, type Mark } from '../data/format'
 import { Cross } from '../desk/kit'
+import { byTab } from '../health/useDays'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { fitsScale, MOST_GRADES, USUAL, type Grade } from './grades'
@@ -23,6 +24,14 @@ export function CollegeBoxes({ stage, it }: { stage: Stage; it: College }) {
 }
 function One({ stage, it, picked }: { stage: Stage; it: College; picked: Picked }) {
   const { courses, store } = it
+  /** With the keyboard you go into the box, and back to where you were. */
+  const [was] = useState(() => document.activeElement as HTMLElement | null)
+  useEffect(() => {
+    if (!byTab()) return
+    const box = document.querySelector('.college-boxes .bubble')
+    if (box && !box.contains(document.activeElement)) box.querySelector<HTMLElement>('input, .fact, .act')?.focus({ preventScroll: true })
+    return () => { if (byTab() && was?.isConnected) was.focus({ preventScroll: true }) }
+  }, [was])
   const by = (key: string | null) => courses.find((c) => c.key === key)
   const box = (subject: string, selector: string, label: string, children: React.ReactNode) => (
     <Bubble stage={stage} subject={subject} selector={selector} label={label} onAway={() => it.setPicked(null)}>{children}</Bubble>
