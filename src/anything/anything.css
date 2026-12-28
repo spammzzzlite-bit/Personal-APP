@@ -116,7 +116,8 @@
   border-top: 1px solid var(--rule);
 }
 .any-list {
-  overflow-y: auto;
+  min-width: 0;
+  overflow: hidden auto;
   padding: 6px 8px 10px;
   scroll-padding: 34px 0 10px;
 }
@@ -196,6 +197,7 @@
 
 /* What the chosen one is, or what it would change */
 .any-pane {
+  min-width: 0;
   overflow-y: auto;
   padding: 18px 23px 16px 24px;
   border-left: 1px solid var(--rule);

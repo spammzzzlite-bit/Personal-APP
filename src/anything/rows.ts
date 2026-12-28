@@ -91,6 +91,8 @@ export const knownFrom = (things: Thing[], world: World): Known => ({ things: in
 export function atRest(known: Known, world: World): Section[] {
   const { hour, gym: { store } } = world
   const way = (key: string) => { const w = known.ways.things.find((x) => x.key === key); return w ? [gone(w, world)] : [] }
+  // With a file that can't be read there is nothing to write to.
+  if (store.problem) return [{ id: 'more', name: 'Go to', sure: 0, rows: [...way('restore'), keys] }]
   if (!known.things.things.length && !store.supplements.length) {
     return [
       { id: 'try', name: 'Write something like', sure: 1, rows: TRIES.map((line): Row => ({ key: `try/${line}`, area: null, title: line, detail: '', aside: '', verb: 'Put it in the line', look: { is: 'words', title: 'One line for everything', note: 'Write what you did, what you plan, or what you are looking for. It says what it understood, and nothing is saved before you press Enter.' }, run: () => ({ write: line }) })) },
@@ -115,16 +117,16 @@ export function atRest(known: Known, world: World): Section[] {
 
 /** Everything the words can mean, in groups, the likeliest group first. `wide` are the groups that were opened to show all. */
 export function rowsFor(text: string, known: Known, world: World, wide: ReadonlySet<string>): Section[] {
-  const { today } = world
+  const { today, gym: { store: { problem } } } = world
   const out: Section[] = []
-  const reads = readAll(text, world)
+  const reads = problem ? [] : readAll(text, world)
 
-  const dates = datesIn(text, today)
+  const dates = problem ? [] : datesIn(text, today)
   if (dates.length) out.push({ id: 'day', name: dates.length > 1 ? 'Days' : 'Day', sure: text.trim().length > 4 ? 0.94 : 0.7, rows: dates.map((d) => dated(d, world)) })
 
   const whole = text.trim().toLowerCase()
-  const ways = find(known.ways, text).map(({ of, score }) => ({ of, sure: score === 1 ? 0.96 : /^(?:page-|gym$|food$|daily$|wall$)/.test(of.key) ? score * 0.96 : score * 0.78 })).filter((w) => w.sure >= LEAST).sort((a, b) => b.sure - a.sure)
-  const help = 'keys keyboard shortcuts help'.split(' ').some((w) => whole.length > 1 && w.startsWith(whole))
+  const ways = find(known.ways, text).map(({ of, score }) => ({ of, sure: score === 1 ? 0.96 : /^(?:page-|gym$|food$|daily$|wall$)/.test(of.key) && score > 0.73 ? score * 0.96 : score * 0.78 })).filter((w) => w.sure >= 0.46).sort((a, b) => b.sure - a.sure)
+  const help = 'keys keyboard shortcuts help'.split(' ').some((w) => whole.length > 2 && w.startsWith(whole))
   const paths = [...(help ? [keys] : []), ...ways.slice(0, wide.has('go') ? 12 : help ? 2 : 3).map((w) => gone(w.of, world))]
   if (paths.length) out.push({ id: 'go', name: 'Go to', sure: help ? 0.9 : ways[0].sure, rows: paths })
 
@@ -142,7 +144,7 @@ export function rowsFor(text: string, known: Known, world: World, wide: Readonly
       rows.push({ key: `more/${area}`, area, title: `${all.length - rows.length} more`, detail: `in ${names[area]}`, aside: '', verb: 'Show them', look: { is: 'words', title: `${all.length - rows.length} more in ${names[area]}`, lines: all.slice(rows.length, rows.length + 6).map((f) => [f.thing.title, f.thing.date ? dayIn(f.thing.date, today) : f.thing.kind]) }, run: () => ({ widen: area }) })
     }
     // Something that was done long ago is rarely meant when you write it down again.
-    out.push({ id: area, name: names[area], sure: score * (thing.list === 'todos' && !(thing.open && thing.date! >= today) ? 0.56 : 0.8), rows })
+    out.push({ id: area, name: names[area], sure: score * (whole.length < 2 ? 0.7 : thing.list === 'todos' && !(thing.open && thing.date! >= today) ? 0.56 : 0.8), rows })
   }
 
   // Without a better idea it can still be a meal for Food to look at.

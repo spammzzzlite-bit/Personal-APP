@@ -154,8 +154,10 @@ export function find<T extends Fields>(index: Index<T>, text: string): Hit<T>[] 
     if (short && score < 0.66 && index.first[i].length > 1 && index.first[i].startsWith(short)) score = 0.66
     if (!score) return
     const name = plain(index.things[i].title)
+    // Only the whole name is all there is.
     if (name === whole) score = 1
     else if (score > 0.7 && typed.length > 1 && name.startsWith(whole)) score = Math.min(0.98, score + 0.08)
+    else score = Math.min(0.97, score)
     out.push({ of: index.things[i], score })
   })
   return out

@@ -7,7 +7,7 @@ import { skies, skyOf } from '../calendar/skies'
 import { readLine, type Part } from '../daily/line'
 import { longText, nightOf, spanText } from '../daily/sleep'
 import { litres, mlText } from '../daily/useHabits'
-import { roughly } from '../day/parts'
+import { partOf, possible, roughly } from '../day/parts'
 import { kindOf as foodOf } from '../food/kinds'
 import { kcalText } from '../food/meals'
 import { setText } from '../health/lifts'
@@ -174,7 +174,7 @@ const day: Reader = {
     if (parts.length !== 1 || parts[0].is !== 'meal') return []
     const [{ name, slot }] = parts
     return [{
-      key: 'to-food', area: 'health', verb: 'Open', sure: foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
+      key: 'to-food', area: 'health', verb: 'Open', sure: aside && food.meals.some((m) => m.date === date) ? 0.3 : foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
       title: `Open in Food: ${upper(name)}`, detail: 'its numbers aren’t known yet',
       does: () => {
         links.health('food', date)
@@ -197,10 +197,10 @@ export function missingIn(text: string, world: World): string | null {
 const roles: Record<string, string> = { exam: 'Exam', due: 'Deadline' }
 /** When a to-do is for, in words, also one that comes back or is on several days. */
 export function draftWhen(d: Draft, today: string): string {
-  const at = d.time ? whenText({ ...d, date: today }, today).replace(/^(?:today|tonight)/, '') : ''
+  const at = d.time ? whenText({ ...d, date: today }, today).replace(/^(?:today|tonight)/, '') : d.minutes ? `, ${durationText(d.minutes)}` : ''
   if (d.every) return `${daysText(d.every)}${at}`
   if (d.dates) return `${join(d.dates.map((x) => (x === today ? 'today' : fromKey(x).toLocaleDateString(undefined, { weekday: 'short' }))))}${at}`
-  return whenText(d, today)
+  return `${whenText(d, today)}${d.time ? '' : at}`
 }
 /** What you do of an evening and write down afterwards. */
 const DONE = new Set(['study', 'fun', 'walk', 'read', 'people', 'home', 'shop', 'call'])
@@ -225,7 +225,7 @@ const todo: Reader = {
     const said = read.said.day || read.said.time
     // "17 november" in December is the one that was, unless you say the year.
     const far = !/20\d\d/.test(text) && plan.date > addDays(today, 200)
-    const out = [reading(plan, 'todo', plan.past ? 0.86 : far ? 0.3 : said ? 0.85 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
+    const out = [reading(plan, 'todo', plan.past ? 0.86 : far ? 0.3 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     // Late in the day, "study maths 2h" is what you did.
     const then = readTodo(text, today, now, { date: today, done: true })
@@ -233,8 +233,11 @@ const todo: Reader = {
     if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study')) || (then.time && minutesOf(then.time) >= now)) return out
     const minutes = then.minutes ?? usualMinutes(store, then.kind)
     const busy = calendar.days.on(today).blocks.flatMap((b): Span[] => (b.did ? [b.did] : []))
-    const time = then.time ?? timeOf(Math.round(roughly(usualPart(store, then.kind), minutes, busy, { before: now / 60 }) * 60))
-    const did = draftOf({ ...then, time, minutes, ...(then.time ? {} : { rough: true }) }, today, now, { done: true })
+    // Where it usually is, or if the day isn't that far yet, before now.
+    const usual = usualPart(store, then.kind)
+    const within = { before: now / 60 }
+    const time = then.time ?? timeOf(Math.round(roughly(possible(usual, within) ? usual : partOf(Math.max(6, (now - minutes) / 60)), minutes, busy, within) * 60))
+    const did = draftOf({ ...then, time, ...(then.time ? {} : { minutes, rough: true }) }, today, now, { done: true })
     if (did.past) out.push(reading(did, 'did', DONE.has(did.kind) && world.hour >= EVENING ? 0.88 : 0.5))
     return out
   },
@@ -280,7 +283,7 @@ const sky: Reader = {
     const line = found[2]?.trim()
     const was = store.days.find((d) => d.id === date) ?? null
     return [{
-      key: 'sky', area: 'calendar', sure: 0.92, title: name, detail: `how ${dayIn(date, today)} was${was && was.sky !== id ? `, instead of ${skyOf(was.sky).name.toLowerCase()}` : ''}${line ? `: “${line}”` : ''}`, look: { is: 'day', date },
+      key: 'sky', area: 'calendar', sure: 0.92, title: name, detail: `how ${dayIn(date, today)} was${was && was.sky !== id ? `, instead of ${skyOf(was.sky).name.toLowerCase()}` : ''}${line ? `: “${line}”` : ''}`, look: { is: 'day', date, note: { sky: id, text: line ?? was?.text } },
       does: () => {
         const now = new Date().toISOString()
         todos.act([step('days', was, { ...(was ?? { id: date, date, created: now }), sky: id, ...(line ? { text: line } : {}), changed: now })], `${name}. Kept with ${dayIn(date, today)}.`, was ? 'As it was before.' : 'Taken back.')
@@ -323,8 +326,9 @@ export const readers: Reader[] = [day, money, college, outreach, todo, lesson, s
 export function readAll(text: string, world: World): (Reading & { by: Undoer })[] {
   if (text.trim().length < 2) return []
   const all = readers.flatMap((r) => r.read(text, world).map((x) => ({ ...x, by: r.by }))).sort((a, b) => b.sure - a.sure)
-  // "8,200 steps" is no to-do.
-  return all.filter((x) => x.sure >= 0.4 || all[0].sure < 0.93).slice(0, 4)
+  // "8,200 steps" can be nothing else, and what is to be done at five is no meal.
+  const [first] = all
+  return all.filter((x) => (first.sure < 0.93 || x.sure >= 0.9) && (x.key !== 'to-food' || first.by !== 'todos' || first.sure < 0.6)).slice(0, 4)
 }
-/** For the pane, which draws the days before. */
+/** The days up to one, for the pane. */
 export const before = (date: string, days: number) => Array.from({ length: days }, (_, i) => addDays(date, i - days + 1))

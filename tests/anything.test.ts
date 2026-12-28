@@ -187,9 +187,20 @@ describe('what a line can mean', () => {
   it('at night it has rather happened', () => {
     const [first, second] = said('study maths 2h', worldAt('22:00'))
     expect(first).toMatch(/^Done: Study maths \| today around .*, 2 h$/)
-    expect(second).toBe('To-do: Study maths | any time today')
-    expect(said('study maths 2h', worldAt('10:00'))[0]).toBe('To-do: Study maths | any time today')
+    expect(second).toBe('To-do: Study maths | any time today, 2 h')
+    expect(said('study maths 2h', worldAt('10:00'))[0]).toBe('To-do: Study maths | any time today, 2 h')
   })
+  it('by day both, and what was never after now', () => {
+    const [plan, did] = said('netflix 2h', worldAt('15:05'))
+    expect(plan).toBe('To-do: Netflix | any time today, 2 h')
+    expect(did).toMatch(/^Done: Netflix \| today around (?:[89]|1[0-2]|1):\d\d [AP]M, 2 h$/)
+  })
+  it('only one thing where it can be nothing else', () => {
+    const world = worldAt('15:05')
+    expect(said('bed 1:30 up 9:15', world)).toHaveLength(1)
+    expect(said('meeting raj tomorrow 5', world)).toEqual(['To-do: Meeting raj | tomorrow at 5:00 PM'])
+  })
+  it('a day of last year is no plan for next year', () => expect(readAll('dal 17 november', worldAt('15:05'))[0].sure).toBeLessThan(0.4))
   it('another day', () => {
     const world = worldAt('14:05')
     expect(said('yesterday 9100 steps', world)[0]).toMatch(/^9,100 steps \| yesterday, instead of /)
@@ -229,8 +240,8 @@ describe('the list', () => {
   const first = (text: string, world = worldAt('14:05')) => { const s = rowsFor(text, knownFrom(thingsOf(world.gym.store, today), world), world, none); return [s[0]?.id, s[0]?.rows[0].title] }
   it.each([
     ['food', 'go', 'Food'], ['mo', 'go', 'Money'], ['timetable', 'go', 'Timetable'], ['17 nov', 'day', 'Tuesday, November 17'], ['physics exam', 'college', 'Physics exam'], ['8200 steps', 'write', '8,200 steps'], ['pay rent 8pm', 'write', 'To-do: Pay rent'],
-    ['keys', 'go', 'All keys'], ['tt', 'go', 'Timetable'], ['back up', 'go', 'Back up now'], ['curd', 'health', 'Dal rice'], ['last friday', 'day', 'Friday, December 11'],
-  ])('%s', (text, id, title) => { if (text !== 'tt') expect(first(text)).toEqual([id, title]) })
+    ['keys', 'go', 'All keys'], ['back up', 'go', 'Back up now'], ['curd', 'health', 'Dal rice'], ['last friday', 'day', 'Friday, December 11'], ['tomorrow', 'day', 'Friday, December 18'], ['gym', 'go', 'Gym'], ['weight', 'health', '72.1 kg'], ['dal 17 november', 'health', 'Dal rice'], ['call home', 'calendar', 'Call home'],
+  ])('%s', (text, id, title) => { expect(first(text)).toEqual([id, title]) })
   it('every row has a name of its own', () => {
     const world = worldAt('21:00')
     const known = knownFrom(thingsOf(world.gym.store, today), world)
@@ -263,6 +274,14 @@ describe('before anything is typed', () => {
     expect(s.id).toBe('try')
     expect(s.rows[0].run()).toEqual({ write: 'slept 1 to 9, 8200 steps' })
   })
+})
+
+it('with a file that can’t be read nothing can be written down', () => {
+  const world = worldAt('14:05')
+  world.gym = { ...world.gym, store: { ...world.gym.store, problem: 'It is damaged.' } }
+  const known = knownFrom([], world)
+  expect(atRest(known, world).flatMap((s) => s.rows.map((r) => r.title))).toEqual(['Restore a backup', 'All keys'])
+  expect(rowsFor('8200 steps', known, world, none).every((s) => s.id === 'go')).toBe(true)
 })
 
 it('the keys can be looked through', () => expect(shortcutsFor('wall delete').map((g) => [g.name, g.keys.length])).toEqual([['Wall', 1]]))

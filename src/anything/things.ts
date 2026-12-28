@@ -150,6 +150,12 @@ export const timesOf = (all: Thing[], today: string) => happened(all, today).len
 const step = (x: number) => Math.round(x * 20)
 const later = (a: Thing, b: Thing) => (b.date ?? '9999').localeCompare(a.date ?? '9999')
 export function fold(hits: Hit<Thing>[], today: string): Found[] {
+  // What is next comes before what has been, and that with the latest first.
+  const next = (t: Thing) => (t.open && t.date && t.date >= today ? t.date : null)
+  const order = (a: Thing, b: Thing) => {
+    const [x, y] = [next(a), next(b)]
+    return x && y ? x.localeCompare(y) : Number(!!a.date) - Number(!!b.date) || Number(!!y) - Number(!!x) || later(a, b)
+  }
   const by = new Map<string, Hit<Thing>[]>()
   for (const h of hits) {
     const list = by.get(h.of.fold)
@@ -157,12 +163,7 @@ export function fold(hits: Hit<Thing>[], today: string): Found[] {
     else by.set(h.of.fold, [h])
   }
   return [...by.values()].map((list): Found => {
-    // What is next counts before what has been, and otherwise the latest.
-    const next = (t: Thing) => (t.open && t.date && t.date >= today ? t.date : null)
-    const [best] = [...list].sort((a, b) => {
-      const [x, y] = [next(a.of), next(b.of)]
-      return step(b.score) - step(a.score) || (x && y ? x.localeCompare(y) : Number(!!y) - Number(!!x)) || later(a.of, b.of)
-    })
+    const best = list.reduce((a, b) => ((step(b.score) - step(a.score) || order(a.of, b.of)) > 0 ? b : a))
     return { thing: best.of, score: best.score, all: list.map((h) => h.of).sort(later) }
-  }).sort((a, b) => step(b.score) - step(a.score) || later(a.thing, b.thing) || a.thing.title.localeCompare(b.thing.title))
+  }).sort((a, b) => step(b.score) - step(a.score) || order(a.thing, b.thing) || a.thing.title.localeCompare(b.thing.title, undefined, { numeric: true }))
 }

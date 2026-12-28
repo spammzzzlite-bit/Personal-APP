@@ -71,7 +71,9 @@ export function waysOf(world: World): Way[] {
   })))
   const { unit } = world.daily
   const other = unit === 'kg' ? 'lb' : 'kg'
-  return [...fixed, ...own, { key: 'unit', area: null, title: `Weigh in ${other}`, more: 'unit pounds kilograms settings change', verb: 'Change', about: () => `now it is ${unit}`, run: (w) => { w.daily.setUnit(other); return `Weights are in ${other} now.` } }]
+  const all: Way[] = [...fixed, ...own, { key: 'unit', area: null, title: `Weigh in ${other}`, more: 'unit pounds kilograms settings change', verb: 'Change', about: () => `now it is ${unit}`, run: (w) => { w.daily.setUnit(other); return `Weights are in ${other} now.` } }]
+  // Its other names count nearly as much as its own.
+  return all.map((w) => ({ ...w, sub: w.more, more: '' }))
 }
 
 /** The next day a daily task or a class comes. */

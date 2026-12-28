@@ -68,7 +68,11 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   }, [])
   useEffect(() => {
     if (!slim) return
-    const timer = setTimeout(() => { if (!root.current?.matches(':hover')) close.current() }, STAYS)
+    // Not under your hand.
+    let timer = window.setTimeout(function gone() {
+      if (root.current?.querySelector('.any-box:hover')) timer = window.setTimeout(gone, 1200)
+      else close.current()
+    }, STAYS)
     // What is under it can be used at once, and that is the end of it.
     const down = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) close.current() }
     window.addEventListener('pointerdown', down, true)
@@ -83,6 +87,8 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
     // A question mark alone is a question about the keys.
     if (to === '?') {
       setKeys(true)
+      setSlim(false)
+      setSaid(null)
       return setText('')
     }
     setText(to)
@@ -137,7 +143,12 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
       e.preventDefault()
       return next?.focus()
     }
-    if (e.target !== field.current || e.nativeEvent.isComposing) return
+    if (e.target !== field.current) {
+      // A letter typed on a button is for the line.
+      if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) field.current?.focus()
+      return
+    }
+    if (e.nativeEvent.isComposing) return
     const by = { ArrowDown: 1, ArrowUp: -1, PageDown: 5, PageUp: -5 }[e.key]
     if (by && !keys) {
       e.preventDefault()

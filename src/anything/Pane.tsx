@@ -254,16 +254,18 @@ function Hours({ world, date, more, but }: { world: World; date: string; more?: 
     </>
   )
 }
-function DayPane({ date, world, bare }: { date: string; world: World; bare?: boolean }) {
+function DayPane({ date, world, bare, said }: { date: string; world: World; bare?: boolean; said?: { sky: string; text?: string } }) {
   const day = world.calendar.days.on(date)
+  const note = said ?? day.note
   const empty = !bitsOf(day).length
+  const some = day.sleep || day.meals.length || day.weight || day.steps || day.water || day.doses.length || note
   return (
     <>
       {!bare && <h2>{longDay(date, world.today)}</h2>}
       {day.holiday && <p className="any-note">{day.holiday.text}, no classes.</p>}
-      {day.note && <p className="any-sky"><SkyIcon sky={day.note.sky} size={26} /><span>{day.note.text ? `“${day.note.text}”` : skyOf(day.note.sky).name}</span></p>}
+      {note && <p className="any-sky"><SkyIcon sky={note.sky} size={26} /><span>{note.text ? `“${note.text}”` : skyOf(note.sky).name}</span></p>}
       <Numbers world={world} date={date} />
-      {empty ? <p className="any-note">{date > world.today ? 'Nothing planned yet.' : 'Nothing else is written down for it.'}</p> : <Hours world={world} date={date} />}
+      {empty ? <p className="any-note">{date > world.today ? 'Nothing planned yet.' : some ? 'Nothing else is written down for it.' : 'Nothing is written down for it yet.'}</p> : <Hours world={world} date={date} />}
     </>
   )
 }
@@ -381,7 +383,7 @@ export function Pane({ row, world, onGo }: { row: Row | null; world: World; onGo
       case 'log': return <LogPane look={look} world={world} />
       case 'plan': return <PlanPane look={look} world={world} />
       case 'thing': return <ThingPane look={look} world={world} onGo={onGo} />
-      case 'day': return !row ? <Sofar world={world} date={look.date} /> : <DayPane date={look.date} world={world} />
+      case 'day': return !row ? <Sofar world={world} date={look.date} /> : <DayPane date={look.date} world={world} said={look.note} />
       case 'line': return <><div className="any-poster" style={posterOf(look.text)}>{look.text}</div><p className="any-note">On your wall.</p></>
       case 'body': return <><h2>Your body today</h2><Body all={tones(trained(world.gym.workouts, world.today))} /><p className="any-note">The stronger, the more recently trained.</p></>
       case 'words': return (

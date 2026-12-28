@@ -8,7 +8,8 @@ export type Look =
   | { is: 'log'; date: string; changes: Step[]; left?: string[] }
   | { is: 'plan'; draft: Draft }
   | { is: 'thing'; found: Found }
-  | { is: 'day'; date: string }
+  /** `note` is how it was, about to be kept. */
+  | { is: 'day'; date: string; note?: { sky: string; text?: string } }
   /** A line for the Wall. */
   | { is: 'line'; text: string }
   | { is: 'body' }
