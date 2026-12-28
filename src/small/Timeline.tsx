@@ -17,6 +17,8 @@ import { byFinger, pageWidth } from './touch'
 /** How tall an hour is, and the least something takes: a name has to fit. */
 const HOUR = 54
 const LEAST = 0.5
+/** Air above the first hour, so that its name isn't cut. */
+const AIR = 12
 /** How long a finger rests on something before it is in your hand. Before that it scrolls. */
 const REST = 300
 const quarter = (h: number) => Math.round(h * 4) / 4
@@ -74,7 +76,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
   const wide = pageWidth() - 90
   const hourAt = (clientY: number) => {
     const el = box.current!
-    return clamp(from + (clientY - el.getBoundingClientRect().top + el.scrollTop) / HOUR, from, LAST - 0.25)
+    return clamp(from + (clientY - el.getBoundingClientRect().top - AIR + el.scrollTop) / HOUR, from, LAST - 0.25)
   }
   const drop = (t: Thing, h: Hand) => {
     const minutes = h.part === 'end' ? Math.round(h.long * 60) : undefined
@@ -96,7 +98,8 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
     const finger = e.pointerType !== 'mouse'
     const press = { x: e.clientX, y: e.clientY }
     const long = t.at[1] - t.at[0]
-    const off = hourAt(e.clientY) - t.at[0]
+    // You hold it where you took it, not by its corner.
+    const off = hourAt(e.clientY) - (part === 'end' ? t.at[1] : t.at[0])
     // A workout is something you did: not later than now.
     const latest = t.block?.workout && date === today ? hour : LAST - 0.25
     let held = !finger || part === 'end'
@@ -105,7 +108,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
     if (part === 'end') e.stopPropagation()
     const show = () => {
       const h = hourAt(atY)
-      last = part === 'move' ? { key: t.key, part, long, from: clamp(quarter(h - off), from, latest) } : { key: t.key, part, from: t.at[0], long: Math.max(0.25, quarter(h) - t.at[0]) }
+      last = part === 'move' ? { key: t.key, part, long, from: clamp(quarter(h - off), from, latest) } : { key: t.key, part, from: t.at[0], long: Math.max(0.25, quarter(h - off) - t.at[0]) }
       setHand(last)
     }
     /** Near the upper and lower end the day moves on by itself. */
@@ -168,7 +171,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
 
   return (
     <div ref={box} className="s-hours" data-scroll data-hold={hold ?? undefined}>
-      <div className="s-sheet-of" style={{ height: (LAST - from) * HOUR + 14 }}>
+      <div className="s-sheet-of" style={{ height: (LAST - from) * HOUR + 14, marginTop: AIR }}>
         {hours.map((h) => <div key={h} className="s-hour" data-midnight={h === 24 || undefined} style={{ top: y(h) }}><span>{clock(h % 24, true).replace(/:00/, '')}</span></div>)}
         <div className="s-air air" role="presentation" onClick={(e) => cal.click({ date, hour: hourAt(e.clientY) })} />
         {lit.map(([a, b]) => <i key={a} className="s-lit" style={{ top: y(a), height: (b - a) * HOUR }} />)}
