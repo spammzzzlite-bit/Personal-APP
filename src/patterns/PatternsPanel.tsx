@@ -215,7 +215,7 @@ function Kept({ it, q }: { it: Patterns; q: Question }) {
       <ul data-scroll>
         {list.map(({ f, own, known, name, says }) => (
           <li key={f.id} data-on={sameQuestion(own, q) || undefined}>
-            <button type="button" className="pat-line-kept" disabled={!known} aria-pressed={sameQuestion(own, q)} {...still} onPointerEnter={() => live.set({ tryout: own })} onPointerLeave={() => live.set({ tryout: null })} onClick={() => it.open(own)}><b>{name}</b><span>{says}</span></button>
+            <button type="button" className="pat-line-kept" disabled={!known} aria-pressed={sameQuestion(own, q)} {...still} onPointerEnter={() => live.set({ tryout: own })} onPointerLeave={() => it.write(live.state.text)} onClick={() => it.open(own)}><b>{name}</b><span>{says}</span></button>
             <button type="button" className="lift-drop" aria-label={`Don’t keep ${name}`} {...still} onClick={() => it.letGo(f)}><Cross /></button>
           </li>
         ))}

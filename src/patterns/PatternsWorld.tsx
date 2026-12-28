@@ -92,7 +92,7 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
   if (store.problem) return null
   if (!drawn) return <NotYet stage={stage} it={it} />
   return (
-    <div className="fill pat" data-asking={on || undefined}>
+    <div className="fill pat" data-scroll onWheel={(e) => wheel(e, it)}>
       <canvas ref={canvas} className="pat-canvas" aria-hidden="true" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />
       <div
         className="pat-lanes" data-row={over ?? undefined} style={{ left: places.lane, top: places.top, width: places.wide, height: places.base - places.top }}
@@ -111,7 +111,6 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
           if (!Number.isNaN(sign)) it.toggle('sky', sign)
           else if (date) it.pin(date)
         }}
-        onWheel={(e) => wheel(e, it)}
       />
       <div ref={names}><Labels view={view} /></div>
       <Lines view={view} over={over} pull={pull} />
@@ -125,7 +124,7 @@ export function PatternsWorld({ stage, it, hour, links }: { stage: Stage; it: Pa
 
 let rest = 0
 /** Earlier and later days, like along the bars of the other pages. */
-export function wheel(e: React.WheelEvent, it: Patterns) {
+function wheel(e: React.WheelEvent, it: Patterns) {
   rest += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
   const by = Math.trunc(rest / 26)
   if (!by) return

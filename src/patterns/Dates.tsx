@@ -6,7 +6,7 @@ import { fromKey } from '../data/dates'
 import { FITS, type Question } from './ask'
 import { useLive } from './live'
 import { LABEL } from './places'
-import { wheel, type View } from './PatternsWorld'
+import type { View } from './PatternsWorld'
 import { dateAt, dayNumber } from './rows'
 import { days, shortDate } from './say'
 
@@ -53,7 +53,7 @@ export function Dates({ view }: { view: View }) {
       </div>
       <div
         className="pat-dates" style={{ left: places.lane, top: places.base, width: places.wide, height: stage.h - places.base }} title="Pull along for a stretch of days"
-        onPointerDown={pull} onWheel={(e) => wheel(e, it)} onPointerMove={(e) => (e.movementX || e.movementY) && live.set({ hovered: view.dayAt(e.clientX / stage.k) })} onPointerLeave={() => live.set({ hovered: null })}
+        onPointerDown={pull} onPointerMove={(e) => (e.movementX || e.movementY) && live.set({ hovered: view.dayAt(e.clientX / stage.k) })} onPointerLeave={() => live.set({ hovered: null })}
         onClick={(e) => { const d = view.dayAt(e.clientX / stage.k); if (d) it.pin(d) }}
       >
         {named.map(({ c, text, month }) => {

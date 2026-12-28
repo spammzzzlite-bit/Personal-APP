@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { answer, CLEAR, compareAmounts, compareShares, fits, FITS, mixed, NOTHING, OPEN, OTHER, spreadOf, UNKNOWN, type Question } from '../src/patterns/ask'
 import { offersFor } from '../src/patterns/offers'
-import { readQuestion } from '../src/patterns/read'
+import { readOrder, stretchOf, writeOrder } from '../src/patterns/live'
+import { lineDown, lineValue, patternPlaces, scaleOf } from '../src/patterns/places'
+import { readQuestion, readValue } from '../src/patterns/read'
+import { stageFor } from '../src/layout'
 import { dayNumber, gather, rowIds, type Logs } from '../src/patterns/rows'
 import { dayValue, findingText, moreOrLess, nameOfQuestion, plain, sentence, silence, wallText, typicalText } from '../src/patterns/say'
 import { longText } from '../src/daily/sleep'
@@ -213,4 +216,49 @@ describe('what is offered to begin with', () => {
   })
   it('is nothing without days', () => expect(offersFor(gather(logs({}), today, name), { from: 0, n: 1 }, longText)).toEqual([]))
   it('no question lights nothing up', () => expect(answer(t, NOTHING, { from: 0, n: 40 }, rowIds).lit).toBe(39))
+})
+
+describe('a line in a row', () => {
+  const t = gather(saved, today, name)
+  it.each([['steps', 'from', 7000], ['steps', 'to', 6250], ['sleep', 'from', 450], ['bed', 'to', 90], ['classes', 'from', 2], ['classes', 'to', 0], ['sky', 'from', 4], ['gym', 'from', 60]] as const)('%s, %s %s: what it stands at is what it says', (id, edge, v) => {
+    const s = scaleOf(id, t.rows.get(id)!, 0, t.n)
+    expect(lineValue(id, s, edge, lineDown(id, s, edge, v))).toBe(v)
+  })
+  it('back at the edge it came from it is gone', () => {
+    const [up, down] = [scaleOf('steps', t.rows.get('steps')!, 0, t.n), scaleOf('sleep', t.rows.get('sleep')!, 0, t.n)]
+    expect([lineValue('steps', up, 'from', 1), lineValue('steps', up, 'to', 0), lineValue('sleep', down, 'from', 0), lineValue('sleep', down, 'to', 1)]).toEqual([null, null, null, null])
+  })
+  it('one big payment doesn’t flatten the others', () => {
+    const t = gather(logs({ spends: [...Array.from({ length: 12 }, (_, i) => spend(i, 100 + i)), spend(5, 6000)] }), day(12), name)
+    expect(scaleOf('spent', t.rows.get('spent')!, 0, t.n)).toMatchObject({ lo: 0, cut: true })
+    expect(scaleOf('spent', t.rows.get('spent')!, 0, t.n).hi).toBeLessThan(200)
+  })
+  it('all rows fit between the top and the dates in every window, also with lines in some', () => {
+    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const lines of [0, 1, 4, 15]) {
+      const p = patternPlaces(stageFor(w, h), rowIds.map((_, i) => i < lines))
+      expect(p.lanes[0].top).toBeGreaterThanOrEqual(117.9)
+      expect(p.lanes.at(-1)!.top + p.lanes.at(-1)!.high).toBeCloseTo(p.base)
+      expect(Math.min(...p.lanes.map((l) => l.high))).toBeGreaterThan(35)
+    }
+  })
+  it('a number is read the way it is written', () => {
+    expect([readValue('7 h 20', 'sleep', 'kg'), readValue('1:30 AM', 'bed', 'kg'), readValue('11:15 pm', 'bed', 'kg'), readValue('2.5 l', 'water', 'kg'), readValue('8,000', 'steps', 'kg'), readValue('₹1,20,000', 'spent', 'kg'), readValue('?', 'steps', 'kg')]).toEqual([440, 90, -45, 2500, 8000, 120000, null])
+  })
+})
+
+describe('the order of the rows', () => {
+  it('is kept, with what was put away', () => {
+    const { shown, away } = readOrder('steps sky -water')
+    expect([shown.indexOf('steps') < shown.indexOf('sky'), shown.includes('water'), away]).toEqual([true, false, ['water']])
+    expect(readOrder(writeOrder(shown, away))).toEqual({ shown, away })
+    expect(writeOrder(rowIds.slice(1), rowIds.slice(0, 1)).length).toBeLessThan(200)
+  })
+  it('forgets what this version doesn’t know, and by itself is the usual one', () => {
+    expect(readOrder('mood steps').shown).toHaveLength(rowIds.length)
+    expect(readOrder(undefined)).toEqual({ shown: rowIds, away: [] })
+  })
+  it('shows four weeks at least, and never more days than there are', () => {
+    const t = gather(saved, today, name)
+    expect([stretchOf(t, '28', 0), stretchOf(t, '365', 0), stretchOf({ ...t, n: 9 }, '91', 0)]).toEqual([{ from: 12, n: 28 }, { from: 0, n: 40 }, { from: -19, n: 28 }])
+  })
 })

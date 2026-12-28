@@ -25,7 +25,7 @@ export function About({ view }: { view: View }) {
   const quarter = (at: number) => valueText(id, Math.round(sorted[Math.round((sorted.length - 1) * at)] / near) * near, table, true)
   const usual = !side.n ? 'Nothing in these days.'
     : often ? `On ${side.some} of these ${days(side.n)}.`
-      : `Typically ${typicalText(id, side, table)}${side.n >= 8 && quarter(0.25) !== quarter(0.75) ? `, and half of the days are between ${quarter(0.25)} and ${quarter(0.75)}` : ''}. From ${side.n} of ${days(all.length)}.`
+      : `Typically ${typicalText(id, side, table)}${side.n >= 8 && quarter(0.25) !== quarter(0.75) ? `, and half of the days are between ${quarter(0.25)} and ${quarter(0.75)}` : ''}. From ${side.n === all.length ? `all ${days(side.n)}` : `${side.n} of ${days(all.length)}`}.`
   const at = shown.indexOf(id)
   const r = q.rules.find((x) => x.row === id && !(id === 'sky' && x.from === x.to))
   const compared = answer?.rows.get(id)
