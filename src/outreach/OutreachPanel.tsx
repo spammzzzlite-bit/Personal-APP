@@ -22,17 +22,24 @@ export function OutreachPanel({ stage, title, onBackups, it }: PanelProps & { it
   if (it.store.problem) return <Unreadable store={it.store} title={title} onBackups={onBackups} />
   const height = deskPlaces(stage).free.bottom - 82
   const steady = !it.hovered || it.hovered === (it.pinned ?? it.today)
-  const reading = it.reading
   return (
     <div className="desk-column outreach-column" style={{ height }}>
       <div className="desk-head"><About it={it} title={title} steady={steady} /></div>
-      <Line
-        value={it.text} onChange={it.write} onEnter={it.enter} label="Who, and what happened" hint={it.leads.length ? 'wrote to…, or a new name' : 'Kite Labs growth intern'} button={isRead(reading) && reading.open ? 'Open' : 'Log'}
-        reads={isRead(reading) ? <p className="lead-reads"><b>{reading.who}:</b> {reading.says}</p> : reading && !it.tried ? <p className="lead-reads" data-unsure>{reading.why}</p> : undefined}
-        puzzled={it.tried && reading && !isRead(reading) ? reading.why : it.tried && !reading ? 'Write a name, or what happened with someone.' : null}
-      />
+      <OneLine it={it} />
       {it.day !== it.today ? <ThatDay it={it} /> : <Today it={it} room={Math.floor((height - 168 - 56 - (it.text ? 60 : 0) - 34) / ROW)} />}
     </div>
+  )
+}
+
+/** Who, and what happened. What will be saved is said before it is. */
+export function OneLine({ it }: { it: Outreach }) {
+  const { reading } = it
+  return (
+    <Line
+      value={it.text} onChange={it.write} onEnter={it.enter} label="Who, and what happened" hint={it.leads.length ? 'wrote to…, or a new name' : 'Kite Labs growth intern'} button={isRead(reading) && reading.open ? 'Open' : 'Log'}
+      reads={isRead(reading) ? <p className="lead-reads"><b>{reading.who}:</b> {reading.says}</p> : reading && !it.tried ? <p className="lead-reads" data-unsure>{reading.why}</p> : undefined}
+      puzzled={it.tried && reading && !isRead(reading) ? reading.why : it.tried && !reading ? 'Write a name, or what happened with someone.' : null}
+    />
   )
 }
 
@@ -69,12 +76,9 @@ export function After({ it, lead, onDone }: { it: Outreach; lead: Lead; onDone?:
   )
 }
 
-/** What waits for you, each with the button that says it is done. Under it what comes next, if there is room. */
-function Today({ it, room }: { it: Outreach; room: number }) {
-  const { leads, today } = it
-  /** While you are in the list everything keeps its place, so that a second click never hits the next one. */
+/** What waits for you. While you are in the list everything keeps its place, so that a second click never hits the next one. */
+export function useKept(it: Outreach) {
   const [kept, setKept] = useState<Outreach['due'] | null>(null)
-  const due = kept ?? it.due
   const list = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!kept) return
@@ -86,6 +90,13 @@ function Today({ it, room }: { it: Outreach; room: number }) {
       window.removeEventListener('focusin', away)
     }
   }, [kept])
+  return { due: kept ?? it.due, list, keep: () => setKept((was) => was ?? it.due) }
+}
+
+/** What waits for you, each with the button that says it is done. Under it what comes next, if there is room. */
+function Today({ it, room }: { it: Outreach; room: number }) {
+  const { leads, today } = it
+  const { due, list, keep } = useKept(it)
   const shown = due.length > room ? due.slice(0, Math.max(1, room - 1)) : due
   const left = room - shown.length - (due.length ? 0.6 : 0)
   const coming = useMemo(() => leads.filter((l) => l.next && l.next.date > today).sort((a, b) => a.next!.date.localeCompare(b.next!.date) || a.name.localeCompare(b.name)), [leads, today])
@@ -93,7 +104,7 @@ function Today({ it, room }: { it: Outreach; room: number }) {
   return (
     <>
       {due.length > 0 && (
-        <section ref={list} className="lead-list" aria-label="Today" onClickCapture={() => setKept((was) => was ?? it.due)}>
+        <section ref={list} className="lead-list" aria-label="Today" onClickCapture={keep}>
           <h2>Today</h2>
           <ul>{shown.map((d) => <Due key={d.lead.id} it={it} lead={leads.find((l) => l.id === d.lead.id) ?? d.lead} what={d.what} when={d.when} done={!it.due.some((x) => x.lead.id === d.lead.id)} />)}</ul>
           {shown.length < due.length && <p className="lead-rest">And {due.length - shown.length} more, on top of the threads.</p>}
@@ -115,7 +126,7 @@ function Today({ it, room }: { it: Outreach; room: number }) {
   )
 }
 
-const answers: { way: Way; name: string }[] = [{ way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
+export const answers: { way: Way; name: string }[] = [{ way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
 function Due({ it, lead, what, when, done }: { it: Outreach; lead: Lead; what: string; when: string; done: boolean }) {
   const [open, setOpen] = useState<'other' | 'day' | null>(null)
   const way = wayOf(what)
@@ -143,7 +154,7 @@ function Due({ it, lead, what, when, done }: { it: Outreach; lead: Lead; what: s
 }
 
 /** Another day: what went back and forth on it. */
-function ThatDay({ it }: { it: Outreach }) {
+export function ThatDay({ it }: { it: Outreach }) {
   const list = useMemo(() => onDay(it.leads, it.day), [it.leads, it.day])
   return (
     <ul className="lead-list lead-day" data-scroll>
