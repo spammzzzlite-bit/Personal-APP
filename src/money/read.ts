@@ -538,6 +538,8 @@ function billFor(what: string, date: string, known: Known): { bill: Bill; due: s
 function priced(piece: string, today: string): boolean {
   const rest = new Rest(` ${piece} `)
   takeDay(rest, today)
+  // How many you were is no amount.
+  rest.take(/\s\d{1,2}[\s-]+(?:ways?|of us)(?=\s|$)/i)
   rest.take(/\s(?:at\s+|@\s*)?\d{1,2}(?::[0-5]\d)?\s*[ap]\.?m\b/i)
   return /#\d/.test(figuresIn(rest.text).text) || /\d\s*[x×*]\s*\d/.test(piece)
 }

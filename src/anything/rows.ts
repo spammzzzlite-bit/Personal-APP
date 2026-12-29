@@ -7,6 +7,7 @@ import { durationText } from '../health/workouts'
 import type { AreaId } from '../modules'
 import { cents } from '../money/sums'
 import { dayIn, standing, whenText } from '../todos/when'
+import { answerTo } from './answers'
 import { datesIn, dayAside } from './dated'
 import { likely, TRIES } from './likely'
 import type { Look } from './look'
@@ -152,7 +153,12 @@ export function atRest(known: Known, world: World): Section[] {
 export function rowsFor(text: string, known: Known, world: World, wide: ReadonlySet<string>): Section[] {
   const { today, gym: { store: { problem } } } = world
   const out: Section[] = []
-  const reads = problem ? [] : readAll(text, world)
+  const answer = answerTo(text, world)
+  if (answer) {
+    const { area, title, note, lines, days, look, where, go } = answer
+    out.push({ id: 'answer', name: 'Answer', sure: 0.99, rows: [{ key: 'answer', area, title, detail: note, aside: '', verb: `Open ${where}`, look: look ?? { is: 'words', title, note, ...(lines ? { lines } : {}), ...(days ? { days } : {}) }, run: () => { go(world); return {} } }] })
+  }
+  const reads = problem || answer ? [] : readAll(text, world)
 
   const dates = problem ? [] : datesIn(text, today)
   if (dates.length) out.push({ id: 'day', name: dates.length > 1 ? 'Days' : 'Day', sure: text.trim().length > 4 ? 0.94 : 0.7, rows: dates.map((d) => dated(d, world)) })

@@ -224,3 +224,30 @@ it('the invented data is as it could be saved', () => {
     for (const x of health[list]) expect(problemWith[list](JSON.parse(JSON.stringify(x)))).toBeNull()
   }
 })
+
+describe('what was typed in a hurry', () => {
+  const said = (text: string) => { const parts = read(text); return sayAll(parts, known).map((s) => `${s?.what}: ${s?.notes.join(' ')}`) }
+  const with2 = { ...known, bills: [bill({}), bill({ id: 'w', what: 'Wi-Fi', amount: 450, kind: 'phone', from: '2026-10-20' })] }
+  it.each(['wifi 450', 'wi fi bill 450', 'paid wifi', 'wifi paid', 'paid the wi-fi bill'])('%s pays the bill', (text) => expect(read(text, with2)).toMatchObject([{ is: 'spend', what: 'Wi-Fi', amount: 45000, bill: { due: '2026-12-20' } }]))
+  it('one that is paid already is said', () => {
+    const paid = { ...with2, spends: [spend({ bill: 'w', due: '2026-12-20' }), spend({ id: 'x', bill: 'w', due: '2026-11-20' })] }
+    expect(read('paid wifi', paid)).toMatchObject([{ is: 'puzzle', why: 'Wi-Fi is paid already. If you paid it again, write how much.' }])
+  })
+  it.each([
+    ['dinner 900 split 3 ways', 300, []], ['dinner 900 split between 4 people', 225, []], ['cab 300 between 3 of us', 100, []], ['pizza 1000 split in 4', 250, []], ['dinner 100 split 3 ways', 33.34, []],
+    ['dinner 900 split 3 ways with raj and dev', 900, [300, 300]], ['dinner 900 with raj and dev split 3 ways', 900, [300, 300]], ['dinner 900 split with raj', 900, [450]], ['split 900 dinner with raj', 900, [450]], ['dinner 900 split evenly with raj', 900, [450]],
+  ])('%s', (text, amount, split) => {
+    const [p] = read(text)
+    expect(p.is === 'spend' && [p.amount / 100, p.split.map((x) => x.part / 100)]).toEqual([amount, split])
+  })
+  it('your part is all that is written down, and it says so', () => {
+    expect(said('dinner 900 split 3 ways')).toEqual(['Dinner: Your part of ₹900, split 3 ways. Only that is written down. Say who, like with raj and dev, and what they owe you is kept too.'])
+    expect(said('raj paid dinner 900 split 3 ways')).toEqual(['Dinner: Raj paid ₹900, split 3 ways: your part ₹300, you owe Raj ₹300.'])
+  })
+  it.each([
+    ['dinner 900 split 3 ways with raj', 'Split 3 ways is you and 2 more. Who else was there?'], ['dinner 900 split 2 ways with raj and dev', 'That is 3 with you, not 2.'],
+    ['1200 dinner i paid 400 raj paid rest', 'Two of you paid, so only you know who owes what. If 400 was your part, write dinner 400. If you still owe Raj something, add: owe raj 200.'],
+    ['-50 chai', 'Did 50 come back to you? Then write refund 50 chai. If you paid it, leave the minus out.'], ['chai 20 31 feb', 'February has no 31st.'],
+  ])('%s is said', (text, why) => expect(read(text)).toMatchObject([{ is: 'puzzle', why }]))
+  it.each([['dinner 1200 with raj, dev i paid', 'Dinner 1200 raj:400 Dev:400'], ['dinner 1200 with raj i paid for all', 'Dinner 1200 raj:600'], ['lunch 200 paid by me', 'Lunch 200'], ['chai - 50', 'Chai 50'], ['lunch for 3 people 900', 'Lunch for 3 people 900'], ['2 way ticket 500', '2 way ticket 500'], ['refund 50 chai', 'Refund chai 50 income']])('%s', (text, is) => expect(line(text)).toEqual([is]))
+})

@@ -4,6 +4,7 @@ import { Cross } from '../desk/kit'
 import { isSmall } from '../small/Small'
 import { marksIn } from './match'
 import { Pane } from './Pane'
+import { cantAnswer } from './answers'
 import { missingIn } from './readers'
 import { atRest, knownFrom, rowsFor, type Known, type Outcome, type Row } from './rows'
 import { shortcutsFor } from './shortcuts'
@@ -55,7 +56,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections])
   // What is there under these very words is rather looked for than half written.
   const there = !!sections[0] && sections[0].id !== 'write' && sections[0].sure >= 0.75
-  const missing = useMemo(() => (typed && !keys && !problem && !there ? missingIn(text, world) : null), [text, typed, keys, problem, store, there])
+  const missing = useMemo(() => (typed && !keys && !problem && !there ? cantAnswer(text, world) ?? missingIn(text, world) : null), [text, typed, keys, problem, store, there])
   const at = Math.min(went ?? (typed && !missing ? 0 : -1), rows.length - 1)
   const row = rows[at] ?? null
 
