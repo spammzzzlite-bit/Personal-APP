@@ -244,6 +244,13 @@ export function lastWeek(days: Days, date: string, today: string, now: number): 
   return out
 }
 
+/** What takes up room on a day. Plans that didn't happen take none among the things that did. */
+export const takenOn = (day: Day, did: boolean, but?: string): Span[] => [
+  ...day.slots.filter((s) => !s.off).map((s): Span => [s.from, s.to]),
+  ...day.blocks.filter((b) => b.id !== but && b.todo?.id !== but).flatMap((b) => (b.did ? [b.did] : did ? [] : [b.plan!])),
+  ...day.exams.filter((t) => t.id !== but).map(examSpan).filter((s) => s !== null),
+]
+
 /** The place in a day for something of this length nearest to where you point. null when it doesn't fit anywhere there. */
 export function fit(day: Day, hour: number, minutes: number, gapOnly = false): { from: number; long: number } | null {
   const quarter = Math.floor(hour * 4) / 4

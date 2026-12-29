@@ -125,7 +125,8 @@ export function dayLine(day: Day, next: Day, hour: number): string {
   if (now) return `Now ${cut(now.title, 40)} until ${clock(now.until, true)}.${ahead ? ` Then ${cut(ahead.title, 34)} at ${clock(ahead.at, true)}.` : ''}`
   if (ahead) return `Next is ${cut(ahead.title, 40)} at ${clock(ahead.at, true)}.`
   const first = firstOf(next)
-  return `Nothing more planned today.${first ? ` Tomorrow starts with ${cut(first.title, 34)} at ${clock(first.at, true)}.` : ''}`
+  const had = slots.length + day.exams.length + day.blocks.filter((b) => b.plan).length > 0
+  return `Nothing ${had ? 'more ' : ''}planned today.${first ? ` Tomorrow starts with ${cut(first.title, 34)} at ${clock(first.at, true)}.` : ''}`
 }
 /** The evening looks back: what the day was, and what isn't ticked yet. */
 export function didLine(day: Day, hour: number): string {

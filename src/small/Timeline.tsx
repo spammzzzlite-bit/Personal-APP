@@ -56,7 +56,10 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
   /** What is being put up stands on the day before it is saved. */
   const { draft, aim, text, picked } = todos
   const now = draft ?? aim
-  const ghost = text !== null && !picked && now?.time && now.date === date && !draft?.every ? { from: minutesOf(now.time) / 60, long: (now.minutes ?? USUAL) / 60, kind: draft?.kind ?? todos.kind ?? 'plain', title: draft?.text ?? '', done: !!draft?.past } : null
+  const one = text !== null && !picked && now?.time && now.date === date && !draft?.every ? { from: minutesOf(now.time) / 60, long: (now.minutes ?? USUAL) / 60, kind: draft?.kind ?? todos.kind ?? 'plain', title: draft?.text ?? '', done: !!draft?.past } : null
+  /** Several things in one line lie there together. */
+  const ghosts = cal.laid ? cal.laid.strokes.filter((x) => x.date === date).map((x) => ({ from: minutesOf(x.time) / 60, long: x.minutes / 60, kind: x.kind, title: x.text, done: x.past })) : one ? [one] : []
+  const [ghost] = ghosts
 
   // It opens where you are in the day. What you put up comes into sight above its box.
   const first = things[0]?.at[0]
@@ -208,7 +211,7 @@ export function Timeline({ world, date, hour }: { world: World; date: string; ho
             </div>
           )
         })}
-        {ghost && <div className="s-thing" data-ghost data-done={ghost.done || undefined} style={{ ...inkOf(ghost.kind), left: 'var(--gutter)', right: 4, top: y(ghost.from), height: Math.max(LEAST, ghost.long) * HOUR - 3 }}><span className="s-thing-body"><b>{ghost.title}</b><small>{range(ghost.from, ghost.from + ghost.long)}</small></span></div>}
+        {ghosts.map((ghost) => <div key={`${ghost.title} ${ghost.from}`} className="s-thing" data-ghost data-done={ghost.done || undefined} style={{ ...inkOf(ghost.kind), left: 'var(--gutter)', right: 4, top: y(ghost.from), height: Math.max(LEAST, ghost.long) * HOUR - 3 }}><span className="s-thing-body"><b>{ghost.title}</b><small>{range(ghost.from, ghost.from + ghost.long)}</small></span></div>)}
         {day.off === 0 && hour >= from && <div className="s-hour-now" style={{ top: y(hour) }}><b>{clock(hour, true)}</b></div>}
         {inHand && hand && <><i className="s-ruler" style={{ top: y(hand.from) }}><b>{clock(hand.from, true)}</b></i><i className="s-ruler" style={{ top: y(hand.from + hand.long) }}><b>{clock(hand.from + hand.long, true)}</b></i></>}
       </div>

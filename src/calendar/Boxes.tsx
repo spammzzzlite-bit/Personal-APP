@@ -103,6 +103,7 @@ const inCalendar = (id: string) => `.calendar-world [data-id="${CSS.escape(id)}"
 export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
   const { todos, today, tomorrow, planning, left, taken } = cal
   const { text, draft, aim, picked, store } = todos
+  const { laid } = cal
   const [kinds, setKinds] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   // At once, so that nothing typed quickly is lost. The name a piece comes with goes as soon as you type.
@@ -118,7 +119,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
   const goes = !!picked && planning && left.some((l) => l.todo.id === picked.id)
   const held = picked && (goes ? { ...picked, date: tomorrow, time: null, did: undefined, rough: undefined } : standing(picked, today))
   const renamed = !!picked && text?.trim() !== picked.text
-  const id = picked ? pieceFor(picked.kind, roleOf(picked)) : taken ?? (draft ? pieceFor(draft.kind, draft.role) : null)
+  const id = laid ? null : picked ? pieceFor(picked.kind, roleOf(picked)) : taken ?? (draft ? pieceFor(draft.kind, draft.role) : null)
   const did = picked ? !!picked.done : draft ? !!draft.past : !!(aim ?? todos.facing)?.done
   const now = draft ?? aim ?? todos.facing ?? { date: today }
   const about: About | null = !id ? null : picked
@@ -136,7 +137,8 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
     return list.map((w) => ({ w, on: w.text.toLowerCase() === said }))
   }
   const list = ideas()
-  const other = clash(cal)
+  const other = laid ? undefined : clash(cal)
+  const all = laid?.strokes.reduce((sum, s) => sum + s.minutes, 0) ?? 0
   const change = (c: Change) => {
     if (picked) {
       cal.change(c)
@@ -154,11 +156,11 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         if (at.closest('.air, .tasks-air')) return
         if (picked ? !at.closest('.pull, .tick, .bar-tick') : !at.closest('.tray, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
       }}
-      selector={picked ? `${inCalendar(picked.id)}, .front [data-id="${CSS.escape(picked.id)}"]` : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
+      selector={picked ? `${inCalendar(picked.id)}, .front [data-id="${CSS.escape(picked.id)}"]` : laid ? '.calendar-world .laid-frame' : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
       otherwise={!picked && id ? `.tray [data-piece=${id}]` : undefined}
     >
       <form
-        className="box" data-piece={id ?? undefined} onSubmit={(e) => {
+        className="box" data-piece={id ?? undefined} data-laid={!!laid || undefined} onSubmit={(e) => {
           e.preventDefault()
           if (picked && home) {
             todos.add()
@@ -171,7 +173,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
             ? <Tile id={id} kind={picked.kind} />
             : <button type="button" className="box-kind" aria-label="It is something else" title="Something else?" {...still} onClick={() => setKinds(!kinds)}><Tile id={id} kind={draft?.kind ?? todos.kind ?? 'plain'} /></button>)}
           <input
-            ref={input} data-todo value={text ?? ''} maxLength={160} spellCheck={false} autoComplete="off" aria-label={picked ? 'Its name' : 'What it is'} placeholder={id === 'exam' ? 'Which exam?' : id === 'due' ? 'Which one?' : 'What is it?'} onChange={(e) => todos.setText(e.target.value)}
+            ref={input} data-todo value={text ?? ''} maxLength={picked ? 160 : 400} spellCheck={false} autoComplete="off" aria-label={picked ? 'Its name' : 'What it is'} placeholder={id === 'exam' ? 'Which exam?' : id === 'due' ? 'Which one?' : 'What is it?'} onChange={(e) => todos.setText(e.target.value)}
             onKeyDown={(e) => {
               const el = e.currentTarget
               if (e.key !== 'Delete' || !picked || renamed || el.selectionStart !== el.value.length || el.selectionEnd !== el.value.length) return
@@ -181,11 +183,18 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
           />
           <Close onClick={close} />
         </div>
-        {!id && !picked && aim && <p>{upper(whenText({ ...aim, time: aim.time ?? null }, today))}</p>}
-        {(!id || kinds) && !picked && <div className="choices kinds">{spots.map((p) => <button key={p.id} type="button" className="choice" aria-pressed={p.id === id} style={inkOf(p.kind)} {...still} onClick={() => { setKinds(false); cal.turn(p.id) }}><Icon id={p.id} kind={p.kind} /><span>{p.name}</span></button>)}</div>}
+        {laid && (
+          <>
+            <p><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.date !== today && `, ${onDay(laid.date, today)}`}.<span className="laid-pull"> Pull one, and what follows it comes along.</span></p>
+            {laid.left.length > 0 && <p>Stays in the line: “{laid.left.join(', ')}”. A night is written in Daily.</p>}
+            <div className="acts"><button type="submit" className="solid" {...still}>{laid.strokes.every((s) => s.past) ? (laid.strokes.length === 1 ? 'I did this' : 'I did these') : laid.strokes.length === 1 ? 'Add' : `Add ${laid.strokes.length}`}</button></div>
+          </>
+        )}
+        {!laid && !id && !picked && aim && <p>{upper(whenText({ ...aim, time: aim.time ?? null }, today))}</p>}
+        {!laid && (!id || kinds) && !picked && <div className="choices kinds">{spots.map((p) => <button key={p.id} type="button" className="choice" aria-pressed={p.id === id} style={inkOf(p.kind)} {...still} onClick={() => { setKinds(false); cal.turn(p.id) }}><Icon id={p.id} kind={p.kind} /><span>{p.name}</span></button>)}</div>}
         {id === 'gym' && did && !picked && !cal.muscles && <p>What did you train?</p>}
         {list.length > 0 && !kinds && <div className="choices ideas">{fitting(list).map(({ w, on }) => <Choice key={w.name} on={on} onClick={() => cal.refine({ what: w })}>{w.name}</Choice>)}</div>}
-        {strange
+        {laid ? null : strange
           ? <p>{upper(draft.every ? `${daysText(draft.every)}${draft.time ? whenText({ ...draft, date: today }, today).replace(/^(?:today|tonight)/, '') : ''}` : listed(draft.dates!, draft, today))}</p>
           : renamed && draft ? <p>{upper(whenText(draft, today))}</p>
             : about && <Facts key={picked?.id ?? id} cal={cal} about={about} apply={change} repeat={!picked && !did && id === 'todo'} />}

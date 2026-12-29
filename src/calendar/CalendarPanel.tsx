@@ -6,6 +6,7 @@ import { weekOf } from './days'
 import { Arrow } from './Icon'
 import { DateToken, MonthDrop } from './MonthGrid'
 import { dayLine, didLine, longDay, monthDay, weekLine, weekName } from './say'
+import { examsWide } from './shapes'
 import { SkyIcon, skyOf } from './skies'
 import { type Calendar } from './useCalendar'
 
@@ -26,8 +27,7 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
   const { store } = todos
   const [picking, setPicking] = useState(false)
   // The exams stand on the right; the words end before them.
-  const named = Math.min(exams.length, exams.length > 3 ? 2 : 3)
-  const taken = view === 'timetable' ? 600 : named * 236 + (exams.length > 3 ? Math.min(4, exams.length - 2) * 62 : 0)
+  const taken = view === 'timetable' ? 600 : examsWide(exams.length)
   const room = stage.w - 96 - taken - (taken ? 24 : 0)
   const said = fresh && !!(todos.said || store.waiting > 0)
   /** What was just done and Undo come first; the buttons stay. */
@@ -90,12 +90,14 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
         </>
       )
     }
-    const note = view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
+    /** Nothing was ever put here. */
+    const blank = !store.todos.length && !store.routines.length && !store.classes.length
+    const note = blank && !(date === today && mode === 'did') && day.off >= 0 && view === 'day' ? 'Nothing is planned yet. Begin with your classes: typed once, they come back every week.' : view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
     return (
       <>
         {heading}
         {line(pointed ?? note, (said || !pointed) && (
-          view === 'week' && cal.offers.length > 0 && <>{gap}<button type="button" className="quiet" onClick={() => cal.offer(true)}>Same as last week</button></>
+          blank ? <>{gap}<button type="button" className="quiet" onClick={() => cal.start('class')}>Add your classes</button></> : view === 'week' && cal.offers.length > 0 && <>{gap}<button type="button" className="quiet" onClick={() => cal.offer(true)}>Same as last week</button></>
         ))}
       </>
     )

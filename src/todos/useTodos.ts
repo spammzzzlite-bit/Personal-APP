@@ -5,6 +5,8 @@ import { useStore } from '../data/store'
 import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { clockText, timeOf } from '../health/workouts'
+import { makeDays } from '../calendar/days'
+import { settle } from '../calendar/lay'
 import { daysText, join } from '../calendar/say'
 import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
 import { areaOf, atNight, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
@@ -50,8 +52,9 @@ export function useTodos() {
     const now = minutesNow()
     const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, aim ?? facing ?? { date: today }), text)
     if (!read) return null
-    return draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
-  }, [text, kind, role, today, aim, facing, picked])
+    const is = draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
+    return is.part ? settle(is, makeDays(store, today, now / 60), today, now, picked?.id) : is
+  }, [text, kind, role, today, aim, facing, picked, store])
   const latest = useRef({ draft, picked, store })
   latest.current = { draft, picked, store }
 
@@ -108,7 +111,7 @@ export function useTodos() {
     const of = given ? null : latest.current.picked
     if (!read) return null
     const at = stamp()
-    const { said: _, every, dates, past, date, ...rest } = read
+    const { said: _, part: _part, every, dates, past, date, ...rest } = read
     if (every) {
       const r = of?.routine ? inList(of.routine) : null
       const made: Routine = {
@@ -126,7 +129,7 @@ export function useTodos() {
       const { role: _role, ...fields } = rest
       const isRole = rest.role && rest.role !== roleOf({ text: rest.text }) ? { role: rest.role } : {}
       let is: Todo = { ...omit(base, 'role'), ...fields, ...isRole, date, changed: at }
-      if (is.time !== base.time) is = omit(is, 'rough')
+      if (is.time !== base.time && !rest.rough) is = omit(is, 'rough')
       // What is done keeps its plan: a new time is when it really happened.
       if (base.done && base.time && rest.time && date === of.date && planned(base)) {
         is = { ...is, time: base.time, ...(base.minutes ? { minutes: base.minutes } : {}) }

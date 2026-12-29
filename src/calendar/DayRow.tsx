@@ -1,5 +1,6 @@
 import { memo, useMemo, type CSSProperties } from 'react'
 import type { Todo } from '../data/format'
+import type { Stroke } from './lay'
 import type { AreaId } from '../modules'
 import type { Span } from '../data/dates'
 import { clock } from '../data/derive'
@@ -33,6 +34,8 @@ export interface Hands {
   nudge: (b: Block, date: string, by: number) => void
   toss: (b: Block) => void
   point: (words: string | null) => void
+  /** Pulls one of several things you are writing along the day. */
+  slide: (e: React.PointerEvent, s: Stroke) => void
   /** The pointer over the open hours: moving, pressing, leaving. */
   air: (e: React.PointerEvent, date: string) => void
   gone: () => void
@@ -54,6 +57,8 @@ interface Props {
   shown: boolean
   hands: Hands
   ghost: Ghost | null
+  /** Several things being written in one line, each where it will be. */
+  strokes: Stroke[] | null
   held: Held | null
   /** Just put down: it is there at once, and doesn't travel. */
   landed: string | null
@@ -86,7 +91,7 @@ interface Bar {
 }
 
 /** One day along its hours: every plan and everything done is a bar, with its name in it or beside it. */
-export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, shown, hands, ghost, held, landed, picked, burst, lit, offers, exams }: Props) {
+export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, shown, hands, ghost, strokes, held, landed, picked, burst, lit, offers, exams }: Props) {
   const { x0, x1 } = axis(stage)
   const { bars, items, placed } = useMemo(() => {
     const least = big ? 14 : 12
@@ -121,6 +126,25 @@ export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, s
     const placed = pack(items, big ? 24 : x0 - 4, big ? stage.w - 16 : stage.w - 20, big ? 4 : 2, big ? Math.max(4, Math.floor((h - (day.slots.length ? CLASSES + 12 : 12) - 2) / 41)) : 2)
     return { bars, items, placed }
   }, [stage, day, big, offers, exams, x0, h])
+
+  /** What is being written lies in the lanes that are free, names included, and moves nothing that is there. */
+  const laid = useMemo(() => {
+    if (!strokes) return []
+    const [own, at] = [[...items], new Map(placed.at)]
+    let lanes = placed.lanes
+    return strokes.map((s) => {
+      const from = hourOf(s.time)
+      const place = stretch(stage, from, from + s.minutes / 60, 14)
+      const time = `${s.rough ? '~ ' : ''}${range(from, from + s.minutes / 60)}`
+      const text = big ? Math.max(wide(s.text, 15.5, 650), wide(time, 13)) + 24 : wide(s.text, 13.5, 600) + 14
+      const side: 'in' | 'right' | 'left' = text <= place.w ? 'in' : place.x + place.w + text <= stage.w - 16 ? 'right' : 'left'
+      const lane = freeLane(own, { at, lanes }, side === 'left' ? place.x - text : place.x, side === 'in' ? place.w : place.w + text)
+      own.push({ key: s.key, ...place, text })
+      at.set(s.key, { lane, side, room: side === 'in' ? place.w : text })
+      lanes = Math.max(lanes, lane + 1)
+      return { s, time, lane, side, room: text, ...place }
+    })
+  }, [strokes, items, placed, stage, big])
 
   // In a day the classes have a row of their own.
   const top = big ? (day.slots.length ? CLASSES + 12 : 12) : 7
@@ -210,6 +234,16 @@ export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, s
           </div>
         )
       })}
+
+      {laid.length > 0 && <i className="laid-frame" style={{ left: laid[0].x, width: Math.max(...laid.map((l) => l.x + l.w)) - laid[0].x, top, height: Math.min(h - top, laneY(Math.max(...laid.map((l) => l.lane)) + 1) - top) }} />}
+      {laid.map(({ s, time, lane, side, room, x, w }) => (
+        <div
+          key={s.key} className="bar ghost stroke" data-as="ghost" data-sure data-done={s.past || undefined} data-side={side} onPointerDown={(e) => hands.slide(e, s)}
+          style={{ ...inkOf(s.kind), transform: `translate(${x.toFixed(1)}px, ${Math.min(laneY(lane), Math.max(top, h - tall - 4)).toFixed(1)}px)`, width: w, height: tall, '--room': `${Math.floor(room)}px`, '--after': '0px' } as CSSProperties}
+        >
+          <div className="bar-body"><i className="bar-fill" /><span className="bar-words"><span><b>{s.text}</b>{big && <small>{time}</small>}</span></span></div>
+        </div>
+      ))}
 
       {ghost && shape && (
         <div className="bar ghost" data-as="ghost" data-sure={ghost.sure || undefined} data-done={ghost.done || undefined} data-side={shape.w > wide(ghost.title, 15) + 24 ? 'in' : 'none'} style={{ ...inkOf(ghost.kind), transform: `translate(${shape.x.toFixed(1)}px, ${ghostY.toFixed(1)}px)`, width: shape.w, height: tall } as CSSProperties}>
