@@ -24,7 +24,7 @@ const short = (t: string) => (t.length > 26 ? `${t.slice(0, 24).trimEnd()}…` :
 
 export function useMoney() {
   const store = useStore()
-  const { spends, settles, bills, limits, settings } = store
+  const { workouts, spends, settles, bills, limits, settings } = store
   const today = useToday()
   const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('money')
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
@@ -85,7 +85,7 @@ export function useMoney() {
   /* The line */
   /** "/swiggy" looks for words and writes nothing. */
   const query = words.startsWith('/') ? fold(words.slice(1)) : null
-  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned, things: new Set(notPeople) }), [today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, notPeople, words])
+  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned, things: new Set(notPeople), lifts: new Set(workouts.flatMap((w) => (w.lifts ?? []).map((l) => fold(l.name)))) }), [workouts, today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, notPeople, words])
   const parts = useMemo(() => {
     if (query !== null || !words.trim()) return []
     return readMoney(words, known).map((p) => ('kind' in p ? { ...p, kind: puts[`${p.is === 'income' ? 'in' : 'out'} ${fold(p.what)}`] ?? p.kind } : p))

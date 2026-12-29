@@ -53,6 +53,7 @@ export function Write({ it }: { it: College }) {
         reads={understood?.lines.length ? understood.lines.map((l) => <p key={l} className="reads">{l}</p>) : undefined}
         puzzled={read?.is === 'puzzle' ? read.why : ask ? (stuck ? 'How much of 100 does it count? Say it or pick it.' : 'How much of 100 does it count?') : null}
       />
+      {read?.is === 'puzzle' && read.offer && text.trim() && <div className="offers">{read.offer.map((o) => <button key={o.name} type="button" className="offer" {...still} onClick={() => it.write(o.line)}>{o.name}</button>)}</div>}
       {ask && text.trim() && ask.left > 0 && (
         <div className="offers">{[...new Set([5, 10, 20, 30].filter((n) => n < ask.left))].map((n) => <button key={n} type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${n}`)}>{n}</button>)}<button type="button" className="offer" {...still} onClick={() => it.write(`${text.trim()} counts ${own(ask.left)}`)}>{own(ask.left)}, all that is left</button></div>
       )}

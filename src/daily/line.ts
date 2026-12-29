@@ -4,11 +4,14 @@ import { mealParts, parts, type PartId } from '../day/parts'
 import type { Ready } from '../food/meals'
 import { readLift } from '../health/lifts'
 import { muscles, starters, type Muscle } from '../health/muscles'
-import { parseDuration, timeOf } from '../health/workouts'
+import { minutesOf, parseDuration, timeOf } from '../health/workouts'
 import { readSteps } from '../steps/walks'
 import { readSupplement } from '../supplements/kinds'
 import { kindOf } from '../todos/words'
 import { readWeight } from '../weight/trend'
+import { apart } from '../anything/match'
+import { isAsked } from '../words/ask'
+import { Rest, SMALL, takeHours, takeLong, takePart } from '../words/when'
 import { readNight, type Habit, type Night } from './sleep'
 
 /** One thing out of the line for the whole day. `words` is what you typed for it. */
@@ -45,14 +48,15 @@ const all = (id: Muscle) => muscles.some((m) => m.id === id)
 /** What people call the muscles. The first that fits a word decides. */
 const GROUPS: [RegExp, Muscle[]][] = [
   ...starters.map((s): [RegExp, Muscle[]] => [new RegExp(`^${s.name.split(' ')[0].toLowerCase()}s?$`), s.muscles]),
-  [/^chest$/, ['chest']], [/^(back|lats?)$/, ['upper-back', 'lower-back']], [/^(shoulders?|delts?)$/, ['shoulders']], [/^arms?$/, ['biceps', 'triceps', 'forearms']],
-  [/^biceps?$/, ['biceps']], [/^triceps?$/, ['triceps']], [/^forearms?$/, ['forearms']], [/^traps?$/, ['traps']], [/^abs?$/, ['abs']], [/^core$/, ['abs', 'obliques']],
-  [/^obliques?$/, ['obliques']], [/^quads?$/, ['quads']], [/^(hamstrings?|hams)$/, ['hamstrings']], [/^glutes?$/, ['glutes']], [/^(calves|calf)$/, ['calves']],
+  [/^(chest|pecs?)$/, ['chest']], [/^(back|lats?)$/, ['upper-back', 'lower-back']], [/^(shoulders?|delts?)$/, ['shoulders']], [/^arms?$/, ['biceps', 'triceps', 'forearms']],
+  [/^(biceps?|bis?)$/, ['biceps']], [/^(triceps?|tris?)$/, ['triceps']], [/^forearms?$/, ['forearms']], [/^traps?$/, ['traps']], [/^(abs?|stomach)$/, ['abs']], [/^core$/, ['abs', 'obliques']],
+  [/^obliques?$/, ['obliques']], [/^quads?$/, ['quads']], [/^(hamstrings?|hams|hammies)$/, ['hamstrings']], [/^thighs?$/, ['quads', 'hamstrings']], [/^(glutes?|butt)$/, ['glutes']], [/^(calves|calf)$/, ['calves']],
   [/^upper$/, ['chest', 'shoulders', 'upper-back', 'biceps', 'triceps']], [/^lower$/, ['quads', 'glutes', 'hamstrings', 'calves']], [/^full$/, muscles.map((m) => m.id)],
 ]
 /** Words that say it was the gym, and nothing about what was trained. */
 const GYM = /^(gym|work-?out|workouts?|worked|out|trained|training|train|session|lifted|lifting|weights)$/
-const FILL = /^(day|body|and|with|the|a|an|at|in|for|of|to|my|then|did|had|hit|about|around|&|\+)$/
+/** With the little words of a sentence, the Hindi ones too: "chest kiya aaj". */
+const FILL = /^(day|body|and|n|with|the|a|an|at|in|for|of|to|my|then|did|was|had|hit|about|around|from|today|aaj|this|some|only|just|kiya|kia|kara|kari|maara|mara|gaya|aur|ka|ki|&|\+)$/
 const PARTS: Record<string, PartId> = { morning: 'morning', noon: 'afternoon', afternoon: 'afternoon', evening: 'evening', night: 'night', tonight: 'night', late: 'late' }
 /** What the Calendar is for. It never goes to Claude as if it were food. */
 const ELSEWHERE = new Set(['study', 'money', 'call', 'home', 'read', 'fun', 'care', 'shop', 'walk'])
@@ -95,36 +99,45 @@ function readDose(text: string, list: Supplement[]): { of: Supplement; amount: n
   return said.amount !== null && said.unit !== of.unit ? null : [{ of, amount: said.amount ?? of.amount }]
 }
 
-function readGym(text: string): Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> | { why: string } | null {
-  let t = ` ${text.toLowerCase()} `
-  let minutes: number | null = null
-  let time: string | null = null
-  let part: PartId | null = null
-  t = t.replace(/\s(?:at\s+)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)(?=\s)/, (_, h, m, half) => {
-    const hour = (Number(h) % 12) + (half === 'pm' ? 12 : 0)
-    // One at night still belongs to the day before.
-    if (Number(h) <= 12) time = timeOf((hour < 5 ? hour + 24 : hour) * 60 + Number(m ?? 0))
-    return ' '
-  })
-  t = t.replace(/\s(?:for\s+)?(\d+(?:[.,]\d+)?\s*h(?:ours?|rs?)?(?:\s*\d+\s*(?:m(?:in(?:ute)?s?)?)?)?|\d+\s*m(?:in(?:ute)?s?)?|\d+:[0-5]\d)(?=\s)/, (_, long) => {
-    minutes = parseDuration(long)
-    return ' '
-  })
+/** The hour most of your workouts begin at, in minutes, so that "6 to 7:30" is in the half of the day you train in. */
+function half(workouts: Workout[]): 'a' | 'p' | undefined {
+  const all = workouts.filter((w) => !w.rough).slice(-20)
+  const late = all.filter((w) => minutesOf(w.start) >= 720).length
+  return all.length < 5 || late === all.length / 2 ? undefined : late > all.length / 2 ? 'p' : 'a'
+}
+/**
+ * One workout: its muscles, and when and how long it was, in any order. The hours are read like everywhere (words/when.ts).
+ * With no muscle in it `muscles` is empty, for "gym 6 to 7:30, chest and triceps". Null when any word is about something else.
+ */
+function readGym(text: string, { workouts, latest }: Pick<Known, 'workouts' | 'latest'>): (Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> & { gym: boolean }) | null {
+  const rest = new Rest(` ${text.toLowerCase().replace(/(\d{1,2})(?=\s+(?:in the\s+)?(?:morning|evening|afternoon|night)\b)/, (n, _, at: number, all: string) => (Number(n) > 12 || /[:.-]$|\b(?:at|to|till)\s*$/.test(all.slice(0, at)) ? n : `at ${n}`)).replace(/\btonight\b/, 'at night')} `)
+  let part = takePart(rest, true) as PartId | null
+  // "push day 1:15" is how long. "legs 6:30" is when.
+  const bare = rest.take(/\s(?:for\s+)?([0-3]:[0-5]\d)(?=\s)(?!\s*(?:-|–|to|till?|until|[ap]\.?m)\b)/)
+  const usual = half(workouts)
+  const said = takeHours(rest, { now: null, ...(part ? { part: part === 'morning' ? 'a' as const : 'p' as const, night: part === 'late' } : { ...(usual && !(usual === 'p' && latest < 720) ? { part: usual } : {}), past: latest || undefined }) }, true)
+  const minutes = said?.long ?? (bare ? parseDuration(bare[1]) : takeLong(rest) ?? (Number(rest.take(/\s(\d{1,2})\s*m(?:in(?:ute)?s?)?(?=\s)/)?.[1] ?? 0) || null))
   const found = new Set<Muscle>()
   let gym = false
-  for (const w of t.split(/[\s,/]+/).filter(Boolean)) {
+  for (const w of rest.text.split(/[\s,/:.!]+/).filter(Boolean)) {
     if (PARTS[w]) part = PARTS[w]
     else if (GYM.test(w)) gym = true
     else if (FILL.test(w)) continue
     else {
-      const group = GROUPS.find(([test]) => test.test(w))
+      const group = GROUPS.find(([test]) => test.test(w)) ?? slipped(w)
       if (!group) return null
       group[1].filter(all).forEach((m) => found.add(m))
     }
   }
-  if (!found.size) return gym ? { why: 'What did you train? Like push day, legs, or chest and abs.' } : null
-  return { muscles: muscles.map((m) => m.id).filter((m) => found.has(m)), minutes, part, time }
+  if (!found.size && !gym && !said && minutes === null) return null
+  // One at night still belongs to the day before.
+  const start = said ? (said.start < SMALL ? said.start + 1440 : said.start) : null
+  return { muscles: muscles.map((m) => m.id).filter((m) => found.has(m)), minutes, part: said && !said.rough ? null : part, time: start === null ? null : timeOf(start), gym }
 }
+/** Long names of muscles are often mistyped: "shoudlers", "bicpes". */
+const LONG_NAMES = ['shoulders', 'biceps', 'triceps', 'forearms', 'hamstrings']
+const sorted = (t: string) => [...t.replace(/s$/, '')].sort().join('')
+const slipped = (w: string) => (w.length > 4 ? GROUPS.find(([test]) => LONG_NAMES.some((n) => test.test(n) && w[0] === n[0] && (sorted(w) === sorted(n) || apart(w.replace(/s$/, ''), n.replace(/s$/, ''), 1) < 2 && Math.abs(w.length - n.length) < 3))) : undefined)
 
 function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | null {
   const names = mealParts.map((p) => (p.id === 'snack' ? 'snacks?' : p.name.toLowerCase())).join('|')
@@ -153,8 +166,8 @@ function readOne(words: string, known: Known): Part[] | null {
     return [count === null ? { is: 'puzzle', words, why: 'That is more steps than a day holds.' } : { is: 'steps', words, count }]
   }
   // Alone they are the beginning of a number, and no meal.
-  const bare = words.match(/^(?:my\s+)?(steps?|sleep|slept|weight|weigh)$/i)?.[1].toLowerCase()
-  if (bare) return [{ is: 'puzzle', words, why: bare.startsWith('st') ? 'How many steps? Like 8200 steps.' : bare.startsWith('sl') ? 'From when to when? Like slept 1 to 9.' : `What did you weigh? Like 72.4 ${known.unit}.` }]
+  const alone = words.match(/^(?:my\s+)?(steps?|sleep|slept|weight|weigh)$/i)?.[1].toLowerCase()
+  if (alone) return [{ is: 'puzzle', words, why: alone.startsWith('st') ? 'How many steps? Like 8200 steps.' : alone.startsWith('sl') ? 'From when to when? Like slept 1 to 9.' : `What did you weigh? Like 72.4 ${known.unit}.` }]
   if (MONEY.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in Money.' }]
   const water = readWater(words, known.has.water)
   if (water) return ['ml' in water ? { is: 'water', words, ml: water.ml } : { is: 'puzzle', words, why: water.why }]
@@ -165,8 +178,12 @@ function readOne(words: string, known: Known): Part[] | null {
   }
   const doses = readDose(words, known.supplements)
   if (doses) return doses.map((d) => ({ is: 'dose', words, ...d }))
-  const gym = readGym(words)
-  if (gym) return ['why' in gym ? { is: 'puzzle', words, why: gym.why } : { is: 'gym', words, ...gym, lifts: [] }]
+  const gym = readGym(words, known)
+  // Only an hour or a length is no workout, unless one stands in the same line.
+  if (gym && (gym.muscles.length || gym.gym)) return [{ is: 'gym', words, muscles: gym.muscles, minutes: gym.minutes, part: gym.part, time: gym.time, lifts: [] }]
+  // "legs 45": it may be the minutes, the weight or how often.
+  const bare = words.match(/^(.*\D)\s(\d{1,3})$/)
+  if (bare && readGym(bare[1], known)?.muscles.length) return [{ is: 'puzzle', words, why: `${bare[2]} what? Like ${bare[1].trim()} ${bare[2]} min.` }]
   if (/\d\s*[x×]\s*\d/i.test(words)) {
     const lift = readLift(words, known.unit)
     if (lift) return [{ is: 'gym', words, muscles: [], minutes: null, part: null, time: null, lifts: [lift] }]
@@ -182,11 +199,22 @@ function readOne(words: string, known: Known): Part[] | null {
 
 /** Takes "push day 1h evening, dal rice, 8200 steps, 2.5 l water, creatine" apart. All of it happens here, on the laptop. */
 export function readLine(text: string, known: Known): Part[] {
+  if (isAsked(text)) return [{ is: 'puzzle', words: text.trim(), why: 'That is a question, and nothing to write down.' }]
   const out: Part[] = []
+  const pieces: string[] = []
   // A comma inside a number is no end of anything.
   // "bed 1:30, up 9:15" is one night.
   const joined = text.replace(/(\bbed\b[^,;\n]*\d[^,;\n]*),(\s*(?:woke|got up|up)\b)/i, '$1 $2')
-  for (const piece of joined.split(/(?<!\d),|,(?!\d)|[;\n]/).map(tidy).filter(Boolean)) {
+  for (const piece of joined.split(/(?<!\d),|,(?!\d)|[;\n]/).map(tidy).filter(Boolean)) pieces.push(piece)
+  const trains = pieces.map((p) => readGym(p, known))
+  const one = trains.filter((g) => g && (g.muscles.length || g.gym)).length > 0
+  for (const [i, piece] of pieces.entries()) {
+    const g = trains[i]
+    // "push day, 45 min": how long the workout beside it was.
+    if (one && g && !g.muscles.length && !g.gym) {
+      out.push({ is: 'gym', words: piece, muscles: [], minutes: g.minutes, part: g.part, time: g.time, lifts: [] })
+      continue
+    }
     const whole = readOne(piece, known)
     if (whole) {
       out.push(...whole)
@@ -216,16 +244,27 @@ export function readLine(text: string, known: Known): Part[] {
   return settle(out)
 }
 
-/** Best lifts go to the workout they stand with, and what there is one of a day may only be there once. */
+/** Best lifts, and an hour or a length that stands by itself, go to the workout they stand with. What there is one of a day may only be there once. */
 function settle(found: Part[]): Part[] {
+  type Train = Extract<Part, { is: 'gym' }>
   const out: Part[] = []
-  const gym = found.find((p): p is Extract<Part, { is: 'gym' }> => p.is === 'gym' && p.muscles.length > 0)
+  const trains = found.filter((p): p is Train => p.is === 'gym')
+  const gym = trains.find((p) => p.muscles.length > 0)
   const seen = new Set<string>()
-  const lifts: Lift[] = []
+  // "chest and triceps, back": one workout may have its muscles in two pieces, as long as it doesn't get two hours.
+  let whole = gym
+  const joined = new Set<Part>()
+  if (gym) for (const p of trains) {
+    if (p === gym) continue
+    // "push day, leg day" are two.
+    if ((/\bday\b/i.test(p.words) && /\bday\b/i.test(gym.words)) || (p.time && whole!.time) || (p.minutes && whole!.minutes) || (p.muscles.length && p.muscles.every((m) => whole!.muscles.includes(m)))) continue
+    joined.add(p)
+    whole = { ...whole!, muscles: muscles.map((m) => m.id).filter((m) => whole!.muscles.includes(m) || p.muscles.includes(m)), minutes: whole!.minutes ?? p.minutes, part: whole!.part ?? p.part, time: whole!.time ?? p.time, lifts: [...whole!.lifts, ...p.lifts] }
+  }
   for (const p of found) {
-    if (p.is === 'gym' && !p.muscles.length) {
-      if (gym) lifts.push(...p.lifts)
-      else out.push({ is: 'puzzle', words: p.words, why: 'Say which day it was too, like push day.' })
+    if (p.is === 'gym' && p !== gym && (joined.has(p) || !p.muscles.length)) {
+      if (joined.has(p)) continue
+      out.push({ is: 'puzzle', words: p.words, why: gym ? 'This is in the line twice.' : p.lifts.length ? LONE : 'What did you train? Like push day, legs, or chest and abs.' })
       continue
     }
     const one = p.is === 'steps' || p.is === 'water' || p.is === 'weight' || p.is === 'sleep' ? p.is : p.is === 'dose' ? p.of.id : null
@@ -234,8 +273,15 @@ function settle(found: Part[]): Part[] {
       continue
     }
     if (one) seen.add(one)
-    out.push(p)
+    out.push(p === gym ? whole! : p)
   }
-  return lifts.length ? out.map((p) => (p === gym ? { ...gym, lifts } : p)) : out
+  return out
 }
+/** A lift without its workout. */
+export const LONE = 'Say which day it was too, like push day.'
 export const partName = (id: PartId) => parts.find((p) => p.id === id)!.name
+/** The lifts of a line that holds nothing else, for a workout that is there already. */
+export function liftsIn(parts: Part[], unit: Unit): Lift[] | null {
+  const lifts = parts.flatMap((p) => (p.is === 'puzzle' && p.why === LONE ? readLift(p.words, unit) ?? [] : []))
+  return lifts.length && lifts.length === parts.length ? lifts : null
+}

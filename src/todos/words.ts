@@ -8,7 +8,7 @@ export { DAYS, Rest, takeDate }
 /** What a to-do can be. The ids are saved, so they are permanent. The first word that fits decides. */
 export const kinds = [
   { id: 'gym', area: 'health', words: 'gym|work ?out|lift|weights|train|training|(?:push|pull|leg|chest|back|arm|shoulder|abs?|core|upper|lower)s?(?: body)? day' },
-  { id: 'walk', area: 'health', words: 'walk|run|jog|hike|swim|cycle|yoga|stretch' },
+  { id: 'walk', area: 'health', words: 'walk|run|ran|jog|jogging|hike|swim|swimming|cycle|cycling|cardio|treadmill|yoga|stretch' },
   { id: 'meal', area: 'health', words: 'eat|cook|breakfast|lunch|dinner|meal|snack' },
   { id: 'care', area: 'health', words: 'doctor|dentist|physio|check-?up|haircut|barber|vaccine|pharmacy|blood test|eye test' },
   { id: 'study', area: 'college', words: 'study|studying|lecture|class|exam|midterm|mid-?sem|finals|viva|test|quiz|homework|assignment|essay|lab|revise|revision|flash ?cards|seminar|tutorial|project|report|submit|thesis|library|presentation|notes|read (?:ch|chapter|chapters|pages?|paper)|learn|practi[cs]e' },
@@ -93,12 +93,19 @@ export interface Aim {
   ahead?: boolean
 }
 
+/** "kal lab record submit karna hai": the verb says that kal is tomorrow, and nothing else. Without one it can be either day, and stays a word. */
+const TO_DO = /\s+(?:karna|karni|karne|krna|jana|jaana|dena|deni|lena|leni)(?:\s+hai|\s+hain?)?[\s.!]*$/i
+const hindi = (t: string) => {
+  const told = t.replace(/\baaj\b/gi, 'today').replace(/\braat ko\b/gi, 'at night').replace(/\bsh?aam ko\b/gi, 'in the evening').replace(/\bsubah\b/gi, 'in the morning')
+  return TO_DO.test(told) ? told.replace(TO_DO, '').replace(/\bkal\b/gi, 'tomorrow').replace(/\bparso\b/gi, 'day after tomorrow') : told
+}
+
 /**
  * Reads "Pay rent 8pm", "Dentist tomorrow at 10", "Physics exam 14 jan 9am", "Gym mon wed fri 6-7pm" or
  * "Stretch every day". The rest of the words are what it is.
  */
 export function readTodo(typed: string, today: string, now: number, aim: Aim = { date: today }): Read | null {
-  const rest = new Rest(` ${typed.replace(/\s+/g, ' ').trim()} `)
+  const rest = new Rest(` ${hindi(typed.replace(/\s+/g, ' ').trim())} `)
   let day: string | null = null
   let list: number[] | null = null
   let every: number[] | undefined

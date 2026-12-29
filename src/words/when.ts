@@ -320,16 +320,22 @@ export function datesIn(typed: string, today: string): string[] {
   return date ? [date] : []
 }
 
-const ASIDE = `(?:yesterday|today|(?:the\\s+)?day before yesterday|(?:last|on)\\s+(?:${DAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)|(?:on\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|')}|sept)|(?:\\d{1,3}|an?|one|two|three|four|five|six)\\s+(?:days?|weeks?)\\s+ago)`
-/** Takes a day that is over, or today, from either end of a line about what happened: "yesterday 8200 steps". Null when none is said. */
+const ASIDE = `(?:yesterday|yest|yday|kal|aaj|parso|last night|today|(?:the\\s+)?day before yesterday|(?:last|on)\\s+(?:${DAYS.join('|')}|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)|(?:on\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\s+(?:${MONTHS.map((m) => `${m}|${m.slice(0, 3)}`).join('|')}|sept)|(?:\\d{1,3}|an?|one|two|three|four|five|six)\\s+(?:days?|weeks?)\\s+ago)`
+/** What stands in the middle and can only be the day: "leg day yesterday 45 min". */
+const AMID = /[\s,]+(yesterday|yest|yday|kal|last night|(?:the\s+)?day before yesterday|(?:\d{1,3}|an?|one|two|three|four|five|six)\s+(?:days?|weeks?)\s+ago|(?:last|on)\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?=[\s,])/i
+/** Of what happened "kal" is yesterday and "parso" the day before. */
+const spelled = (day: string) => day.replace(/^(?:yest|yday|kal|last night)$/i, 'yesterday').replace(/^aaj$/i, 'today').replace(/^parso$/i, 'day before yesterday')
+/** Takes a day that is over, or today, out of a line about what happened: "yesterday 8200 steps". Null when none is said. */
 export function dayAside(typed: string, today: string): { date: string; rest: string } | null {
   const front = typed.match(new RegExp(`^\\s*(${ASIDE})\\s*[:,]?\\s+(?=\\S)`, 'i'))
   const back = front ? null : typed.match(new RegExp(`[\\s,]+(${ASIDE})\\s*$`, 'i'))
-  const found = front ?? back
+  // Behind a comma it could be the day of only one of the things.
+  const amid = front || back ? null : typed.match(AMID)
+  const found = front ?? back ?? (amid && !/[,;]\s/.test(typed.slice(0, amid.index)) ? amid : null)
   if (!found) return null
-  const [date] = datesIn(found[1], today)
+  const [date] = datesIn(spelled(found[1]), today)
   // "on friday" in something that happened was the last one.
   const past = !date ? null : date <= today ? date : /^on\s+[a-z]/i.test(found[1]) ? addDays(date, -7) : null
-  const rest = (front ? typed.slice(found[0].length) : typed.slice(0, found.index)).trim()
+  const rest = (front ? typed.slice(found[0].length) : `${typed.slice(0, found.index)}${typed.slice(found.index! + found[0].length)}`).trim()
   return past && rest ? { date: past, rest } : null
 }

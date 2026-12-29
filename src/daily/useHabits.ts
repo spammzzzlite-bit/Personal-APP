@@ -15,6 +15,7 @@ import { journey } from '../steps/walks'
 import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
+import { dayAside } from '../words/when'
 import { readLine, type Known, type Part } from './line'
 import { apart } from './apart'
 import { LATEST, longText, nightOf, nightsTo, offered, savedAs, usualOf, type Night } from './sleep'
@@ -62,7 +63,10 @@ export function useHabits() {
   const store = useStore()
   const { steps, water, sleeps, supplements, doses, targets, wall, meals, usuals, workouts, weights, settings } = store
   const today = useToday()
-  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
+  const [text, setText] = useState('')
+  /** A day the line names: "yesterday 8200 steps". The page stands on it while you type. */
+  const aside = useMemo(() => (text.trim() ? dayAside(text, today) : null), [text, today])
+  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, aside?.date)
   const { said, setSaid, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('daily')
   const [show, setShow] = useState<Show>('steps')
   /** A number that is being pulled, and not saved yet. */
@@ -79,9 +83,8 @@ export function useHabits() {
   const [burst, setBurst] = useState<{ key: number; date: string; what: What } | null>(null)
   const unit: Unit = settings.find((s) => s.id === 'unit')?.value === 'lb' ? 'lb' : 'kg'
   /** The day things go to. What you only point at is never written to. */
-  const on = pinned ?? today
+  const on = aside?.date ?? pinned ?? today
 
-  const [text, setText] = useState('')
   const [guesses, setGuesses] = useState<Record<string, Guess>>({})
   /** The meal Claude is thinking about. */
   const [asking, setAsking] = useState<string | null>(null)
@@ -325,7 +328,8 @@ export function useHabits() {
     supplements: list, usuals, meals, workouts, unit, latest: latestOn(date), usual: usualOf(nightsTo(sleptBy, date, 28)),
     has: { steps: stepsBy.get(date)?.count ?? 0, water: waterBy.get(date)?.ml ?? 0 },
   }), [list, usuals, meals, workouts, unit, latestOn, sleptBy, stepsBy, waterBy])
-  const parts = useMemo(() => readLine(text, knownOn(on)), [text, on, knownOn])
+  const line = aside?.rest ?? text
+  const parts = useMemo(() => readLine(line, knownOn(on)), [line, on, knownOn])
   const foodsOf = useCallback((p: Mark): Guess | null => (p.ready ? { name: p.ready.name, foods: p.ready.foods, whole: true } : guesses[p.name] ?? null), [guesses])
 
   const write = useCallback((to: string) => {
@@ -411,18 +415,20 @@ export function useHabits() {
   const log = useCallback((parts: Part[], date: string) => {
     const { changes, names } = changesFor(parts, date)
     if (!changes.length) return false
-    const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : 'Logged.'
+    const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : date === today ? 'Logged.' : `Logged on ${dayText(date, today)}.`
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
     return true
   }, [changesFor, today, act, show])
   const save = useCallback(() => {
     if (!log(parts, on)) return
+    // The page stays on the day the line named.
+    if (aside) setPinned(on === today ? null : on)
     setText('')
     setGuesses({})
     setTrouble(null)
     setStuck(false)
-  }, [log, parts, on])
+  }, [log, parts, on, aside, today, setPinned])
   /** Enter in the line: ask about the meals, and once everything is there, save it all. */
   const enter = useCallback(() => {
     if (!parts.length || asking) return
@@ -432,10 +438,10 @@ export function useHabits() {
     // What is known doesn't wait for the meal. Only the meal stays in the line.
     if (now.length) {
       const again = readLine(words, knownOn(on))
-      if (again.length === open.length && again.every((p, i) => p.is === 'meal' && p.name === open[i].name) && log(now, on)) setText(words)
+      if (again.length === open.length && again.every((p, i) => p.is === 'meal' && p.name === open[i].name) && log(now, on)) setText(aside ? text.replace(line, words) : words)
     }
     void ask(open)
-  }, [parts, asking, foodsOf, ask, save, log, knownOn, on])
+  }, [parts, asking, foodsOf, ask, save, log, knownOn, on, aside, text, line])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()

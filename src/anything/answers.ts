@@ -15,6 +15,7 @@ import { addMonths, cents, fold, groupsOf, listText, monthName, monthOf, moneyTe
 import { inOrder as touchesOf, saidWay } from '../outreach/leads'
 import { dayIn, whenText } from '../todos/when'
 import { valueIn, weightText } from '../weight/trend'
+import { ASKS, isAsked, said } from '../words/ask'
 import { datesIn, MONTHS } from './dated'
 import type { Look } from './look'
 import { likeness, wordsOf } from './match'
@@ -25,6 +26,7 @@ import type { World } from './world'
  * written down is said and never made up. Nothing is saved, and nothing is sent anywhere.
  */
 
+export { isAsked }
 export interface Answer {
   area: AreaId
   /** The answer itself, and what it is based on. */
@@ -40,15 +42,6 @@ export interface Answer {
 
 const upper = (t: string) => t.replace(/^./, (c) => c.toUpperCase())
 const tidy = (t: string) => t.replace(/\s+/g, ' ').trim()
-/** As it is typed in a hurry: small letters, no signs, "whats" and "hw" for what they are. */
-const said = (text: string) => tidy(` ${text.toLowerCase().replace(/[’']/g, '')} `
-  .replace(/[?!.]+\s*$/, ' ').replace(/[,;:]/g, ' ')
-  .replace(/^\s*(?:hey|ok|okay|so|please|pls|and|tell me|show me|do you know|can you (?:tell|show) me)\s+/g, ' ')
-  .replace(/\b(?:wht|wat|whats|wats)\b/g, (w) => (/s$/.test(w) ? 'what is' : 'what')).replace(/\bwhens\b/g, 'when is').replace(/\bwhos\b/g, 'who is').replace(/\bhows\b/g, 'how is').replace(/\bhw\b/g, 'how').replace(/\bwen\b/g, 'when').replace(/\bu\b/g, 'you').replace(/\bim\b/g, 'i am').replace(/\btmrw?\b|\btomm?orr?ow\b/g, 'tomorrow'))
-const ASKS = /^(?!(?:what|how|where|which) to\b|who to\b)(?:what|how|when|who|whom|whose|where|which|why|did i|do i|does|am i|have i|is there|are there|will i|can i)\b/
-/** Is it a question at all, whatever it is about. */
-export const isAsked = (text: string) => ASKS.test(said(text)) && /\s/.test(text.trim())
-
 /* ---------- what it is about ---------- */
 
 interface Over { from: string; until: string; name: string }

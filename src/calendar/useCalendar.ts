@@ -6,7 +6,7 @@ import { step } from '../health/useUndo'
 import { latestStart, minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { whenText, type TodoState } from '../todos/useTodos'
-import { dayIn, standing } from '../todos/when'
+import { standing } from '../todos/when'
 import { roleOf, type Aim } from '../todos/words'
 import { takenOn, examsOf, fit, lastWeek, makeDays, sessionName, usualMinutes, weekOf, type Offer } from './days'
 import { freeIn, partOf, parts, possible, roughly, type Limits, type PartId } from '../day/parts'
@@ -14,7 +14,8 @@ import { musclesIn, pieceOf, pieces, usualPart, type Mode, type PieceId, type Wh
 import { skyOf } from './skies'
 import { onDay } from './say'
 import { useTimetable } from './useTimetable'
-import { layDay, type Stroke } from './lay'
+import { saidOf, stepsOf } from './laid'
+import { layDay } from './lay'
 
 export type View = 'day' | 'week' | 'timetable'
 export const views: { id: View; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'timetable', name: 'Timetable' }]
@@ -398,15 +399,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   }, [planning])
   const putUp = useCallback(() => {
     if (laid) {
-      const now = stamp()
-      const gym = (d: Stroke) => (d.past && d.kind === 'gym' && musclesIn(d.text, store, today)) || null
-      act(laid.strokes.map((d) => {
-        const { date, text, kind, minutes } = d
-        const base = { id: crypto.randomUUID(), date, minutes, ...(d.rough ? { rough: true } : {}), created: now, changed: now }
-        const list = gym(d)
-        if (list) return step('workouts', null, { ...base, start: d.time, muscles: list })
-        return step('todos', null, { ...base, time: d.time, text, kind, done: d.past ? { date, time: timeOf(minutesOf(d.time) + minutes) } : null })
-      }), `${laid.strokes.length} things ${laid.strokes.every((d) => d.past) ? 'written down' : 'added'}, ${dayIn(laid.date, today)}.`, `${laid.strokes.length} taken back.`)
+      act(stepsOf(laid, store, today), ...saidOf(laid, today))
       // What couldn't be laid stays in the line.
       cancelTodo()
       if (laid.left.length) todos.begin(laid.left.join(', '), aim ?? undefined)

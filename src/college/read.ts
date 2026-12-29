@@ -4,6 +4,9 @@ import { addDays, dayText } from '../data/dates'
 import type { Mark, Term } from '../data/format'
 import { Rest, takeDate } from '../todos/words'
 import type { Grade } from './grades'
+import { apart } from '../anything/match'
+import { isAsked } from '../words/ask'
+import { readTodo } from '../todos/words'
 import { initials } from './study'
 import { keyOf, sumOf, takes, type Course, type Ifs, type Takes } from './sums'
 
@@ -20,7 +23,8 @@ export type Read =
   | { is: 'subject'; name: string; credits: number | null }
   | { is: 'term'; name: string; points: number; credits: number; was: Term | null }
   | { is: 'open'; course: Course }
-  | { is: 'puzzle'; why: string }
+  /** `offer` is what the line would be with each of the subjects that were likely meant. A click writes it, and nothing is learned. */
+  | { is: 'puzzle'; why: string; offer?: { name: string; line: string }[] }
 export interface Understood {
   read: Read
   lines: string[]
@@ -93,11 +97,42 @@ function takeCourse(rest: Rest, courses: Course[]): Course | 'two' | null {
   return null
 }
 
+/** What students call their subjects, where the name begins otherwise. It is only ever offered. */
+const CALLED: Record<string, RegExp> = {
+  dbms: /data ?base/, dbs: /data ?base/, db: /data ?base/, ds: /data (?:struct|sci)|discrete/, dsa: /data struct|algorithm/, dm: /discrete|data mining/, daa: /algorithm/, ada: /algorithm/, os: /operating/, coa: /computer (?:org|arch)/, ca: /computer arch/, co: /computer org/, cn: /network/, toc: /theory of comp|automata/, oop: /object/, oops: /object/, se: /software/,
+  cp: /programming/, ml: /machine/, ai: /artificial/, dl: /deep/, nlp: /language/, m1: /^(?:math\w*|calc\w*).* ?(?:1|i)$|calculus/, m2: /^math.* ?(?:2|ii)$|linear|differential/, m3: /^math.* ?(?:3|iii)$|differential|complex/, m4: /^math.* ?(?:4|iv)$|probab|statist/, pns: /probab/, prob: /probab/, stats: /statist/, la: /linear/, de: /differential|digital/, ode: /differential/,
+  eco: /econ/, poe: /econ/, fin: /financ/, fm: /fluid|financ/, em: /electro|mechanics/, emft: /electromag/, thermo: /thermo/, som: /strength|mechanics of/, mos: /mechanics of|strength/, tom: /theory of mach/, bio: /bio/, evs: /environment/, orgo: /organic/, ed: /engineering (?:draw|graph)|drawing/, eg: /graphics/, tro: /report/, soil: /geotech/, geotech: /soil/, dsp: /signal/, ps: /probab|power/,
+}
+/** The subjects somebody who writes this most likely means: a usual short name, or a slip. Only the first words are looked at. */
+function likelyMeant(text: string, courses: Course[]): { name: string; line: string }[] {
+  const spots = [...text.matchAll(/[\p{L}\p{N}]+/gu)].slice(0, 6)
+  for (const m of spots) {
+    const w = m[0].toLowerCase()
+    if (GENERIC.has(w) || NOISE.test(w) || /^\d/.test(w)) continue
+    const known = CALLED[w]
+    const list = courses.filter((c) => known?.test(c.name.toLowerCase()) || (w.length > 4 && wordsOf(c.name).some((x) => x.length > 4 && x[0] === w[0] && apart(w, x, 2) <= (w.length > 6 ? 2 : 1))))
+    if (list.length) return list.slice(0, 5).map((c) => ({ name: c.name, line: `${text.slice(0, m.index)}${c.name}${text.slice(m.index + m[0].length)}`.trim() }))
+  }
+  return []
+}
+
+/** The words of a sentence around a mark. They are no part of its name. */
+const NOISE = /^(?:is|was|were|are|will|be|got|get|getting|scored?|scoring|received|have|has|had|having|did|gave|came|marks?|i|my|me|mein|main|mai|ka|ki|ke|ko|hai|tha|thi|aaya|aaye|aya|mila|mile|only|just|today|finally|about|with|the)$/i
+/** Not there: nothing for it. */
+export const ABSENT = /\b(?:was\s+)?(?:absent|missed|skipped|bunked|didn['’]?t (?:give|write|attend|go))\b/i
+/** The same mark under another of its names. The compre is the endsem. */
+const canon = (name: string) => name.toLowerCase().replace(/\b(?:one|first|1st|i)\b/g, '1').replace(/\b(?:two|second|2nd|ii)\b/g, '2').replace(/\b(?:three|third|3rd|iii)\b/g, '3')
+  .replace(/\bq(?=\d)|\bqu?iz+\b/g, 'quiz ').replace(/\b(?:end[\s-]*sem(?:ester)?s?|end|compre(?:hensive)?s?|finals?|endterm)\b(?:\s+(?:exam|test|paper))?/g, 'end').replace(/\b(?:mid[\s-]*sem(?:ester)?s?|mid[\s-]*terms?|mids?)\b(?:\s+(?:exam|test|paper))?/g, 'mid').replace(/\b(?:assgn|asgn|asg|assignments?|assn)\b/g, 'assignment').replace(/\blabs?\b/g, 'lab').replace(/^(\d) (quiz|assignment)$/, '$2 $1').replace(/[^\p{L}\p{N}]/gu, '')
+/** What is no name of a subject: it is due, it happened, or it is something to do. */
+const NO_NAME = /\b(?:due|deadline|submit(?:ted)?|submission|record|today|tomorrow|tmrw?|tonight|yesterday|kal|by|on|at|for|to|is|was|are|were|got|get|need|have|has|had|did|done|do|go|went|will|finish(?:ed)?|complete[d]?|revise[d]?|stud(?:y|ied|ying)|attend(?:ed)?|bunk(?:ed)?|class(?:es)?|lecture|quiz|quizzes|exams?|tests?|mid-?sems?|end-?sems?|compres?|viva|assignments?|homework|report|marks?|absent|missed|buy|pay|call|read|notes?|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|i|my|me|what|how|when|why|where|who|which|gym|slept|spent|paid|with)\b/i
+
 const N = '(\\d+(?:[.,]\\d+)?)'
 const value = (t: string) => Number(t.replace(',', '.'))
 const SEM = /^\s*((?:sem(?:ester)?|term|trimester|summer(?:\s+(?:sem(?:ester)?|term))?|year)\b\.?(?:\s*\d{1,2}(?:-\d)?(?![\d./]))?|\d-\d(?![\d/]))/i
 const said = (list: (string | false | null | undefined)[]) => list.filter(Boolean).join(', ')
 
+/** Said where a day is still to come. */
+export const AHEAD = 'What is still to come goes into the Calendar.'
 /** Reads one line. What is clear is taken, and what isn't is said, never guessed. */
 export function readLine(typed: string, known: Known): Understood | null {
   const line = typed.replace(/\s+/g, ' ').trim()
@@ -105,6 +140,7 @@ export function readLine(typed: string, known: Known): Understood | null {
   const { courses, open, scale, terms, ifs, today } = known
   const puzzle = (why: string): Understood => ({ read: { is: 'puzzle', why }, lines: [] })
   const rest = new Rest(` ${line} `)
+  if (isAsked(line)) return puzzle('That is a question, and nothing to write down.')
 
   // An earlier semester: "sem 1 8.2 22 credits"
   const sem = line.match(SEM)
@@ -148,17 +184,27 @@ export function readLine(typed: string, known: Known): Understood | null {
     if (courses.some((c) => c.key === keyOf(name))) return puzzle(`There is a ${upper(name)} already.`)
     const n = credits && value(credits[1])
     if (n !== null && n > 100) return puzzle('Those credits can’t be right.')
-    return { read: { is: 'subject', name: upper(name).slice(0, 80), credits: n }, lines: [said([`${upper(name)} as a new subject`, n !== null && `${own(n)} credits`])] }
+    return { read: { is: 'subject', name: upper(name).slice(0, 80), credits: n }, lines: [said([`New subject: ${upper(name)}`, n !== null && `${own(n)} credits`])] }
   }
   if (added) return fresh(added[1])
+  // What is still to be done or written stands in the Calendar, unless it says how much it counts.
+  if (!/%|\d\s*(?:\/|out of)\s*\d|\bcounts?\b|\bweight/i.test(line)) {
+    const todo = readTodo(line, today, 0, { date: today })
+    const ahead = todo?.said.day && (todo.date > today || (todo.date === today && /\b(?:today|tonight)\b/i.test(line)))
+    if (/\b(?:due|deadline|submit|submission)\b/i.test(line) || (ahead && !ABSENT.test(line) && !/\bgot\b|\d\s+(?:today|tonight)\b/i.test(line)) || (todo?.said.time && /\d\s*[ap]\.?m\b|\d:\d\d/i.test(line))) return puzzle(AHEAD)
+  }
 
   const what = rest.take(/\s(?:what )?if\b/i)
   // What stands behind it is about the open subject, unless its first words are another one's.
   const course = takeCourse(rest, courses) ?? open
   if (course === 'two') return puzzle(`That could be ${join(courses.filter((c) => fits(wordsOf(line).slice(0, 1), c.name)).map((c) => c.name)).replace(/ and (?=[^ ]+[^,]*$)/, ' or ')}. Say a little more of its name.`)
   if (!course) {
-    if (!/\d\s*(?:\/|%|of\b|out\b)|\b(?:counts?|weight)\b|\d\s*$/i.test(line)) return fresh(line)
-    return puzzle(courses.length ? `Which subject? Yours are ${join(courses.map((c) => c.name))}.` : 'Add the subject first: only its name, and Enter.')
+    const offer = likelyMeant(line, courses)
+    if (offer.length) return { read: { is: 'puzzle', why: offer.length > 1 ? 'Which of these?' : `Is that ${offer[0].name}?`, offer }, lines: [] }
+    // Only what is plainly a name, or comes with its credits, is offered as a new one.
+    const bare = line.replace(new RegExp(`${N}\\s*(?:credits?|cr|units?)\\b`, 'i'), '').replace(/[\s,]+/g, ' ').trim()
+    if (/\p{L}{3}/u.test(bare) && !NO_NAME.test(bare) && !/\d{2}|[/%?!:]/.test(bare) && bare.split(' ').length < 7 && (line !== bare || !courses.length || !GENERIC.has(bare.toLowerCase()))) return fresh(line)
+    return puzzle(courses.length ? `Which subject? Yours are ${join(courses.map((c) => c.name))}. A new one begins with “add”.` : 'Add the subject first: only its name, and Enter.')
   }
   const left = rest.text.trim()
   if (!left) return { read: { is: 'open', course }, lines: [`Opens ${course.name}`] }
@@ -186,7 +232,8 @@ export function readLine(typed: string, known: Known): Understood | null {
   }
 
   // A mark: what you got of how many, how much it counts, and when it was.
-  const score = rest.take(new RegExp(`(?<![\\d.,/])(-?\\d+(?:[.,]\\d+)?)\\s*(?:/|\\s(?:out\\s+)?of\\s)\\s*${N}(?!\\s*%|[\\d/])`, 'i'))
+  const absent = !!rest.take(ABSENT)
+  const score = rest.take(new RegExp(`(?<![\\d.,/])(-?\\d+(?:[.,]\\d+)?)\\s*(?:/|\\s(?:out\\s+)?of\\s|\\son\\s)\\s*${N}(?!\\s*%|[\\d/])`, 'i'))
   const full = score ? null : rest.take(new RegExp(`(?:\\b(?:out\\s+)?of\\s+|\\s/\\s*)${N}(?!\\s*%)`, 'i'))
   const share = rest.take(new RegExp(`\\bgot\\s+${N}\\s*(?:%|percent\\b)`, 'i'))
   const counts = rest.take(new RegExp(`(?:\\b(?:weight(?:age)?|wt|counts?|worth|for)\\s*(?:is\\s+|of\\s+|for\\s+|=\\s*)?)${N}\\s*(?:%|percent\\b)?`, 'i')) ?? rest.take(new RegExp(`(?<![\\d.,/])${N}\\s*(?:%|percent\\b)`, 'i'))
@@ -195,9 +242,16 @@ export function readLine(typed: string, known: Known): Understood | null {
   if (date && date > addDays(today, 180) && !/20\d\d/.test(line)) date = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`
   // "got 34/50 in the physics midsem"
   let words = rest.text.replace(/[\s,;:]+/g, ' ').trim().replace(/^(?:i\s+)?(?:got|scored)(?=\s|$)\s*/i, '').replace(/^(?:in|on|for)(?=\s|$)\s*(?:(?:the|my)(?=\s|$)\s*)?/i, '')
-  const same = (w: string) => course.marks.find((m) => keyOf(m.name).replace(/[^\p{L}\p{N}]/gu, '') === keyOf(w).replace(/[^\p{L}\p{N}]/gu, '')) ?? null
+  const kept = words.split(' ').filter((w, i, all) => !NOISE.test(w) && !(/^(?:in|on|for|of|as)$/i.test(w) && (!i || i === all.length - 1 || NOISE.test(all[i + 1])))).join(' ')
+  words = kept || words
+  const letters = (w: string) => keyOf(w).replace(/[^\p{L}\p{N}]/gu, '')
+  const same = (w: string) => {
+    const exact = course.marks.find((m) => letters(m.name) === letters(w))
+    const like = exact ? [exact] : course.marks.filter((m) => canon(m.name) === canon(w))
+    return like.length === 1 ? like[0] : null
+  }
   let was = same(words)
-  let got = score ? value(score[1]) : share ? value(share[1]) : null
+  let got = score ? value(score[1]) : share ? value(share[1]) : absent ? 0 : null
   // "endsem 31", when the endsem is there and it is known out of how many.
   const bare = got === null && !was ? words.match(/^(.*?)\s(-?\d+(?:[.,]\d+)?)$/) : null
   if (bare && same(bare[1])) {
@@ -205,6 +259,8 @@ export function readLine(typed: string, known: Known): Understood | null {
     words = bare[1]
     got = value(bare[2])
   }
+  // "attended physics class" is something you did, and no mark.
+  if ((got === null || (absent && !score)) && !counts && !full && !was && /\b(?:attend(?:ed)?|bunk(?:ed)?|stud(?:y|ied|ying)|revis(?:ed?|ing|ion)|finish(?:ed)?|complete[d]?|learn(?:ed|t)?|read|done|class(?:es)?|lectures?|notes|homework|record)\b/i.test(words)) return puzzle('What you do and did goes into the Calendar.')
   if (!words) return puzzle('What was it? Like “quiz 1” or “midsem”.')
   if (words.length > 80) return puzzle('That is a long name for a mark. Say it shorter.')
   const name = was?.name ?? upper(words)
@@ -219,7 +275,7 @@ export function readLine(typed: string, known: Known): Understood | null {
     return { read: { is: 'if', course, id: was.id, got: Math.min(got, was.most) }, lines: [`If ${course.name}, ${name} gives ${own(Math.min(got, was.most))} of ${own(was.most)}${got > was.most ? ', which is all of it' : ''}. Only supposed, not saved`] }
   }
   const spare = Math.max(0, 100 - course.marks.reduce((n, m) => n + (m === was ? 0 : m.weight), 0))
-  const about = [course.name, name, got !== null ? `${own(got)} of ${own(most!)}` : most !== null && (full || was) ? `not known yet, out of ${own(most)}` : 'not known yet']
+  const about = [course.name, name, got !== null ? (most === null ? 'absent, so nothing for it' : absent ? `absent, so 0 of ${own(most)}` : `${own(got)} of ${own(most)}`) : most !== null && (full || was) ? `not known yet, out of ${own(most)}` : 'not known yet']
   if (weight === null || most === null) return { read: { is: 'weigh', course, name, left: Math.round(spare * 100) / 100 }, lines: [`${said(about)}.`] }
   if (got === null && !full && !was) about[2] = `not known yet, taken as out of ${own(most)}`
   if (was && got === null && !counts && !full && !date) return puzzle(`${name} is there already. What did you get, or how much does it count?`)
