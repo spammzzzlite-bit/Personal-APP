@@ -141,6 +141,8 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
   return { is: 'meal', words: text, name: ready?.name ?? name, slot, ready }
 }
 
+/** An amount with its sign, or with what you do with money. It never goes to Claude as if it were food. */
+const MONEY = /[₹$€£¥]\s*\d|\b(?:rs\.?|inr)\s*\d|\d\s*(?:₹|\/-|(?:rs|rupees?|inr)\b)|^(?:i\s+)?(?:spent|paid|lent|borrowed|owe|earned)\b.*\d|\bowes\b.*\d|\b(?:gave|paid)\s+(?:me\s+)?back\b/i
 /** "mon 8200 steps". The line is about one day. */
 const OTHER_DAY = /^(?:(?:on|last)\s+)?(?:yesterday|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?)\b.*\b(?:steps?|water|kg|lbs?)\b/i
 /** What one piece of the line is, if it is anything but a meal. */
@@ -150,6 +152,10 @@ function readOne(words: string, known: Known): Part[] | null {
     const count = readSteps(steps[1].replace(/\s/g, ''), known.has.steps)
     return [count === null ? { is: 'puzzle', words, why: 'That is more steps than a day holds.' } : { is: 'steps', words, count }]
   }
+  // Alone they are the beginning of a number, and no meal.
+  const bare = words.match(/^(?:my\s+)?(steps?|sleep|slept|weight|weigh)$/i)?.[1].toLowerCase()
+  if (bare) return [{ is: 'puzzle', words, why: bare.startsWith('st') ? 'How many steps? Like 8200 steps.' : bare.startsWith('sl') ? 'From when to when? Like slept 1 to 9.' : `What did you weigh? Like 72.4 ${known.unit}.` }]
+  if (MONEY.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in Money.' }]
   const water = readWater(words, known.has.water)
   if (water) return ['ml' in water ? { is: 'water', words, ml: water.ml } : { is: 'puzzle', words, why: water.why }]
   const heavy = words.match(/^(?:weight|weighed(?: in)?(?: at)?|weigh-?in)\s*:?\s*(.+)$/i)?.[1] ?? (/^\d{2,3}(?:[.,]\d+)?\s*(?:kg|lbs?)$/i.test(words) ? words : null)

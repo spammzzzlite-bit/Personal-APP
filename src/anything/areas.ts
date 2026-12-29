@@ -24,6 +24,7 @@ const SIGNED = /[₹$€£¥]|\b(?:rs|inr|rupees?|usd|dollars?|euros?|pounds?)\b
 const TASK = /^\s*(?:to\s+)?(?:pay|buy|order|book|get|send|call|text|email|mail|write|read|study|revise|learn|finish|start|do|make|submit|solve|practi[cs]e|watch|meet|ask|check|clean|wash|fix|plan|prepare|print|pack|pick|return|remind|transfer)\s/i
 /** A number with one of these counts something else than money. */
 const COUNTS = /\d\s*(?:steps?|kcal|calories|marks?|credits?|cr|%|percent|pages?|chapters?|reps?|sets?|glass(?:es)?|bottles?|tablets?|pills?|capsules?|scoops?|mg|mcg|iu|kgs?|lbs?|pounds?|ml|lit(?:re|er)s?|l|km|h|hrs?|hours?|m|mins?|minutes?)\b/i
+const EXAM = /\b(?:exams?|quiz(?:zes)?|mid-?\s?(?:sems?|terms?)|end-?\s?sems?|compres?|vivas?|finals?|deadline|due|assignment|submission)\b/i
 const RATIO = /(?<![\d.])(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?![\d/])/
 const bought = new WeakMap<object, Set<string>>()
 function isBought(what: string, { money: { all } }: World): boolean {
@@ -36,6 +37,8 @@ function moneySure(p: Part, world: World): number {
   if (p.is === 'puzzle') return 0
   const signed = SIGNED.test(p.words)
   if (!signed && COUNTS.test(p.words)) return 0
+  // "physics exam 14" is no payment, but the fee for it is.
+  if (!signed && EXAM.test(p.words) && !/\b(?:fees?|form|registration|paid|spent|books?)\b/i.test(p.words)) return 0
   const n = p.amount / 100
   const ratio = signed ? null : p.words.match(RATIO)
   // "34/50" is a mark, and the 8 of "at 8" an hour.
@@ -69,7 +72,7 @@ export const money: Reader = {
   id: 'money', area: 'money', by: 'money',
   read(text, world) {
     // Without a number it can only be that somebody paid all of it back.
-    if (!/\d|\b(?:back|returned|settled|squared|owes?)\b/i.test(text) || text.trim().startsWith('/')) return []
+    if (!/\d|\b(?:back|returned|settled|squared|owes?|paid)\b/i.test(text) || text.trim().startsWith('/')) return []
     const { money, links } = world
     const { parts, reads } = money.readFor(text)
     if (!parts.length) return []
@@ -222,7 +225,7 @@ export function lacking(text: string, world: World): string | null {
   }
   if (/\d|\bback\b/i.test(text)) {
     const { parts: [p, more] } = world.money.readFor(text)
-    if (p?.is === 'puzzle' && !more && (SIGNED.test(text) || /^\s*(?:i\s+)?(?:spent|paid|lent|owe|borrowed)\b|\bback\b|\bowes\b/i.test(text) || p.why.startsWith('Which way'))) return p.why
+    if (p?.is === 'puzzle' && !more && (SIGNED.test(text) || /^\s*-\s*\d/.test(text) || p.why.startsWith('Did ') || p.why.startsWith('Two of') || /\bpaid\b|\bsplit\b/i.test(text) || /^\s*(?:i\s+)?(?:spent|paid|lent|owe|borrowed)\b|\bback\b|\bowes\b/i.test(text) || p.why.startsWith('Which way'))) return p.why
   }
   const r = /\s/.test(text.trim()) ? readLead(text, world.outreach.leads, world.today, minutesNow()) : null
   return r && 'why' in r && (/^Which one|^To whom/.test(r.why) || (r.why.startsWith('When?') && /^\s*(?:follow|nudge|ping|remind)/i.test(text))) ? r.why : null

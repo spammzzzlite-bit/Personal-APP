@@ -406,5 +406,5 @@ it('with a file that can’t be read nothing can be written down', () => {
   expect(rowsFor('8200 steps', known, world, none).every((s) => s.id === 'go')).toBe(true)
 })
 
-it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Today', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
+it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Home', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
 it('the keys can be looked through', () => expect(shortcutsFor('wall delete').map((g) => [g.name, g.keys.length])).toEqual([['Wall', 1]]))

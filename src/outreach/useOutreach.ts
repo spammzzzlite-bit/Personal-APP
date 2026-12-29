@@ -46,7 +46,7 @@ export function useOutreach() {
   const { leads, todos } = store
   const today = useToday()
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
-  const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('outreach')
   const [view, setView] = useState<View>('open')
   /** Only these, when you clicked one of the words above the threads, or typed after "/". */
   const [kind, setKind] = useState<string | null>(null)

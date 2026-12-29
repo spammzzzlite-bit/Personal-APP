@@ -48,7 +48,11 @@ export function sayPart(p: Part, known: Known, owes: Map<string, number>): Said 
   const notes = [...when]
   const own = p.amount - p.split.reduce((sum, x) => sum + x.part, 0)
   if (p.times) notes.push(`${p.times[0]} × ${text(p.times[1])}.`)
-  if (p.paidBy) {
+  if (p.ways && p.paidBy) {
+    open(p.paidBy, -own)
+    notes.push(`${nameText(p.paidBy)} paid ${text(p.ways.all)}, split ${p.ways.n} ways: your part ${text(own)}, you owe ${nameText(p.paidBy)} ${text(own)}.`)
+  } else if (p.ways) notes.push(`Your part of ${text(p.ways.all)}, split ${p.ways.n} ways. Only that is written down. Say who, like with raj${p.ways.n > 2 ? ' and dev' : ''}, and what they owe you is kept too.`)
+  else if (p.paidBy) {
     open(p.paidBy, -own)
     notes.push(`${nameText(p.paidBy)} paid. ${p.shared === 'yours' ? 'All of it is yours' : `Split evenly${p.split.length > 1 ? ` with ${listText(p.split.map((x) => x.who))}` : ''}: your part ${text(own)}`}, you owe ${nameText(p.paidBy)} ${text(own)}.`)
   } else if (p.split.length) {

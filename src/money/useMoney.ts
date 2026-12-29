@@ -26,7 +26,7 @@ export function useMoney() {
   const store = useStore()
   const { spends, settles, bills, limits, settings } = store
   const today = useToday()
-  const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('money')
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
   /** null is the month it is, also once that is the next one. */
   const [monthAt, setMonthAt] = useState<string | null>(null)

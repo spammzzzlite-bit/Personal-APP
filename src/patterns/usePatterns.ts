@@ -27,7 +27,7 @@ export type Edge = 'from' | 'to'
 export function usePatterns() {
   const store = useStore()
   const today = useToday()
-  const { said, setSaid, turn, undoable, did, act, undo, forget: forgetSteps } = useUndo()
+  const { said, setSaid, turn, undoable, did, act, undo, forget: forgetSteps } = useUndo('patterns')
   const [live] = useState(() => new Live())
   const [answerTo] = useState(answers)
   const span = useLive(live, (s) => s.span)

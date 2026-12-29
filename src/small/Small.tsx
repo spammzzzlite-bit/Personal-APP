@@ -185,6 +185,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
 
   const said = useSaid(world)
   const { undo } = said
+  const latest = more ? world.history.next() : null
   useEffect(() => {
     // The page scrolls here, so the keys that scroll do that and nothing else.
     const key = (e: KeyboardEvent) => {
@@ -194,14 +195,10 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
         if (!day && e.key.startsWith('Arrow') && at.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); return home.current?.walk(e.key) }
       }
       if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key) && !at.closest('[data-arrows], input, button, [role="dialog"], [role="button"]')) return e.stopPropagation()
-      if (page !== 'home' || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey || (at as HTMLInputElement).value) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      undo?.()
     }
     window.addEventListener('keydown', key, true)
     return () => window.removeEventListener('keydown', key, true)
-  }, [page, undo, day, closeDay])
+  }, [page, day, closeDay])
 
   const tab = (id: Page) => {
     if (id === 'home') return there ? toHome() : void home.current?.let()
@@ -259,7 +256,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
           <div className="s-more">
             {MORE.map((id) => <button key={id} type="button" className={`of-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => { setMore(false); links.go(id) }}><AreaSign id={id} /><b>{nameOf(id)}</b><span>{world[id as 'outreach' | 'patterns'].status}</span></button>)}
             <hr />
-            {undo && <button type="button" onClick={() => { setMore(false); undo() }}><Back /><b>Undo</b><span>The last thing you did</span></button>}
+            {latest && <button type="button" onClick={() => { setMore(false); world.history.undo() }}><Back /><b>Undo</b><span>{`${latest.what}, in ${latest.where}`}</span></button>}
             <button type="button" data-backups onClick={() => { setMore(false); world.openBackups() }}><Copies /><b>Backups</b><span>{store.problem ? 'Your data can’t be read' : 'Your data, and every copy of it'}</span></button>
           </div>
         </Sheet>
