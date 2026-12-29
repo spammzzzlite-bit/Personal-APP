@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageAt, themeAt, type PageId } from '../src/day/theme'
+import { pageAt as metalAt, smallAt, themeAt, type PageId } from '../src/day/theme'
 import { foldOf, folding } from '../src/desk/fold'
 import { HEADS, sizeOf } from '../src/desk/headline'
 import { stageFor } from '../src/layout'
@@ -11,9 +11,9 @@ const light = (css: string) => {
 const apart = (a: string, b: string) => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
 const ids: PageId[] = ['calendar', 'gym', 'food', 'daily', 'wall', 'college', 'money', 'outreach', 'patterns']
 
-describe('a page in the pigment of its field', () => {
-  for (const hour of [9, 14, 18, 22.5]) for (const id of ids) {
-    it(`${id} can be read at ${hour}`, () => {
+describe('a page', () => {
+  for (const [look, pageAt] of [['on the metal of the dial', metalAt], ['in the pigment of its field, in a small window', smallAt]] as const) for (const hour of [9, 14, 18, 22.5]) for (const id of ids) {
+    it(`${look}: ${id} can be read at ${hour}`, () => {
       const c = pageAt(id, hour)
       const pairs = ['', 'field-'].flatMap((p) => [
         ['on-desk', 'desk'], ['on-desk', 'panel'], ['on-desk', 'slot'], ['mute', 'desk'], ['mute', 'panel'], ['area', 'desk'], ['on-area', 'area'],
@@ -22,12 +22,19 @@ describe('a page in the pigment of its field', () => {
       expect(low).toEqual([])
     })
   }
+  it('stands on what the dial stands on, and what is on that can be read', () => {
+    for (const hour of [14, 22.5]) {
+      const t = themeAt(hour)
+      for (const id of ids) { expect(metalAt(id, hour)['field-desk']).toBe(t['dial-ground']); expect(apart(t[`at-${id}`], t['dial-disc'])).toBeGreaterThan(4); expect(apart(t[`on-at-${id}`], t[`at-${id}`])).toBeGreaterThan(4.5) }
+      for (const metal of ['ground', 'disc', 'well']) for (const word of ['ink', 'mid']) expect(apart(t[`dial-${word}`], t[`dial-${metal}`]), `${word} on ${metal} at ${hour}`).toBeGreaterThan(4.5)
+    }
+  })
   it('says what is now so that it can be read', () => {
     for (const hour of [14, 22.5]) { const t = themeAt(hour); expect(apart(t['on-now'], t.now)).toBeGreaterThan(4.5) }
   })
   it('keeps the five steps of a drawing apart', () => {
     for (const hour of [14, 22.5]) for (const id of ids) {
-      const c = pageAt(id, hour)
+      const c = metalAt(id, hour)
       const steps = ['m0', 'm1', 'm2', 'm3', 'm4'].map((m) => apart(c[m], c.desk))
       for (let i = 1; i < 5; i++) expect(steps[i - 1] / steps[i], `${id} ${hour} m${i}`).toBeGreaterThan(1.09)
     }

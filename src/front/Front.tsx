@@ -1,282 +1,608 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type Ref } from 'react'
-import { animate, motionValue, type MotionValue } from 'motion/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { animate, motionValue } from 'motion/react'
 import type { World } from '../anything/world'
+import type { Night } from '../daily/sleep'
+import { addDays, daysBetween } from '../data/dates'
 import { clock, dayDate, type Snapshot } from '../data/derive'
+import type { Todo } from '../data/format'
 import type { Page } from '../Header'
 import type { Place } from '../health/sides'
+import type { Undoer } from '../health/useUndo'
+import { minutesOf, timeOf } from '../health/workouts'
 import type { Stage } from '../layout'
-import type { AreaId } from '../modules'
-import { clamp, progress, useFrame } from '../motion'
-import { homeOf, leads, useFacts, type Facts } from './facts'
-import { Field, type FieldProps, type Now } from './Field'
-import type { Held } from './pictures'
-import { ASKING, beside, fieldIds, layout, pullOf, settle, swell, type Boxes, type FieldId, type Full, type Weights } from './plan'
-import { roomAim, type Room } from './setting'
-import { rowsFor, type Hand } from './Tools'
-import { useWalk } from './walk'
+import { clamp } from '../motion'
+import { AddLine } from '../todos/AddLine'
+import { areaOf } from '../todos/words'
+import { Asked, Digits } from './Asked'
+import { Engraved, inkOf, Ring, Rim, Whole } from './Dial'
+import { endOf } from './evening'
+import { leads, useFacts } from './facts'
+import { fit } from './plan'
+import { quickOf, sectionsOf, type Act } from './sections'
+import { finish, Stroke } from './Stroke'
+import { around, places, thingsOn, under, type PlaceId, type Thing } from './things'
+import { angleAt, angleOf, band, coasts, cut, DAY, DEEP, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, SLOT, slotAt, TRACK, turnOf } from './turn'
+import { useWalkOn } from './walk'
+import { stopsOf, usualHours } from './wind'
 import './front.css'
 
-/** What the keys do here that belong to the page: an arrow walks on to the next field, and in the evening Enter goes from question to question. */
-export interface FrontKeys { walk: (key: string) => void; skip: () => boolean; key: (e: KeyboardEvent) => boolean }
+/** The dial has weight: it takes a moment to come and rocks once as it falls into its detent. */
+const FALL = { type: 'spring', stiffness: 150, damping: 20, mass: 1, restDelta: 0.0005 } as const
+const SNAP = { type: 'spring', stiffness: 900, damping: 15, mass: 0.6 } as const
+const FAR = [0.45, 0, 0.15, 1] as const
+const GO = { duration: 0.42, ease: [0.5, 0, 0.2, 1] } as const
+const ARRIVE = { duration: 0.8, ease: [0.16, 0.9, 0.25, 1] } as const
+
 interface Props {
   world: World
   data: Snapshot
   stage: Stage
-  page: Page
-  place: Place
-  open: Record<AreaId, MotionValue<number>>
+  /** You are on Home. */
+  here: boolean
   reduced: boolean
-  go: (page: Page, place?: Place) => void
-  onLog: Hand['onLog']
+  title: Ref<HTMLHeadingElement>
   /** What was just done from here, until its words make room again. */
-  logged: { field: FieldId; said: string | null; undoable: number; undo: () => void } | null
+  logged: { said: string | null; undoable: number; undo: () => void } | null
+  /** Keys go here first while you are on Home. True when it was one of ours. */
+  keys: { current: ((e: KeyboardEvent) => boolean) | null }
+  go: (page: Page, place?: Place) => void
   onAsk: () => void
-  backups: boolean
-  onBackups: () => void
-  /** Daily shows its weeks. */
-  laid: boolean
-  keys: Ref<FrontKeys>
-}
-const fieldAt = (page: Page, place: Place): FieldId | null => (page === 'home' ? null : page === 'health' ? place : page)
-
-/** Home: the whole app from above. The window is one surface of nine fields, each a part of the app with its own live drawing. */
-export function Front(props: Props) {
-  const it = useFacts(props.world, props.data)
-  return <Mosaic {...props} it={it} />
+  onLog: (to: Undoer) => void
 }
 
-/* ---------- What moves ---------- */
+const placeOf = (kind: string): PlaceId => (kind === 'gym' ? 'gym' : areaOf(kind) === 'health' ? 'daily' : (areaOf(kind) as PlaceId))
+const dayName = (turn: number) => (turn === 0 ? 'Today' : turn === -1 ? 'Yesterday' : turn === 1 ? 'Tomorrow' : dayDate(turn).toLocaleDateString(undefined, { weekday: 'long' }))
+const dateName = (turn: number) => dayDate(turn).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+const quarter = (v: number) => Math.round(v * 4) / 4
+const timeAt = (t: number) => timeOf(Math.round(hourOf(t) * 60))
+/** How tall the big words may be, and how wide a button is about. */
+const TALL = 112
+const wideOf = (a: Act, first: boolean) => a.text.length * 8.4 + (first ? 38 + (a.by ? a.by.length * 7 + 10 : 0) : 32)
 
-/** The spring every field is on. A little soft, so that it gives when you come and swings in. */
-const [STIFF, DAMP] = [190, 22]
-/** The one a field comes forward on. It doesn't swing. */
-const [FORTH, CALM] = [150, 25]
-const zero = () => Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights
-const same = (a: Now, b: Now) =>
-  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.over === b.over && a.still === b.still && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.fresh === b.fresh && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
+/** Home: your days as one great dial that turns under a mark, and the nine places on the ring inside it. */
+export function Front({ stage, world, data, here, reduced, title, logged, keys, go, onAsk, onLog }: Props) {
+  const { today, todos } = world
+  const it = useFacts(world, data)
+  const now = world.hour
+  const shape = useMemo(() => shapeOf(stage), [stage])
+  const { cx, cy, R, ring, edge } = shape
 
-/** Where every field is right now. Each field listens only for itself, so in every frame only those are drawn again that changed. */
-class Places {
-  now = {} as Record<FieldId | 'corner', Now>
-  private heard = new Map<string, Set<() => void>>()
-  put(id: FieldId | 'corner', next: Now) {
-    if (this.now[id] && same(this.now[id], next)) return
-    this.now[id] = next
-    this.heard.get(id)?.forEach((f) => f())
-  }
-  listen = (id: string) => (f: () => void) => {
-    const all = this.heard.get(id) ?? new Set()
-    this.heard.set(id, all.add(f))
-    return () => void all.delete(f)
-  }
-}
-const useNow = (places: Places, id: FieldId | 'corner') => useSyncExternalStore(useMemo(() => places.listen(id), [places, id]), () => places.now[id])
-const At = ({ places, ...of }: { places: Places } & Omit<FieldProps, 'now'>) => <Field {...of} now={useNow(places, of.id)} />
+  const [t] = useState(() => motionValue(now))
+  const [inner] = useState(() => motionValue(places.indexOf(it.loud) * SLOT))
+  const [needle] = useState(() => motionValue(0))
+  const [open] = useState(() => motionValue(here ? 0 : 1))
+  const [rise] = useState(() => motionValue(here && !reduced ? 1 : 0))
+  /** What the mark is on, so that the words follow and nothing else is drawn again. */
+  const [at, setAt] = useState(now)
+  const [moving, setMoving] = useState(false)
+  /** The dial goes with the time, until you turn it. */
+  const [away, setAway] = useState(false)
+  /** The slot of the ring that was brought to the mark, while the words are about it. */
+  const [chosen, setChosen] = useState(false)
+  const [overSlot, setOverSlot] = useState<number | null>(null)
+  const [overThing, setOverThing] = useState<string | null>(null)
+  /** A to-do you hold under the mark while the day turns beneath it. */
+  const [held, setHeld] = useState<Todo | null>(null)
+  /** One you pull along the rim, and the hour it is at. */
+  const [pulled, setPulled] = useState<{ todo: Todo; at: number } | null>(null)
+  const [gone, setGone] = useState(!here)
+  const root = useRef<HTMLDivElement>(null)
+  const face = useRef<HTMLDivElement>(null)
+  const rim = useRef<SVGGElement>(null)
+  const inside = useRef<SVGGElement>(null)
+  const flap = useRef<SVGGElement>(null)
+  const plate = useRef<SVGSVGElement>(null)
+  const wound = useRef<SVGPathElement>(null)
+  const seam = useRef<SVGPathElement>(null)
+  /** Which segment opens: how far from the mark it stands. */
+  const door = useRef(0)
 
-/** How the day stood when you last came here or wrote something down. Nothing moves by itself while you look at it. */
-function useStanding(it: Facts, here: boolean) {
-  const [standing, set] = useState({ weights: it.weights, loud: it.loud })
-  const latest = useRef(it)
-  latest.current = it
-  const take = useCallback(() => set((was) => (was.weights === latest.current.weights && was.loud === latest.current.loud ? was : { weights: latest.current.weights, loud: latest.current.loud })), [])
-  useLayoutEffect(take, [it.turn, here, take])
+  const turn = turnOf(at)
+  const five = Math.floor(now * 12) / 12
+  const days = [world.calendar.days, world.food.meals, world.food.offers, world.daily.sleptBy, world.daily.dosesBy, world.money.days, world.outreach.leads]
+  const things = useMemo(() => around(world, turn, five), [turn, five, today, ...days]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Only one half turn each way is on the dial: beyond it lies the same hour of another day. */
+  const middle = Math.round(at / 2) * 2
+  const near = useMemo(() => things.filter((x) => Math.abs(x.at - middle) < 11), [things, middle])
+  const stops = useMemo(() => [...things.map((x) => x.at), now].sort((a, b) => a - b), [things, now])
+
+  /* The evening */
+  const blank = useMemo(() => stopsOf(it.blanks, it.left.split(' '), usualHours(world), five), [it.blanks, it.left, five]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ids = useMemo(() => blank.map((s) => s.id), [blank])
+  /** Where each question stands. It stays there once it is answered. */
+  const stood = useRef(new Map<string, number>())
+  const { asked, asking, over: ended, list, begin, key: askKey } = useWalkOn({ world, it, open: ids, here, onLog, onBegin: useCallback(() => { stood.current.clear(); setHeld(null); setChosen(false) }, []) })
+  // Where its outline lies already, or else at its own hour.
+  for (const s of blank) if (!stood.current.has(s.id)) stood.current.set(s.id, things.find((x) => x.usual && ('night' in x.usual ? s.id === 'night' : x.usual.slot === s.id))?.at ?? s.at)
+  /** The open places as they lie on the rim. Your usual meals and night are there as outlines already, and what has an hour of its own lies at it once it is written. */
+  const marks = useMemo(() => (turn !== 0 || !it.evening ? [] : [...new Set([...ids, ...(list ?? [])])].flatMap((id) => {
+    const full = !ids.includes(id)
+    const at = stood.current.get(id) ?? 0
+    if (full ? !['water', 'steps', 'spent', 'sky'].includes(id) : things.some((x) => x.usual && ('night' in x.usual ? id === 'night' : x.usual.slot === id))) return []
+    return [{ id, at, full }]
+  })), [turn, it.evening, ids, list, things])
+  const spots = useMemo(() => marks.map((m) => m.at), [marks])
+  const spot = asked ? stood.current.get(asked) ?? now : null
+  const notch = useRef<((by: 1 | -1) => void) | null>(null)
+  const usualNight = world.daily.offer
+  const [night, setNight] = useState<{ value: Night; part: 'from' | 'to'; usual: boolean }>({ value: { from: 0, to: 480 }, part: 'to', usual: false })
+  const sleeping = asked === 'night'
+
+  const live = useRef({ stops, now, away, here, held, sleeping, asked })
+  live.current = { stops, now, away, here, held, sleeping, asked }
+
+  /* Drawn straight from the values, without React in between. */
+  useLayoutEffect(() => {
+    let was = t.get()
+    const paint = () => {
+      rim.current?.setAttribute('transform', `rotate(${(-angleOf(t.get())).toFixed(3)})`)
+      if (wound.current) wound.current.setAttribute('d', live.current.asked && t.get() > 6.02 ? band(R - 4, R + 0.5, angleOf(6), angleOf(Math.min(t.get(), 29.9))) : '')
+    }
+    const paintRing = () => inside.current?.setAttribute('transform', `rotate(${(-inner.get()).toFixed(3)})`)
+    const paintNeedle = () => flap.current?.setAttribute('transform', `rotate(${needle.get().toFixed(2)})`)
+    const paintOpen = () => {
+      const p = open.get()
+      const el = root.current!
+      el.style.visibility = p >= 1 ? 'hidden' : ''
+      const hole = p > 0 && p < 1 ? opening(p, shape, door.current, stage.w, stage.h) : ''
+      // The segment is drawn around the middle of the dial, so the window around it is too.
+      face.current!.style.clipPath = hole ? `path(evenodd, 'M0 0H${stage.w}V${stage.h}H0Z${moved(hole, cx, cy)}')` : ''
+      face.current!.style.setProperty('--gone', String(clamp(p * 2.4)))
+      seam.current!.setAttribute('d', hole)
+      seam.current!.style.opacity = String(1 - p)
+    }
+    const paintRise = () => {
+      const v = rise.get()
+      plate.current!.style.transform = v ? `translateY(${(v * 190).toFixed(1)}px)` : ''
+      root.current!.style.setProperty('--come', String(1 - v))
+    }
+    const all = [
+      t.on('change', (v) => {
+        paint()
+        const by = passed(was, v, live.current.stops)
+        was = v
+        if (by && !reduced && rise.get() < 0.02) {
+          needle.jump(Math.sign(by) * -9)
+          animate(needle, 0, SNAP)
+        }
+        setAt(Math.round(v * 24) / 24)
+      }),
+      inner.on('change', paintRing), needle.on('change', paintNeedle), open.on('change', paintOpen), rise.on('change', paintRise),
+    ]
+    paint(); paintRing(); paintNeedle(); paintOpen(); paintRise()
+    return () => all.forEach((off) => off())
+  }, [stage, shape, cx, cy, R, t, inner, needle, open, rise, reduced, asked, gone])
+
+  const roll = useCallback((to: number, velocity?: number) => {
+    setMoving(true)
+    if (reduced) {
+      t.jump(to)
+      setAt(to)
+      return setMoving(false)
+    }
+    const far = Math.abs(to - t.get())
+    animate(t, to, far > 6 ? { duration: Math.min(1.1, 0.5 + far * 0.04), ease: FAR, onComplete: () => setMoving(false) } : { ...FALL, ...(velocity === undefined ? {} : { velocity }), onComplete: () => setMoving(false) })
+  }, [t, reduced])
+  /** Turns to an hour. To now, and it goes on with the time. */
+  const turnTo = useCallback((to: number, velocity?: number) => {
+    const home = Math.abs(to - live.current.now) < 0.02
+    if (live.current.sleeping) to = quarter(to)
+    else setAway(!home)
+    setChosen(false)
+    setOverThing(null)
+    roll(home && !live.current.sleeping ? live.current.now : to, velocity)
+  }, [roll])
+  const bring = useCallback((place: number) => {
+    const to = ringTo(inner.get(), place)
+    if (reduced) inner.jump(to)
+    else animate(inner, to, FALL)
+  }, [inner, reduced])
+  const choose = useCallback((place: number) => { setChosen(true); bring(place) }, [bring])
+
+  /* With the time. In the morning a new day begins, and the dial is simply where it is. */
+  const day0 = useRef(today)
   useEffect(() => {
-    let seen = Date.now()
-    // Back at the laptop, or in this window again.
-    const back = () => { if (document.visibilityState === 'visible') take() }
-    const move = () => { if (Date.now() - seen > 90_000) take(); seen = Date.now() }
-    window.addEventListener('focus', back)
-    document.addEventListener('visibilitychange', back)
-    window.addEventListener('pointermove', move)
-    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); window.removeEventListener('pointermove', move) }
-  }, [take])
-  return standing
-}
+    if (day0.current !== today) {
+      const by = daysBetween(day0.current, today) * DAY
+      day0.current = today
+      t.jump(t.get() - by)
+    }
+    if (!away && !live.current.asked) roll(now)
+  }, [now, away, today, roll, t])
 
-function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog, logged, onAsk, backups, onBackups, laid, keys }: Props & { it: Facts }) {
-  const here = page === 'home'
-  const { weights, loud } = useStanding(it, here)
-  const rest = useMemo(() => layout(stage.w, stage.h, weights), [stage, weights])
-  /** The hand, or the field the keyboard is on. */
-  const at = useRef<{ x: number; y: number } | null>(null)
-  const byKey = useRef(false)
-  const [near, setNear] = useState<FieldId | null>(null)
-  const [held, setHeld] = useState<Held | null>(null)
-  /** The page you are in, or last were in. */
-  const last = useRef<FieldId>(fieldAt(page, place) ?? 'calendar')
-  const inside = fieldAt(page, place)
-  if (inside) last.current = inside
-
-  /* Writing the day down */
-  const { asked, asking, says, begin, jump, key: askKey } = useWalk({ world, it, here, onLog, onBegin: useCallback(() => { at.current = null; setNear(null) }, []) })
-
-  /** Opening the app: the first field fills the window, taking its colour while it still stands, then the others push in and settle slowly. */
-  const [arrive] = useState(() => motionValue(here && !reduced ? 1 : 0))
+  /* From question to question, and back to now when they are over. */
+  const walked = useRef(false)
   useEffect(() => {
-    if (!arrive.get()) return
-    const run = animate(arrive, 0, { duration: 0.95, ease: [0.45, 0, 0.12, 1] })
-    const skip = () => { run.stop(); arrive.jump(0) }
-    window.addEventListener('pointerdown', skip)
-    window.addEventListener('keydown', skip)
-    return () => { run.stop(); window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip) }
-  }, [arrive])
+    if (asked === 'night') {
+      const value = usualNight ?? { from: 0, to: 480, rough: true }
+      setNight({ value, part: 'to', usual: !!usualNight })
+      return roll(value.to / 60)
+    }
+    if (spot !== null) roll(spot)
+    else if (walked.current) { setAway(false); roll(live.current.now) }
+  }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { walked.current = !!asked }, [asked])
+  /** The end of the night under the mark goes with the dial. */
+  const settled = sleeping && !moving ? Math.round(quarter(at) * 60) : null
+  useEffect(() => {
+    if (settled === null) return
+    setNight((n) => {
+      if (Math.abs(n.value[n.part] - settled) < 8) return n
+      const { from, to } = n.value
+      const latest = world.daily.latestOn(today)
+      const value = n.part === 'from' ? { from: clamp(settled, -240, to - 60), to } : { from, to: clamp(settled, Math.max(240, from + 60), Math.min(900, latest)) }
+      if (value[n.part] !== settled) roll(value[n.part] / 60)
+      return { ...n, value, usual: false }
+    })
+  }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
+  const take = useCallback((part: 'from' | 'to') => { setNight((n) => ({ ...n, part })); roll(night.value[part] / 60) }, [night.value, roll])
 
-  /** While you write in a field it stays as large as it is, wherever the hand goes. */
-  const typing = world.todos.text !== null
-  const locked = useCallback((): FieldId | null => {
-    if (typing) return 'calendar'
-    if (held) return held.what === 'water' ? 'daily' : 'calendar'
-    const el = document.activeElement
-    return el?.tagName === 'INPUT' ? (el.closest<HTMLElement>('.front .field')?.dataset.field as FieldId | undefined) ?? null : null
-  }, [typing, held])
-  const middle = useCallback((id: FieldId) => ({ x: rest[id].x + rest[id].w / 2, y: rest[id].y + rest[id].h / 2 }), [rest])
+  /* It arrives once: the dial comes up and runs in to now. Any key or click and it is there. */
+  useEffect(() => {
+    if (rise.get() === 0) return
+    t.jump(live.current.now - 4)
+    const a = [animate(rise, 0, ARRIVE), animate(t, live.current.now, ARRIVE)]
+    const skip = () => a.forEach((x) => x.complete())
+    window.addEventListener('pointerdown', skip, { once: true })
+    window.addEventListener('keydown', skip, { once: true })
+    return () => { window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip) }
+  }, [rise, t])
 
-  const [places] = useState(() => new Places())
-  const spring = useRef({ x: { ...weights }, v: zero(), room: null as Record<FieldId, Room> | null, forth: zero(), fv: zero(), boxes: rest as Boxes, by: 0, still: false })
-  const saidIn = useCallback((id: FieldId) => (says && id === 'calendar' ? says : it.said[id]), [says, it.said])
-  const step = useCallback((dt: number, now = false) => {
-    const s = spring.current
-    const jump = reduced || !s.room
-    const n = Math.max(1, Math.ceil(dt / 0.008))
-    const lock = here && !asked ? locked() : null
-    const want = swell(weights, pullOf(rest, here && !asked ? (lock ? middle(lock) : at.current) : null))
-    const toward = asked ? homeOf[asked] : null
-    let moving = false
-    for (const id of fieldIds) {
-      const goal = id === toward ? 1 : 0
-      if (jump) { s.x[id] = want[id]; s.v[id] = 0; s.forth[id] = goal; s.fv[id] = 0; continue }
-      for (let i = 0; i < n; i++) {
-        s.v[id] += ((want[id] - s.x[id]) * STIFF - s.v[id] * DAMP) * (dt / n)
-        s.x[id] = Math.max(0.05, s.x[id] + s.v[id] * (dt / n))
-        s.fv[id] += ((goal - s.forth[id]) * FORTH - s.fv[id] * CALM) * (dt / n)
-        s.forth[id] = clamp(s.forth[id] + s.fv[id] * (dt / n))
+  /* Going in and coming back */
+  const wasHere = useRef(here)
+  useLayoutEffect(() => {
+    if (wasHere.current === here) return
+    wasHere.current = here
+    if (here) {
+      setGone(false)
+      setChosen(false)
+      if (!live.current.away) t.jump(live.current.now)
+    } else setHeld(null)
+    const done = () => { if (!here) setGone(true) }
+    if (reduced) { open.jump(here ? 0 : 1); done() } else animate(open, here ? 0 : 1, { ...GO, onComplete: done })
+  }, [here, reduced, open, t])
+
+  /** What you type goes to its hour while you type it. */
+  const { draft } = todos
+  const writes = here && todos.text !== null && !todos.picked
+  const goal = writes && draft?.time ? daysBetween(today, draft.date) * DAY + minutesOf(draft.time) / 60 : null
+  useEffect(() => { if (goal !== null) turnTo(goal) }, [goal, turnTo])
+  const on = under(things, at)
+  const pointed = overThing && !moving && !asked && !pulled ? things.find((x) => x.key === overThing) ?? null : null
+  const thing = pointed ?? (away ? on : null)
+  const sections = useMemo(() => sectionsOf(world, it, data, () => todos.begin()), [it, data, world.gym.workouts, world.food.meals, world.daily.sleptBy, world.daily.waterBy, world.daily.dosesBy, world.money.days, world.outreach.leads, world.college.coming, world.wall.pieces, world.patterns.offers]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [slot, setSlot] = useState(() => slotAt(inner.get()))
+  useEffect(() => inner.on('change', (v) => setSlot(slotAt(v))), [inner])
+  const about = overSlot !== null && !asked && !pulled ? sections[placeAt(overSlot)] : chosen ? sections[placeAt(slot)] : null
+  /** The rings are geared: where the thing under the mark belongs comes to the mark as well. */
+  const stop = asked && blank.find((s) => s.id === asked)
+  const follows = stop ? stop.place : goal !== null && draft ? placeOf(draft.kind) : away ? on?.place ?? null : on?.place ?? it.loud
+  useEffect(() => { if (!chosen && follows !== null && !moving && here) bring(places.indexOf(follows)) }, [follows, chosen, moving, bring, here])
+
+  const enter = useCallback((id: PlaceId, at?: number) => {
+    door.current = at === undefined ? ringTo(inner.get(), places.indexOf(id)) - inner.get() : at * SLOT - inner.get()
+    go(leads[id].area, leads[id].place)
+  }, [go, inner])
+  const openThing = useCallback((x: Thing) => {
+    if (x.todo) return todos.pick(x.todo)
+    const { links } = world
+    enter(x.place)
+    if (x.place === 'gym' || x.place === 'food' || x.place === 'daily') links.health(x.place, x.date)
+    else if (x.place === 'money') links.money(x.date)
+    else if (x.place === 'college') links.subject(x.title)
+    else if (x.place === 'calendar') links.day(x.date)
+  }, [todos, world, enter])
+
+  /* Holding a to-do: it stays, the day moves. */
+  const hold = useCallback((todo: Todo) => { setHeld(todo); setAway(true) }, [])
+  const lay = useCallback((todo: Todo, to: number) => { todos.move(todo, { date: addDays(today, turnOf(to)), time: timeAt(to) }); onLog('todos') }, [todos, today, onLog])
+  const putDown = useCallback(() => {
+    if (!held) return
+    const to = quarter(t.get())
+    lay(held, to)
+    setHeld(null)
+    turnTo(to)
+  }, [held, t, lay, turnTo])
+  const plan = useCallback((first = '') => {
+    const to = quarter(t.get())
+    todos.begin(first, { date: addDays(today, turnOf(to)), time: timeAt(to), ...(to < now ? { done: true } : {}) })
+  }, [t, todos, today, now])
+
+  const act = (a: Act) => { a.does(); if (a.place) onLog(a.place) }
+  const does = (todo: Todo) => (todo.done ? todos.finish(todo) : finish(world, todo))
+  const tick = (todo: Todo): Act => ({ key: 'tick', text: todo.done ? 'Not done after all' : 'Done', by: 'Space', place: 'todos', does: () => does(todo) })
+  const change = (todo: Todo): Act => ({ key: 'change', text: 'Change', does: () => todos.pick(todo) })
+  const actsOf = (x: Thing): Act[] => {
+    if (x.usual) {
+      const { usual } = x
+      return ['night' in usual
+        ? { key: 'usual', text: 'As usual', by: 'Enter', place: 'daily', does: () => world.daily.log([{ is: 'sleep', words: '', night: usual.night }], today) }
+        : { key: 'usual', text: 'Had it', by: 'Enter', place: 'food', does: () => world.food.logAgain(usual.meal, { date: today, slot: usual.slot, at: timeOf(Math.round(minutesOf(usual.meal.time) / 5) * 5) }) },
+      { key: 'open', text: 'Something else', does: () => openThing(x) }]
+    }
+    if (x.todo) {
+      const { todo } = x
+      if (todo.done) return [tick(todo), change(todo)]
+      const move: Act = { key: 'move', text: 'Move', by: 'M', does: () => { turnTo(x.at); hold(todo) } }
+      return x.at < now + 1 ? [tick(todo), move, change(todo)] : [move, tick(todo), change(todo)]
+    }
+    return [{ key: 'open', text: `Open ${leads[x.place].name}`, by: 'Enter', does: () => openThing(x) }]
+  }
+
+  /* What is said */
+  const writing = it.blanks.length > 0
+  const said = ((): { hour: string; day: string; big: string; line: ReactNode; acts: Act[]; todo?: Todo; ink?: CSSProperties } => {
+    const hour = clock(hourOf(at), true)
+    const day = away ? `${dayName(turn)}${Math.abs(turn) < 2 ? `, ${dayDate(turn).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}` : ` ${dayDate(turn).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`}` : dateName(0)
+    if (held) return { hour: clock(hourOf(quarter(at)), true), day, big: held.text, line: 'Turn the day until it lies where you want it.', acts: [{ key: 'put', text: 'Put it here', by: 'Enter', does: putDown }, { key: 'no', text: 'Leave it', does: () => setHeld(null) }] }
+    if (pulled) return { hour: clock(hourOf(pulled.at), true), day, big: pulled.todo.text, line: 'Let go, and it lies there.', acts: [] }
+    if (about) return { hour: about.value, day: about.what, big: leads[about.id].name, line: about.said.big === leads[about.id].name ? about.said.line : [about.said.big && `${about.said.big}${about.said.line && !/^(to|in|written)\b/.test(about.said.line) ? '.' : ''}`, about.said.line].filter(Boolean).join(' '), acts: [{ key: 'in', text: `Open ${leads[about.id].name}`, by: 'Enter', does: () => enter(about.id, overSlot ?? slot) }, ...about.acts] }
+    if (thing) return { hour: thing.hour === null ? hour : clock(thing.hour, true), day: pointed ? `${dayName(turnOf(thing.at))}${thing.hour === null ? ', any time' : ''}` : thing.hour === null ? `${day}, any time` : day, big: thing.title, line: thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
+    if (away) {
+      const past = at < now
+      return { hour, day, big: past ? 'Nothing written here' : 'Free', line: past ? 'Type what you did then, and it lies here.' : 'Type something, and it lies here.', acts: [{ key: 'add', text: past ? 'Write it down' : 'Plan something here', by: past ? undefined : 'Enter', does: () => plan() }] }
+    }
+    const add: Act = { key: 'add', text: 'Plan something', does: () => todos.begin() }
+    if (it.empty) return { hour, day, big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”, and it lies at its hour.', acts: [{ ...add, by: 'or just type' }, { key: 'ask', text: 'Write something down', does: onAsk }] }
+    const first = data.focus?.todo && data.focus.state !== 'done' && !it.lesson ? data.focus.todo : undefined
+    const quick = quickOf(world)
+    if (ended) { const end = endOf(it.blanks, 'Still open'); return { hour, day, big: end.big, line: end.line, acts: writing ? [{ key: 'write', text: 'Go on', by: 'Enter', does: begin }, add] : [add] } }
+    if (writing) return { hour, day, big: it.said.calendar.big, line: `${it.doing ? `${it.doing}. ` : ''}What isn’t written down yet lies open on the dial.`, acts: [{ key: 'write', text: 'Begin', by: 'Enter', does: begin }, ...(first ? [{ ...tick(first), text: `Done: ${cut(first.text, 20, 1)}` }] : []), ...quick] }
+    const { big, line } = it.said[it.loud]
+    const then = it.loud === 'calendar' ? line : `${line} ${it.said.calendar.big}.`
+    if (first) return { hour, day, big, line: then, todo: first, acts: [tick(first), change(first), add, ...quick] }
+    const own = it.loud === 'calendar' ? [] : sections[places.indexOf(it.loud)].acts
+    return { hour, day, big, line: then, acts: [...(it.lesson ? [{ key: 'in', text: 'Open College', does: () => { enter('college'); world.links.subject(it.lesson!.lesson.name) } }] : own.slice(0, 1)), add, ...quick] }
+  })()
+
+  /* Keys */
+  const goalRef = useRef<number | null>(null)
+  keys.current = (e) => {
+    if (!here || e.ctrlKey || e.metaKey || e.altKey) return false
+    const target = e.target as HTMLElement
+    const k = e.key
+    const way = { ArrowRight: 1, ArrowLeft: -1 }[k] as 1 | -1 | undefined
+    const up = { ArrowUp: 1, ArrowDown: -1 }[k] as 1 | -1 | undefined
+    if (asked) {
+      if (sleeping && way) {
+        goalRef.current = (moving && goalRef.current !== null ? goalRef.current : night.value[night.part] / 60) + way * 0.25
+        return turnTo(goalRef.current), true
       }
-      if (Math.abs(want[id] - s.x[id]) < 0.002 && Math.abs(s.v[id]) < 0.01) s.x[id] = want[id]
-      else moving = true
-      if (Math.abs(goal - s.forth[id]) < 0.002 && Math.abs(s.fv[id]) < 0.02) s.forth[id] = goal
-      else moving = true
+      if (sleeping && up) return take(night.part === 'to' ? 'from' : 'to'), true
+      if (up && notch.current) return notch.current(up), true
+      return askKey(e)
     }
-    const a = arrive.get()
-    const grown = a > 0 ? 'calendar' : last.current
-    // The others are out of the window as the words of the page come. It brakes to a stop, because the spring is still fast there.
-    const far = clamp(open[leads[grown].area].get())
-    const by = a > 0 ? a : 1 - (1 - progress(far, 0, 0.8)) ** 1.8
-    const over = a > 0 ? 0 : progress(far, 0.9, 0.99)
-    // Nothing has changed since the last frame, so there is nothing to work out.
-    if (!moving && !now && s.still && s.by === by + over) return
-    s.by = by + over
+    if (todos.text !== null || target.closest('input, textarea, [role="dialog"], header')) return false
+    if (way) {
+      const from = moving && goalRef.current !== null ? goalRef.current : t.get()
+      const to = held ? quarter(from) + way * 0.25 : e.shiftKey ? from + way * DAY : next(from, way, live.current.stops)
+      goalRef.current = to
+      return turnTo(to), true
+    }
+    if (k === 'PageUp' || k === 'PageDown') return turnTo(settle(t.get() + (k === 'PageUp' ? -DAY : DAY), 0, live.current.stops)), true
+    if (k === 'Home') return turnTo(now), true
+    if (up) return choose((slotAt(inner.get()) + (chosen ? -up : 0) + 90) % 9), true
+    if (/^[1-9]$/.test(k) && !away) return choose(Number(k) - 1), true
+    if (k === 'Escape') {
+      if (pulled) return setPulled(null), true
+      if (held) return setHeld(null), true
+      if (chosen) return setChosen(false), true
+      if (away) return turnTo(now), true
+      return false
+    }
+    if (held) {
+      if (k === 'Enter') putDown()
+      return k.length === 1 || k === 'Enter'
+    }
+    if (target.closest('button, [role="button"]') && (k === 'Enter' || k === ' ')) return false
+    if (k === 'Enter') {
+      const a = said.acts.find((x) => x.by === 'Enter') ?? (away ? said.acts[0] : undefined)
+      if (a) act(a)
+      return !!a
+    }
+    const todo = thing?.todo ?? (away ? undefined : data.focus?.state !== 'done' && !it.lesson ? data.focus?.todo : undefined)
+    if (k === ' ' && todo) return act(tick(todo)), true
+    if (!chosen && k === 'm' && thing?.todo && !thing.todo.done) return turnTo(thing.at), hold(thing.todo), true
+    if (k === 'Delete' && thing?.todo) return todos.remove(thing.todo), onLog('todos'), true
+    // What you begin to type while the dial is turned to an open hour goes there.
+    if (/^[\p{L}\p{N}]$/u.test(k) && away && !on) return plan(k), true
+    return false
+  }
 
-    const fulls: Full[] = [...(by > 0 ? [{ id: grown, by }] : []), ...fieldIds.flatMap((id) => (s.forth[id] > 0 ? [{ id, by: s.forth[id] * (1 - by), most: ASKING }] : []))]
-    const boxes = (s.boxes = layout(stage.w, stage.h, s.x, fulls))
-    // What a field shows goes by where it is going, so it never stops halfway.
-    const goal = layout(stage.w, stage.h, want)
-    const ease = jump ? 1 : 1 - Math.exp(-dt * 12)
-    s.room ??= {} as Record<FieldId, Room>
-    let eased = true
-    for (const id of fieldIds) {
-      const aim = roomAim(id, goal[id], saidIn(id), here && !asked && want[id] > weights[id] * 1.02, loud === id, (spare) => rowsFor(id, { world, it, data }, spare))
-      const was = s.room[id] ?? aim
-      const to = (k: keyof Room) => { const d = aim[k] - was[k]; if (Math.abs(d) < 0.01) return aim[k]; eased = false; return was[k] + d * ease }
-      s.room[id] = { line: to('line'), tools: to('tools'), tier: to('tier'), rows: aim.rows ? to('rows') : was.tools > 0.05 && !jump ? was.rows : 0 }
-    }
-    s.still = !moving && eased
-    const forth = fieldIds.reduce((sum, id) => sum + s.forth[id], 0)
-    for (const id of [...fieldIds, 'corner'] as const) {
-      const b = boxes[id]
-      const [x, y] = [Math.round(b.x), Math.round(b.y)]
-      const asks = id === 'corner' ? 0 : s.forth[id]
-      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, over: id === grown ? over : 0, still: s.still && (by === 0 || by === 1), away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)), fresh: a > 0 && id === grown })
-    }
-  }, [reduced, here, asked, locked, weights, rest, middle, arrive, open, stage, saidIn, loud, world, it, data, places])
-  if (!places.now.calendar) step(0, true)
-  useFrame(step)
-  // A new size of the window, or something written down, is there at once.
-  useLayoutEffect(() => step(0.016, true), [step])
-
+  /* The wheel: each notch is worth a little, and once it stops the nearest thing catches the dial. */
+  const turned = useRef({ to: 0, timer: 0, from: 0 })
   useEffect(() => {
-    if (!here || asked) { at.current = null; setNear(null); return }
-    const move = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return
-      if ((e.target as Element).closest?.('.bubble, .any, .backups, [role="dialog"]')) return
-      byKey.current = false
-      const [x, y] = [e.clientX / stage.k, e.clientY / stage.k]
-      const { corner } = spring.current.boxes
-      // The clock is no field: over it nothing swells.
-      if (x > corner.x && y < corner.y + corner.h) { at.current = null; return setNear(null) }
-      const p = settle(spring.current.boxes, rest, x, y)
-      at.current = p
-      spring.current.still = false
-      setNear(p.id)
-    }
-    const out = (e: PointerEvent) => { if (!e.relatedTarget) { at.current = null; spring.current.still = false; setNear(null) } }
-    window.addEventListener('pointermove', move)
-    document.addEventListener('pointerout', out)
-    return () => { window.removeEventListener('pointermove', move); document.removeEventListener('pointerout', out) }
-  }, [here, asked, rest, stage.k])
-
-  const onNear = useCallback((id: FieldId | null) => {
-    if (id) { byKey.current = true; at.current = middle(id) } else if (byKey.current) { byKey.current = false; at.current = null } else return
-    spring.current.still = false
-    setNear(id)
-  }, [middle])
-  const onOpen = useCallback((id: FieldId) => go(leads[id].area, leads[id].place), [go])
-  const writes = it.blanks.length > 0 && !says
-  const onGo = useCallback((id: FieldId) => {
-    // While you write, a click on a field at the edge brings its question, if there is one left.
-    if (asked) jump((what) => homeOf[what] === id)
-    else if (id === 'calendar' && writes) begin()
-    else onOpen(id)
-  }, [asked, jump, writes, begin, onOpen])
-  const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .f-face`)?.focus({ preventScroll: true }), [])
-  useImperativeHandle(keys, () => ({
-    walk: (key) => {
-      const now = (document.activeElement?.closest<HTMLElement>('.front .field')?.dataset.field as FieldId | undefined) ?? near
-      walkTo(now ? beside(rest, now, key) : 'calendar')
-    },
-    skip: () => { if (!arrive.get()) return false; arrive.jump(0); return true },
-    key: (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return false
-      if (asked) return askKey(e)
-      // Enter with nothing in particular chosen begins the day.
-      if (e.key !== 'Enter' || typing || !writes || (e.target as HTMLElement).closest('button, input, [tabindex="0"]')) return false
+    const el = root.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!live.current.here || (e.target as Element).closest('[data-scroll]')) return
       e.preventDefault()
-      begin()
-      return true
-    },
-  }), [near, rest, walkTo, arrive, asked, askKey, writes, typing, begin])
-  const [gone, setGone] = useState(false)
-  useFrame(() => { const now = !here && clamp(open[leads[last.current].area].get()) > 0.998; if (now !== gone) setGone(now) })
-  if (!here && gone) return null
-  const lit = here && !asked ? (locked() ?? near) : null
+      const by = (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX) * (e.deltaMode === 1 ? 33 : 1)
+      if (!by) return
+      const w = turned.current
+      if (live.current.asked && !live.current.sleeping) {
+        // It changes the answer instead, one step for every notch.
+        w.to += by
+        if (Math.abs(w.to) >= 60) { notch.current?.(w.to > 0 ? -1 : 1); w.to = 0 }
+        return
+      }
+      if ((e.target as Element).closest('.dl-ring') && !live.current.asked) {
+        clearTimeout(w.timer)
+        inner.set(inner.get() + by * 0.1)
+        w.timer = window.setTimeout(() => { w.timer = 0; choose(placeAt(slotAt(inner.get()))) }, 130)
+        return
+      }
+      if (!w.timer) w.to = w.from = t.get()
+      clearTimeout(w.timer)
+      w.to += by * (live.current.sleeping ? 0.0025 : 0.0042)
+      if (!live.current.sleeping) setAway(true)
+      setChosen(false)
+      roll(w.to)
+      w.timer = window.setTimeout(() => {
+        w.timer = 0
+        const { stops, held, sleeping } = live.current
+        const way = w.to > w.from ? 1 : -1
+        let to = held || sleeping ? quarter(w.to) : settle(w.to, 0, stops)
+        // A single notch always gets somewhere.
+        if (!held && !sleeping && (to - w.from) * way < 0.02) to = next(w.from, way, stops)
+        turnTo(to)
+      }, 120)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [t, inner, roll, turnTo, choose, gone])
+
+  /* By hand: the point you hold stays under it, and thrown it runs on. On something still to be done, that goes with the hand and the day stays. */
+  const dragged = useRef(false)
+  const grab = (e: React.PointerEvent) => {
+    if (e.button || (asked && !sleeping)) return
+    const box = root.current!.getBoundingClientRect()
+    const k = box.width / stage.w || 1
+    const spotOf = (ev: { clientX: number; clientY: number }) => [(ev.clientX - box.left) / k, (ev.clientY - box.top) / k] as const
+    const el = e.target as Element
+    const isRing = !!el.closest('.dl-ring')
+    const mine = held || asked ? null : things.find((x) => x.key === el.closest('.dl-thing[data-moves]')?.getAttribute('data-key'))
+    const [x0, y0] = spotOf(e)
+    let last = angleAt(shape, x0, y0)
+    let sum = 0
+    const start = isRing ? inner.get() : t.get()
+    const trail: [number, number][] = []
+    let to = mine?.at ?? 0
+    let edgeOn = 0
+    dragged.current = false
+    t.stop()
+    const move = (ev: PointerEvent) => {
+      const [x, y] = spotOf(ev)
+      const a = angleAt(shape, x, y)
+      sum += shortWay(last, a)
+      last = a
+      if (!dragged.current && Math.hypot(x - x0, y - y0) < 5) return
+      if (!dragged.current) {
+        dragged.current = true
+        document.documentElement.classList.add('grabbing')
+        setChosen(false)
+        setOverThing(null)
+        if (mine) setMoving(false)
+        else if (!isRing) { if (!asked) setAway(true); setMoving(true) }
+      }
+      if (mine) {
+        // At the edge of the window the day comes along.
+        edgeOn = x < 50 ? -1 : x > stage.w - 50 ? 1 : 0
+        return pull()
+      }
+      if (isRing) return inner.set(start - sum)
+      const v = start - sum / 15
+      trail.push([ev.timeStamp || performance.now(), v])
+      if (trail.length > 6) trail.shift()
+      t.set(v)
+    }
+    const pull = () => { to = quarter(mine!.at + sum / 15 + t.get() - start); setPulled({ todo: mine!.todo!, at: to }) }
+    const along = mine ? window.setInterval(() => { if (edgeOn) { t.set(t.get() + edgeOn * 0.05); setAway(true); pull() } }, 16) : 0
+    const end = (ev: Event) => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      window.clearInterval(along)
+      document.documentElement.classList.remove('grabbing')
+      setPulled(null)
+      if (!dragged.current) return
+      setTimeout(() => (dragged.current = false))
+      if (mine) { if (ev.type === 'pointerup' && to !== mine.at) lay(mine.todo!, to); return }
+      if (isRing) return choose(placeAt(slotAt(inner.get())))
+      const [a, b] = [trail[0], trail.at(-1)!]
+      const speed = b[0] - a[0] > 8 ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0
+      turnTo(live.current.held || live.current.sleeping ? quarter(coasts(t.get(), speed)) : settle(t.get(), speed, live.current.stops), speed)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+  const pick = useCallback((x: Thing) => {
+    if (dragged.current || live.current.held || live.current.asked) return
+    if (Math.abs(x.at - t.get()) < 0.03) return openThing(x)
+    turnTo(x.at)
+  }, [t, turnTo, openThing])
+  const openSlot = useCallback((s: number) => { if (!dragged.current && !live.current.held) enter(places[placeAt(s)], s) }, [enter])
+  const over = useCallback((key: string | null) => setOverThing(key), [])
+  const onTurn = useCallback((to: number) => { if (!live.current.asked) turnTo(to) }, [turnTo])
+  const seen = useMemo((): [number, number] => { const lies = (x: number) => (Math.asin(clamp((x - cx) / (R - 60), -1, 1)) * 180) / Math.PI / 15; return [lies(0), lies(stage.w)] }, [cx, R, stage.w])
+  const tomorrow = useMemo(() => (it.evening && !away ? thingsOn(world, 1, five).filter((x) => x.hour !== null).sort((a, b) => a.at - b.at)[0] ?? null : null), [things, it.evening, away]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const top = edge - 244
+  const left = { left: 48, width: cx - 76, top }
+  const right = { left: cx + 28, width: stage.w - cx - 28 - 48, top }
+  if (!here && gone) return <div ref={root} className="dl" hidden><div ref={face}><svg ref={plate}><path ref={seam} /></svg></div></div>
+  const set = fit(said.big, right.width, TALL, 98, 2)
+  const wide = ((held ?? pulled?.todo ?? draft)?.minutes ?? 0) / 60
+  const hand = held ? inkOf(placeOf(held.kind)) : pulled ? inkOf(placeOf(pulled.todo.kind)) : draft ? inkOf(placeOf(draft.kind)) : undefined
+  let room = right.width
+  const acts = said.acts.filter((a, i) => (room -= wideOf(a, !i) + 10) > 0)
+  const line = !away && !about && !thing && !writing && it.evening && tomorrow && typeof said.line === 'string' && !said.line.includes('omorrow') ? `${said.line} Tomorrow starts with ${tomorrow.title} at ${clock(tomorrow.hour!, true)}.` : said.line
+  const ghost = (from: number, long: number, text = '') => (
+    <g className="dl-ghost" style={hand}>
+      <path d={long ? band(R - TRACK.band[1], R - TRACK.band[0], angleOf(from), angleOf(from + long), 1.5) : band(R - TRACK.mark - 10, R - TRACK.mark + 10, angleOf(from) - 0.18, angleOf(from) + 0.18)} />
+      {text && long >= 0.75 && <text transform={`rotate(${angleOf(from + long / 2)})`} y={-R + 38}>{cut(text, long * 236 - 20, 8.4)}</text>}
+    </g>
+  )
+
   return (
-    <div className="front" inert={!here} data-asking={!!asked || undefined}>
-      {fieldIds.map((id) => (
-        <At
-          key={id} places={places} id={id} laid={laid} it={it} world={world} data={data} stage={stage} near={lit === id} loud={!asked && !says && loud === id} pale={it.lacking.includes(id) && id !== 'calendar'}
-          door={leads[id].place && leads[id].place !== place ? undefined : leads[id].area} logged={logged?.field === id && !asked ? logged : null} held={held && (held.what === 'water') === (id === 'daily') ? held : null} setHeld={setHeld}
-          asking={asked && homeOf[asked] === id ? asking : null} says={id === 'calendar' ? says : null} onLog={onLog} onGo={onGo} onOpen={onOpen} onNear={onNear}
-        />
-      ))}
-      <Corner places={places} hour={data.hour} waiting={world.gym.store.waiting} backups={backups} onAsk={onAsk} onBackups={onBackups} />
+    <div ref={root} className="dl" inert={!here} data-held={!!held || undefined} data-away={away || undefined} data-asking={!!asked || undefined} style={{ width: stage.w, height: stage.h }}>
+      <div ref={face} className="dl-window">
+        <svg ref={plate} className="dl-plate" width={stage.w} height={stage.h} onPointerDown={grab}>
+          <g transform={`translate(${cx} ${cy})`}>
+            <g ref={rim}>
+              <Engraved shape={shape} hour={(((Math.round(at)) % 24) + 24) % 24} dawn={turn + (hourOf(at) >= 18 ? 1 : 0)} />
+              <path ref={wound} className="dl-wound" />
+              <path className="dl-now" d={band(R - TRACK.tick, R, angleOf(now) - 0.045, angleOf(now) + 0.045)} />
+              <Rim shape={shape} things={near} blanks={spots} on={!about ? on?.key ?? null : null} held={held?.id ?? pulled?.todo.id ?? null} onPick={pick} onOver={over} />
+              {marks.map((m) => <circle key={m.id} className="dl-blank" data-full={m.full || undefined} data-on={m.id === asked || undefined} cy={-(R - TRACK.mark)} r={6} transform={`rotate(${angleOf(m.at)})`} />)}
+              {sleeping && (() => {
+                const ends = { from: night.value.from / 60, to: night.value.to / 60, [night.part]: moving ? at : night.value[night.part] / 60 }
+                return ends.to > ends.from && <path className="dl-slept" style={inkOf('daily')} d={band(R - TRACK.band[1], R - TRACK.band[0], angleOf(ends.from), angleOf(ends.to))} />
+              })()}
+              {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
+            </g>
+            <circle r={ring} className="dl-well" />
+            <g ref={inside} className="dl-ring"><Ring shape={shape} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
+            <circle r={ring - DEEP} className="dl-hub" />
+            <circle r={ring} className="dl-edge" />
+            {(held || goal !== null) && ghost(0, wide, held?.text ?? draft?.text)}
+          </g>
+          <g className="dl-mark">
+            <path d={`M${cx} ${top + 4}V${edge - 14}`} />
+            <path d={`M${cx} ${edge}V${edge + TRACK.tick + 22}`} data-thin />
+            <g transform={`translate(${cx} ${edge - 16})`}><g ref={flap}><path className="dl-needle" d="M-6 -4H6L0.900 22H-0.900Z" /></g></g>
+          </g>
+        </svg>
+        <Whole things={things} open={blank} at={at} now={now} away={away || !!asked} seen={[at + seen[0], at + seen[1]]} onTurn={onTurn} />
+        {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} left={left} right={right} night={{ ...night, take }} notch={notch} /> : (
+          <>
+            <div className="dl-hour" style={left}>
+              <p className="dl-digits" style={said.hour.length > 8 ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
+              <p>{said.day}</p>
+              {away && !held && !writes && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
+            </div>
+            <div className="dl-says" style={right}>
+              {writes ? <div className="dl-add"><AddLine todos={todos} onAdd={() => onLog('todos')} /></div> : (
+                <>
+                  <h1 ref={title} tabIndex={-1} style={{ fontSize: set.size }}>
+                    {said.todo ? <Stroke rows={set.lines} k={stage.k} label={said.todo.text} onDone={() => { does(said.todo!); onLog('todos') }} onOpen={() => todos.pick(said.todo!)} /> : set.lines.map((l) => <span key={l}>{l} </span>)}
+                  </h1>
+                  {logged?.said && !held && !pulled && !chosen ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
+                  <div className="dl-acts">
+                    {acts.map((a, i) => <button key={a.key} type="button" data-first={!i || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && <kbd>{a.by}</kbd>}</button>)}
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+      <svg className="dl-seam" width={stage.w} height={stage.h} aria-hidden="true"><path ref={seam} transform={`translate(${cx} ${cy})`} /></svg>
     </div>
   )
 }
-const NONE: Room = { line: 0, tools: 0, tier: 0, rows: 0 }
-
-/** The strip over the right column: the day, the line for everything, the backups and the time. */
-function Corner({ places, hour, waiting, backups, onAsk, onBackups }: { places: Places; hour: number; waiting: number; backups: boolean; onAsk: () => void; onBackups: () => void } & Partial<ComponentProps<'div'>>) {
-  const { box: { x, y, w, h } } = useNow(places, 'corner')
-  if (w < 2 || h < 2) return null
-  return (
-    <div className="front-corner" style={{ left: x, top: y, width: w, height: h }}>
-      <div className="corner-in" style={{ opacity: progress(w, 340, 420) * progress(h, 30, 50) }}>
-      <span className="corner-day">{waiting ? <b role="status" title="The app was closed. Open start.bat again, and they are saved by themselves. Until then they are kept here.">{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for start.bat</b> : dayDate(0).toLocaleDateString(undefined, w > 520 ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })}</span>
-      <button type="button" className="corner-ask" onClick={onAsk} aria-label="Find or log anything" title="Find or log anything (Ctrl K)">
-        <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" /><path d="M11.300 11.300L15 15" /></svg><kbd>Ctrl K</kbd>
-      </button>
-      <button type="button" className="corner-backups" data-backups aria-expanded={backups} onClick={onBackups}>Backups</button>
-      <time>{clock(hour, true)}</time>
-      </div>
-    </div>
-  )
+/** A path of arcs and lines, moved. */
+function moved(d: string, x: number, y: number) {
+  return d.replace(/([ML])([-\d.]+) ([-\d.]+)/g, (_, c, a, b) => `${c}${(+a + x).toFixed(1)} ${(+b + y).toFixed(1)}`).replace(/(A[-\d.]+ [-\d.]+ 0 [01] [01] )([-\d.]+) ([-\d.]+)/g, (_, c, a, b) => `${c}${(+a + x).toFixed(1)} ${(+b + y).toFixed(1)}`)
 }

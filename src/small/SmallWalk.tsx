@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { World } from '../anything/world'
-import { Ask, type Asking } from '../front/Ask'
+import { Ask, type Asking } from './Ask'
 import { homeOf, type Facts } from '../front/facts'
 
-/** The evening's questions in a narrow window: one to a screen, each in the pigment of its field. What they ask and save is front/Ask.tsx. */
+/** The evening's questions in a narrow window: one to a screen, each in the pigment of its field. What they ask and save is small/Ask.tsx. */
 export function SmallWalk({ world, it, asking, onKey }: { world: World; it: Facts; asking: Asking; onKey: (e: KeyboardEvent) => boolean }) {
   const el = useRef<HTMLDivElement>(null)
   const { innerWidth: w, innerHeight } = window

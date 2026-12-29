@@ -104,6 +104,8 @@ export function useFacts(world: World, data: Snapshot) {
   const standing = { hour, soon, about, due: due?.days ?? null, letters: outreach.due.length, bill: bill ? daysBetween(today, bill.date) : null, hungry, blanks: lacking, trained: body.last?.date === today, empty }
   const loud = loudOf(standing)
 
+  /** What is on right now, for where the big words are about something else. */
+  let doing = ''
   const said = ((): Record<FieldId, Said> => {
     if (empty) return FIRST
     const words = headline('home', data)
@@ -119,6 +121,7 @@ export function useFacts(world: World, data: Snapshot) {
     const next = nextOn(days, hour, lesson ? null : focus?.id ?? null)
     const note = homeLine(words.note, days, calendar.days.on(addDays(today, 1)), hour, focus?.id ?? null)
     const now = lesson ? `${lesson.lesson.name} until ${clock(lesson.to)}` : words.title
+    if (focus || lesson) doing = now
     const of: Record<FieldId, Said> = {
       calendar: blanks.length ? { big: 'Write the day down', line: `${focus || lesson ? `${now}. ` : ''}What isn’t written down yet is pale.` }
         : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${next ? ` Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : ''}`.trim() || note }
@@ -148,7 +151,7 @@ export function useFacts(world: World, data: Snapshot) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const weights = useMemo(() => weightsFor(standing), [JSON.stringify({ ...standing, hour: Math.floor(hour * 4) })])
   const list = {
-    empty, evening, blanks, lacking, loud, body, eaten, plate, beams, threads, waiting, rows, spans, nights, slot, usual, due, weights, lesson, turn: store, day: days, now: clock(hour, true), said: JSON.stringify(said),
+    empty, evening, blanks, lacking, loud, doing, body, eaten, plate, beams, threads, waiting, rows, spans, nights, slot, usual, due, weights, lesson, turn: store, day: days, now: clock(hour, true), said: JSON.stringify(said),
     /** The meals of today that are still to be written down. */
     left: mealsLeft(food.meals, today, nonesOn(store.settings, today)).join(' '),
     /** What there was none of today, as you said. */

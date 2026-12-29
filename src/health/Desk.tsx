@@ -7,13 +7,13 @@ import { progress, smooth, useFrame } from '../motion'
 /** How much of the quiet ground is there: 1 on a page, 0 on the main page. */
 export const veil = (open: MotionValue<number>) => smooth(progress(open.get(), 0.08, 0.7))
 
-/** The pigment of a page, holding its header and its words. On the way in and out `t` says how far it is folded up from the box it fills. */
+/** The ground of a page, with its header and its words, and a fine line where the plate of the drawing begins. */
 export function Folded({ fold, w, h, t = 1 }: { fold: Fold; w: number; h: number; t?: number }) {
   const { band, wide, tall } = folding(fold, w, h, t)
-  return <div className="fill fold" aria-hidden="true"><i style={{ width: w, height: band }} />{tall > 0 && <i style={{ width: wide, height: tall }} />}</div>
+  return <div className="fill fold" aria-hidden="true"><i style={{ width: w, height: band }} />{tall > 0 && <i style={{ top: band - 1, width: wide, height: tall - band + 1 }} />}</div>
 }
 
-/** The ground every page stands on: paper, with its pigment folded up in the corner. */
+/** What every page stands on: a plate, and the ground around its words in the corner. */
 export function Desk({ open, fold, w, h }: { open: MotionValue<number>[]; fold: Fold | null; w: number; h: number }) {
   const el = useRef<HTMLDivElement>(null)
   const last = useRef(-1)

@@ -156,7 +156,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         if (at.closest('.air, .tasks-air')) return
         if (picked ? !at.closest('.pull, .tick, .bar-tick') : !at.closest('.tray, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
       }}
-      selector={picked ? `${inCalendar(picked.id)}, .front [data-id="${CSS.escape(picked.id)}"]` : laid ? '.calendar-world .laid-frame' : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
+      selector={picked ? `${inCalendar(picked.id)}, .dl [data-id="${CSS.escape(picked.id)}"]` : laid ? '.calendar-world .laid-frame' : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
       otherwise={!picked && id ? `.tray [data-piece=${id}]` : undefined}
     >
       <form

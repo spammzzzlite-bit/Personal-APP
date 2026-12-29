@@ -3,12 +3,12 @@ import { animate, motionValue } from 'motion/react'
 import type { World } from '../anything/world'
 import { views as calendarViews } from '../calendar/useCalendar'
 import { addDays, dayText } from '../data/dates'
-import { pageStyle } from '../day/theme'
+import { smallStyle } from '../day/theme'
 import { Catch } from '../desk/Catch'
 import { useSaid } from '../desk/saying'
 import { Switch } from '../desk/kit'
 import type { FieldId } from '../front/plan'
-import { Broken } from '../front/Broken'
+import { Broken } from './Broken'
 import { leads } from '../front/facts'
 import type { Page } from '../Header'
 import { Said, Unreadable } from '../health/Said'
@@ -33,8 +33,6 @@ import { usePullBack } from './pull'
 import { AreaSign, Back, Copies, Fold, Glass } from './signs'
 import { useKeyboardRoom, useSideways } from './touch'
 
-/** Below this the pages are laid out one under the other instead of on a stage. */
-export const isSmall = (width: number, height: number) => width < 720 || (width < 1000 && width / height < 0.95)
 
 export interface SmallProps {
   world: World
@@ -161,7 +159,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
   useLayoutEffect(() => {
     if (!wears) return
     const { style } = document.body
-    const colours = Object.entries(pageStyle(wears, world.hour))
+    const colours = Object.entries(smallStyle(wears, world.hour))
     for (const [name, colour] of colours) style.setProperty(name, colour)
     return () => { for (const [name] of colours) style.removeProperty(name) }
   }, [wears, world.hour])
@@ -226,7 +224,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
     : on === 'calendar' ? <Switch label="In the Calendar" at={cal.view} all={calendarViews} onPick={cal.show} />
       : desk?.views ? <Switch label={desk.views.label} at={desk.views.at} all={desk.views.all} onPick={desk.views.go} />
         : <b className="s-name">{dayText(today, today)}</b>
-  /** On Home itself the fields say it (front/Broken.tsx). */
+  /** On Home itself the fields say it (small/Broken.tsx). */
   const broken = !!store.problem && !there && !moving
   const problem = store.problem && !broken && <div className="s-page headline desk-words"><Unreadable store={store} title={null} onBackups={world.openBackups} /></div>
 
@@ -255,7 +253,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
         </DockAt>
         <div ref={setDock} className="s-dock" />
       </div>
-      {broken && <Broken store={store} w={wide} h={high - TABS_TALL - inset} small title={null} onBackups={world.openBackups} />}
+      {broken && <Broken store={store} w={wide} h={high - TABS_TALL - inset} title={null} onBackups={world.openBackups} />}
       {!store.problem && (!there || moving) && (
         <SmallHome keys={home} world={world} w={wide} h={high - TABS_TALL - inset} by={by} grown={fieldOf(last.current ?? 'calendar/')} over={!!shown} here={!there} reduced={reduced} onOpen={open} onAsk={onAsk} />
       )}

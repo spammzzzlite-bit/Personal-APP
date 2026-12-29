@@ -1,4 +1,4 @@
-/* A page is its field of Home, folded up (desk/fold.ts): what stands on the pigment takes its colours from it. */
+/* A page stands on the metal of the dial (desk/fold.ts): the header and the words on its ground, the drawing on a plate. What is on the ground takes its colours from here. In a small window the ground is still the pigment of the area. */
 .on-field.on-field {
   --desk: var(--field-desk);
   --panel: var(--field-panel);
@@ -38,7 +38,13 @@
   position: absolute;
   top: 0;
   left: 0;
+  box-sizing: border-box;
+  border: 0 solid var(--edge);
+  border-bottom-width: 1px;
   background: var(--field-desk);
+}
+.fold > i + i {
+  border-right-width: 1px;
 }
 /* From one page straight to another it takes the new colour and the new shape. */
 .health-desk .fold > i {
@@ -46,9 +52,6 @@
     width 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
     height 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
     background-color 0.35s;
-}
-.front .fold > i {
-  background: color-mix(in oklab, var(--field-desk) var(--go, 0%), var(--g));
 }
 
 /* What was just done, at the foot of the pigment */

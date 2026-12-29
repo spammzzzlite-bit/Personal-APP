@@ -78,7 +78,7 @@ export const listed = (all: string[], most = 3) => {
   return list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
 }
 /** What is said once the questions are over. It follows what is still open, also when something is taken back. */
-export function endOf(blanks: Blank[]): Said {
+export function endOf(blanks: Blank[], still = 'Still pale'): Said {
   const left = [...new Set(blanks.map((b) => b.words))]
-  return left.length ? { big: 'That’s it for now', line: `Still pale: ${listed(left, 9)}.` } : { big: 'That’s the day', line: 'All of it is written down.' }
+  return left.length ? { big: 'That’s it for now', line: `${still}: ${listed(left, 9)}.` } : { big: 'That’s the day', line: 'All of it is written down.' }
 }

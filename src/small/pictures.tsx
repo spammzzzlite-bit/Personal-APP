@@ -15,9 +15,8 @@ import { areaOf } from '../todos/words'
 import { boxOf, lettering } from '../wall/pieces'
 import { wallPlaces } from '../wall/places'
 import { beamsIn, between, daysIn, endsIn, flowIn, hangIn, nightsIn, rect, rowsIn, stairsIn, threadsIn, type Hang, type Room } from './drawings'
-import type { Facts } from './facts'
-import { lengthOf, type FieldId } from './plan'
-import { besideIn, daysAt } from './setting'
+import type { Facts } from '../front/facts'
+import { lengthOf, type FieldId } from '../front/plan'
 import { SAMPLE } from './samples'
 
 /*
@@ -28,6 +27,10 @@ import { SAMPLE } from './samples'
 /** How far a field is on its way to its page, and where the field stands on the screen. */
 export interface Land { stage: Stage; t: number; dx: number; dy: number }
 /** Something in your hand here, not saved yet. */
+/** Where the days in Patterns begin, once there is room for them beside the words. */
+const besideIn = (w: number) => progress(w, 340, 362)
+const daysAt = (w: number) => Math.min(w * 0.45, 276)
+
 export interface Held { what: 'water' | 'block'; id?: string; value: number }
 export interface Pic {
   world: World

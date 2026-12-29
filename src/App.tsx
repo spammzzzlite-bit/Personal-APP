@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motionValue, useReducedMotion, type MotionValue } from 'motion/react'
 import { FigureCuts } from './art/Figure'
 import { Anything } from './anything/Anything'
@@ -10,7 +10,7 @@ import { useCollege } from './college/useCollege'
 import { Arriving } from './desk/Arriving'
 import { Catch } from './desk/Catch'
 import type { Links } from './desk/module'
-import { Front, type FrontKeys } from './front/Front'
+import { Front } from './front/Front'
 import { DeskPage } from './desk/Page'
 import { MoneyPanel } from './money/MoneyPanel'
 import { MoneyWorld } from './money/MoneyWorld'
@@ -22,7 +22,8 @@ import { PatternsPanel } from './patterns/PatternsPanel'
 import { PatternsWorld } from './patterns/PatternsWorld'
 import { usePatterns } from './patterns/usePatterns'
 import { Sheet } from './small/Sheet'
-import { isSmall, Small } from './small/Small'
+import { isSmall } from './small/narrow'
+import { Small } from './small/Small'
 import { derive } from './data/derive'
 import type { AreaId } from './modules'
 import { hoursOf } from './day/hours'
@@ -57,7 +58,7 @@ import { You } from './health/You'
 import { tones as tonesOf, trained } from './health/workouts'
 import { axis, stageFor } from './layout'
 import { modules } from './modules'
-import { clamp, progress, smooth, useFrame } from './motion'
+import { clamp } from './motion'
 import { Boxes, ItemBox } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
@@ -77,22 +78,12 @@ const fromHash = (): { page: Page; place: Place | null } => {
 }
 const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gym' ? `#health/${place}` : `#${page}`)
 /** What leads to an area from the main page. */
-const doorTo = (id: Page) => document.querySelector<HTMLElement>(`.front [data-door="${id}"]`)
+const doorTo = (id: Page) => document.querySelector<HTMLElement>(`.dl [data-door="${id}"]`)
 type Logged = Undoer
 /** The pages that stand on the quiet ground and bring their own keys, words and undo. */
 const desks = ['college', 'money', 'outreach', 'patterns'] as const
 type DeskId = (typeof desks)[number]
 const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
-
-/** The header and the words of a page come once its field has filled the window, and those of the main page once the fields are back. */
-function Top({ inside, home, always, children }: { inside: MotionValue<number>; home: boolean; always: boolean; children: ReactNode }) {
-  const el = useRef<HTMLDivElement>(null)
-  useFrame(() => {
-    const shown = String(always ? 1 : home ? 1 - progress(inside.get(), 0, 0.3) : smooth(progress(inside.get(), 0.58, 0.93)))
-    if (el.current && el.current.style.opacity !== shown) el.current.style.opacity = shown
-  })
-  return <div ref={el} className="top on-desk" data-home={home || undefined}>{children}</div>
-}
 
 export function App() {
   const reduced = useReducedMotion() ?? false
@@ -133,7 +124,7 @@ export function App() {
   const inGym = inside === 'gym'
   const pushed = useRef(false)
   const keys = useRef(false)
-  const front = useRef<FrontKeys>(null)
+  const front = useRef<((e: KeyboardEvent) => boolean) | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
 
   const [open] = useState(() => {
@@ -167,9 +158,13 @@ export function App() {
       else if (at[id].get() !== to || at[id].isAnimating()) animate(at[id], to, SPRING)
     }
   }, [page, place, reduced, open, at])
+  const since = useRef<Page>(page)
   useLayoutEffect(() => {
+    // Home opens over the next page, so that one already stands as it is.
+    const past = since.current === 'home' || page === 'home'
+    since.current = page
     const move = (value: MotionValue<number>, to: number) => {
-      if (reduced) value.jump(to)
+      if (reduced || (past && to)) value.jump(to)
       else if (value.get() !== to || value.isAnimating()) animate(value, to, SPRING)
     }
     for (const m of modules) move(open[m.id], page === m.id ? 1 : 0)
@@ -310,7 +305,7 @@ export function App() {
         if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
-      if (page === 'home' && !problem && front.current?.key(e)) return
+      if (page === 'home' && !problem && front.current?.(e)) return e.preventDefault()
       const plans = page === 'home' || page === 'calendar'
       if (page === 'calendar' && !problem && planner.current.key(e)) {
         const inside = (e.target as HTMLElement).tagName === 'INPUT'
@@ -334,11 +329,7 @@ export function App() {
         e.preventDefault()
         return go('health', placeIds[(placeIds.indexOf(place) + (e.key === 'ArrowDown' ? 1 : -1) + placeIds.length) % placeIds.length])
       }
-      if (page === 'home') {
-        if (!e.key.startsWith('Arrow')) return
-        e.preventDefault()
-        return front.current?.walk(e.key)
-      }
+      if (page === 'home') return
       const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
       if (!by) return
       e.preventDefault()
@@ -460,7 +451,7 @@ export function App() {
   const lastPage = useRef<PageId>('calendar')
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
-  const colours = useMemo(() => (on ? pageStyle(on, day.hour) : undefined), [on, day.hour])
+  const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
   const fold = on && foldOf(on, stage, daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said in its field. */
@@ -484,9 +475,9 @@ export function App() {
     )
   }
 
-  /** What was just done from the main page is said in the field it was done in. */
+  /** What was just done from Home is said beside the mark. */
   const justLogged = page === 'home' && logged?.fresh
-    ? { field: logged.place === 'todos' ? 'calendar' as const : logged.place, said: gym.store.waiting ? 'Not saved yet: open start.bat and it saves by itself.' : undoes[logged.place].said, undoable: undoes[logged.place].undoable, undo: () => { undoes[logged.place].undo(); onLog(logged.place) } }
+    ? { said: gym.store.waiting ? 'Not saved yet: open start.bat and it saves by itself.' : undoes[logged.place].said, undoable: undoes[logged.place].undoable, undo: () => { undoes[logged.place].undo(); onLog(logged.place) } }
     : null
   /** The muscle you point at changes nothing in the words. */
   const { near, ...unpointed } = gym
@@ -514,8 +505,7 @@ export function App() {
       <FigureCuts />
       <main>
         <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} fold={fold} w={stage.w} h={stage.h} />
-        {problem && page === 'home' && <Broken store={gym.store} w={stage.w} h={stage.h} title={title} onBackups={toggleBackups} />}
-        {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} onAsk={ask} backups={backups} onBackups={toggleBackups} laid={daily.weeks} keys={front} />}
+        {problem && page === 'home' && <Broken store={gym.store} stage={stage} title={title} onBackups={toggleBackups} />}
         <You
           stage={stage} open={open.health} at={at} inside={page === 'health'} tones={inGym ? gym.tones : tonesToday} near={near}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
@@ -543,10 +533,9 @@ export function App() {
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
-      <Top inside={open.inside} home={page === 'home'} always={!!problem}>
-        <Still on={rest}><Header on={!!on} page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
-        <Words className={page === 'health' ? `headline ${place} desk-words on-field` : isDesk(page) ? `headline ${page} desk-words of-${page} on-field`  : page === 'calendar' ? 'headline on-field' : 'headline'} key={page === 'health' ? place : page}>
-          {page === 'home' ? null : page === 'calendar' ? (
+      {page !== 'home' && <div className="top on-desk words-top">
+        <Words className={page === 'health' ? `headline ${place} desk-words on-field` : isDesk(page) ? `headline ${page} desk-words of-${page} on-field` : page === 'calendar' ? 'headline on-field' : 'headline'} key={page === 'health' ? place : page}>
+          {page === 'calendar' ? (
             problem ? <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : (
               <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />
             )
@@ -558,8 +547,12 @@ export function App() {
             panels[place]
           )}
         </Words>
+      </div>}
+      {!problem && <Front world={world} data={data} stage={stage} here={page === 'home'} reduced={reduced} title={page === 'home' ? title : null} logged={justLogged} keys={front} go={go} onAsk={ask} onLog={onLog} />}
+      <div className="top on-desk front-head">
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
-      </Top>
+      </div>
       {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
       {belongs}
       {line}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { lists } from '../data/format'
 import { Cross } from '../desk/kit'
-import { isSmall } from '../small/Small'
+import { isSmall } from '../small/narrow'
 import { marksIn } from './match'
 import { Pane } from './Pane'
 import { cantAnswer } from './answers'

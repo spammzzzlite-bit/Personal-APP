@@ -15,9 +15,9 @@ import { clamp } from '../motion'
 import { doseText } from '../supplements/kinds'
 import { valueIn, weightText } from '../weight/trend'
 import { endsIn, flowIn, hangIn, rect } from './drawings'
-import type { Blank, None } from './evening'
-import type { Facts } from './facts'
-import { fit } from './plan'
+import type { Blank, None } from '../front/evening'
+import type { Facts } from '../front/facts'
+import { fit } from '../front/plan'
 
 /*
  * The day, written down in the evening. One field after the other comes forward with one question, and you answer it right

@@ -58,3 +58,6 @@ export function daysToSay(n: number, about: number | null, apart = 2): number[] 
   const round = [0, 4, 9, 14, 19, 24, n - 1]
   return about === null ? round : [...round.filter((i) => Math.abs(i - about) >= apart), about].sort((a, b) => a - b)
 }
+
+/** Below this the pages are laid out one under the other instead of on a stage. */
+export const isSmall = (width: number, height: number) => width < 720 || (width < 1000 && width / height < 0.95)

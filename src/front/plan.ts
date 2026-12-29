@@ -1,43 +1,14 @@
-import { clamp } from '../motion'
-
 /*
- * How the window is divided. Every field keeps its neighbours for good and only its size changes: a tree of cuts, down and
- * across, in which each field has a weight. So nothing can overlap, and there is never a gap. Only numbers, no React.
+ * What matters now, for the words of Home, and how much room each part gets in the mosaic of a small window. Only numbers, no React.
  */
 
 export type FieldId = 'calendar' | 'money' | 'outreach' | 'gym' | 'food' | 'college' | 'daily' | 'wall' | 'patterns'
 /** In the order you read them, which is the order Tab takes. */
 export const fieldIds: readonly FieldId[] = ['calendar', 'gym', 'college', 'daily', 'wall', 'food', 'patterns', 'money', 'outreach']
 
-/** The strip with the clock, Ctrl K and Backups is a small part of its own, over the right column. */
-type Leaf = FieldId | 'corner'
-type Cut = { across: Part[] } | { down: Part[] }
-type Part = Leaf | Cut
-const TREE: Part = { across: [
-  { down: ['calendar', { across: ['money', 'outreach'] }] },
-  { down: ['gym', 'food'] },
-  { down: ['corner', 'college', { across: ['daily', 'wall'] }, 'patterns'] },
-] }
-
 export interface Box { x: number; y: number; w: number; h: number }
-export type Boxes = Record<Leaf, Box>
+export type Boxes = Record<FieldId, Box>
 export type Weights = Record<FieldId, number>
-
-/** No field gets smaller than this, so its name and its number can always be read. */
-const [LEAST_W, LEAST_H] = [178, 122]
-/** How tall the strip with the clock is. It never grows. */
-export const CORNER = 54
-const LEAST: Partial<Record<Leaf, [w: number, h: number]>> = { corner: [430, CORNER], college: [430, 170], calendar: [340, 250], gym: [204, 290], food: [204, 190], money: [184, 150], outreach: [184, 150] }
-
-const parts = (p: Cut) => ('across' in p ? p.across : p.down)
-const weigh = (p: Part, w: Weights): number => (typeof p === 'string' ? (p === 'corner' ? 0 : w[p]) : parts(p).reduce((sum, c) => sum + weigh(c, w), 0))
-const has = (p: Part, id: Leaf): boolean => (typeof p === 'string' ? p === id : parts(p).some((c) => has(c, id)))
-/** The least a part needs along one side. */
-function least(p: Part, wide: boolean): number {
-  if (typeof p === 'string') return LEAST[p]?.[wide ? 0 : 1] ?? (wide ? LEAST_W : LEAST_H)
-  const all = parts(p).map((c) => least(c, wide))
-  return 'across' in p === wide ? all.reduce((a, b) => a + b, 0) : Math.max(...all)
-}
 
 /** Shares a length out by weight. Whoever would get less than its least gets that, and the others share the rest. */
 export function share(length: number, weights: number[], mins: number[]): number[] {
@@ -51,72 +22,6 @@ export function share(length: number, weights: number[], mins: number[]): number
     if (small < 0) return weights.map((w, i) => (fixed[i] ? mins[i] : (w / all) * room))
     fixed[small] = true
   }
-}
-
-/** One field on its way to fill the window, or as much of its width and height as `most` says. It pushes the others to the edges, or over them. */
-export interface Full { id: FieldId; by: number; most?: number }
-/** How much of the window the field you are asked in takes. */
-export const ASKING = 0.8
-
-/** The window, divided. Several may be on their way at once, one leaving as the next one comes; together never more than one whole. */
-export function layout(w: number, h: number, weights: Weights, full: Full | readonly Full[] | null = null): Boxes {
-  const fulls = (full ? [full].flat() as Full[] : []).filter((f) => f.by > 0)
-  const over = Math.max(1, fulls.reduce((sum, f) => sum + f.by, 0))
-  const out = {} as Boxes
-  const lay = (p: Part, box: Box) => {
-    if (typeof p === 'string') return void (out[p] = box)
-    const wide = 'across' in p
-    const all = parts(p)
-    const long = wide ? box.w : box.h
-    const plain = share(long, all.map((c) => weigh(c, weights)), all.map((c) => least(c, wide)))
-    const sizes = [...plain]
-    for (const { id, by, most = 1 } of fulls) {
-      const own = all.findIndex((c) => has(c, id))
-      if (own < 0) continue
-      const others = long - plain[own]
-      plain.forEach((s, i) => { sizes[i] += (by / over) * ((i === own ? Math.max(s, long * most) : others ? (s / others) * (long - Math.max(plain[own], long * most)) : 0) - s) })
-    }
-    let at = 0
-    all.forEach((c, i) => {
-      lay(c, wide ? { x: box.x + at, y: box.y, w: sizes[i], h: box.h } : { x: box.x, y: box.y + at, w: box.w, h: sizes[i] })
-      at += sizes[i]
-    })
-  }
-  lay(TREE, { x: 0, y: 0, w, h })
-  return out
-}
-
-/** How far from a field the hand still moves it, and how far inside it has all of it. */
-const [REACH, DEEP] = [170, 64]
-/** What the field under the hand has right at its edge, and what the one next to it has there. Far enough apart that the line between them always moves away from the hand. */
-const [ON, NEXT] = [0.62, 0.12]
-/**
- * How much each field swells for a hand at a point: all of it well inside, and less and less towards and past its edge.
- */
-export function pullOf(rest: Boxes, at: { x: number; y: number } | null): Weights {
-  return Object.fromEntries(fieldIds.map((id) => {
-    if (!at) return [id, 0]
-    const b = rest[id]
-    const [dx, dy] = [Math.max(b.x - at.x, at.x - b.x - b.w), Math.max(b.y - at.y, at.y - b.y - b.h)]
-    const out = Math.hypot(Math.max(0, dx), Math.max(0, dy))
-    return [id, out > 0 ? NEXT * (1 - Math.min(1, out / REACH)) ** 2 : ON + (1 - ON) * Math.min(1, -Math.max(dx, dy) / Math.min(DEEP, b.w / 3, b.h / 3))]
-  })) as Weights
-}
-/** Where a point of the window would be if nothing were swollen. That never moves under a hand that rests. */
-export function settle(now: Boxes, rest: Boxes, x: number, y: number): { x: number; y: number; id: FieldId } {
-  const id = fieldIds.find((f) => x >= now[f].x && x <= now[f].x + now[f].w && y >= now[f].y && y <= now[f].y + now[f].h) ?? 'calendar'
-  const [n, r] = [now[id], rest[id]]
-  return { id, x: r.x + clamp((x - n.x) / n.w) * r.w, y: r.y + clamp((y - n.y) / n.h) * r.h }
-}
-/** How much of the window a swollen field gets, at least. A large one still grows a little. */
-const SWOLLEN = 0.31
-export function swell(rest: Weights, pull: Weights): Weights {
-  const all = fieldIds.reduce((sum, id) => sum + rest[id], 0)
-  return Object.fromEntries(fieldIds.map((id) => {
-    const others = all - rest[id]
-    const part = Math.max(SWOLLEN, rest[id] / all + 0.09)
-    return [id, rest[id] + pull[id] * ((part / (1 - part)) * others - rest[id])]
-  })) as Weights
 }
 
 /** The field you come to from another with an arrow key: the nearest that lies that way and beside it. */
@@ -189,11 +94,6 @@ export function weightsFor(s: Standing): Weights {
   } else if (s.hour >= 20) w.patterns += 1
   return w
 }
-
-/** From what size on there is room for what you can do in a field. */
-const TOOLS: Record<FieldId, [w: number, h: number]> = { calendar: [300, 300], gym: [420, 400], food: [400, 360], daily: [380, 400], wall: [420, 340], college: [430, 400], money: [330, 340], outreach: [400, 440], patterns: [400, 300] }
-/** What fits in a field: its number always, then a line, then what you can do there. */
-export const roomFor = (id: FieldId, { w, h }: Box) => ({ line: w >= 210 && h >= 158, tools: w >= TOOLS[id][0] && h >= TOOLS[id][1] })
 
 /* ---------- Big words ---------- */
 

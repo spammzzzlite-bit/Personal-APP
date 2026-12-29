@@ -1,4 +1,4 @@
-/* Home in a narrow window: nine fields that touch. Their colours and drawings are those of the large one (front/front.css). */
+/* Home in a narrow window: nine fields that touch. Their colours and drawings are those of the large one (small/fields.css). */
 .s-home {
   position: absolute;
   z-index: 3;
@@ -242,7 +242,7 @@
   background: var(--desk);
 }
 
-/* The evening's questions, one to a screen (SmallWalk.tsx). They are those of the large window (front/front.css), one thing under the other. */
+/* The evening's questions, one to a screen (SmallWalk.tsx). They are those of the large window (small/fields.css), one thing under the other. */
 .s-walk.s-walk {
   position: fixed;
   z-index: 30;

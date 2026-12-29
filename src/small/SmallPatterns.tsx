@@ -190,7 +190,7 @@ function Rows({ root, view, hour, q, picked, clear }: { root: React.RefObject<HT
     if (el) el.style.transform = `translateY(${(top - WORDS - (id === latest.current[0]?.id && latest.current[0].lane.high > SLIM ? KNOB : 0)).toFixed(1)}px)`
   }
   useLayoutEffect(() => {
-    const made = new Lanes(canvas.current!, patternsAt(hour), reducedMotion())
+    const made = new Lanes(canvas.current!, patternsAt(hour, true), reducedMotion())
     made.onPlace = (id, _, top) => put(id, top)
     lanes.current = made
     return () => made.stop()
@@ -198,7 +198,7 @@ function Rows({ root, view, hour, q, picked, clear }: { root: React.RefObject<HT
   }, [])
   useLayoutEffect(() => {
     if (!lanes.current) return
-    lanes.current.paint = patternsAt(hour)
+    lanes.current.paint = patternsAt(hour, true)
     lanes.current.wake()
   }, [hour])
   const box = canvasBox(places)
