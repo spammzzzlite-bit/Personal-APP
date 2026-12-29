@@ -78,10 +78,10 @@ type DeskId = (typeof desks)[number]
 const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
 
 /** The header and the words of a page come once its field has filled the window, and those of the main page once the fields are back. */
-function Top({ inside, home, children }: { inside: MotionValue<number>; home: boolean; children: ReactNode }) {
+function Top({ inside, home, always, children }: { inside: MotionValue<number>; home: boolean; always: boolean; children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null)
   useFrame(() => {
-    const shown = String(home ? 1 - progress(inside.get(), 0, 0.3) : smooth(progress(inside.get(), 0.62, 0.95)))
+    const shown = String(always ? 1 : home ? 1 - progress(inside.get(), 0, 0.3) : smooth(progress(inside.get(), 0.62, 0.95)))
     if (el.current && el.current.style.opacity !== shown) el.current.style.opacity = shown
   })
   return <div ref={el} className="top on-desk" data-home={home || undefined}>{children}</div>
@@ -481,7 +481,7 @@ export function App() {
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
-      <Top inside={open.inside} home={page === 'home' && !problem}>
+      <Top inside={open.inside} home={page === 'home' && !problem} always={!!problem}>
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
           {page === 'home' ? problem && (

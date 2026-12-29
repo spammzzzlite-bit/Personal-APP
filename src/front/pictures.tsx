@@ -13,6 +13,7 @@ import { clamp, lerp, progress } from '../motion'
 import { patternPlaces } from '../patterns/places'
 import { areaOf } from '../todos/words'
 import { boxOf, lettering } from '../wall/pieces'
+import { wallPlaces } from '../wall/places'
 import { beamsIn, between, daysIn, endsIn, flowIn, hangIn, nightsIn, rect, rowsIn, stairsIn, threadsIn, type Hang, type Room } from './drawings'
 import type { Facts } from './facts'
 import { lengthOf, type FieldId } from './plan'
@@ -276,7 +277,21 @@ function Hours({ it, world, w, h, land, held }: Pic) {
 }
 
 /** The others on your wall hang there as small posters, as large as they are beside each other. */
-function Hung({ world: { wall }, w, h, y0, y1 }: Pic) {
+function Hung({ world: { wall }, w, h, y0, y1, land }: Pic) {
+  if (land && wall.lit) {
+    // Going in, the one of today comes forward to where it stands on its page.
+    const { front } = wallPlaces(land.stage)
+    const box = boxOf(wall.lit)
+    const k = Math.min(front.w / box.w, front.h / box.h)
+    const at = between({ x: 0, y: 0, w, h }, on(land, front.x - (box.w * k) / 2, front.y - (box.h * k) / 2, box.w * k, box.h * k), land.t)
+    const { size, lines } = lettering(wall.lit.text)
+    return (
+      <g className="piece front-one">
+        <path d={rect(at.x, at.y, at.w, at.h)} />
+        {wall.lit.picture ? <image href={pictureUrl(wall.lit.picture)} x={at.x} y={at.y} width={at.w} height={at.h} preserveAspectRatio="xMidYMid slice" /> : lines.map((l, n) => <text key={n} x={at.x + 24 * k} y={at.y + at.h - (24 + (lines.length - 1 - n) * size * 1.08 + size * 0.22) * k} fontSize={size * k} opacity={progress(land.t, 0.45, 0.9)}>{l}</text>)}
+      </g>
+    )
+  }
   if (wall.lit?.kind === 'picture') return <image href={pictureUrl(wall.lit.picture!)} width={w} height={h} preserveAspectRatio="xMidYMid slice" />
   const others = wall.pieces.filter((p) => p !== wall.lit).slice(0, 6)
   const room = y1 - y0 - 20

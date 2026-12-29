@@ -413,6 +413,9 @@
   font-size: inherit;
   letter-spacing: -0.02em;
 }
+.f-wall .front-one path {
+  fill: var(--g);
+}
 .f-wall .piece.other path {
   fill: color-mix(in oklab, var(--mid) 60%, var(--g));
 }
@@ -468,13 +471,16 @@
   --g: var(--f-patterns-g);
   --i: var(--f-patterns-i);
   position: absolute;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  padding: 0 22px;
   overflow: clip;
   background: var(--g);
   color: var(--i);
+}
+.corner-in {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  height: 100%;
+  padding: 0 22px;
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;

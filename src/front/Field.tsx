@@ -81,7 +81,7 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
   if (w < 2 || h < 2) return null
   // Grown to a page, pushed out by one, or asking something, a field has no words of its own.
   const gone = (1 - smooth(progress(by, 0.04, 0.34))) * (1 - progress(away, 0.2, 0.55)) * (1 - progress(asks, 0.05, 0.4))
-  const seen = legible(w, h) * (1 - progress(aside, 0.1, 0.5))
+  const seen = legible(w, h) * (1 - progress(aside, 0.1, 0.5)) * progress(set.big.top, HEAD - 14, HEAD - 5)
   const calm = by === 0 && asks < 0.05 && away === 0 && aside < 0.05
   const first = id === 'calendar' && !begins && !says && !writing ? firstOf(data) : null
   const isName = said.big === leads[id].name

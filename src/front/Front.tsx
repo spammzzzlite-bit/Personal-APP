@@ -257,7 +257,16 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
   }, [middle])
   const onOpen = useCallback((id: FieldId) => go(leads[id].area, leads[id].place), [go])
   const writes = it.blanks.length > 0 && !says
-  const onGo = useCallback((id: FieldId) => (id === 'calendar' && writes ? begin() : onOpen(id)), [writes, begin, onOpen])
+  const walking = useRef(walk)
+  walking.current = walk
+  const onGo = useCallback((id: FieldId) => {
+    const w = walking.current
+    if (!w) return id === 'calendar' && writes ? begin() : onOpen(id)
+    // While you write, a click on a field at the edge brings its question, if there is one left.
+    const i = w.list.findIndex((what) => homeOf[what] === id && isOpen(what))
+    if (i < 0) stop()
+    else setWalk({ ...w, at: i })
+  }, [writes, begin, onOpen, stop])
   const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .face`)?.focus({ preventScroll: true }), [])
   useImperativeHandle(keys, () => ({
     walk: (key) => {
@@ -308,15 +317,17 @@ const NONE: Room = { line: 0, tools: 0, tier: 0, rows: 0 }
 /** The strip over the right column: the day, the line for everything, the backups and the time. */
 function Corner({ places, hour, waiting, backups, onAsk, onBackups }: { places: Places; hour: number; waiting: number; backups: boolean; onAsk: () => void; onBackups: () => void } & Partial<ComponentProps<'div'>>) {
   const { box: { x, y, w, h } } = useNow(places, 'corner')
-  if (w < 60 || h < 12) return null
+  if (w < 2 || h < 2) return null
   return (
-    <div className="front-corner" style={{ left: x, top: y, width: w, height: h, opacity: progress(w, 340, 420) * progress(h, 30, 50) }}>
+    <div className="front-corner" style={{ left: x, top: y, width: w, height: h }}>
+      <div className="corner-in" style={{ opacity: progress(w, 340, 420) * progress(h, 30, 50) }}>
       <span className="corner-day">{waiting ? <b role="status" title="The app was closed. Open start.bat again, and they are saved by themselves. Until then they are kept here.">{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for start.bat</b> : dayDate(0).toLocaleDateString(undefined, w > 520 ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })}</span>
       <button type="button" className="corner-ask" onClick={onAsk} aria-label="Find or log anything" title="Find or log anything (Ctrl K)">
         <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" /><path d="M11.300 11.300L15 15" /></svg><kbd>Ctrl K</kbd>
       </button>
       <button type="button" className="corner-backups" data-backups aria-expanded={backups} onClick={onBackups}>Backups</button>
       <time>{clock(hour, true)}</time>
+      </div>
     </div>
   )
 }
