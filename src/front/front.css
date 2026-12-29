@@ -1,0 +1,461 @@
+/* The main page: nine fields that touch. Every colour comes from FRONT in day/theme.ts. */
+.front {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: var(--f-calendar-g);
+  --ease: cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.front[inert] {
+  pointer-events: none;
+}
+.front .field {
+  position: absolute;
+  overflow: clip;
+  contain: strict;
+}
+.front .pic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+.front .pic text {
+  font: 600 14px/1 'Instrument Sans Variable', sans-serif;
+}
+.front .face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  cursor: pointer;
+}
+/* A line inside the edge, so that it can't hide under the next field. */
+.front .face:focus-visible {
+  outline: 4px solid var(--i);
+  outline-offset: -9px;
+}
+.front .words {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+.front .words > * {
+  position: absolute;
+  left: 22px;
+}
+.front .name {
+  font: 650 17px/20px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+}
+.front .big {
+  display: block;
+  margin-left: -0.035em;
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 700;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.front .big span {
+  display: block;
+}
+.front .line {
+  margin: 0;
+  text-wrap: balance;
+  font-size: 16px;
+  line-height: 21px;
+}
+.front .undo {
+  height: 21px;
+  margin-left: 10px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  pointer-events: auto;
+}
+.front .veil {
+  position: absolute;
+  inset: 0;
+  background: var(--desk);
+  pointer-events: none;
+}
+
+/* What you can do there. */
+.front .tools {
+  pointer-events: none;
+}
+.front .tools button,
+.front .tools input {
+  pointer-events: auto;
+}
+.front .tools[inert] * {
+  pointer-events: none;
+}
+.front .row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 42px;
+  white-space: nowrap;
+}
+.front .do {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--i);
+  color: var(--g);
+  font-size: 15px;
+  font-weight: 650;
+}
+.front .do:hover {
+  background: color-mix(in oklab, var(--i) 84%, var(--g));
+}
+.front .do:disabled {
+  opacity: 0.45;
+}
+.front .do:focus-visible,
+.front .tick-it:focus-visible,
+.front .open-it:focus-visible,
+.front .sky:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 2px;
+}
+.front .write input {
+  width: 214px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--i);
+  background: none;
+  color: var(--i);
+  caret-color: var(--i);
+  font: 600 17px/32px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.front .write input::placeholder {
+  color: var(--i);
+  opacity: 0.62;
+}
+.front .to {
+  font-size: 15.5px;
+}
+.front .todo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.front .tick-it {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 42px;
+  color: var(--i);
+  font-size: 17px;
+}
+.front .tick-it .check-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.front .tick-it .check-ring path {
+  opacity: 0;
+}
+.front .tick-it:hover .check-ring path {
+  opacity: 1;
+}
+.front .todo[data-big] {
+  margin-right: 14px;
+}
+.front .open-it {
+  display: flex;
+  gap: 9px;
+  height: 34px;
+  align-items: baseline;
+  font-size: 16px;
+  line-height: 34px;
+}
+.front .open-it span {
+  font-size: 15px;
+  opacity: 0.72;
+}
+.front .open-it:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.front .skies-row > span {
+  margin-right: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.front .sky {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  line-height: 0;
+}
+.front .sky svg {
+  margin: 0 auto;
+}
+.front .sky:hover {
+  background: var(--b);
+}
+.front .sky[aria-pressed='true'] {
+  background: var(--i);
+  color: var(--g);
+}
+
+/* Each field, and what is drawn in it */
+.f-calendar {
+  --g: var(--f-calendar-g);
+  --i: var(--f-calendar-i);
+  --b: var(--f-calendar-b);
+}
+.f-gym {
+  --g: var(--f-gym-g);
+  --i: var(--f-gym-i);
+}
+.f-food {
+  --g: var(--f-food-g);
+  --i: var(--f-food-i);
+}
+.f-daily {
+  --g: var(--f-daily-g);
+  --i: var(--f-daily-i);
+}
+.f-wall {
+  --g: var(--f-wall-g);
+  --i: var(--f-wall-i);
+}
+.f-college {
+  --g: var(--f-college-g);
+  --i: var(--f-college-i);
+}
+.f-money {
+  --g: var(--f-money-g);
+  --i: var(--f-money-i);
+}
+.f-outreach {
+  --g: var(--f-outreach-g);
+  --i: var(--f-outreach-i);
+}
+.f-patterns {
+  --g: var(--f-patterns-g);
+  --i: var(--f-patterns-i);
+}
+.front .field {
+  background: var(--g);
+  color: var(--i);
+}
+.front .pic text {
+  fill: var(--i);
+}
+.front [data-faint] {
+  opacity: 0.4;
+}
+
+.f-calendar .gone {
+  fill: var(--b);
+}
+.f-calendar .now {
+  fill: var(--i);
+}
+.f-calendar .pic .tick {
+  font-size: 13px;
+}
+.f-calendar .hour path {
+  fill: var(--h);
+}
+.f-calendar .hour[data-as='class'] path {
+  fill: color-mix(in oklab, var(--i) 24%, var(--g));
+}
+.f-calendar .hour[data-as='done'] path {
+  opacity: 0.5;
+}
+.f-calendar .hour {
+  --h: var(--i);
+}
+.f-calendar .hour.of-college {
+  --h: var(--f-college-g);
+}
+.f-calendar .hour.of-health {
+  --h: var(--f-gym-g);
+}
+.f-calendar .hour.of-money {
+  --h: var(--f-money-g);
+}
+.f-calendar .hour.of-outreach {
+  --h: var(--f-outreach-strand);
+}
+
+.f-gym .figure {
+  --seam: var(--g);
+  --body: var(--f-gym-body);
+  --limb: var(--f-gym-limb);
+  --m0: var(--f-gym-lit);
+  --m1: var(--f-gym-lit);
+  --m2: color-mix(in oklab, var(--f-gym-lit) 82%, var(--g));
+  --m3: color-mix(in oklab, var(--f-gym-lit) 52%, var(--g));
+  --m4: color-mix(in oklab, var(--f-gym-lit) 26%, var(--g));
+}
+.f-gym .ground {
+  fill: var(--g);
+}
+
+.f-food .thread {
+  fill: none;
+}
+.f-food .protein {
+  stroke: var(--f-food-protein);
+}
+.f-food .carbs {
+  stroke: var(--f-food-carbs);
+}
+.f-food .fat {
+  stroke: var(--f-food-fat);
+}
+
+.f-daily .night {
+  fill: none;
+  stroke: var(--f-daily-before);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.f-daily .night.last {
+  stroke: var(--f-daily-line);
+  stroke-width: 7;
+}
+.f-daily .water {
+  fill: var(--f-daily-water);
+}
+
+.f-college .got {
+  fill: var(--f-college-got);
+}
+.f-college .open {
+  fill: var(--f-college-open);
+}
+.f-college .gone {
+  fill: var(--f-college-gone);
+}
+.f-college .pic text.in {
+  fill: var(--g);
+}
+
+.f-money .flight {
+  fill: var(--f-money-flight);
+}
+.f-money .later {
+  fill: color-mix(in oklab, var(--f-money-flight) 20%, var(--g));
+}
+.f-money .rise {
+  fill: var(--f-money-rise);
+}
+
+.f-outreach .strand,
+.f-outreach .ahead,
+.f-outreach .today {
+  fill: none;
+  stroke: var(--f-outreach-strand);
+  stroke-width: 2.4;
+}
+.f-outreach .today {
+  stroke-width: 1.5;
+}
+.f-outreach .ahead {
+  stroke-dasharray: 2 5;
+}
+.f-outreach .sent,
+.f-outreach .next {
+  fill: var(--f-outreach-strand);
+}
+.f-outreach .came,
+.f-outreach .waits {
+  fill: var(--f-outreach-lit);
+}
+.f-outreach [data-waits] .strand {
+  stroke: var(--f-outreach-lit);
+}
+
+.f-patterns .none {
+  fill: var(--f-patterns-none);
+}
+.f-patterns .some {
+  fill: var(--p, var(--f-patterns-none));
+}
+.f-patterns .of-health {
+  --p: var(--f-patterns-health);
+}
+.f-patterns .of-college {
+  --p: var(--f-patterns-college);
+}
+.f-patterns .of-calendar {
+  --p: var(--f-patterns-calendar);
+}
+.f-patterns .of-money {
+  --p: var(--f-patterns-money);
+}
+.f-patterns .of-outreach {
+  --p: var(--f-patterns-outreach);
+}
+
+/* Something to do is typed right where the big words were. */
+.front .adding {
+  right: 22px;
+  pointer-events: auto;
+}
+.front .add-line input {
+  width: 100%;
+  font-size: 46px;
+}
+.front .add-line p {
+  margin: 8px 0 0;
+}
+
+/* Up here the areas are the fields themselves. What is left of the header stands in College's corner. */
+.top[data-home] header,
+.top[data-home] header * {
+  pointer-events: none;
+}
+.top[data-home] header .ask-open,
+.top[data-home] header .backups-open {
+  pointer-events: auto;
+}
+.top[data-home] header {
+  height: 58px;
+  padding-right: 22px;
+  color: var(--f-college-i);
+}
+/* Not before the fields have come in. */
+.top[data-home] header {
+  animation: front-corner 0.3s 0.5s backwards;
+}
+@keyframes front-corner {
+  from {
+    opacity: 0;
+  }
+}
+.top[data-home] nav {
+  visibility: hidden;
+}
+.top[data-home] .ask-open {
+  background: var(--f-college-gone);
+}
+.top[data-home] .ask-open kbd {
+  background: none;
+  color: inherit;
+}
+.top[data-home] .backups-open {
+  margin-right: 0;
+  color: inherit;
+}
+.top[data-home] .clock {
+  min-width: 84px;
+}

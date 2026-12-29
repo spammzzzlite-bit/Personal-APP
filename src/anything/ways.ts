@@ -37,7 +37,7 @@ const eatenToday = ({ food, today }: World) => {
 }
 
 const fixed: Way[] = [
-  { key: 'page-home', area: null, title: 'Today', more: 'home main page start room', about: () => 'the main page', run: (w) => w.links.go('home') },
+  { key: 'page-home', area: null, title: 'Home', more: 'today main page start all', about: () => 'the main page', run: (w) => w.links.go('home') },
   { key: 'gym', area: 'health', title: 'Gym', more: 'health workout body muscles training', about: lately, look: () => ({ is: 'body' }), run: (w) => w.links.go('health', 'gym') },
   { key: 'food', area: 'health', title: 'Food', more: 'health meals eat calories kcal', about: eatenToday, look: (w) => ({ is: 'log', date: w.today, changes: [] }), run: (w) => w.links.go('health', 'food') },
   { key: 'daily', area: 'health', title: 'Daily', more: 'health sleep weight water steps supplements', about: () => 'sleep, weight, water, steps and supplements', look: (w) => ({ is: 'log', date: w.today, changes: [] }), run: (w) => w.links.go('health', 'daily') },

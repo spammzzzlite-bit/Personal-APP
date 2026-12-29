@@ -220,6 +220,27 @@ function roomAt(hour: number): Record<string, string> {
   return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), 'beam-1': dark ? '0.13' : String(Math.round((0.5 - 0.3 * warm) * 100) / 100) }
 }
 
+/**
+ * The main page: nine fields that touch, so each is chosen against its neighbours. Three are paper, three are strong and three
+ * are dark; by night all sink, and only the piece on your wall stays paper. `g` is the field, `i` what is written in it, and
+ * the others what is drawn in it.
+ */
+const FRONT: Record<string, [day: Record<string, Lch>, night: Record<string, Lch>]> = {
+  calendar: [{ g: [0.968, 0.009, 92], i: [0.2, 0.022, 235], b: [0.908, 0.014, 88] }, { g: [0.215, 0.018, 240], i: [0.945, 0.01, 90], b: [0.163, 0.014, 240] }],
+  gym: [{ g: [0.565, 0.2, 28], i: [0.985, 0.012, 70], body: [0.475, 0.175, 27], limb: [0.51, 0.185, 27.5], lit: [0.97, 0.024, 72] }, { g: [0.475, 0.17, 27.5], i: [0.965, 0.018, 70], body: [0.395, 0.145, 27], limb: [0.425, 0.153, 27], lit: [0.93, 0.035, 68] }],
+  food: [{ g: [0.86, 0.078, 66], i: [0.27, 0.075, 32], protein: [0.55, 0.195, 28], carbs: [0.665, 0.172, 45], fat: [0.97, 0.035, 85] }, { g: [0.33, 0.066, 48], i: [0.95, 0.028, 72], protein: [0.6, 0.175, 28], carbs: [0.7, 0.145, 52], fat: [0.89, 0.07, 82] }],
+  daily: [{ g: [0.275, 0.085, 16], i: [0.965, 0.018, 55], before: [0.47, 0.115, 18], line: [0.955, 0.035, 65], water: [0.4, 0.128, 18] }, { g: [0.225, 0.066, 15], i: [0.945, 0.022, 55], before: [0.39, 0.095, 17], line: [0.92, 0.045, 62], water: [0.325, 0.102, 17] }],
+  wall: [{ g: [0.945, 0.032, 84], i: [0.52, 0.195, 28] }, { g: [0.868, 0.042, 82], i: [0.46, 0.172, 27.5] }],
+  college: [{ g: [0.42, 0.18, 264], i: [0.985, 0.01, 262], got: [0.975, 0.012, 262], open: [0.56, 0.16, 262], gone: [0.36, 0.155, 264] }, { g: [0.35, 0.155, 264], i: [0.96, 0.014, 262], got: [0.9, 0.032, 262], open: [0.465, 0.155, 262], gone: [0.3, 0.135, 264] }],
+  money: [{ g: [0.8, 0.148, 80], i: [0.24, 0.05, 55], flight: [0.29, 0.06, 50], rise: [0.555, 0.135, 58] }, { g: [0.655, 0.13, 76], i: [0.17, 0.035, 55], flight: [0.215, 0.048, 48], rise: [0.44, 0.11, 58] }],
+  outreach: [{ g: [0.345, 0.07, 160], i: [0.965, 0.02, 145], strand: [0.72, 0.105, 155], lit: [0.93, 0.085, 125] }, { g: [0.275, 0.056, 162], i: [0.945, 0.022, 145], strand: [0.6, 0.09, 156], lit: [0.89, 0.095, 125] }],
+  patterns: [{ g: [0.235, 0.022, 245], i: [0.955, 0.008, 230], none: [0.36, 0.022, 245], health: [0.66, 0.185, 28], college: [0.66, 0.14, 262], calendar: [0.93, 0.012, 90], money: [0.82, 0.14, 82], outreach: [0.72, 0.115, 155] }, { g: [0.142, 0.014, 245], i: [0.93, 0.01, 230], none: [0.29, 0.018, 245], health: [0.585, 0.17, 28], college: [0.555, 0.14, 263], calendar: [0.85, 0.014, 90], money: [0.73, 0.13, 80], outreach: [0.62, 0.1, 156] }],
+}
+function frontAt(hour: number): Record<string, string> {
+  const at = isDark(hour) ? 1 : 0
+  return Object.fromEntries(Object.entries(FRONT).flatMap(([id, both]) => Object.entries(both[at]).map(([name, colour]) => [`f-${id}-${name}`, css(colour)])))
+}
+
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
 export function flowAt(hour: number) {
   const dark = isDark(hour)
@@ -255,7 +276,7 @@ export function themeAt(hour: number): Record<string, string> {
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     line: css([p.dark[0], 0.02, 20]),
   }
-  Object.assign(out, deskAt(hour), roomAt(hour))
+  Object.assign(out, deskAt(hour), roomAt(hour), frontAt(hour))
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep

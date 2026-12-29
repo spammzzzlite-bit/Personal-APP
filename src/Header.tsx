@@ -6,7 +6,7 @@ import { modules, type AreaId } from './modules'
 import { Thumb } from './Thumb'
 
 export type Page = AreaId | 'home'
-const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
+const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Home' }, ...modules]
 
 interface Props {
   page: Page
@@ -24,7 +24,7 @@ interface Props {
 export function Header({ page, place, day, onGo, views, backups, onBackups, waiting, onAsk }: Props) {
   return (
     <header>
-      <nav aria-label="Pages">
+      <nav aria-label="Pages" inert={page === 'home'}>
         <Thumb at={page} />
         {pages.map((p) => (
           <button key={p.id} type="button" data-page={p.id} aria-current={p.id === page ? 'page' : undefined} onClick={() => onGo(p.id)}>
