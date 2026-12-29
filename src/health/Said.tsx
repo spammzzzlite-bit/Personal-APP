@@ -1,15 +1,35 @@
-import type { Ref } from 'react'
-import type { Store } from '../data/store'
+import { useState, type Ref } from 'react'
+import { kindText, shortCount, whenText } from '../copies'
+import { restore, type Store } from '../data/store'
 
-export const Unreadable = ({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) => (
-  <>
-    <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-    <p>{store.problem} Nothing has been changed or overwritten.</p>
-    <div className="acts">
-      <button type="button" className="solid" onClick={onBackups}>Restore a backup</button>
-    </div>
-  </>
-)
+/** The file can't be read. Nothing is written over it, and the newest copy says what it would bring back. */
+export function Unreadable({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [newest] = store.backups
+  const bring = async () => {
+    setBusy(true)
+    setFailed((await restore({ name: newest.name })).error)
+    setBusy(false)
+  }
+  return (
+    <>
+      <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
+      <p>{store.problem} Nothing has been changed or overwritten.</p>
+      {newest && (
+        <p className="newest-copy">
+          <b>The newest copy is from {whenText(newest.at).replace(/^Today/, 'today')}</b> ({kindText[newest.kind]}).<br />
+          It brings back {shortCount(newest.counts)}. What you wrote down after that isn’t in it. The damaged file is kept.
+        </p>
+      )}
+      {failed && <p role="alert">{failed}</p>}
+      <div className="acts">
+        {newest && <button type="button" className="solid" disabled={busy} onClick={bring}>Bring this copy back</button>}
+        <button type="button" className={newest ? 'act' : 'solid'} onClick={onBackups}>{newest ? `${store.backups.length > 1 ? `All ${store.backups.length} copies` : 'More ways'}` : 'Restore a backup'}</button>
+      </div>
+    </>
+  )
+}
 
 /** What just happened, and the way back. */
 export function Said({ store, said, undoable, undo }: { store: Store; said: string | null; undoable: number; undo: () => void }) {

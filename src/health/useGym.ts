@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { readLine, type Part } from '../daily/line'
+import { minutesNow } from '../data/dates'
+import { keptBy } from '../data/derive'
+import { roughly } from '../day/parts'
 import type { Lift, Unit, Workout } from '../data/format'
 import { MOST_LIFTS } from '../data/format'
 import { removeWorkout, saveWorkout, useStore } from '../data/store'
@@ -6,6 +11,7 @@ import { historyOf, readLift, sameLift } from './lifts'
 import { isMuscle, type Muscle } from './muscles'
 import { logged, noteAbout } from './notes'
 import { byTab, useDays, useToday } from './useDays'
+import { goesWith, planOn, type Plan } from './plans'
 import { useUndo } from './useUndo'
 import { freshMinutes, freshStart, latestStart, minutesOf, musclesOf, nameFor, shares, timeOf, timesIn, tones as tonesOf, trained, type Look } from './workouts'
 
@@ -36,16 +42,22 @@ const FULL = `A workout holds ${MOST_LIFTS} lifts. Take one away first.`
 export const savable = (d: Draft) => d.muscles.length > 0 || !!d.of?.muscles.some((m) => !isMuscle(m))
 
 /** The time of a draft on its day. What you gave is kept, also while the day it is on right now isn't that far yet. */
-function timed(workouts: Workout[], d: Omit<Draft, 'start' | 'rough'>): Draft {
-  if (!d.given) return { ...d, ...freshStart(workouts, d.date, d.minutes) }
+function timed(workouts: Workout[], d: Omit<Draft, 'start' | 'rough'>, plan: Plan | null = null): Draft {
   const latest = latestStart(d.date, new Date())
-  return minutesOf(d.given.start) > latest ? { ...d, start: timeOf(latest), rough: true } : { ...d, ...d.given }
+  const at = d.given ?? (plan?.time && fitsPlan(d, plan) && minutesOf(plan.time) <= latest ? { start: plan.time, rough: plan.rough } : null)
+  if (!at) return { ...d, ...freshStart(workouts, d.date, d.minutes) }
+  return minutesOf(at.start) > latest ? { ...d, start: timeOf(latest), rough: true } : { ...d, ...at }
 }
+/** What was planned for that day is the first answer, for its own muscles. */
+const fitsPlan = (d: Pick<Draft, 'of' | 'date' | 'muscles'>, plan: Plan) => !d.of && d.date === plan.todo.date && goesWith(d.muscles, plan.muscles)
+const lengthFor = (workouts: Workout[], d: Pick<Draft, 'of' | 'date' | 'muscles'>, plan: Plan | null) => (plan?.minutes && fitsPlan(d, plan) ? plan.minutes : freshMinutes(workouts))
+/** The line of the gym: one workout, read like Daily reads it. `why` is what can't be. */
+export interface Typed { part: Extract<Part, { is: 'gym' }> | null; why: string | null }
 
 /** Everything the gym remembers while you use it. What it saves lives in data/store.ts. */
 export function useGym() {
   const store = useStore()
-  const { workouts, settings } = store
+  const { workouts, settings, todos } = store
   const today = useToday()
   const [draft, showDraft] = useState<Draft | null>(null)
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date)
@@ -59,6 +71,21 @@ export function useGym() {
   const [burst, setBurst] = useState<{ key: number; date: string } | null>(null)
   const unit: Unit = settings.find((s) => s.id === 'unit')?.value === 'lb' ? 'lb' : 'kg'
 
+  const planned = useMemo(() => planOn(todos, keptBy(todos, workouts), draft?.date ?? pinned ?? today), [todos, workouts, draft?.date, pinned, today])
+  const plan = useRef(planned)
+  plan.current = planned
+
+  /** A whole workout in one line: "push day 1h evening, bench 70x8". */
+  const [line, setLine] = useState('')
+  const typed = useMemo((): Typed | null => {
+    if (!line.trim()) return null
+    const parts = readLine(line, { supplements: [], usuals: [], meals: [], workouts, unit, usual: null, latest: 0, has: { steps: 0, water: 0 } })
+    const found = parts.filter((p): p is Extract<Part, { is: 'gym' }> => p.is === 'gym')
+    const other = parts.find((p) => p.is !== 'gym')
+    const why = other ? (other.is === 'puzzle' ? `“${other.words}”: ${other.why}` : other.is === 'meal' ? `I can’t read “${other.words}”. Like push day 1h evening.` : `“${other.words}” goes into Daily.`) : found.length > 1 ? 'One workout at a time.' : null
+    return { part: found[0] ?? null, why }
+  }, [line, workouts, unit])
+
   const editing = draft?.of?.id
   const others = useMemo(() => (editing ? workouts.filter((w) => w.id !== editing) : workouts), [workouts, editing])
   const last = useMemo(() => trained(others, day), [others, day])
@@ -67,9 +94,9 @@ export function useGym() {
   /** The colour of each muscle, white or black while it is picked. */
   const tones = useMemo(() => {
     const all = seen === 'recent' ? tonesOf(last) : shares(times)
-    for (const m of draft?.muscles ?? []) all[m] = 'hot'
+    for (const m of draft?.muscles ?? typed?.part?.muscles ?? []) all[m] = 'hot'
     return all
-  }, [seen, last, times, draft?.muscles])
+  }, [seen, last, times, draft?.muscles, typed])
 
   // A new draft begins with an empty line for lifts.
   const writing = !!draft
@@ -111,7 +138,7 @@ export function useGym() {
       muscles: same(d.muscles, before.muscles) ? after.muscles : d.muscles,
       lifts: same(d.lifts, before.lifts) ? after.lifts : d.lifts,
     }
-    now.current = timed(workouts, next)
+    now.current = timed(workouts, next, plan.current)
     steps.current = []
     showDraft(now.current)
   }, [workouts, setDraft, draft?.of])
@@ -131,14 +158,23 @@ export function useGym() {
   }, [forgetSteps, setDraft, setPinned])
 
   const fresh = useCallback(
-    (list: Muscle[]): Draft => timed(workouts, { of: null, muscles: list, lifts: [], given: null, date: pinned ?? today, minutes: freshMinutes(workouts) }),
+    (list: Muscle[]): Draft => {
+      const d = { of: null, muscles: list, lifts: [], given: null, date: pinned ?? today }
+      return timed(workouts, { ...d, minutes: lengthFor(workouts, d, plan.current) }, plan.current)
+    },
     [workouts, pinned, today],
   )
   /** Something was said about it already, so it stays open when no muscle is left. */
   const begun = useCallback(
-    (d: Draft) => !!(d.of || d.lifts.length || d.given || lift.trim() || d.date !== (pinned ?? today) || d.minutes !== freshMinutes(workouts)),
+    (d: Draft) => !!(d.of || d.lifts.length || d.given || lift.trim() || d.date !== (pinned ?? today) || d.minutes !== lengthFor(workouts, d, plan.current)),
     [lift, pinned, today, workouts],
   )
+  /** Other muscles may be the planned ones, or not any more. A time or a length you gave stays. */
+  const withMuscles = useCallback((d: Draft, muscles: Muscle[]): Draft => {
+    const next = { ...d, muscles }
+    if (d.minutes === lengthFor(workouts, d, plan.current)) next.minutes = lengthFor(workouts, next, plan.current)
+    return timed(workouts, next, plan.current)
+  }, [workouts])
   const put = useCallback(
     (m: Muscle, on: boolean) => {
       setSaid(null)
@@ -147,10 +183,10 @@ export function useGym() {
         if (d.muscles.includes(m) === on) return d
         const list = on ? [...d.muscles, m] : d.muscles.filter((x) => x !== m)
         // Taking away the last muscle of a new log is the same as not starting it.
-        return list.length || begun(d) ? { ...d, muscles: list } : null
+        return list.length || begun(d) ? withMuscles(d, list) : null
       })
     },
-    [fresh, begun, setDraft, setSaid],
+    [fresh, begun, withMuscles, setDraft, setSaid],
   )
   const toggle = useCallback((m: Muscle) => put(m, !draft?.muscles.includes(m)), [draft, put])
   /** While the button is down, every muscle you go over does what the first one did. */
@@ -170,9 +206,9 @@ export function useGym() {
       if (!draft) return setDraft(fresh(list))
       const on = list.length === draft.muscles.length && list.every((m) => draft.muscles.includes(m))
       if (on && !begun(draft)) setDraft(null)
-      else setDraft({ ...draft, muscles: on && !draft.of ? [] : list })
+      else setDraft(withMuscles(draft, on && !draft.of ? [] : list))
     },
-    [draft, fresh, begun, setDraft, setSaid],
+    [draft, fresh, begun, withMuscles, setDraft, setSaid],
   )
   const edit = useCallback((w: Workout) => {
     setDraft(drafted(w))
@@ -181,7 +217,7 @@ export function useGym() {
   }, [setDraft, setHovered, setSaid])
   const adjust = useCallback(
     ({ start, rough = false, ...by }: Partial<Pick<Draft, 'date' | 'start' | 'minutes' | 'rough'>>) =>
-      setDraft((d) => d && timed(workouts, { ...d, ...by, ...(start ? { given: { start, rough } } : {}) }), start ? 'time' : Object.keys(by).join()),
+      setDraft((d) => d && timed(workouts, { ...d, ...by, ...(start ? { given: { start, rough } } : {}) }, plan.current), start ? 'time' : Object.keys(by).join()),
     [setDraft, workouts],
   )
   const cancel = useCallback(() => setDraft(null), [setDraft])
@@ -216,8 +252,8 @@ export function useGym() {
   )
   const dropLift = useCallback((name: string) => setDraft((d) => d && { ...d, lifts: d.lifts.filter((l) => l.name !== name) }), [setDraft])
 
-  const save = useCallback(() => {
-    if (!draft || !savable(draft)) return
+  const saveOne = useCallback((draft: Draft, lift: string) => {
+    if (!savable(draft)) return
     // What still stands in the line counts too.
     const typed = lift.trim() ? readLift(lift, unit) : null
     if (lift.trim() && !typed) return setPuzzled(UNREAD)
@@ -241,7 +277,26 @@ export function useGym() {
     setBurst({ key: Date.now(), date })
     setPinned(date === today ? null : date)
     setDraft(null)
-  }, [draft, lift, unit, withLift, did, today, store, workouts, setDraft, setPinned])
+  }, [unit, withLift, did, today, store, workouts, setDraft, setPinned])
+  const save = useCallback(() => void (draft && saveOne(draft, lift)), [draft, lift, saveOne])
+
+  const write = useCallback((text: string) => {
+    setSaid(null)
+    setLine(text)
+  }, [setSaid])
+  /** The workout a line means, on the day you are on. What it doesn't say is what was planned, or what is usual. */
+  const meant = useCallback((p: NonNullable<Typed['part']>): Draft => {
+    const d = { of: null, muscles: p.muscles, lifts: p.lifts, date: pinned ?? today }
+    const minutes = p.minutes ?? lengthFor(workouts, d, plan.current)
+    const busy = workouts.filter((w) => w.date === d.date).map((w) => [minutesOf(w.start) / 60, (minutesOf(w.start) + w.minutes) / 60] as [number, number])
+    const given = p.time ? { start: p.time, rough: false } : p.part ? { start: timeOf(roughly(p.part, minutes, busy, d.date === today ? { before: minutesNow() / 60 } : {}) * 60), rough: true } : null
+    return timed(workouts, { ...d, minutes, given }, plan.current)
+  }, [workouts, pinned, today])
+  const enterLine = useCallback(() => {
+    if (!typed?.part || typed.why) return
+    saveOne(meant(typed.part), '')
+    setLine('')
+  }, [typed, meant, saveOne])
 
   const remove = useCallback(
     (w: Workout) => {
@@ -300,6 +355,11 @@ export function useGym() {
       // Enter held down is still one Enter, and on a button in one of the small boxes it means that button.
       if (e.key === 'Enter' && e.repeat) return true
       if (e.key === 'Enter' && target.closest('[role="dialog"]')) return false
+      if (e.key === 'Escape' && line && !draft) {
+        if (typing) target.blur()
+        else setLine('')
+        return true
+      }
       if (e.key === 'Escape' && (draft || pinned)) {
         // One thing at a time: out of the field, away with the words that can't be read, and only then the workout.
         if (typing) target.blur()
@@ -308,6 +368,7 @@ export function useGym() {
         else setPinned(null)
         return true
       }
+      if (e.key === 'Enter' && !draft && line && (typing || !byTab() || target.tagName !== 'BUTTON')) return enterLine(), true
       // Enter logs, unless you walked to a button with Tab and mean that one.
       if (e.key === 'Enter' && draft && (typing || !byTab() || target.tagName !== 'BUTTON')) {
         // Leaving the field also reads a duration that was typed.
@@ -317,17 +378,26 @@ export function useGym() {
       }
       // Letters you type while a workout is open are a lift.
       if (draft && !typing && /^[a-z]$/i.test(e.key) && !target.closest('[role="dialog"]')) document.querySelector<HTMLInputElement>('[data-lift]')?.focus()
+      // Without one they are the line for a whole workout.
+      if (!draft && !typing && document.querySelector('.desk-column') && e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key) && !target.closest('[role="dialog"]')) {
+        e.preventDefault()
+        flushSync(() => write(line + e.key))
+        const field = document.querySelector<HTMLInputElement>('.headline input[data-line]')
+        field?.focus({ preventScroll: true })
+        field?.setSelectionRange(field.value.length, field.value.length)
+        return true
+      }
       return typing || !!target.closest('[data-arrows]')
     },
-    [draft, pinned, lift, undo, writeLift, setDraft, setPinned],
+    [line, write, enterLine, draft, pinned, lift, undo, writeLift, setDraft, setPinned],
   )
 
   return useMemo(
     () => ({
-      store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled,
+      store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, enterLine, meant,
       setHovered, setNear, setBack, setSeen, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key,
     }),
-    [store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, setHovered, setBack, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key],
+    [store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, enterLine, meant, setHovered, setBack, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key],
   )
 }
 export type Gym = ReturnType<typeof useGym>

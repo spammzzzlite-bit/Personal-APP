@@ -30,6 +30,7 @@ import { Header, type Page } from './Header'
 import { Still } from './Still'
 import { Words } from './Words'
 import { BackupPanel } from './BackupPanel'
+import { Unreadable } from './health/Said'
 import { minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
@@ -352,6 +353,12 @@ export function App() {
     for (const id of desks) onDesk.current[id].forget()
     setLogged(null)
   }, [])
+  // A page that can't be read has a copy to bring back by itself. The old steps no longer fit after that, either.
+  const wasBroken = useRef(false)
+  useEffect(() => {
+    if (wasBroken.current && !problem) restored()
+    wasBroken.current = !!problem
+  }, [problem, restored])
   const grab = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault()
@@ -484,18 +491,8 @@ export function App() {
       <Top inside={open.inside} home={page === 'home' && !problem} always={!!problem}>
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
-          {page === 'home' ? problem && (
-            <>
-              <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-              <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
-            </>
-          ) : page === 'calendar' ? (
-            problem ? (
-              <>
-                <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-                <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
-              </>
-            ) : (
+          {page === 'home' ? problem && <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : page === 'calendar' ? (
+            problem ? <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : (
               <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />
             )
           ) : isDesk(page) ? (

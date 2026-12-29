@@ -14,7 +14,7 @@ import { Said, Unreadable } from './Said'
 import { deskPlaces } from './places'
 import { useSomewhere } from './useDays'
 import { savable, type Gym } from './useGym'
-import { aboutTime, agoText, clockText, durationText, inWeeks, lastOf, minutesOf, musclesOf, nameFor, on, quickPicks, timeOf } from './workouts'
+import { aboutTime, agoText, clockText, durationText, inWeeks, lastOf, minutesOf, musclesOf, nameFor, on, picksInPlace, timeOf } from './workouts'
 
 const lower = (t: string) => t[0].toLowerCase() + t.slice(1)
 const whenText = (w: Workout) => `${aboutTime(w.start, w.rough)} for ${durationText(w.minutes)}`
@@ -31,13 +31,31 @@ export function GymPanel({ stage, gym, title, onBackups }: { stage: Stage; gym: 
   return (
     // It ends above the bars, and the list of lifts takes what is left.
     <div className="desk-column" style={{ height: deskPlaces(stage).free.bottom - 82 }}>
-      <div className="desk-head">{gym.draft ? <Composer gym={gym} title={title} /> : <About gym={gym} title={title} />}</div>
+      <div className="desk-head" data-lined={(!gym.draft && (!!gym.line || !on(gym.workouts, gym.day).length)) || undefined}>{gym.draft ? <Composer gym={gym} title={title} /> : <About gym={gym} title={title} />}</div>
+      {!gym.draft && (gym.line || !on(gym.workouts, gym.day).length) && <Typing gym={gym} />}
       <Picks gym={gym} />
       {gym.draft ? <LiftEditor gym={gym} /> : <LiftList gym={gym} />}
     </div>
   )
 }
 
+/** A whole workout in one line. What it means stands in the headline, and lights up on the body. */
+function Typing({ gym }: { gym: Gym }) {
+  const { line, typed } = gym
+  // A word you are in the middle of isn't a riddle yet.
+  const [stuck, setStuck] = useState(false)
+  return (
+    <form className="gym-line" onSubmit={(e) => { e.preventDefault(); gym.enterLine() }}>
+      <div className="lift-line" data-puzzled={(stuck && !!typed?.why) || undefined}>
+        <input data-line value={line} maxLength={200} autoComplete="off" spellCheck={false} placeholder="push day 1h evening" aria-label="A workout in one line" onFocus={() => gym.setHovered(null)} onChange={(e) => { gym.write(e.target.value); setStuck(false) }} onKeyDown={(e) => e.key === 'Enter' && setStuck(true)} />
+        {line.trim() && <button type="submit" className="lift-add" onPointerDown={(e) => e.preventDefault()} onClick={() => setStuck(true)}>Log</button>}
+      </div>
+    </form>
+  )
+}
+
+/** To a finger nothing is clicked. */
+export const click = () => (window.matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click')
 export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement> }) {
   const { day, today, pinned, hovered, workouts, store, seen } = gym
   const done = on(workouts, day)
@@ -46,24 +64,30 @@ export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement>
   const steady = !hovered || hovered === (pinned ?? today)
   const last = lastOf(workouts, today)
   const weeks = seen === 'weeks' ? inWeeks(workouts, day) : []
-  const [heading, note] =
-    done.length === 1
+  const { planned, typed } = gym
+  const wants = planned && !done.length ? planned : null
+  /** Its time has come, so it may have happened. */
+  const over = !!wants && (day !== today || !wants.time || minutesOf(wants.time) <= minutesNow())
+  const meant = typed?.part && !typed.why ? gym.meant(typed.part) : null
+  const [heading, note] = meant ? [named(meant.muscles), `${meant.date === today ? 'Today' : dayText(meant.date, today)}, ${aboutTime(meant.start, meant.rough)} for ${durationText(meant.minutes)}${meant.lifts.length ? `, ${meant.lifts.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`).join(', ')}` : ''}. Enter logs it.`]
+    : typed?.why ? ['What did you train?', typed.why]
+    : done.length === 1
       ? [named(musclesOf(done[0])), `${dayName}, ${whenText(done[0])}.`]
       : done.length
         ? [`${done.length} workouts`, dayName]
         : day !== today
-          ? [dayName, pinned === day ? 'Click the muscles to add a workout here.' : 'Nothing logged.']
+          ? [dayName, pinned === day ? `${click()} the muscles to add a workout here.` : 'Nothing logged.']
           : [
               'What did you train?',
-              last
-                ? `Click the muscles. Last time was ${lower(nameFor(musclesOf(last)))}, ${agoText(daysBetween(last.date, today), last.date, today)}.`
-                : 'Click the muscles, or one of these.',
+              wants ? `${wants.todo.text} is planned${wants.time ? ` for ${aboutTime(wants.time, wants.rough)}` : ''}${wants.minutes ? `, ${durationText(wants.minutes)}` : ''}.`
+                : last ? `${click()} the muscles. Last time was ${lower(nameFor(musclesOf(last)))}, ${agoText(daysBetween(last.date, today), last.date, today)}.`
+                  : `${click()} the muscles, or one of these.`,
             ]
   return (
     <>
       <h1 ref={title} tabIndex={-1} className={sized(heading)}>{heading}</h1>
-      {weeks.length > 0 && !done.length ? <p>{weeks.length === 1 ? 'One workout' : `${weeks.length} workouts`} in these four weeks, {durationText(weeks.reduce((sum, w) => sum + w.minutes, 0))} in all.</p> : <p>{note}</p>}
-      {done.length > 1 ? (
+      {weeks.length > 0 && !done.length && !typed ? <p>{weeks.length === 1 ? 'One workout' : `${weeks.length} workouts`} in these four weeks, {durationText(weeks.reduce((sum, w) => sum + w.minutes, 0))} in all.</p> : <p>{note}{!typed && wants?.muscles && over && steady && <> <button type="button" className="quiet" onClick={() => gym.pick(wants.muscles!)}>It was like that</button></>}</p>}
+      {typed ? null : done.length > 1 ? (
         <ul className="several">
           {done.map((w) => (
             <li key={w.id}>
@@ -151,18 +175,18 @@ const viewOf = (list: Muscle[]) => (list.filter((m) => behind.includes(m)).lengt
 /** The workouts you do most. One click picks all of their muscles. */
 export function Picks({ gym }: { gym: Gym }) {
   const { draft, workouts, today } = gym
-  const picks = useMemo(() => quickPicks(workouts, today), [workouts, today])
+  const picks = useMemo(() => picksInPlace(workouts, today), [workouts, today])
   return (
     <div className="picks" role="group" aria-label="Usual workouts">
-      {picks.map((p) => <Pick key={p.muscles.join()} {...p} on={!!draft && p.muscles.length === draft.muscles.length && p.muscles.every((m) => draft.muscles.includes(m))} onPick={gym.pick} />)}
+      {picks.map((p) => <Pick key={p.muscles.join()} {...p} planned={!!gym.planned?.muscles && p.muscles.length === gym.planned.muscles.length && p.muscles.every((m) => gym.planned!.muscles!.includes(m))} on={!!draft && p.muscles.length === draft.muscles.length && p.muscles.every((m) => draft.muscles.includes(m))} onPick={gym.pick} />)}
     </div>
   )
 }
-function Pick({ name, muscles, on, onPick }: { name: string; muscles: Muscle[]; on: boolean; onPick: (m: Muscle[]) => void }) {
+function Pick({ name, muscles, on, planned, onPick }: { name: string; muscles: Muscle[]; on: boolean; planned: boolean; onPick: (m: Muscle[]) => void }) {
   const tones = useMemo(() => Object.fromEntries(muscles.map((m) => [m, 'hot'])), [muscles])
   return (
     // Clicking with the mouse leaves the keyboard where it was, so Enter still logs.
-    <button type="button" className="pick" aria-pressed={on} onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(muscles)}>
+    <button type="button" className="pick" data-planned={planned || undefined} title={planned ? `${name}, planned for this day` : undefined} aria-pressed={on} onPointerDown={(e) => e.preventDefault()} onClick={() => onPick(muscles)}>
       <svg width="42" height="78" viewBox="-216 -8 432 816" aria-hidden="true"><Figure view={viewOf(muscles)} tones={tones} plain /></svg>
       <span>{name.replace(' and ', ' & ')}</span>
     </button>

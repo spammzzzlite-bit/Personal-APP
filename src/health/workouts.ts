@@ -118,6 +118,13 @@ export function quickPicks(workouts: Workout[], today: string, count = 4): { nam
   return out
 }
 
+/** The same in places that stay: push, pull and leg day first, then your own by when you first did them. A log never moves a button. */
+export function picksInPlace(workouts: Workout[], today: string, count = 4) {
+  const first = (list: Muscle[]) => workouts.reduce((least, w) => (same(musclesOf(w), list) && w.date < least ? w.date : least), '9999')
+  const place = (list: Muscle[]) => { const i = starters.findIndex((s) => same(s.muscles, list)); return i < 0 ? first(list) : `${i}` }
+  return quickPicks(workouts, today, count).sort((a, b) => place(a.muscles).localeCompare(place(b.muscles)))
+}
+
 /** A log is for something you have done, or are doing, so today it can't start later than now. */
 export function latestStart(date: string, now = new Date()) {
   if (date < todayKey(now)) return LAST * 60 - 5

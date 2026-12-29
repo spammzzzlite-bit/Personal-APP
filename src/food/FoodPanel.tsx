@@ -6,6 +6,7 @@ import { MonthGrid } from '../calendar/MonthGrid'
 import { mealParts } from '../day/parts'
 import { Drop } from '../health/Drop'
 import { deskPlaces } from '../health/places'
+import { click } from '../health/GymPanel'
 import { Said, Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
 import { clockText, latestStart, minutesOf, timeOf } from '../health/workouts'
@@ -58,7 +59,7 @@ export function About({ food, title }: { food: FoodState; title: Ref<HTMLHeading
       <p>
         {foods.length
           ? `${name}, ${count}${target ? `. Your target is ${target.toLocaleString()} ${calories ? 'kcal' : 'g'}` : calories ? `, ${amountOf(foods, 'protein')}` : `, ${kcalText(foods)}`}.`
-          : day === today ? food.usuals.length || food.meals.length ? 'Write it down, or click what you usually have.' : 'Write it down, or paste a photo of it.' : pinned === day ? 'Nothing logged yet. What you add now goes here.' : 'Nothing logged.'}
+          : day === today ? food.usuals.length || food.meals.length ? `Write it down, or ${click().toLowerCase()} what you usually have.` : `Write it down, or ${click() === 'Tap' ? 'take' : 'paste'} a photo of it.` : pinned === day ? 'Nothing logged yet. What you add now goes here.' : 'Nothing logged.'}
       </p>
       {steady && <Said store={store} said={food.said} undoable={food.undoable} undo={food.undo} />}
     </>

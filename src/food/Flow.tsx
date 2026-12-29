@@ -4,6 +4,7 @@ import { flowAt } from '../day/theme'
 import { aboutTime } from '../health/workouts'
 import type { Stage } from '../layout'
 import { clamp, reducedMotion, useFrame } from '../motion'
+import { Empty } from '../desk/kit'
 import { Roll } from '../Roll'
 import { amountBeside, eaten, gramsOf, sumGrams, isGuess, kcalText, macros, partText } from './meals'
 import { flowPlaces, layFlow, type Group } from './bundles'
@@ -24,6 +25,9 @@ interface Line {
   times?: number
 }
 
+/** Before the first meal: two of them as they will run here, in dashes. They have no numbers and are nobody's. */
+const SOON: Group[] = [['Lunch', 30, 78, 16], ['Dinner', 38, 60, 24]].map(([name, protein, carbs, fat]) => ({ key: `soon ${name}`, ghost: true, still: true, foods: [{ name: '', amount: '', protein, carbs, fat, estimated: [], drawing: 'bowl' } as Group['foods'][number]] }))
+const TRIES = ['2 rotis, dal and a lassi', 'oats, a banana and milk', 'chicken biryani']
 /** The day as threads: every meal, or every food of the one that is open, runs to its protein, carbs and fat. */
 export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodState; hour: number; here: () => number }) {
   const { draft, shown, asking, near, tryout, lens, pulling, today } = food
@@ -69,7 +73,8 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
     return { groups, lines }
   }, [draft, shown, tryout, lens, pulling])
   const seeks = asking === 'new'
-  const layout = useMemo(() => layFlow(stage, groups, seeks, held), [stage, groups, seeks, held])
+  const blank = !food.meals.length && !draft && !tryout && !seeks
+  const layout = useMemo(() => layFlow(stage, blank ? SOON : groups, seeks, held, blank ? 170 : 0), [stage, groups, seeks, held, blank])
 
   useLayoutEffect(() => {
     const drawn = new Threads(canvas.current!, flowAt(hour), reducedMotion())
@@ -160,7 +165,7 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
   const empty = !foods.length && !tryout
 
   return (
-    <div className="flow" data-empty={empty || undefined} style={{ left: box.left, width: box.width, height: box.height }}>
+    <div className="flow" data-empty={empty || undefined} data-blank={blank || undefined} style={{ left: box.left, width: box.width, height: box.height }}>
       <canvas ref={canvas} style={{ width: box.width, height: box.height }} aria-hidden="true" />
       <div
         className="flow-touch" style={{ left: box.x0 - 20, width: box.x1 - box.x0 + 30, top: box.top - 10, height: box.bottom - box.top + 20 }}
@@ -218,12 +223,20 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
             onClick={() => food.setLens(lens === id ? 'calories' : macro)}
           >
             <span>{name}</span>
-            <b>{all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : `0 ${unit}`}</b>
+            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : `0 ${unit}`}</b>
             <span>{own ? (tryout && !lit ? `on top of ${sumGrams(all)} ${unit}` : `of ${sumGrams(all)} ${unit}`) : ' '}</span>
           </button>
         )
       })}
-      {empty && !seeks && begun && <p className="flow-empty" style={{ left: box.x0 - 60, width: box.x1 - box.x0 + 60, top: (box.top + box.bottom) / 2 - 30 }}>{food.day === today ? 'What you eat runs from here to its protein, carbs and fat.' : 'Nothing logged.'}</p>}
+      {blank && begun && layout.rows.map((r) => <span key={r.key} className="flow-soon" style={{ width: box.x0 - 22, top: r.at - 11 }}>{r.key.slice(5)}</span>)}
+      {blank && begun && (
+        <div className="flow-first" style={{ left: box.x0 - 16, top: box.bottom - 142 }}>
+          <Empty title="Every meal runs to what is in it" tries={TRIES} onTry={(t) => { food.setWords(t); document.querySelector<HTMLElement>('[data-box]')?.focus({ preventScroll: true }) }}>
+            One thread for every 10 kcal, to its protein, carbs and fat. Write what you had, as you would say it.
+          </Empty>
+        </div>
+      )}
+      {empty && !blank && !seeks && begun && <p className="flow-empty" style={{ left: box.x0 - 60, width: box.x1 - box.x0 + 60, top: (box.top + box.bottom) / 2 - 30 }}>{food.day === today ? 'What you eat runs from here to its protein, carbs and fat.' : 'Nothing logged.'}</p>}
     </div>
   )
 }

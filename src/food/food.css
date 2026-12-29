@@ -100,6 +100,25 @@
 .flow-line[data-ghost] b {
   font-weight: 500;
 }
+.flow[data-blank] canvas {
+  filter: grayscale(0.8);
+  opacity: 0.42;
+}
+.flow-soon {
+  position: absolute;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: right;
+}
+.flow-first {
+  position: absolute;
+}
+.flow-first .empty {
+  position: static;
+  width: 560px;
+}
 /* The lower edge of a bundle, to pull at */
 .flow-edge {
   position: absolute;

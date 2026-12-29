@@ -27,5 +27,7 @@ export function DayBars({ stage, place, open, at, gym, food, habits }: { stage: 
     const v = String(veil(open) * (1 - smooth(progress(at.wall.get(), 0, 0.6))))
     if (el.current && el.current.style.opacity !== v) el.current.style.opacity = v
   })
-  return <div ref={el} className="fill on-desk" inert={!(place in all) || !!gym.store.problem}>{bars}</div>
+  // Without data there are no days either.
+  if (gym.store.problem) return null
+  return <div ref={el} className="fill on-desk" inert={!(place in all)}>{bars}</div>
 }

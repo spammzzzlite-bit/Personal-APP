@@ -345,6 +345,44 @@ header .backups-open {
   padding: 8px;
   border-radius: 8px;
 }
+.backups li > span {
+  min-width: 0;
+}
+.backups li small {
+  display: block;
+  margin-top: 1px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.backups li + li {
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+}
+.backups li .quiet {
+  align-self: center;
+  margin-left: 16px;
+}
+.backups-all {
+  color: var(--mute);
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+.backups li .backups-all {
+  opacity: 0;
+}
+.backups li:hover .backups-all,
+.backups li .backups-all:focus-visible,
+.backups li .backups-all[aria-expanded='true'] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .backups li .backups-all {
+    opacity: 1;
+  }
+}
 .backups li:hover {
   background: var(--slot);
 }

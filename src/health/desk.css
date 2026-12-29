@@ -416,6 +416,13 @@
 .desk-column > * {
   pointer-events: auto;
 }
+.newest-copy {
+  margin-top: 18px;
+}
+.newest-copy b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
 .desk-column {
   display: flex;
   flex-direction: column;
@@ -568,8 +575,20 @@
 .pick:hover {
   box-shadow: inset 0 0 0 1.5px var(--edge);
 }
+.pick[data-planned] {
+  outline: 1.5px dashed var(--area-line, var(--edge));
+  outline-offset: -1.5px;
+}
 .pick[aria-pressed='true'] {
+  outline: none;
   box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+
+.desk-head[data-lined] {
+  min-height: 104px;
+}
+.gym-line {
+  height: 53px;
 }
 
 /* Best lifts */

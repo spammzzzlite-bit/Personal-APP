@@ -19,6 +19,8 @@ export interface Source {
   dim?: boolean
   /** Only being tried out. */
   ghost?: boolean
+  /** Its dashes don't run. */
+  still?: boolean
 }
 export interface Scene {
   x0: number
@@ -279,7 +281,7 @@ export class Threads {
     if (seeking) this.seekAt = seeking
     const want = seeking ? 1 : 0
     if (this.seek !== want) this.seek = clamp(this.seek + dt * (want ? 1.6 : -3))
-    return awake || this.seek > 0 || (!this.still && !!this.scene?.sources.some((s) => s.ghost))
+    return awake || this.seek > 0 || (!this.still && !!this.scene?.sources.some((s) => s.ghost && !s.still))
   }
 
   private draw() {

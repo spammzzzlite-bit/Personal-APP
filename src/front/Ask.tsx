@@ -10,7 +10,7 @@ import { addDays } from '../data/dates'
 import { kcalText } from '../food/meals'
 import { slots } from '../food/slots'
 import type { Muscle } from '../health/muscles'
-import { nameFor, quickPicks } from '../health/workouts'
+import { nameFor, picksInPlace } from '../health/workouts'
 import { clamp } from '../motion'
 import { doseText } from '../supplements/kinds'
 import { valueIn, weightText } from '../weight/trend'
@@ -272,7 +272,7 @@ function Ate({ w, h, world: { food, daily, today }, it, enter, done, log }: Part
 
 /** You, twice. Press the muscles, or a day you often have. */
 function Trained({ w, h, world: { gym, daily, today }, enter, done, log }: Part) {
-  const picks = useMemo(() => quickPicks(gym.workouts, today, 4), [gym.workouts, today])
+  const picks = useMemo(() => picksInPlace(gym.workouts, today, 4), [gym.workouts, today])
   const [mine, setMine] = useState<Muscle[]>([])
   const [over, setOver] = useState<Muscle[] | null>(null)
   const put = (list: Muscle[]) => { daily.log([{ is: 'gym', words: '', muscles: list, minutes: null, part: null, time: null, lifts: [] }], today); log('daily'); done() }

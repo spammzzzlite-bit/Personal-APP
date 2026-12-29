@@ -2,6 +2,7 @@ import type { Dose, Meal, Todo, Weight, Workout } from './format'
 import { addDays, daysBetween, fromKey, LAST, minutesNow, todayKey, type Span } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
 import { muscleName, type Muscle } from '../health/muscles'
+import { goesWith, saidMuscles } from '../health/plans'
 import { weightText } from '../weight/trend'
 import { didOf, placeOf, planOf } from '../todos/when'
 import { areaOf, roleOf } from '../todos/words'
@@ -83,16 +84,17 @@ function doseEntries(doses: Dose[], today: string): Live[] {
  * A gym to-do ticks itself: the first workout logged after you wrote it down, on its day, is the one
  * you meant. A to-do without a time waits for the next workout. Nothing is saved for this, so
  * changing or taking back the workout puts everything right by itself. One you ticked yourself and then
- * also logged is that workout too.
+ * also logged is that workout too. A workout with other muscles than the plan says is another one, and leaves it open.
  */
 export function keptBy(todos: Todo[], workouts: Workout[]): Map<string, string> {
   const out = new Map<string, string>()
   const used = new Set<string>()
   const logs = [...workouts].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+  const fits = (t: Todo, w: Workout) => goesWith(musclesOf(w), saidMuscles(t.text))
   for (const t of [...todos].sort((a, b) => Number(!a.done) - Number(!b.done) || a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99'))) {
     if (t.kind !== 'gym' || (roleOf(t) ?? 'plain') !== 'plain') continue
     const on = t.done ? (t.time ? t.date : t.done.date) : null
-    const found = logs.find((w) => !used.has(w.id) && (on ? w.date === on : w.created > t.created && (t.time || t.routine ? w.date === t.date : w.date >= t.date)))
+    const found = logs.find((w) => !used.has(w.id) && fits(t, w) && (on ? w.date === on : w.created > t.created && (t.time || t.routine ? w.date === t.date : w.date >= t.date)))
     if (!found) continue
     used.add(found.id)
     out.set(t.id, found.id)

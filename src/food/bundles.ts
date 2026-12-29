@@ -18,6 +18,7 @@ export interface Group {
   foods: Food[]
   dim?: boolean
   ghost?: boolean
+  still?: boolean
 }
 export interface Row {
   key: string
@@ -52,9 +53,10 @@ function countOf(foods: Food[]): Record<End, number> {
   return Object.fromEntries(ends.map((end) => [end, split[end] < 3 ? 0 : Math.max(1, Math.round(split[end] / THREAD))])) as Record<End, number>
 }
 
-/** Finds a place for everything: as loose as there is room for, and every name on its own line. `held` keeps it as it was while something is pulled. */
-export function layFlow(stage: Stage, groups: Group[], seeks: boolean, held: { gap: number; start: number } | null): Layout {
-  const { top, bottom } = flowPlaces(stage)
+/** Finds a place for everything: as loose as there is room for, and every name on its own line. `held` keeps it as it was while something is pulled, and `under` is kept free below it. */
+export function layFlow(stage: Stage, groups: Group[], seeks: boolean, held: { gap: number; start: number } | null, under = 0): Layout {
+  const { top, bottom: foot } = flowPlaces(stage)
+  const bottom = foot - under
   const room = bottom - top
   const counts = groups.map((g) => countOf(g.foods))
   const sums = counts.map((c) => ends.reduce((n, end) => n + c[end], 0))
@@ -93,7 +95,7 @@ export function layFlow(stage: Stage, groups: Group[], seeks: boolean, held: { g
   }
   return {
     rows, tops, talls, ats, gap, start,
-    sources: groups.map((g, i) => ({ key: g.key, count: counts[i], y: rows[i].y, dim: g.dim, ghost: g.ghost })),
+    sources: groups.map((g, i) => ({ key: g.key, count: counts[i], y: rows[i].y, dim: g.dim, ghost: g.ghost, still: g.still })),
     seeking: seeks ? { y: y + (SEEKING - 48) / 2, tall: 48 } : null,
   }
 }

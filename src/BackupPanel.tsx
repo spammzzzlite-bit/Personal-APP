@@ -1,29 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { dateKey, dayText } from './data/dates'
-import { countsOf, type Backup, type List } from './data/format'
-import { mealCount } from './data/copy'
+import { countText, differsText, kindText, shortCount, whenText } from './copies'
+import { countsOf } from './data/format'
 import { backUp, restore, useStore } from './data/store'
-
-const when = (iso: string) => {
-  const d = new Date(iso)
-  const key = dateKey(d)
-  return `${key === dateKey(new Date()) ? 'Today' : dayText(key)}, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
-}
-const kinds: Record<Backup['kind'], string> = { manual: 'yours', daily: 'daily', 'before-restore': 'before a restore' }
-const many = (n: number, one: string, more = `${one}s`) => (n ? [`${n} ${n === 1 ? one : more}`] : [])
-/** "12 workouts, 30 meals, 9 weigh-ins": what there is, and nothing about what there isn't. */
-const count = (x: Record<List, number>) =>
-  [
-    ...many(x.workouts, 'workout'), ...(x.meals ? [mealCount(x.meals)] : []), ...many(x.weights, 'weigh-in'), ...many(x.steps, 'day of steps', 'days of steps'), ...many(x.water, 'day of water', 'days of water'), ...many(x.sleeps, 'night'),
-    ...many(x.doses, 'supplement'), ...many(x.wall, 'piece on the wall', 'pieces on the wall'), ...many(x.todos, 'to-do'),
-    ...many(x.routines, 'daily task'), ...many(x.classes, 'class', 'classes'), ...many(x.breaks, 'break'), ...many(x.days, 'day looked back on', 'days looked back on'),
-    ...many(x.subjects, 'subject'), ...many(x.marks, 'mark'), ...many(x.topics, 'topic'), ...many(x.spends, 'payment'), ...many(x.settles, 'repayment'), ...many(x.bills, 'bill'), ...many(x.leads, 'lead'),
-  ].join(', ') || 'Nothing yet'
 
 /** Where your data is, and every copy of it. Each is one click away. */
 export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
   const store = useStore()
   const [said, setSaid] = useState<{ text: string; undo?: string } | null>(null)
+  /** The copy whose whole contents are listed, or `now`. */
+  const [whole, setWhole] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
@@ -62,6 +47,9 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
     await bring({ file: value }, `Restored from ${file.name}.`)
   }
 
+  const now = countsOf(store)
+  const more = (of: string) => <button type="button" className="backups-all" aria-expanded={whole === of} onClick={() => setWhole(whole === of ? null : of)}>{whole === of ? 'Less' : 'All of it'}</button>
+
   return (
     <div
       ref={box} className="backups" role="dialog" aria-label="Backups" tabIndex={-1} data-arrows
@@ -74,10 +62,10 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
     >
       <div className="backups-now">
         <div>
-          <h2>{store.problem ? 'Your data can’t be read' : 'Your data is saved'}</h2>
-          <p>{store.problem ?? <>{count(countsOf(store))}.<br />{store.file}</>}</p>
+          <h2>{store.problem ? 'Your data can’t be read' : store.waiting ? `${store.waiting === 1 ? 'One change isn’t' : `${store.waiting} changes aren’t`} saved yet` : store.refused ? 'The last change isn’t saved' : 'Your data is saved'}</h2>
+          <p>{store.problem ?? (store.waiting ? 'The app was closed. Open start.bat, and it saves by itself. Until then this browser keeps it.' : <>{store.refused && <>{store.refused}<br /></>}{whole === 'now' ? countText(now) : shortCount(now)}. {more('now')}<br />{store.file}</>)}</p>
         </div>
-        {!store.problem && (
+        {!store.problem && !store.waiting && (
           <button type="button" className="solid" disabled={busy} onClick={() => run(async () => setSaid({ text: (await backUp()) ?? 'Backed up.' }))}>
             Back up now
           </button>
@@ -91,8 +79,8 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
         <ul>
           {store.backups.map((b) => (
             <li key={b.name}>
-              <span><b>{when(b.at)}</b>, {kinds[b.kind]}<br />{count(b.counts)}</span>
-              <button type="button" className="quiet" disabled={busy} onClick={() => bring({ name: b.name }, `Restored from ${when(b.at).replace('Today', 'today')}.`)}>
+              <span title={countText(b.counts)}><b>{whenText(b.at)}</b>, {kindText[b.kind]}<small>{whole === b.name ? countText(b.counts) : store.problem ? shortCount(b.counts) : differsText(b.counts, now)} {more(b.name)}</small></span>
+              <button type="button" className="quiet" disabled={busy} onClick={() => bring({ name: b.name }, `Restored from ${whenText(b.at).replace('Today', 'today')}.`)}>
                 Restore
               </button>
             </li>
