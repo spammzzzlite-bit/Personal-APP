@@ -19,7 +19,7 @@ import { rowsOf, type Row } from './rows'
 import { Dock, plainStage } from './Dock'
 import { Sheet } from './Sheet'
 
-/** Today in a narrow window: what is now or next, the day as one line from morning to night, and a quick way to write it down. In the evening that comes first. */
+/** The day itself, which the Calendar's field on Home opens into: what is now or next, the day as one line from morning to night, and a quick way to write it down. In the evening that comes first. */
 export function SmallToday({ world }: { world: World }) {
   const { today, hour, gym, food, todos, calendar: cal } = world
   const { workouts, store } = gym
@@ -59,8 +59,8 @@ function AddBar({ world }: { world: World }) {
   )
 }
 
-/** What a tap on this page opens. */
-function TodaySheets({ world }: { world: World }) {
+/** What a tap on this page or on Home opens. */
+export function TodaySheets({ world }: { world: World }) {
   const { calendar: cal, todos } = world
   const { picked, text } = todos
   if (cal.noting) return <Sheet label="A line about the day" quiet onClose={() => cal.setNoting(null)}><LineBox stage={plainStage()} cal={cal} date={cal.noting} /></Sheet>
