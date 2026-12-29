@@ -1,0 +1,232 @@
+/* Home in a narrow window: nine fields that touch. Their colours and drawings are those of the large one (front/front.css). */
+.s-home {
+  position: absolute;
+  z-index: 3;
+  top: env(safe-area-inset-top);
+  right: 0;
+  left: 0;
+  overflow: clip;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.s-home[inert] {
+  pointer-events: none;
+}
+.sh-tile {
+  position: absolute;
+  overflow: clip;
+  contain: strict;
+  background: var(--g);
+  color: var(--i);
+}
+.sh-pic {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+}
+.sh-pic text {
+  fill: var(--i);
+  font: 600 13.5px/1 'Instrument Sans Variable', sans-serif;
+}
+/* A name that would be cut off isn't there */
+.sh-tile.f-college .sh-pic[data-slim] text,
+.sh-tile.f-calendar .sh-pic[data-slim] .tick:first-of-type {
+  opacity: 0;
+}
+.sh-pic [data-faint] {
+  opacity: 0.4;
+}
+.sh-tile .sh-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  touch-action: none;
+}
+/* Inside the edge, so that it can't hide under the next field */
+.small-app .sh-tile .sh-face:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: -6px;
+}
+.sh-words {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+}
+.sh-words > * {
+  position: absolute;
+}
+.sh-name {
+  font: 650 15px/20px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+}
+.sh-name small {
+  margin-left: 9px;
+  font: 550 14px/20px 'Instrument Sans Variable', sans-serif;
+  opacity: 0.72;
+}
+.sh-words .sh-big {
+  display: block;
+  margin: 0 0 0 -0.035em;
+  outline: none;
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 700;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.sh-big span {
+  display: block;
+}
+.sh-words .sh-line {
+  margin: 0;
+  color: inherit;
+  font-size: 14.5px;
+  line-height: 19px;
+  text-wrap: balance;
+}
+.sh-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--desk);
+  pointer-events: none;
+}
+
+/* What you can do there */
+.sh-do button,
+.sh-do input {
+  pointer-events: auto;
+}
+.sh-do[inert] * {
+  pointer-events: none;
+}
+.sh-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 50px;
+  white-space: nowrap;
+}
+.sh-row > span:empty {
+  display: none;
+}
+.small-app .sh-act {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.75px var(--i);
+  color: var(--i);
+  font: 650 15.5px/44px 'Instrument Sans Variable', sans-serif;
+}
+.small-app .sh-act[data-main] {
+  background: var(--i);
+  box-shadow: none;
+  color: var(--g);
+}
+.sh-act:active {
+  transform: translateY(1px);
+}
+.sh-act:disabled {
+  opacity: 0.45;
+}
+.small-app .sh-act:focus-visible,
+.small-app .sh-tick:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 2px;
+}
+.small-app .sh-tick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 44px;
+  padding: 0 8px 0 0;
+  color: var(--i);
+  font: 650 16px/44px 'Instrument Sans Variable', sans-serif;
+}
+.sh-tick .check-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.sh-tick .check-ring path {
+  opacity: 0;
+}
+.sh-row input {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--i);
+  border-radius: 0;
+  background: none;
+  color: var(--i);
+  caret-color: var(--i);
+  font: 600 17px/42px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  touch-action: manipulation;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sh-row input::placeholder {
+  color: var(--i);
+  opacity: 0.66;
+}
+.sh-row.sh-next {
+  display: block;
+}
+.sh-next p {
+  margin: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: 14.5px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+}
+.small-app .sh-ask {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 46px;
+  color: var(--f-calendar-i);
+}
+
+/* Going back out: the page comes along under your finger until its field takes it back */
+.s-under {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.s-under[data-empty] {
+  visibility: hidden;
+}
+.s-head .s-fold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+.small-app[data-home] {
+  background: var(--f-calendar-g);
+}
+.small-app[data-home] .s-tabs {
+  border-top-color: transparent;
+  background: var(--f-calendar-g);
+  color: var(--f-calendar-i);
+}
+.small-app .s-tabs {
+  z-index: 4;
+  background: var(--desk);
+}
