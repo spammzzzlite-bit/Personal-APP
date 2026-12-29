@@ -7,14 +7,13 @@ import type { Place } from '../health/sides'
 import type { Stage } from '../layout'
 import type { AreaId } from '../modules'
 import { clamp, progress, useFrame } from '../motion'
-import type { Asking } from './Ask'
-import { listed, type Blank } from './evening'
-import { homeOf, leads, useFacts, type Facts, type Said } from './facts'
+import { homeOf, leads, useFacts, type Facts } from './facts'
 import { Field, type FieldProps, type Now } from './Field'
 import type { Held } from './pictures'
 import { ASKING, beside, fieldIds, layout, pullOf, settle, swell, type Boxes, type FieldId, type Full, type Weights } from './plan'
 import { roomAim, type Room } from './setting'
 import { rowsFor, type Hand } from './Tools'
+import { useWalk } from './walk'
 import './front.css'
 
 /** What the keys do here that belong to the page: an arrow walks on to the next field, and in the evening Enter goes from question to question. */
@@ -54,7 +53,7 @@ const [STIFF, DAMP] = [190, 22]
 const [FORTH, CALM] = [150, 25]
 const zero = () => Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights
 const same = (a: Now, b: Now) =>
-  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.over === b.over && a.still === b.still && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
+  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.over === b.over && a.still === b.still && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.fresh === b.fresh && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
 
 /** Where every field is right now. Each field listens only for itself, so in every frame only those are drawn again that changed. */
 class Places {
@@ -94,7 +93,6 @@ function useStanding(it: Facts, here: boolean) {
   return standing
 }
 
-type Ask = Blank['id']
 function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog, logged, onAsk, backups, onBackups, laid, keys }: Props & { it: Facts }) {
   const here = page === 'home'
   const { weights, loud } = useStanding(it, here)
@@ -110,49 +108,13 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
   if (inside) last.current = inside
 
   /* Writing the day down */
-  const [walk, setWalk] = useState<{ list: Ask[]; at: number } | null>(null)
-  const [says, setSays] = useState<Said | null>(null)
-  const asked = walk ? walk.list[walk.at] : null
-  const enter = useRef<(() => void) | null>(null)
-  const unwritten = useRef(it.blanks)
-  unwritten.current = it.blanks
-  const isOpen = (what: Ask) => unwritten.current.some((b) => b.id === what)
-  const stop = useCallback(() => {
-    setWalk(null)
-    const left = [...new Set(unwritten.current.map((b) => b.words))]
-    setSays(left.length ? { big: 'That’s it for now', line: `Still pale: ${listed(left, 9)}.` } : { big: 'That’s the day', line: 'All of it is written down.' })
-  }, [])
-  const next = useCallback((by: 1 | -1 = 1) => setWalk((was) => {
-    if (!was) return was
-    // What is written down by now is passed over, on the way back as well.
-    for (let i = was.at + by; i >= 0 && i < was.list.length; i += by) if (by < 0 || isOpen(was.list[i])) return { ...was, at: i }
-    if (by > 0) queueMicrotask(stop)
-    return was
-  }), [stop])
-  const begin = useCallback(() => {
-    const list = [...new Set(unwritten.current.map((b) => b.id))]
-    if (!list.length) return
-    at.current = null
-    setNear(null)
-    setSays(null)
-    setWalk({ list, at: 0 })
-  }, [])
-  useEffect(() => { if (!here) { setWalk(null); setSays(null) } }, [here])
-  useEffect(() => { if (!says) return; const timer = setTimeout(() => setSays(null), 7000); return () => clearTimeout(timer) }, [says])
-  // Taken back with Ctrl+Z: the question it answered comes again.
-  const were = useRef(it.blanks)
-  useEffect(() => {
-    const came = it.blanks.find((b) => !were.current.some((w) => w.id === b.id))
-    were.current = it.blanks
-    if (came) setWalk((w) => (w && w.list.includes(came.id) ? { ...w, at: w.list.indexOf(came.id) } : w))
-  }, [it.blanks])
-  const asking = useMemo<Asking | null>(() => asked && { what: asked, enter, onDone: () => next(), onSkip: () => next(), onStop: stop, onLog }, [asked, next, stop, onLog])
+  const { asked, asking, says, begin, jump, key: askKey } = useWalk({ world, it, here, onLog, onBegin: useCallback(() => { at.current = null; setNear(null) }, []) })
 
-  /** Opening the app: the first field fills the window, and the others push in. */
+  /** Opening the app: the first field fills the window, taking its colour while it still stands, then the others push in and settle slowly. */
   const [arrive] = useState(() => motionValue(here && !reduced ? 1 : 0))
   useEffect(() => {
     if (!arrive.get()) return
-    const run = animate(arrive, 0, { duration: 0.85, ease: [0.3, 0.05, 0.15, 1] })
+    const run = animate(arrive, 0, { duration: 0.95, ease: [0.45, 0, 0.12, 1] })
     const skip = () => { run.stop(); arrive.jump(0) }
     window.addEventListener('pointerdown', skip)
     window.addEventListener('keydown', skip)
@@ -196,9 +158,9 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     }
     const a = arrive.get()
     const grown = a > 0 ? 'calendar' : last.current
-    // The others are out of the window before the words of the page come.
+    // The others are out of the window as the words of the page come. It brakes to a stop, because the spring is still fast there.
     const far = clamp(open[leads[grown].area].get())
-    const by = a > 0 ? a : 1 - (1 - progress(far, 0, 0.74)) ** 1.4
+    const by = a > 0 ? a : 1 - (1 - progress(far, 0, 0.8)) ** 1.8
     const over = a > 0 ? 0 : progress(far, 0.9, 0.99)
     // Nothing has changed since the last frame, so there is nothing to work out.
     if (!moving && !now && s.still && s.by === by + over) return
@@ -223,7 +185,7 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
       const b = boxes[id]
       const [x, y] = [Math.round(b.x), Math.round(b.y)]
       const asks = id === 'corner' ? 0 : s.forth[id]
-      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, over: id === grown ? over : 0, still: s.still && (by === 0 || by === 1), away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)) })
+      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, over: id === grown ? over : 0, still: s.still && (by === 0 || by === 1), away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)), fresh: a > 0 && id === grown })
     }
   }, [reduced, here, asked, locked, weights, rest, middle, arrive, open, stage, saidIn, loud, world, it, data, places])
   if (!places.now.calendar) step(0, true)
@@ -259,16 +221,12 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
   }, [middle])
   const onOpen = useCallback((id: FieldId) => go(leads[id].area, leads[id].place), [go])
   const writes = it.blanks.length > 0 && !says
-  const walking = useRef(walk)
-  walking.current = walk
   const onGo = useCallback((id: FieldId) => {
-    const w = walking.current
-    if (!w) return id === 'calendar' && writes ? begin() : onOpen(id)
     // While you write, a click on a field at the edge brings its question, if there is one left.
-    const i = w.list.findIndex((what) => homeOf[what] === id && isOpen(what))
-    if (i < 0) stop()
-    else setWalk({ ...w, at: i })
-  }, [writes, begin, onOpen, stop])
+    if (asked) jump((what) => homeOf[what] === id)
+    else if (id === 'calendar' && writes) begin()
+    else onOpen(id)
+  }, [asked, jump, writes, begin, onOpen])
   const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .f-face`)?.focus({ preventScroll: true }), [])
   useImperativeHandle(keys, () => ({
     walk: (key) => {
@@ -277,26 +235,15 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     },
     skip: () => { if (!arrive.get()) return false; arrive.jump(0); return true },
     key: (e) => {
-      const el = e.target as HTMLElement
       if (e.ctrlKey || e.metaKey || e.altKey) return false
-      if (!walk) {
-        // Enter with nothing in particular chosen begins the day.
-        if (e.key !== 'Enter' || typing || !writes || el.closest('button, input, [tabindex="0"]')) return false
-        e.preventDefault()
-        begin()
-        return true
-      }
-      const typed = el.tagName === 'INPUT'
-      // What you type goes into the line, wherever you were.
-      if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) document.querySelector<HTMLElement>('.ask input')?.focus({ preventScroll: true })
-      if (e.key === 'Escape') stop()
-      else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1) }
-      else if (e.key === 'Enter') { if (typed || !el.closest('.ask button:not([role="radio"])')) { e.preventDefault(); enter.current?.() } }
-      else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) next()
-      else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) next(-1)
+      if (asked) return askKey(e)
+      // Enter with nothing in particular chosen begins the day.
+      if (e.key !== 'Enter' || typing || !writes || (e.target as HTMLElement).closest('button, input, [tabindex="0"]')) return false
+      e.preventDefault()
+      begin()
       return true
     },
-  }), [near, rest, walkTo, arrive, walk, writes, typing, begin, stop, next])
+  }), [near, rest, walkTo, arrive, asked, askKey, writes, typing, begin])
   const [gone, setGone] = useState(false)
   useFrame(() => { const now = !here && clamp(open[leads[last.current].area].get()) > 0.998; if (now !== gone) setGone(now) })
   if (!here && gone) return null

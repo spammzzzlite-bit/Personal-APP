@@ -2,16 +2,21 @@ import { useState, type Ref } from 'react'
 import { kindText, shortCount, whenText } from '../copies'
 import { restore, type Store } from '../data/store'
 
-/** The file can't be read. Nothing is written over it, and the newest copy says what it would bring back. */
-export function Unreadable({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
+/** The newest copy of a file that can't be read, and the way to bring it back. */
+export function useNewest(store: Store) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
-  const [newest] = store.backups
+  const newest = store.backups.at(0) ?? null
   const bring = async () => {
     setBusy(true)
-    setFailed((await restore({ name: newest.name })).error)
+    setFailed((await restore({ name: newest!.name })).error)
     setBusy(false)
   }
+  return { newest, busy, failed, bring }
+}
+/** The file can't be read. Nothing is written over it, and the newest copy says what it would bring back. */
+export function Unreadable({ store, title, onBackups }: { store: Store; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
+  const { newest, busy, failed, bring } = useNewest(store)
   return (
     <>
       <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>

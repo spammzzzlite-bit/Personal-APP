@@ -103,6 +103,20 @@ function happenings(day: Day): string {
   return sentence(join([...all.slice(0, 4), ...(all.length > 4 ? [`${all.length - 4} more`] : [])].map((t, i) => (i ? lower(t) : t))))
 }
 const quote = (day: Day) => (day.note?.text ? `“${cut(day.note.text, 90)}”` : '')
+/** What begins next on a day, a class included. `but` is what is spoken of already. */
+export function nextOn(day: Day, hour: number, but: string | null = null): { title: string; at: number } | null {
+  return [
+    ...day.slots.filter((s) => !s.off).map((s) => ({ id: '', title: s.lesson.name, at: s.from })), ...day.blocks.filter((b) => b.plan && !b.did).map((b) => ({ id: b.todo?.id ?? b.id, title: b.title, at: b.plan![0] })),
+    ...day.exams.flatMap((t) => { const at = examSpan(t); return at ? [{ id: t.id, title: t.text, at: at[0] }] : [] }),
+  ].filter((x) => x.at > hour && x.id !== but).sort((a, b) => a.at - b.at)[0] ?? null
+}
+/** The line under the headline of Home: how far the day is, and then what comes next, as the Calendar says it. `focus` is what the headline is about. */
+export function homeLine(note: string, day: Day, tomorrow: Day, hour: number, focus: string | null): string {
+  const far = note.replace(/(?:^| )(?:Then|Tomorrow starts with) .*$/, '')
+  const next = nextOn(day, hour, focus)
+  const first = !focus && !next && far !== note ? firstOf(tomorrow) : null
+  return [far, next ? `${focus ? 'Then' : 'Next is'} ${cut(next.title, 26)} at ${clock(next.at, true)}.` : '', first ? `Tomorrow starts with ${cut(first.title, 26)} at ${clock(first.at, true)}.` : ''].filter(Boolean).join(' ')
+}
 /** The line under a date: what is on now, and what comes next. */
 export function dayLine(day: Day, next: Day, hour: number): string {
   if (day.off < 0) return [happenings(day), quote(day)].filter(Boolean).join(' ') || 'Nothing written down for this day.'
@@ -118,10 +132,7 @@ export function dayLine(day: Day, next: Day, hour: number): string {
   const now = exam
     ? { title: exam.t.text, until: exam.at![1] }
     : inClass ? { title: `${inClass.lesson.name}${inClass.lesson.place ? `, ${inClass.lesson.place},` : ''}`, until: inClass.to } : running ? { title: cut(running.title, 34), until: (running.did ?? running.plan)![1] } : null
-  const ahead = [
-    ...slots.map((s) => ({ title: s.lesson.name, at: s.from })), ...open.map((b) => ({ title: b.title, at: b.plan![0] })),
-    ...day.exams.flatMap((t) => { const at = examSpan(t); return at ? [{ title: t.text, at: at[0] }] : [] }),
-  ].filter((x) => x.at > hour).sort((a, b) => a.at - b.at)[0]
+  const ahead = nextOn(day, hour)
   if (now) return `Now ${cut(now.title, 40)} until ${clock(now.until, true)}.${ahead ? ` Then ${cut(ahead.title, 34)} at ${clock(ahead.at, true)}.` : ''}`
   if (ahead) return `Next is ${cut(ahead.title, 40)} at ${clock(ahead.at, true)}.`
   const first = firstOf(next)

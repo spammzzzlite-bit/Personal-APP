@@ -20,11 +20,11 @@
 .f-outreach { --g: var(--f-outreach-g); --i: var(--f-outreach-i); --lit: var(--f-outreach-lit); --mid: var(--f-outreach-mid); --deep: var(--f-outreach-deep); }
 .f-patterns { --g: var(--f-patterns-g); --i: var(--f-patterns-i); --lit: var(--f-patterns-lit); --mid: var(--f-patterns-mid); --deep: var(--f-patterns-deep); }
 /* Not written down yet: pale, with a breath of its own colour. */
-.front .f-gym[data-pale] { --g: var(--f-gym-pale); --i: var(--f-gym-ink); --deep: var(--f-gym-faint); }
-.front .f-food[data-pale] { --g: var(--f-food-pale); --i: var(--f-food-ink); --deep: var(--f-food-faint); }
-.front .f-daily[data-pale] { --g: var(--f-daily-pale); --i: var(--f-daily-ink); --deep: var(--f-daily-faint); }
-.front .f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
-.front [data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
+.front .f-gym[data-pale], .sh-tile.f-gym[data-pale] { --g: var(--f-gym-pale); --i: var(--f-gym-ink); --deep: var(--f-gym-faint); }
+.front .f-food[data-pale], .sh-tile.f-food[data-pale] { --g: var(--f-food-pale); --i: var(--f-food-ink); --deep: var(--f-food-faint); }
+.front .f-daily[data-pale], .sh-tile.f-daily[data-pale] { --g: var(--f-daily-pale); --i: var(--f-daily-ink); --deep: var(--f-daily-faint); }
+.front .f-money[data-pale], .sh-tile.f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
+.front [data-pale], .sh-tile[data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
 /* What matters now. There is only one of it. */
 .front .field[data-loud],
 .sh-tile[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: color-mix(in oklab, var(--f-loud-deep) 74%, var(--f-patterns-g)); }
@@ -730,6 +730,14 @@
   background: var(--i);
   color: var(--g);
 }
+.front .ask .way {
+  color: var(--i);
+}
+.front .ask-list > .way {
+  align-self: flex-start;
+  height: 60px;
+  font-size: 18px;
+}
 .front .ask-meal[data-had] > span {
   font-size: 22px;
   font-weight: 600;
@@ -816,4 +824,89 @@
 .front .ask-skies button:hover {
   background: var(--i);
   color: var(--g);
+}
+
+/* When the data file can't be read */
+.broken-home .field {
+  user-select: text;
+}
+.broken-home .f-name {
+  position: absolute;
+  left: 22px;
+}
+.broken-home .field > p {
+  position: absolute;
+  right: 22px;
+  bottom: 20px;
+  left: 22px;
+  margin: 0;
+}
+.broken-home .field > p > b,
+.broken-home h1 {
+  display: block;
+  margin: 0 0 0 -0.035em;
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 700;
+  font-stretch: 94%;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.broken-home h1:focus {
+  outline: none;
+}
+.broken-home h1 span {
+  display: block;
+}
+.broken-home .field > p > span {
+  display: block;
+  overflow: hidden;
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.broken-home .field > p[data-low] > * {
+  display: inline;
+  margin: 0 6px 0 0;
+}
+.broken-words {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.broken-words p {
+  max-width: 620px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+.broken-words .do.do {
+  height: 44px;
+  padding: 0 18px;
+  font-size: 16px;
+}
+.broken-home[data-small] {
+  inset: env(safe-area-inset-top) 0 auto;
+}
+.broken-home[data-small] .broken-words p {
+  font-size: 15.5px;
+  line-height: 20px;
+}
+.broken-home[data-small] .f-name {
+  top: 11px;
+  left: 14px;
+  font-size: 15px;
+}
+.broken-home[data-small] .field > p {
+  right: 14px;
+  bottom: 9px;
+  left: 14px;
+}
+.broken-home[data-small] .field > p > span {
+  margin-top: 0;
+  font-size: 14px;
+  line-height: 18px;
 }

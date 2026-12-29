@@ -179,11 +179,15 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Weights and red are taken over only when you come back to Home or the window, after 90 seconds without a hand, or when something is saved (`useStanding`). Nothing jumps while they look.
 - **The evening** (`evening.ts`, `Ask.tsx`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question a field, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
   its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing**: that is only seen by the fields that are still pale. Enter alone never answers "How was it?".
+- **"No" is an answer**: didn't go, didn't have it, none today. It takes the paleness away for that day and is kept as a choice (`none-today` in the settings), never as a made-up entry. The button of Enter always says what it means; `Tab` leaves the question open.
+  `Ctrl+Z` right after the last question brings it back. `walk.ts` is the way through the questions for both layouts; in a small window there is one to a screen (`SmallWalk.tsx`).
+- What comes next is one thing everywhere, a class included (`nextOn` in `calendar/say.ts`). Sentences say AM and PM, the huge words leave it out.
+- No number stands alone: where the line has no room, a word or two (`brief`) say what it is. A circle to tick names its thing unless the huge words do.
 - Every drawing knows where its page has the same thing (`land` in `pictures.tsx`), from the page's own places (`plotOf`, `beamPlaces`, `flowPlaces`, `bodyPlaces`). Move something on a page there, and Home follows.
 - Every field listens for its own size (`Places`), and only the one under the hand is drawn anew in every frame; the others are stretched up to 2.5 % and then drawn again. When nothing moves, nothing runs. Something in the hand is kept in `held` until it is let go, not saved in between.
 - The strip with the clock is a tenth, small part of the tree (`corner`). It never swells. The header belongs to the other pages.
 - An empty app shows pale shapes (`samples.ts`) that nothing says are data.
-- When the data file can't be read, the page says so and offers a backup. Typing is off then.
+- When the data file can't be read, the red field says so and offers the newest copy, and the other fields show what that copy holds (`Broken.tsx`). Typing is off then.
 
 ## To-dos (`src/todos/`)
 

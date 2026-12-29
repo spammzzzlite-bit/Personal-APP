@@ -29,6 +29,8 @@ export interface Now {
   asks: number
   /** How far another one has, so that this one stands at the edge. Then only its name and its drawing are left. */
   aside: number
+  /** The app has just opened, and it is on its way from the whole window to its own place. */
+  fresh: boolean
   /** Nothing in it moves any more. */
   still: boolean
 }
@@ -64,12 +66,12 @@ const Tools = memo(function Tools({ id, ...hand }: Hand & { id: FieldId }) { con
 const Picture = memo(function Picture({ id, ...pic }: Pic & { id: FieldId }) { return pictures[id](pic) })
 
 export const Field = memo(function Field({ id, laid, now, it, world, data, stage, near, loud, pale, door, logged, held, setHeld, asking, says, onLog, onGo, onOpen, onNear }: FieldProps) {
-  const { box: { x, y, w, h }, room, by, over, away, asks, aside, still: rests } = now
+  const { box: { x, y, w, h }, room, by, over, away, asks, aside, fresh, still: rests } = now
   const { todos } = world
   const onWrite = useCallback(() => onGo('calendar'), [onGo])
   const own = says ?? it.said[id]
   // While you pull the water it is the number.
-  const said = useMemo(() => (held?.what === 'water' && id === 'daily' ? { big: mlText(held.value), line: 'of water today.' } : logged?.said && !says ? { ...own, line: logged.said } : own), [held, id, logged?.said, own, says])
+  const said = useMemo(() => (held?.what === 'water' && id === 'daily' ? { big: mlText(held.value), line: 'of water today.' } : logged?.said ? { ...own, line: says ? `${logged.said} ${own.line}` : logged.said } : own), [held, id, logged?.said, own, says])
   const writing = id === 'calendar' && todos.text !== null && !todos.picked
   const begins = id === 'calendar' && it.blanks.length > 0 && !says
   const set = settingOf(id, { w, h }, said, room, loud, id === 'daily' ? glassOf(w) - 8 : 0)
@@ -93,10 +95,10 @@ export const Field = memo(function Field({ id, laid, now, it, world, data, stage
   return (
     <section
       className={`field f-${id}`} data-field={id} data-near={near || undefined} data-loud={loud || undefined} data-pale={(pale && asks < 0.3) || undefined} data-moving={!calm || undefined}
-      style={{ left: x, top: y, width: w, height: h, ...(by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name}
+      style={{ left: x, top: y, width: w, height: h, ...(by > 0 ? { '--go': `${(100 * smooth(fresh ? progress(by, 0.5, 1) : progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name}
       onFocus={(e) => { if (e.target.matches('.f-face')) onNear(id) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onNear(null) }}
     >
-      {by > 0 && <Folded fold={{ ...foldOf(id, stage, laid) }} w={w} h={h} t={smooth(progress(by, 0.3, 1))} />}
+      {by > 0 && !fresh && <Folded fold={{ ...foldOf(id, stage, laid) }} w={w} h={h} t={smooth(progress(by, 0.3, 1))} />}
       <svg className="pic" width={w} height={h} viewBox={`0 0 ${of.w} ${of.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ opacity: (1 - progress(asks, 0.1, 0.5) * (asking ? 1 : 0)) * (1 - over) }}>
         <Picture id={id} world={world} it={it} w={of.w} h={of.h} y0={of.y0} y1={of.y1} land={land} held={held} />
       </svg>
@@ -112,7 +114,7 @@ export const Field = memo(function Field({ id, laid, now, it, world, data, stage
                 : <b className="big" style={big}>{set.rows.map((l, i) => <span key={i}>{l}</span>)}</b>}
               {set.line.tall > 0 && (
                 <p className="line" style={{ top: set.line.top, opacity: room.line, width: set.line.wide }}>
-                  {said.line}{logged?.said && !says && logged.undoable > 0 && <button type="button" className="undo" {...still} onClick={logged.undo}>Undo</button>}
+                  {said.line}{logged?.said && logged.undoable > 0 && <button type="button" className="undo" {...still} onClick={logged.undo}>Undo</button>}
                 </p>
               )}
               {set.tools.tall > 12 && <div className="tools" inert={room.tools < 0.6} style={{ top: set.tools.top, opacity: smooth(clamp(room.tools)) }}><Tools id={id} world={world} it={it} data={data} rows={rows} w={Math.round(w / 40) * 40} k={stage.k} onLog={onLog} saying={!!says} onWrite={begins ? onWrite : null} /></div>}

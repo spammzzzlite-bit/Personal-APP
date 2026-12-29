@@ -8,6 +8,7 @@ import { Catch } from '../desk/Catch'
 import { useSaid } from '../desk/saying'
 import { Switch } from '../desk/kit'
 import type { FieldId } from '../front/plan'
+import { Broken } from '../front/Broken'
 import { leads } from '../front/facts'
 import type { Page } from '../Header'
 import { Said, Unreadable } from '../health/Said'
@@ -225,7 +226,9 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
     : on === 'calendar' ? <Switch label="In the Calendar" at={cal.view} all={calendarViews} onPick={cal.show} />
       : desk?.views ? <Switch label={desk.views.label} at={desk.views.at} all={desk.views.all} onPick={desk.views.go} />
         : <b className="s-name">{dayText(today, today)}</b>
-  const problem = store.problem && <div className="s-page headline desk-words"><Unreadable store={store} title={null} onBackups={world.openBackups} /></div>
+  /** On Home itself the fields say it (front/Broken.tsx). */
+  const broken = !!store.problem && !there && !moving
+  const problem = store.problem && !broken && <div className="s-page headline desk-words"><Unreadable store={store} title={null} onBackups={world.openBackups} /></div>
 
   return (
     <div className="small-app on-desk" data-shell data-page={page} data-home={!there || undefined}>
@@ -252,7 +255,8 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
         </DockAt>
         <div ref={setDock} className="s-dock" />
       </div>
-      {!problem && (!there || moving) && (
+      {broken && <Broken store={store} w={wide} h={high - TABS_TALL - inset} small title={null} onBackups={world.openBackups} />}
+      {!store.problem && (!there || moving) && (
         <SmallHome keys={home} world={world} w={wide} h={high - TABS_TALL - inset} by={by} grown={fieldOf(last.current ?? 'calendar/')} over={!!shown} here={!there} reduced={reduced} onOpen={open} onAsk={onAsk} />
       )}
       {said.shown && <div className="s-said"><Said store={store} said={said.words} undoable={said.undoable} undo={() => undo?.()} /></div>}

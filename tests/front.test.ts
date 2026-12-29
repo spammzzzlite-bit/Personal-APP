@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyLists, type Meal, type Todo } from '../src/data/format'
-import { blanksOf, listed, untouched } from '../src/front/evening'
+import { daysIn } from './front-days'
+import { homeLine, nextOn } from '../src/calendar/say'
+import { themeAt } from '../src/day/theme'
+import { blanksOf, endOf, listed, mealsLeft, NONE, nonesOn, untouched } from '../src/front/evening'
 import { HEAD, PAD, roomAim, settingOf, SIZES } from '../src/front/setting'
 import { boxOf, lettering } from '../src/wall/pieces'
 import { beside, fieldIds, fit, layout, lengthOf, loudOf, pullOf, settle, share, swell, weightsFor, type Boxes, type FieldId } from '../src/front/plan'
@@ -105,7 +108,45 @@ const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`
 const meal = (date: string, time: string): Meal => ({ id: `${date}-${time}`.replace(':', ''), date, time, name: 'Dal', foods: [], ...at })
 const todo = (id: string, time: string | null, more: Partial<Todo> = {}): Todo => ({ id, date: today, time, text: `Something ${id}`, kind: 'study', done: null, ...at, ...more })
 
+describe('what comes next', () => {
+  const day = daysIn({ classes: [['Physics', 14, 90], ['Economics', 16, 60]], todos: [todo('a', '16:00'), todo('b', '19:30')] }, today)
+  const none = daysIn({ classes: [], todos: [] }, '2026-12-18')
+  it('is a class as well as a to-do, and not what is spoken of already', () => {
+    expect(nextOn(day, 14.1)?.title).toBe('Economics')
+    expect(nextOn(day, 16.5)?.title).toBe('Something b')
+    expect(nextOn(day, 16.5, 'b')).toBe(null)
+  })
+  it('is said on Home as in the Calendar, with AM and PM', () => {
+    for (const [note, hour, focus, line] of [
+      ['1 of 5 done today. Then Something a at 4:00.', 14.1, 'x', '1 of 5 done today. Then Economics at 4:00 PM.'], ['Then Something a at 4:00.', 14.1, 'x', 'Then Economics at 4:00 PM.'],
+      ['1 of 5 done today.', 16.5, 'b', '1 of 5 done today.'], ['3 of 3 done today. Tomorrow starts with Rent at 9:00.', 21, null, '3 of 3 done today. Tomorrow starts with Physics at 2:00 PM.'],
+    ] as const) expect(homeLine(note, day, day, hour, focus).replace(/\s/g, ' ')).toBe(line)
+    expect(homeLine('2 of 2 done today.', none, none, 21, null)).toBe('2 of 2 done today.')
+  })
+})
+
 describe('the evening', () => {
+  it('takes no for an answer, for that day only', () => {
+    const of = emptyLists()
+    of.meals = [10, 11, 12, 13].flatMap((n) => [meal(day(n), '13:00'), meal(day(n), '20:30')])
+    of.water = [{ id: 'w', date: day(15), ml: 500, ...at }]
+    of.settings = [{ id: NONE, value: `${today} lunch water`, changed: at.changed }]
+    expect(nonesOn(of.settings, today)).toEqual(['lunch', 'water'])
+    expect(nonesOn(of.settings, '2026-12-18')).toEqual([])
+    expect(nonesOn([], today)).toEqual([])
+    expect(mealsLeft(of.meals, today, ['lunch'])).toEqual(['dinner'])
+    expect(blanksOf(of, today, nonesOn(of.settings, today)).map((b) => b.words)).toEqual(['dinner'])
+    expect(untouched({ ...emptyLists(), settings: of.settings, problem: null } as never)).toBe(true)
+  })
+  it('says at the end what is still open', () => {
+    expect(endOf([]).big).toBe('That’s the day')
+    expect(endOf([{ id: 'sky', words: 'how it was' }]).line).toBe('Still pale: how it was.')
+  })
+  it('has no field at night that looks like one still to be written', () => {
+    const light = (c: string) => c.match(/\d+/g)!.map(Number).reduce((a, b) => a + b, 0) / 3
+    const t = themeAt(22)
+    for (const id of ['calendar', 'college', 'outreach', 'patterns', 'wall']) for (const pale of ['gym', 'food', 'daily', 'money']) expect(light(t[`f-${pale}-pale`]) - light(t[`f-${id}-g`])).toBeGreaterThan(35)
+  })
   it('asks for nothing you never wrote down', () => expect(blanksOf(emptyLists(), today)).toEqual([]))
   it('names what you usually write down and today isn’t there', () => {
     const of = emptyLists()

@@ -33,6 +33,7 @@ import { Words } from './Words'
 import { pageStyle, type PageId } from './day/theme'
 import { foldOf } from './desk/fold'
 import { JustDone } from './desk/JustDone'
+import { Broken } from './front/Broken'
 import { BackupPanel } from './BackupPanel'
 import { Unreadable } from './health/Said'
 import { minutesNow } from './data/dates'
@@ -87,7 +88,7 @@ const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).incl
 function Top({ inside, home, always, children }: { inside: MotionValue<number>; home: boolean; always: boolean; children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null)
   useFrame(() => {
-    const shown = String(always ? 1 : home ? 1 - progress(inside.get(), 0, 0.3) : smooth(progress(inside.get(), 0.62, 0.95)))
+    const shown = String(always ? 1 : home ? 1 - progress(inside.get(), 0, 0.3) : smooth(progress(inside.get(), 0.58, 0.93)))
     if (el.current && el.current.style.opacity !== shown) el.current.style.opacity = shown
   })
   return <div ref={el} className="top on-desk" data-home={home || undefined}>{children}</div>
@@ -271,7 +272,7 @@ export function App() {
     const field = page === 'home' && !small
     if (!mine && !(next && field)) {
       next?.by.forEach(hush)
-      tellOn(hereNow, said)
+      tellOn(hereNow, said, !next)
     }
     if (page === 'home' || page === 'calendar') setLogged({ place: next && field ? next.by[0] : 'todos', key: Date.now(), fresh: true })
     return said
@@ -513,6 +514,7 @@ export function App() {
       <FigureCuts />
       <main>
         <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} fold={fold} w={stage.w} h={stage.h} />
+        {problem && page === 'home' && <Broken store={gym.store} w={stage.w} h={stage.h} title={title} onBackups={toggleBackups} />}
         {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} onAsk={ask} backups={backups} onBackups={toggleBackups} laid={daily.weeks} keys={front} />}
         <You
           stage={stage} open={open.health} at={at} inside={page === 'health'} tones={inGym ? gym.tones : tonesToday} near={near}
@@ -541,10 +543,10 @@ export function App() {
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
-      <Top inside={open.inside} home={page === 'home' && !problem} always={!!problem}>
+      <Top inside={open.inside} home={page === 'home'} always={!!problem}>
         <Still on={rest}><Header on={!!on} page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words on-field` : isDesk(page) ? `headline ${page} desk-words of-${page} on-field`  : page === 'calendar' ? 'headline on-field' : 'headline'} key={page === 'health' ? place : page}>
-          {page === 'home' ? problem && <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : page === 'calendar' ? (
+          {page === 'home' ? null : page === 'calendar' ? (
             problem ? <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : (
               <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />
             )

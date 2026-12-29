@@ -5,6 +5,7 @@ import type { View } from '../art/Figure'
 import { piecesOf } from '../college/beam'
 import { EVENING } from '../calendar/useCalendar'
 import { headline } from '../data/copy'
+import { homeLine, nextOn } from '../calendar/say'
 import { addDays, daysBetween } from '../data/dates'
 import { clock, type Snapshot } from '../data/derive'
 import { mlText } from '../daily/useHabits'
@@ -13,7 +14,7 @@ import { gramsOf, kcalText, mealsOn, sumGrams } from '../food/meals'
 import { slots, slotOf } from '../food/slots'
 import { agoText, minutesOf, durationText, lastOf, musclesOf, nameFor, timeOf, tones, trained } from '../health/workouts'
 import type { Place } from '../health/sides'
-import { blanksOf, listed, mealsLeft, untouched, type Blank } from './evening'
+import { blanksOf, listed, mealsLeft, nonesOn, untouched, type Blank } from './evening'
 import type { AreaId } from '../modules'
 import type { RowId } from '../patterns/rows'
 import { valueIn, weightText } from '../weight/trend'
@@ -27,8 +28,8 @@ export const leads: Record<FieldId, { name: string; area: AreaId; place?: Place 
 }
 /** Where what isn't written down yet is written. */
 export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', meals: 'food', gym: 'gym', spent: 'money', sky: 'calendar' }
-/** One enormous word or number, and a small plain line under it. */
-export interface Said { big: string; line: string }
+/** One enormous word or number, and a small plain line under it. `brief` says in a word or two what the number is, where the line has no room. */
+export interface Said { big: string; line: string; brief?: string }
 const FIRST: Record<FieldId, Said> = {
   calendar: { big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”. Every field is a part of the app. Go over them, and they open up.' },
   gym: { big: 'Gym', line: 'Log a workout, and what you trained lights up.' },
@@ -53,7 +54,7 @@ export function useFacts(world: World, data: Snapshot) {
   const { store, workouts } = gym
   const empty = useMemo(() => untouched(store), [store])
   const evening = hour >= EVENING
-  const blanks = useMemo(() => (evening && !empty ? blanksOf(store, today) : []), [evening, empty, store, today])
+  const blanks = useMemo(() => (evening && !empty ? blanksOf(store, today, nonesOn(store.settings, today)) : []), [evening, empty, store, today])
   const missing = (...ids: string[]) => {
     const all = blanks.filter((b) => ids.includes(b.id)).map((b) => b.words)
     return !all.length ? '' : all.length > 3 ? 'Not written down yet.' : `Not yet: ${listed(all)}.`
@@ -109,37 +110,37 @@ export function useFacts(world: World, data: Snapshot) {
     const ml = daily.amount('water', today)
     const steps = daily.amount('steps', today)
     const night = daily.slept(today)
-    const others = [night && 'slept', ml > 0 && mlText(ml), steps > 0 && `${steps.toLocaleString()} steps`, daily.last && `${weightText(valueIn(daily.last, daily.unit))} ${daily.unit}`].filter((x): x is string => !!x)
+    const others = [night && 'slept', ml > 0 && mlText(ml), steps > 0 && `${steps.toLocaleString()} steps`, daily.last?.date === today && `${weightText(valueIn(daily.last, daily.unit))} ${daily.unit}`].filter((x): x is string => !!x)
     const { last } = body
     const ago = last ? daysBetween(last.date, today) : 0
-    const names = outreach.due.map((d) => (d.lead.person ?? d.lead.name).split(' ')[0])
+    const names = outreach.due.map((d) => cut(d.lead.name, 24))
     const grams = gramsOf(eaten.flatMap((m) => m.foods))
     const month = money.status.match(/^(\S+) in (.+)$/)
-    const { then } = data
-    const next = then && then !== focus ? then : null
-    const thenText = next ? ` Then ${cut(next.title, 26)} at ${clock(next.plan![0])}.` : ''
+    const next = nextOn(days, hour, lesson ? null : focus?.id ?? null)
+    const note = homeLine(words.note, days, calendar.days.on(addDays(today, 1)), hour, focus?.id ?? null)
     const now = lesson ? `${lesson.lesson.name} until ${clock(lesson.to)}` : words.title
     const of: Record<FieldId, Said> = {
       calendar: blanks.length ? { big: 'Write the day down', line: `${focus || lesson ? `${now}. ` : ''}What isn’t written down yet is pale.` }
-        : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${focus && !focus.loose && focus.plan ? ` Then ${cut(focus.title, 26)} at ${clock(focus.plan[0])}.` : thenText}`.trim() || words.note }
-          : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: words.note } : { big: words.title, line: words.note },
-      gym: last ? { big: nameFor(musclesOf(last)), line: `${upper(agoText(ago, last.date, today))}, ${whole(durationText(last.minutes))}.` } : FIRST.gym,
-      food: eaten.length ? { big: kcalText(eaten.flatMap((m) => m.foods)), line: missing('meals') || `${sumGrams(grams.protein)} g protein. Last was ${cut(eaten.at(-1)!.name, 24)}.` }
+        : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${next ? ` Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : ''}`.trim() || note }
+          : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: note } : { big: words.title, line: note },
+      gym: last ? { big: nameFor(musclesOf(last)), line: `${upper(agoText(ago, last.date, today))}, ${whole(durationText(last.minutes))}.`, brief: agoText(ago, last.date, today) } : FIRST.gym,
+      food: eaten.length ? { big: kcalText(eaten.flatMap((m) => m.foods)), line: missing('meals') || `${sumGrams(grams.protein)} g protein. Last was ${cut(eaten.at(-1)!.name, 24)}.`, brief: 'today' }
         : food.meals.length ? { big: 'Nothing yet', line: missing('meals') || (usual[0] ? `${slot.name} is often ${cut(usual[0].name, 26)}.` : 'Write down what you ate.') } : FIRST.food,
-      daily: night ? { big: longText(night.to - night.from), line: missing('weight', 'water', 'steps', 'supplements') || whole(`${upper(others.join(', '))}.`) }
-        : daily.used ? { big: ml ? mlText(ml) : steps ? steps.toLocaleString() : 'Last night?', line: missing('night', 'weight', 'water', 'steps', 'supplements') || (others.length ? whole(`${upper(others.join(', '))}.`) : 'Nothing written down yet today.') } : FIRST.daily,
+      daily: night ? { big: longText(night.to - night.from), line: missing('weight', 'water', 'steps', 'supplements') || whole(`${upper(others.join(', '))}.`), brief: 'slept' }
+        : daily.used ? { big: ml ? mlText(ml) : steps ? steps.toLocaleString() : 'Last night?', line: missing('night', 'weight', 'water', 'steps', 'supplements') || (others.length ? whole(`${upper(others.join(', '))}.`) : 'Nothing written down yet today.'), brief: ml ? 'of water' : steps ? 'steps' : undefined } : FIRST.daily,
       wall: wall.lit?.text ? { big: wall.lit.text, line: '' } : wall.lit ? { big: '', line: '' } : FIRST.wall,
-      college: due && due.days <= 21 ? { big: due.days === 0 ? 'Today' : due.days === 1 ? 'Tomorrow' : `${due.days} days`, line: `${cut(due.todo.text, 40)}.${college.stands ? ` SGPA ${college.stands}.` : ''}` } : college.courses.length ? { big: college.status.replace(/ so far$/, ''), line: 'Nothing due that is written down.' } : FIRST.college,
-      money: month ? { big: month[1], line: `in ${month[2]}${money.limit ? `, of ${money.text(money.limit)}` : ''}.${bill && bill.date <= addDays(today, 3) ? ` ${cut(bill.bill.what, 20)} is due.` : ''}` } : money.spends.length ? { big: money.text(0), line: `${money.status}.` } : FIRST.money,
-      outreach: names.length ? { big: String(names.length), line: `to write to: ${listed(names)}.` } : outreach.leads.length ? { big: String(outreach.letters.all), line: 'open, and nobody waits for you.' } : FIRST.outreach,
-      patterns: patterns.table.written ? { big: `${patterns.table.written} day${patterns.table.written === 1 ? '' : 's'}`, line: 'written down.' } : FIRST.patterns,
+      college: due && due.days <= 21 ? { big: due.days === 0 ? 'Today' : due.days === 1 ? 'Tomorrow' : `${due.days} days`, line: `${cut(due.todo.text, 40)}.${college.stands ? ` SGPA ${college.stands}.` : ''}`, brief: due.days > 1 ? `to ${cut(due.todo.text, 26)}` : cut(due.todo.text, 28) } : college.courses.length ? { big: college.status.replace(/ so far$/, ''), line: 'Nothing due that is written down.' } : FIRST.college,
+      money: month ? { big: month[1], line: `in ${month[2]}${money.limit ? `, of ${money.text(money.limit)}` : ''}.${bill && bill.date <= addDays(today, 3) ? ` ${cut(bill.bill.what, 20)} is due.` : ''}`, brief: `in ${month[2]}` } : money.spends.length ? { big: money.text(0), line: `${money.status}.` } : FIRST.money,
+      outreach: names.length ? { big: String(names.length), line: `to write to: ${listed(names)}.`, brief: 'to write to' } : outreach.leads.length ? { big: String(outreach.letters.all), line: 'open, and nobody waits for you.', brief: 'open' } : FIRST.outreach,
+      patterns: patterns.table.written ? { big: `${patterns.table.written} day${patterns.table.written === 1 ? '' : 's'}`, line: 'written down.', brief: 'written down' } : FIRST.patterns,
     }
     if (loud === 'calendar') return of
     // What matters now says it itself, and the Calendar what comes after that.
-    if (loud === 'college' && due && due.days <= 1) of.college = { big: `${cut(due.todo.text, 40)} ${due.days ? 'tomorrow' : 'today'}`, line: `${due.todo.time ? `At ${clock(minutesOf(due.todo.time) / 60)}. ` : ''}${of.college.line.split('. ').slice(1).join('. ')}`.trim() }
+    if (loud === 'college' && due && due.days <= 1) of.college = { big: `${cut(due.todo.text, 40)} ${due.days ? 'tomorrow' : 'today'}`, line: `${due.todo.time ? `At ${clock(minutesOf(due.todo.time) / 60, true)}. ` : ''}${of.college.line.split('. ').slice(1).join('. ')}`.trim() }
     else {
       of[loud] = { big: words.title, line: of[loud].line }
-      of.calendar = next ? { big: `Then ${cut(next.title, 26)} at ${clock(next.plan![0])}`, line: words.note.split(' Then ')[0] } : { big: 'Nothing after that', line: words.note }
+      const far = words.note.replace(/(?:^| )Then .*$/, '')
+      of.calendar = next ? { big: `Then ${cut(next.title, 26)} at ${clock(next.at)}`, line: far } : { big: 'Nothing after that', line: far }
     }
     return of
   })()
@@ -149,7 +150,9 @@ export function useFacts(world: World, data: Snapshot) {
   const list = {
     empty, evening, blanks, lacking, loud, body, eaten, plate, beams, threads, waiting, rows, spans, nights, slot, usual, due, weights, lesson, turn: store, day: days, now: clock(hour, true), said: JSON.stringify(said),
     /** The meals of today that are still to be written down. */
-    left: mealsLeft(food.meals, today).join(' '),
+    left: mealsLeft(food.meals, today, nonesOn(store.settings, today)).join(' '),
+    /** What there was none of today, as you said. */
+    none: nonesOn(store.settings, today).join(' '),
     /** What fills the glass: what you want to drink, or three litres. */
     glass: daily.aimOn('water', today) ?? 3000, water: daily.amount('water', today),
   }

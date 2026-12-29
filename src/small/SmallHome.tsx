@@ -4,6 +4,7 @@ import type { World } from '../anything/world'
 import { dayText } from '../data/dates'
 import { derive } from '../data/derive'
 import { leads, useFacts, type Facts, type Said } from '../front/facts'
+import { useWalk } from '../front/walk'
 import { pictures } from '../front/pictures'
 import { beside, fit, LEAD, lengthOf, type Box, type Boxes, type FieldId } from '../front/plan'
 import { clamp, lerp, progress, smooth, useFrame } from '../motion'
@@ -11,6 +12,7 @@ import { isWide, mix, mosaic, smallWeights, tileAt, tileIds } from './mosaic'
 import { Glass } from './signs'
 import { TodaySheets } from './SmallToday'
 import { doesOf, type Do } from './doing'
+import { SmallWalk } from './SmallWalk'
 import './home-small.css'
 
 export interface HomeKeys { walk: (key: string) => void; let: () => boolean }
@@ -32,6 +34,7 @@ interface Props {
 }
 const isFinger = (e: { pointerType: string }) => e.pointerType === 'touch' || e.pointerType === 'pen'
 const [STIFF, DAMP] = [230, 25]
+const NOTHING = () => undefined
 
 /**
  * Home in a narrow window: the whole app on one screen. Put a finger down and the field under it swells; slide on, and the
@@ -42,7 +45,9 @@ export function SmallHome({ world, w, h, by, grown, over, here, reduced, onOpen,
   const { workouts, store } = gym
   const data = useMemo(() => derive(hour, { workouts, meals: food.meals, weights: store.weights, doses: store.doses, todos: todos.list }, today), [hour, workouts, food.meals, store.weights, store.doses, todos.list, today])
   const facts = useFacts(world, data)
-  const it = useMemo(() => ({ ...facts, lacking: facts.blanks.flatMap((b): FieldId[] => (b.id === 'meals' ? ['food'] : b.id === 'sky' ? [] : ['daily'])) }), [facts])
+  // What was just done is said in the strip above the pages here.
+  const { asking, says, begin, key: askKey } = useWalk({ world, it: facts, here, onLog: NOTHING })
+  const it = useMemo(() => (says ? { ...facts, said: { ...facts.said, calendar: says } } : facts), [facts, says])
   const weights = useMemo(() => smallWeights(it.weights, isWide(w, h), h < 660), [it.weights, w, h])
   /** Every way the window can stand. What you see is always one of them or between them. */
   const ways = useMemo(() => {
@@ -54,7 +59,7 @@ export function SmallHome({ world, w, h, by, grown, over, here, reduced, onOpen,
   /** The field that is large now. The Calendar is so by itself. */
   const [near, setNear] = useState<FieldId | null>(null)
   const lit = near === 'calendar' ? null : near
-  const doing = useMemo(() => doesOf({ world, it, data }, (id) => onOpen(id)), [world, it, data, onOpen])
+  const doing = useMemo(() => doesOf({ world, it, data }, (id) => onOpen(id), begin), [world, it, data, onOpen, begin])
 
   const pull = useRef<Record<string, { x: number; v: number }>>(null)
   pull.current ??= Object.fromEntries(tileIds.map((id) => [id, { x: 0, v: 0 }]))
@@ -158,6 +163,7 @@ export function SmallHome({ world, w, h, by, grown, over, here, reduced, onOpen,
       ))}
       <button type="button" className="sh-ask" data-do data-loud={it.loud === 'calendar' || undefined} aria-label="Find or log anything" style={{ opacity: 1 - progress(full, 0.04, 0.3), left: boxes.boxes.calendar.x + boxes.boxes.calendar.w - 50 }} onClick={onAsk}><Glass /></button>
       {here && <TodaySheets world={world} />}
+      {here && asking && <SmallWalk world={world} it={facts} asking={asking} onKey={askKey} />}
     </div>
   )
 }
@@ -180,7 +186,7 @@ interface TileProps {
   calm: boolean
   /** The whole window. */
   wide: number
-  it: Facts & { lacking: FieldId[] }
+  it: Facts
   world: World
   does: Do
   by: number
@@ -206,8 +212,12 @@ function set(id: FieldId, said: Said, name: boolean, box: Box, pad: number, wide
   const bigTall = letters.lines.length * letters.size * LEAD
   const lines = said.line ? Math.ceil((lengthOf(said.line) * 14.6) / across + (lengthOf(said.line) * 14.6 > across ? 0.3 : 0)) : 0
   const least = calendar || id === 'wall' ? 0 : 34
-  const fits = lines > 0 && lines <= (calendar ? 4 : rows ? 2 : 3) && across > 120 && free - bigTall - lines * LINE - 8 >= least
-  return { letters, bigTall, lineTall: fits ? lines * LINE + 6 : 0, across }
+  const wholly = lines > 0 && lines <= (calendar ? 4 : rows ? 2 : 3) && across > 120 && free - bigTall - lines * LINE - 8 >= least
+  // Where the line has no room, a word or two still say what the number is: under it, right after it, or beside the name.
+  const { brief = '' } = said
+  const under = !wholly && !!brief && lengthOf(brief) * 14.4 <= across && free - bigTall - LINE - 6 >= (rows ? 0 : 14)
+  const after = !wholly && !under && brief && letters.lines.length < 2 && (lengthOf(said.big) * letters.size) + 10 + lengthOf(brief) * 14.4 <= across ? brief : ''
+  return { letters, bigTall, lineTall: wholly ? lines * LINE + 6 : under ? LINE + 6 : 0, across, line: under ? brief : said.line, under, after, beside: !wholly && !under && !after ? brief : '' }
 }
 
 function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, veiled, below, onTap, onKey }: TileProps) {
@@ -240,21 +250,24 @@ function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, v
   const Pic = pictures[id]
   // In a low field the threads stand beside the number, and there are only so many as can be told apart.
   const aside = id === 'outreach' ? (1 - progress(h - words, 44, 84)) * progress(w, 170, 185) : 0
-  const pic = { x: Math.round(aside * Math.max(w * 0.4, 92, pad * 2 + (named ? 0 : now.letters.size * lengthOf(said.big)))), words: words + (4 - words) * aside }
+  const pic = { x: Math.round(aside * Math.max(w * 0.4, 92, pad * 2 + (named ? 0 : now.letters.size * lengthOf(said.big)), goal.after ? pad + now.letters.size * lengthOf(said.big) + 22 + lengthOf(goal.after) * 14.4 : 0)), words: words + (4 - words) * aside }
   const threads = id === 'outreach' ? it.threads.slice(0, Math.max(1, Math.floor((h - pic.words - 12) / 17))) : it.threads
   /** Too narrow for what is written in the drawing. */
   const slim = (id === 'college' && w < 230) || (calendar && w < 330)
   const late = !calendar && it.lacking.includes(id)
+  /** What stands beside the name, if it has room there. */
+  const next = late ? 'to write' : goal.beside
+  const besides = !!next && lengthOf(leads[id].name) * 15.6 + 9 + lengthOf(next) * 14.4 < w - pad * 2 ? next : null
   const Big = calendar ? 'h1' : 'b'
   return (
-    <section className={`sh-tile f-${id}`} data-tile={id} data-near={near || undefined} data-loud={it.loud === id || undefined} style={{ left: x, top: y, width: w + 1, height: h + 1, ...(veiled && by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.sh-face:focus-visible')) onKey() }}>
+    <section className={`sh-tile f-${id}`} data-tile={id} data-near={near || undefined} data-loud={it.loud === id || undefined} data-pale={late || undefined} style={{ left: x, top: y, width: w + 1, height: h + 1, ...(veiled && by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.sh-face:focus-visible')) onKey() }}>
       <svg className="pic sh-pic" width={w + 1} height={h + 1} style={{ opacity: veiled ? 1 - progress(by, 0.3, 0.75) : 1 }} data-slim={slim || undefined} aria-hidden="true"><g transform={`translate(${pic.x} 0)`}><Pic world={world} it={threads === it.threads ? it : { ...it, threads }} w={w - pic.x} h={h} y0={foot ? 0 : pic.words} y1={foot ? h - pic.words : h} land={null} held={null} /></g></svg>
       <button type="button" className="sh-face" aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={onTap} />
       <div className="sh-words" style={{ top, height: words, opacity: gone }}>
-        {named && <span className="sh-name" style={{ top: head, left: pad }}>{leads[id].name}{calendar ? w > 250 && <small>{dayText(world.today, world.today)}</small> : late && w > 118 && h - words > 26 && <small>to write</small>}</span>}
+        {named && <span className="sh-name" style={{ top: head, left: pad }}>{leads[id].name}{calendar ? w > 250 && <small>{dayText(world.today, world.today)}</small> : besides && <small>{besides}</small>}</span>}
         {!named && seen < 1 && <span className="sh-name" style={{ top: head, left: pad, opacity: 1 - seen }}>{leads[id].name}</span>}
-        <Big className="sh-big" tabIndex={calendar ? -1 : undefined} style={{ top: head + (named ? NAME : 0), left: pad, opacity: seen, fontSize: `${now.letters.size.toFixed(2)}px`, lineHeight: `${(now.letters.size * LEAD).toFixed(2)}px` }}>{now.letters.lines.map((l, i) => <span key={i}>{l}</span>)}</Big>
-        {goal.lineTall > 0 && <p className="sh-line" style={{ top: head + (named ? NAME : 0) + bigTall + 6, left: pad, width: Math.min(goal.across, 560), opacity: lineOn }}>{said.line}</p>}
+        <Big className="sh-big" tabIndex={calendar ? -1 : undefined} style={{ top: head + (named ? NAME : 0), left: pad, opacity: seen, fontSize: `${now.letters.size.toFixed(2)}px`, lineHeight: `${(now.letters.size * LEAD).toFixed(2)}px` }}>{now.letters.lines.map((l, i) => <span key={i}>{l}{goal.after && <small>{goal.after}</small>}</span>)}</Big>
+        {goal.lineTall > 0 && <p className="sh-line" style={{ top: head + (named ? NAME : 0) + bigTall + 6, left: pad, width: Math.min(goal.across, 560), opacity: lineOn }}>{late && goal.under && !besides ? 'to write' : goal.line}</p>}
         {rows > 0 && on > 0.02 && <div className="sh-do" data-do inert={on < 0.6} style={{ top: words - pad * 0.8 - doTall + 4, left: pad, width: w - pad * 2, opacity: smooth(progress(on, 0.3, 1)) }}>{does.show(w - pad * 2)}</div>}
       </div>
       {veiled && by > 0 && <i className="sh-paper" style={{ top: lerp(h, below, smooth(progress(by, 0.25, 0.85))) }} />}

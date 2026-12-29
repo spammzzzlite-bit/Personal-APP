@@ -8,8 +8,9 @@ import { skies, SkyIcon, skyOf } from '../calendar/skies'
 import { EVENING } from '../calendar/useCalendar'
 import { still } from '../calendar/Answers'
 import { headline } from '../data/copy'
+import { homeLine } from '../calendar/say'
 import { clock, derive } from '../data/derive'
-import { LAST } from '../data/dates'
+import { addDays, LAST } from '../data/dates'
 import { Plus, Switch } from '../desk/kit'
 import { kcalText } from '../food/meals'
 import { slots, spotsIn } from '../food/slots'
@@ -40,7 +41,7 @@ export function SmallToday({ world }: { world: World }) {
       <Crest className="s-now">
         <div>
           <h1 tabIndex={-1}>{tick ? <button type="button" onClick={() => todos.pick(tick)}>{words.title}</button> : words.title}</h1>
-          <p>{words.note}</p>
+          <p>{homeLine(words.note, cal.days.on(today), cal.days.on(addDays(today, 1)), hour, focus?.id ?? null)}</p>
         </div>
         {tick && <button type="button" className="s-tick big" style={inkOf(tick.kind)} aria-label={`${tick.text} is done`} onClick={() => cal.tick(tick)}><Check on={false} size={32} /></button>}
       </Crest>

@@ -26,7 +26,7 @@ const Button = ({ text, label, w, main, onClick }: { text: string; label?: strin
   <button type="button" className="sh-act" data-main={main || undefined} aria-label={label} {...still} onClick={onClick}>{inside(text, w)}</button>
 )
 
-export function doesOf({ world, it, data }: Of, open: (id: FieldId) => void): Record<FieldId, Do> {
+export function doesOf({ world, it, data }: Of, open: (id: FieldId) => void, begin: () => void): Record<FieldId, Do> {
   const { today, todos, gym, food, daily, college, outreach, patterns, links } = world
   const { focus } = data
   const { empty } = it
@@ -35,6 +35,8 @@ export function doesOf({ world, it, data }: Of, open: (id: FieldId) => void): Re
   const row = (...of: ReactNode[]) => <div className="sh-row">{of.map((x, i) => <span key={i}>{x}</span>)}</div>
 
   const tick = focus?.todo && focus.state !== 'done' ? focus.todo : null
+  /** The large words are about it. Over anything else the circle says itself what it is for. */
+  const told = !it.lesson && it.loud === 'calendar'
   const write = it.evening && !empty && it.blanks.length > 0
   const add = (w: number) => <Button text={w < 330 && (tick || write) ? 'Add' : 'Add something'} label="Add something" w={w} main={!write} onClick={() => todos.begin()} />
   const usual = it.usual.slice(0, 2)
@@ -48,8 +50,8 @@ export function doesOf({ world, it, data }: Of, open: (id: FieldId) => void): Re
     calendar: {
       rows: 1,
       show: (w) => row(
-        write && <Button text="Write it down" w={w} main onClick={() => open('calendar')} />,
-        tick && <button type="button" className="sh-tick" aria-label={`${tick.text} is done`} {...still} onClick={() => world.calendar.tick(tick)}><Check on={false} size={30} />{(!write || w > 350) && 'Done'}</button>,
+        write && <Button text="Write it down" w={w} main onClick={begin} />,
+        tick && !write && <button type="button" className="sh-tick" aria-label={`${tick.text} is done`} {...still} onClick={() => world.calendar.tick(tick)}><Check on={false} size={30} />{told ? 'Done' : inside(tick.text, w - (w < 330 ? 74 : 150) - 24)}</button>,
         add(w),
       ),
     },
@@ -74,7 +76,7 @@ export function doesOf({ world, it, data }: Of, open: (id: FieldId) => void): Re
     money: { rows: 2, show: (w) => <Spend world={world} w={w} into={into('money', w)} /> },
     outreach: {
       rows: due.length + 1,
-      show: (w) => <>{due.map(({ lead, what }) => <div key={lead.id} className="sh-row"><Button text={`${wayOf(what) === 'met' ? 'Talked to' : 'Wrote to'} ${(lead.person ?? lead.name).split(' ')[0]}`} w={w} main onClick={() => outreach.log(lead.id, wayOf(what))} /></div>)}{row(into('outreach', w, outreach.leads.length ? 'Open' : 'Add someone', !due.length))}</>,
+      show: (w) => <>{due.map(({ lead, what }) => <div key={lead.id} className="sh-row"><Button text={`${wayOf(what) === 'met' ? 'Talked to' : 'Wrote to'} ${lead.name}`} w={w} main onClick={() => outreach.log(lead.id, wayOf(what))} /></div>)}{row(into('outreach', w, outreach.leads.length ? 'Open' : 'Add someone', !due.length))}</>,
     },
     patterns: { rows: offer ? 2 : 1, show: (w) => <>{offer && row(<Button text={offer.name} w={w} main onClick={() => { links.go('patterns'); patterns.open(offer.q) }} />)}{row(into('patterns', w, 'Open', !offer))}</> },
   }
