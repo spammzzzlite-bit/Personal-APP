@@ -2,6 +2,18 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
+## Next (29 December, 4:45 PM): start here
+
+Two reviews are done: design 7, originality 8, polish 6, function 6; after fixing 38 findings 8, 9, 7, 7. The 25 findings of the second one are fixed too, but not reviewed again.
+
+Three home pages were built: a mosaic of colour fields (in the app now), a dial (branch `claude/personal-app-dial`) and a written sentence. The user wants Home to look professional and picked the **dial**; the mosaic and the sentence go.
+
+1. Finish the dial in place of the mosaic (`src/front/`), large and small. Keep what is not the mosaic's look: the evening questions (`walk.ts`, `Ask.tsx`, `evening.ts`), undo, the shared rule for what comes next.
+2. The colour columns of the pages came from the mosaic. Bring the pages to the dial's restraint: neutral ground, fine lines, one accent.
+3. Pictures of one or two other professional home pages beside the dial, with an honest pick: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
+4. Patterns again, as a calm grid of days like GitHub's contribution graph: minimal, creative, fun, everything can be played with. What it is for stays: seeing what good days share.
+5. A third review that judges every page against "professional", then the last polish.
+
 ## Bugs put right (saved outputs that changed on purpose)
 
 | What | Before | Now |
