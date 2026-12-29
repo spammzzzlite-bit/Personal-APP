@@ -447,7 +447,7 @@ describe('questions', () => {
   const w = () => worldAt('14:05')
   it.each([
     ['what do i need in physics', 'Physics: A takes 88 % of what is left'], ['need for a b in physics', 'Physics: B takes 51 % of what is left'], ['what do I need to pass economics?', 'Economics: D takes 30 of the 100 not said yet'], ['whats my sgpa', '9.00 so far this semester'],
-    ['how much did i spend on food', '₹3,035 on food this month'], ['how much did i spend this week', '₹1,215 this week'], ['spent on swiggy last month', '₹1,400 on Swiggy in November'], ['spending vs last month', '₹11,329 so far, ₹145 more than until the 17th of November'], ['how much did i spend on rockets', 'Nothing in Money is called Rockets'],
+    ['how much did i spend on food', '₹3,035 on food this month'], ['how much did i spend this week', '₹1,215 this week'], ['spent on swiggy last month', '₹1,400 on Swiggy in November'], ['spending vs last month', '₹11,329 so far, ₹145 more than by the 17th of November'], ['how much did i spend on rockets', 'Nothing in Money is called Rockets'],
     ['who owes me', 'Dev and Raj owe you ₹1,375'], ['how much does raj owe me', 'Raj owes you ₹535'], ['do i owe anyone', 'You owe nobody anything'],
     ['when did i last train legs', 'Leg day: 5 days ago'], ['when did i last bench', 'Bench: 3 days ago'], ['when did i last write to kite labs', 'Kite Labs: Thu, Dec 3'], ['last time i ate paneer', 'Paneer: yesterday'], ['when did i last eat sushi', 'Nothing about sushi is written down'],
     ['how did i sleep last night', '7 h 01 last night'], ['how did i sleep this week', 'Usually 7 h 19 a night in the last 7 days'], ['how much do i weigh', '72.1 kg, yesterday'],

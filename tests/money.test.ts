@@ -5,7 +5,7 @@ import { namesFor } from '../src/money/flight'
 import { readAmount } from '../src/money/Num'
 import { blank, readMoney, type Known, type Part } from '../src/money/read'
 import { billOf, everyText, incomeOf, sayAll, settleOf, spendOf } from '../src/money/say'
-import { addMonths, balancesOf, byDay, cents, climb, comingUp, cutAt, daysIn, duesOf, evenPart, groupsOf, limitIn, marksTo, moneyText, nth, ownOf, placeKeys, takes, thingsOf } from '../src/money/sums'
+import { addMonths, balancesOf, byDay, cents, climb, comingUp, cutAt, daysIn, duesOf, evenPart, groupsOf, limitIn, marksTo, moneyText, nth, ownOf, placeKeys, takes, thingsOf, yearMonths } from '../src/money/sums'
 import { seed } from './seed'
 
 const today = '2026-12-17'
@@ -250,4 +250,13 @@ describe('what was typed in a hurry', () => {
     ['-50 chai', 'Did 50 come back to you? Then write refund 50 chai. If you paid it, leave the minus out.'], ['chai 20 31 feb', 'February has no 31st.'],
   ])('%s is said', (text, why) => expect(read(text)).toMatchObject([{ is: 'puzzle', why }]))
   it.each([['dinner 1200 with raj, dev i paid', 'Dinner 1200 raj:400 Dev:400'], ['dinner 1200 with raj i paid for all', 'Dinner 1200 raj:600'], ['lunch 200 paid by me', 'Lunch 200'], ['chai - 50', 'Chai 50'], ['lunch for 3 people 900', 'Lunch for 3 people 900'], ['2 way ticket 500', '2 way ticket 500'], ['refund 50 chai', 'Refund chai 50 income']])('%s', (text, is) => expect(line(text)).toEqual([is]))
+})
+
+it('a year with a few months in it is drawn with those', () => {
+  const of = (...dates: string[]) => byDay(dates.map((date, i) => spend({ id: `${i}`, date })))
+  expect(yearMonths(of('2026-11-03', '2026-12-01'), '2026', today)).toEqual(['2026-11', '2026-12'])
+  // One in between without anything stays, and so does the month it is.
+  expect(yearMonths(of('2026-09-03', '2026-11-01'), '2026', today)).toEqual(['2026-09', '2026-10', '2026-11', '2026-12'])
+  expect(yearMonths(of('2025-03-03'), '2025', today)).toEqual(['2025-03'])
+  expect([yearMonths(of('2026-03-03'), '2026', today).length, yearMonths(of(), '2026', today).length]).toEqual([12, 12])
 })

@@ -219,13 +219,14 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
                     const i = n++
                     return (
                       <div
-                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined} data-read={r.key.startsWith('read/') || undefined}
+                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined} data-read={r.key.startsWith('read/') || undefined} data-answer={r.key === 'answer' || undefined}
                         style={(r.area ? { '--bar': `var(--${r.area}-line)`, '--ink': `var(--${r.area}-accent)` } : {}) as CSSProperties}
                         // Only when the hand moves, not when the list moves under it.
                         onPointerMove={(e) => { if (i !== at && (e.movementX || e.movementY)) setAt(i) }} onClick={(e) => run(r, e.shiftKey)}
                       >
                         <i />
-                        <span className="any-words"><b><Marked text={r.title} typed={r.marks ? typed : ''} /></b>{r.detail && <span><Marked text={r.detail} typed={r.marks ? typed : ''} /></span>}</span>
+                        <span className="any-words"><b><Marked text={r.title} typed={r.marks ? typed : ''} /></b>{r.detail && <span><Marked text={r.detail} typed={r.marks ? typed : ''} /></span>}
+                          {small && r.key === 'answer' && r.look.is === 'words' && r.look.lines?.map(([a, b], j) => <span key={j} className="any-line-of"><span>{a}</span><b>{b}</b></span>)}</span>
                         {(r.aside || r.times) && <span className="any-aside">{r.times && <em aria-label={`${r.times} times`}>{r.times} ×</em>}{r.aside}</span>}
                       </div>
                     )

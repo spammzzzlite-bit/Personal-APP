@@ -2,16 +2,19 @@ import { useMemo } from 'react'
 import type { Stage } from '../layout'
 import { plotOf } from './flight'
 import { grownFrom } from './stairs'
-import { climb, daysIn, dayIn, marksTo, monthName, monthOf, sumOf } from './sums'
+import { climb, daysIn, dayIn, FEW, marksTo, monthName, monthOf, nth, sumOf, yearMonths } from './sums'
 import type { Money } from './useMoney'
 
-/** A year as twelve small flights of stairs, side by side on one scale. A click goes into one. */
+/** About as wide as it is written. */
+const wideOf = (t: string) => t.length * 7.2
+/** A year as twelve small flights of stairs, side by side on one scale, or as a few large ones when there are only a few. A click goes into one. */
 export function Year({ stage, it }: { stage: Stage; it: Money }) {
   const { month, days, today, text, gone, lit, limitOf } = it
   const plot = plotOf(stage)
   const year = month.slice(0, 4)
-  const flights = useMemo(() => Array.from({ length: 12 }, (_, i) => {
-    const m = `${year}-${String(i + 1).padStart(2, '0')}`
+  const months = useMemo(() => yearMonths(days, year, today), [days, year, today])
+  const few = months.length <= FEW
+  const flights = useMemo(() => months.map((m) => {
     const until = m === monthOf(today) ? Number(today.slice(8)) : m < monthOf(today) ? daysIn(m) : 0
     const steps = climb(days, m, (t) => gone.has(t.id)).slice(0, until)
     const own = Array.from({ length: until }, (_, d) => {
@@ -19,14 +22,16 @@ export function Year({ stage, it }: { stage: Stage; it: Money }) {
       return { all: sumOf(list), lit: lit ? sumOf(list.filter((t) => lit.has(t.id))) : null }
     })
     return { m, until, steps, own, full: climb(days, m).slice(0, until).at(-1) ?? 0, limit: until ? limitOf(m) : null }
-  }), [year, days, today, gone, lit, limitOf])
+  }), [months, days, today, gone, lit, limitOf])
   const most = Math.max(...flights.map((f) => Math.max(f.full, f.limit ?? 0))) * 1.03 || 100_000
   const high = plot.base - plot.top
   const y = (c: number) => plot.base - (c / most) * high
-  const cell = plot.width / 12
-  const wide = cell - 14
+  const cell = months.length === 1 ? plot.width * 0.6 : plot.width / months.length
+  const wide = cell - (few ? 34 : 14)
+  /** Until this day of the month they can all be compared. */
+  const now = Number(today.slice(8))
   return (
-    <div className="fill year-stairs">
+    <div className="fill year-stairs" data-few={few || undefined}>
       <svg className="fill" width={stage.w} height={stage.h} aria-hidden="true">
         {marksTo(most, Math.max(3, Math.floor(high / 84))).map((c) => <path key={c} className="scale-line" d={`M${plot.left} ${y(c).toFixed(1)}H${plot.right + 6}`} />)}
         {flights.map((f, i) => {
@@ -40,6 +45,7 @@ export function Year({ stage, it }: { stage: Stage; it: Money }) {
               {!!f.steps.at(-1) && <><path className="steps-body" d={`M${x} ${plot.base}${line}V${plot.base}Z`} /><path className="block" data-pale={!!lit || undefined} d={parts('all')} />{lit && <path className="block" d={parts('lit')} />}<path className="steps-edge" d={`M${x} ${plot.base}${line}`} /></>}
               {f.limit !== null && <path className="year-limit" d={`M${x} ${y(f.limit).toFixed(1)}h${wide}`} />}
               <path className="scale-base" d={`M${x} ${plot.base}h${wide}`} />
+              {few && <Close f={f} x={x} step={step} y={y} it={it} now={now} />}
             </g>
           )
         })}
@@ -58,11 +64,38 @@ export function Year({ stage, it }: { stage: Stage; it: Money }) {
               it.show(f.m)
             }}
           >
-            {!!sum && <span className="year-sum" style={{ top: y(sum) - plot.top + 8 - 21 }}>{text(Math.round(sum / 100) * 100)}</span>}
-            <span className="year-name">{monthName(f.m, `${year}-01-01`).slice(0, 3)}</span>
+            {!!sum && <span className="year-sum" style={{ top: y(sum) - plot.top + 8 - (few ? 26 : 21), ...(few ? { left: 0, right: cell - 7 - (f.until * wide) / daysIn(f.m) } : {}) }}>{text(Math.round(sum / 100) * 100)}</span>}
+            <span className="year-name">{few ? monthName(f.m, `${year}-01-01`) : monthName(f.m, `${year}-01-01`).slice(0, 3)}</span>
           </button>
         )
       })}
     </div>
+  )
+}
+
+/** With room for it: the days along the bottom, what made the largest steps, and in a month that is over how far it was by this day. */
+function Close({ f, x, step, y, it, now }: { f: { m: string; until: number; steps: number[] }; x: number; step: number; y: (c: number) => number; it: Money; now: number }) {
+  const { days, gone, today, text } = it
+  const end = x + daysIn(f.m) * step
+  const large = f.steps.flatMap((c, d) => {
+    const from = d ? f.steps[d - 1] : 0
+    const [most] = (days.get(dayIn(f.m, d)) ?? []).filter((t) => !gone.has(t.id)).sort((a, b) => b.own - a.own)
+    return most && y(from) - y(c) > 22 ? [{ d, at: (y(from) + y(c)) / 2 + 4.5, what: most.what.length > 22 ? `${most.what.slice(0, 20).trimEnd()}…` : most.what }] : []
+  })
+  const past = f.m < monthOf(today) && now < daysIn(f.m) && y(f.steps[now - 1]) - y(f.steps.at(-1)!) > 28 && f.steps[now - 1]
+  const said = past ? `${text(Math.round(past / 100) * 100)} by the ${nth(now)}` : ''
+  const at = x + now * step
+  return (
+    <>
+      {[1, 10, 20, daysIn(f.m)].map((d) => <text key={d} className="year-day" x={x + (d - 0.5) * step} y={y(0) + 16}>{d}</text>)}
+      {large.map(({ d, at, what }) => {
+        const left = x + d * step
+        // Under the stairs beside it, or where the month ends too soon, before it.
+        const after = left + step + 6 + wideOf(what) < Math.min(end, x + f.until * step)
+        if (!after && left - 7 - wideOf(what) < x) return null
+        return <text key={d} className="year-what" x={after ? left + step + 6 : left - 7} y={at} textAnchor={after ? 'start' : 'end'}>{what}</text>
+      })}
+      {past ? <g className="year-by"><circle cx={at} cy={y(past)} r={3.5} /><text x={at - 9} y={y(past) - 8} textAnchor="end">{said}</text></g> : null}
+    </>
   )
 }

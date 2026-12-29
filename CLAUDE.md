@@ -238,6 +238,14 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - A tick never changes the order of the tasks, so a second click can't hit another one.
 - Left out on purpose: reminders, a study timer, and letting Claude plan or read a timetable (only meals are ever sent).
 
+## One app: undo, lines and questions
+
+- **One history** (`src/health/useUndo.ts`): `Ctrl+Z` takes back what was done last on any page and says what and where, `Ctrl+Y` or `Ctrl+Shift+Z` does it again, also as `undo` and `redo` in Ctrl K. Every hook gives its name to `useUndo`.
+  The button beside a sentence takes back just that. While something is written in Gym or Food the keys belong to that. What only changes a view (a question in Patterns, a "what if") counts only on its own page.
+- **Words that plainly belong to another page** say so under the line ("That's Money: Auto, ₹80"), `Enter` puts them there, "Leave it here" keeps them (`belongs.ts`, `Elsewhere.tsx`, one for all pages). Only what can be nothing else: a plan like "call Kite Labs friday" stays a to-do.
+- **Questions in Ctrl K** (`answers.ts`) are answered on the laptop with the pages' own numbers, always with what it is based on. What isn't written down is said, and one it doesn't know gets three it does. Free time is said as from when to when, never as a sum.
+- Money: "split 3 ways" without names writes down only your part and says so. A minus, or two people who each paid a part, is asked about, never guessed. A date that doesn't exist is said, everywhere.
+
 ## Drawing and motion
 
 - Everything is drawn on one stage at least 1536 by 778 units, scaled to the window. Nothing scrolls. Check 1280x593,

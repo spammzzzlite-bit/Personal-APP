@@ -914,3 +914,33 @@
 .owes-of .lift-drop {
   margin: 0;
 }
+/* A year with only a few months in it */
+.year-day,
+.year-what,
+.year-by text {
+  fill: var(--mute);
+  font-size: 12.5px;
+}
+.year-day {
+  text-anchor: middle;
+}
+.year-what,
+.year-by text {
+  fill: var(--on-desk);
+  font-size: 13px;
+}
+.year-by circle {
+  fill: var(--panel);
+  stroke: var(--money-line);
+  stroke-width: 2;
+}
+.year-stairs[data-few] .year-name {
+  bottom: -12px;
+  font-size: 15px;
+}
+.year-stairs[data-few] .year-sum {
+  overflow: visible;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 17px;
+}

@@ -102,6 +102,17 @@ export function climb(days: Map<string, Thing[]>, month: string, without?: (t: T
   return Array.from({ length: daysIn(month) }, (_, i) => (sum += (days.get(dayIn(month, i)) ?? []).reduce((n, t) => n + (without?.(t) ? 0 : t.own), 0)))
 }
 
+/** The most months of a year that are shown large, each with room for its days. */
+export const FEW = 4
+/** The months a year is drawn with: all twelve, or only those there is something in, and between them, when these are few. */
+export function yearMonths(days: Map<string, Thing[]>, year: string, today: string): string[] {
+  const all = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
+  const had = [...new Set([...days].filter(([d, list]) => list.length && d.slice(0, 4) === year).map(([d]) => monthOf(d)))].sort()
+  if (!had.length) return all
+  const some = all.slice(all.indexOf(had[0]), all.indexOf(monthOf(today) > had.at(-1)! && monthOf(today).slice(0, 4) === year ? monthOf(today) : had.at(-1)!) + 1)
+  return some.length <= FEW ? some : all
+}
+
 /** The limit of a month: the last one that was set until then. */
 export function limitIn(limits: Limit[], month: string): number | null {
   const value = limits.filter((l) => monthOf(l.date) <= month).sort((a, b) => a.date.localeCompare(b.date) || a.changed.localeCompare(b.changed)).at(-1)?.value ?? null

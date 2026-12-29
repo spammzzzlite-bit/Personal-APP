@@ -71,7 +71,8 @@ numbers yourself and use your saved meals.
 - **Wall**: drop, paste or choose pictures, or type a line. One piece stands in front: throw it away (or scroll, or `← →`) and the next comes forward. Click it to turn it over and write on its back
   or take it down. Click one behind it to bring it forward, or drag it to hang it elsewhere. Run along the small row at the bottom to go through all of them. A different one is today's each day, and hangs on Home.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
-- `Ctrl+Z` takes back the last thing you did, in every place.
+- `Ctrl+Z` takes back the last thing you did, on whichever page that was, and says which. `Ctrl+Y` does it again.
+- Ctrl K answers questions too, like "how much did I spend on food", "what do I need in physics" or "when did I last train legs".
 - Colours and content follow the clock. In the Calendar, drag the line of now to peek at another time.
 
 ## Your data
