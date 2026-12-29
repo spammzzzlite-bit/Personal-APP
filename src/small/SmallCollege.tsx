@@ -204,7 +204,7 @@ function Beam({ it, course: c, most, onTap }: { it: College; course: Course; mos
     >
       {scale.slice(0, -1).map((g, i) => <i key={g.name} className="s-cut" data-has={sum.low >= c.cuts[i] - 1e-6 || undefined} style={{ left: c.cuts[i] * unit }} />)}
       {pieces.map((p) => (
-        <i key={`${p.part.id}:${p.kind}`} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} style={{ left: p.x * unit, width: p.w * unit }}><span data-sign={labelOf(p, p.w * unit).length < 4 || undefined}>{labelOf(p, p.w * unit)}</span></i>
+        <i key={`${p.part.id}:${p.kind}`} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} style={{ left: p.x * unit, width: p.w * unit }}><span data-sign={labelOf(p, p.w * unit).length < 3 || undefined}>{labelOf(p, p.w * unit)}</span></i>
       ))}
       {sum.low > 0 && <i className="s-beam-end" style={{ left: sum.low * unit }} />}
       {open.map((p) => <i key={p.id} className="s-beam-grip" data-if={p.sup !== null || undefined} style={{ left: (gripOf(pieces, p.id) ?? 0) * unit }} {...slider(c, sum, p)} />)}

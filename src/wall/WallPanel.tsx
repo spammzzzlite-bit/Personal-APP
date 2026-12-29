@@ -1,19 +1,20 @@
 import { useRef, type Ref } from 'react'
+import type { Piece } from '../data/format'
 import { Said, Unreadable } from '../health/Said'
 import type { WallState } from './useWall'
 
-/** The top left of the Wall: something true about how it is going, and the way to hang something. */
+/** The top left of the Wall: what hangs here, whose day it is, and the way to hang something. */
 export function WallPanel({ wall, title, onBackups }: { wall: WallState; title: Ref<HTMLHeadingElement>; onBackups: () => void }) {
   const chooser = useRef<HTMLInputElement>(null)
-  const { store, notes, text, busy } = wall
+  const { store, text, busy } = wall
   if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
-  const [first, ...rest] = notes
-  // One thing about each part of Health at most.
-  const more = rest.filter((n, i) => n.about !== first.about && rest.findIndex((o) => o.about === n.about) === i).slice(0, 2)
+  const { wall: all, lit, next } = wall
+  const n = all.length
+  const quoted = (p: Piece) => (p.text ? `“${p.text.length > 46 ? `${p.text.slice(0, 44).trimEnd()}…` : p.text}”` : 'a picture')
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>{first?.text ?? 'Your wall'}</h1>
-      {more.length > 0 && <p>{more.map((n) => `${n.text}.`).join(' ')}</p>}
+      <h1 ref={title} tabIndex={-1}>{n ? `${n === 1 ? 'One piece' : `${n} pieces`} on your wall` : 'Your wall'}</h1>
+      {lit && <p>Today it’s {quoted(lit)}{next && next.id !== lit.id ? `, tomorrow ${quoted(next)}` : ''}{/[.!?]$/.test((next ?? lit).text) ? '' : '.'}</p>}
       <form className="wall-line" onSubmit={(e) => { e.preventDefault(); wall.write() }}>
         <input data-line value={text} maxLength={400} autoComplete="off" aria-label="Write a line" placeholder="Write a line, or drop a picture" onChange={(e) => wall.setText(e.target.value)} />
         {text ? (

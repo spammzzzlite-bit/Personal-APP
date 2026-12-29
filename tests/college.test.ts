@@ -293,7 +293,7 @@ describe('a beam', () => {
 describe('what stands in a part of a beam', () => {
   const part = (name: string, kind: Piece['kind'], got: number | null = 8) => ({ kind, x: 0, w: 1, part: { id: 'x', mark: name ? mark(name, got, 10, 15) : null, name, weight: 15, most: name ? 10 : 15, got, sup: kind === 'if' ? 6 : null } }) as Piece
   it.each([
-    [part('Quiz 1', 'got'), 200, 'Quiz 1 8/10'], [part('Quiz 1', 'got'), 70, 'Quiz 1'], [part('Quiz 1', 'got'), 40, 'Q1'], [part('Quiz', 'got'), 20, 'Q'], [part('Quiz', 'got'), 8, ''], [part('Endsem', 'open', null), 50, 'E'],
+    [part('Quiz 1', 'got'), 200, 'Quiz 1 8/10'], [part('Quiz 1', 'got'), 70, 'Quiz 1'], [part('Quiz 1', 'got'), 40, 'Q1'], [part('Quiz', 'got'), 20, 'Q'], [part('Quiz', 'got'), 8, ''], [part('Endsem', 'open', null), 50, ''], [part('Viva', 'open', null), 40, 'V'],
     [part('', 'open', null), 200, '15 not said yet'], [part('', 'open', null), 80, '15 left'], [part('', 'open', null), 40, ''], [part('Viva', 'if', null), 80, 'if Viva'], [part('Viva', 'if', null), 40, 'if'],
   ] as const)('never a number without what it is', (p, room, says) => expect(labelOf(p, room)).toBe(says))
 })

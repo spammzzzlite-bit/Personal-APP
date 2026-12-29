@@ -68,27 +68,35 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
    * be seen together have to share the room, so it holds with sixty as with six.
    */
   const spots = useMemo(() => {
-    const out: { x: number; y: number; w: number; h: number }[] = []
+    const out: { x: number; y: number; w: number; h: number; fit: number }[] = []
     const over = (a: { x: number; y: number; w: number; h: number }, b: typeof a) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y))
-    const stand = { x: p.front.x, y: p.front.y, w: p.front.w * 0.94, h: p.front.h }
+    // With room for how far they move when you look around: the one in front never covers how another begins.
+    const stand = { x: p.front.x, y: p.front.y, w: p.front.w + 48, h: p.front.h }
     pieces.forEach((x, i) => {
       const one = boxOf(bare(x))
       const [w, h] = [one.w * 0.86, one.h * 0.86]
       const own = spot(x, w / 2, h / 2)
       const near = [...out.slice(Math.max(0, i - SEEN)), ...(i > n - SEEN ? out.slice(0, i + SEEN - n) : [])]
-      const cost = (at: { x: number; y: number }) => {
-        const me = { ...at, w: w + 26, h: h + 26 }
-        return near.reduce((sum, o) => sum + over(me, o), over({ ...at, w, h }, stand) * 1.6) + Math.hypot(at.x - own.x, at.y - own.y) * 14
+      const [left, right] = [stand.x - stand.w / 2, stand.x + stand.w / 2]
+      // Beside a wide one there may be less room than it takes: then it hangs there smaller.
+      const fitAt = (px: number) => clamp((px > stand.x ? stage.w - 22 - right : left - 22) / w, 0.6, 1)
+      const place = (px: number, py: number) => {
+        const fit = fitAt(px)
+        const half = (w * fit) / 2
+        const x = clamp(px, px > stand.x ? Math.min(right + half, stage.w - 22 - half) : 22 + half, px > stand.x ? stage.w - 22 - half : Math.max(22 + half, left - half))
+        const me = { x, y: py, w: w * fit + 26, h: h * fit + 26 }
+        const worth = near.reduce((sum, o) => sum + over(me, o), over({ x, y: py, w: w * fit, h: h * fit }, stand) * 5) + Math.hypot(x - own.x, py - own.y) * 14 + (1 - fit) * 2400
+        return { x, y: py, w: w * fit, h: h * fit, fit, worth }
       }
-      let best = { ...own, worth: cost(own) }
-      for (let px = 80 + w / 2; px <= stage.w - 40 - w / 2; px += 38) {
+      let best = place(own.x, own.y)
+      for (let px = 40; px <= stage.w - 40; px += 38) {
         for (let py = 92 + h / 2; py <= p.row.base - p.row.height - 24 - h / 2; py += 34) {
-          if (px - w / 2 < p.words.right && py - h / 2 < p.words.bottom) continue
-          const worth = cost({ x: px, y: py })
-          if (worth < best.worth) best = { x: px, y: py, worth }
+          const at = place(px, py)
+          if (at.x - at.w / 2 < p.words.right && py - at.h / 2 < p.words.bottom) continue
+          if (at.worth < best.worth) best = at
         }
       }
-      out.push({ x: best.x, y: best.y, w, h })
+      out.push(best)
     })
     return new Map(pieces.map((x, i) => [x.id, out[i]]))
   }, [pieces, p, stage, n])
@@ -165,8 +173,8 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
       } else if (d > 0) {
         const e = smooth(Math.min(1, d))
         const deep = Math.max(0, d - 1)
-        const small = (boxOf(bare(x)).w * 0.94) / size.w / (1 + deep * 0.085)
         const at = spots.get(x.id)!
+        const small = (boxOf(bare(x)).w * 0.94 * at.fit) / size.w / (1 + deep * 0.085)
         // What is further away moves less when you look around.
         const away = 26 / (1 + deep * 0.3)
         const near = 1 - progress(Math.hypot(at.x - l.x, at.y - l.y), 60, 430)
@@ -251,7 +259,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
   })
   // Once it is turned over you can write on it.
   useEffect(() => {
-    if (turned) document.querySelector<HTMLInputElement>('[data-back]')?.focus({ preventScroll: true })
+    if (turned) document.querySelector<HTMLTextAreaElement>('[data-back]')?.focus({ preventScroll: true })
   }, [turned])
 
   // Pictures come in by dropping or pasting them anywhere.
@@ -268,7 +276,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
       else if (text) addLine(text, at)
     }
     const onPaste = (e: ClipboardEvent) => {
-      if ((e.target as HTMLElement).tagName === 'INPUT' && !files(e.clipboardData).length) return
+      if ((e.target as HTMLElement).matches('input, textarea') && !files(e.clipboardData).length) return
       e.preventDefault()
       take(e.clipboardData)
     }
@@ -308,7 +316,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
     window.addEventListener('pointercancel', stop)
   }
   const drag = (x: Piece) => (e: React.PointerEvent) => {
-    if (e.button || (e.target as HTMLElement).closest('button, input')) return
+    if (e.button || (e.target as HTMLElement).closest('button, input, textarea')) return
     e.preventDefault()
     const first = x.id === front?.id
     const from = { x: e.clientX, y: e.clientY }
@@ -434,7 +442,8 @@ export function Back({ piece, wall }: { piece: Piece; wall: WallState }) {
   return (
     <>
       {piece.kind === 'postcard' ? <p className="back-words">{piece.text}{walk ? `, ${walk.where}` : ''}</p> : (
-        <input
+        <textarea
+          rows={1}
           data-back className="back-words" data-long={piece.text.length > 60 || undefined} defaultValue={piece.text} maxLength={400} autoComplete="off" aria-label="Its words" placeholder="Write on the back"
           onBlur={(e) => wall.reword(piece, e.target.value)}
         />

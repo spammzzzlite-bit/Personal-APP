@@ -32,7 +32,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   replacing or uploading the app can't touch it, and outside Documents because Windows often copies that to OneDrive.
 - The dev server itself reads and writes it (`server/`, under `/api`). It refuses requests from other websites.
 - Writes go to a temporary file that is swapped in. Changes to the file happen one at a time.
-- **Never write over a file that can't be read.** Show the problem and offer a backup.
+- **Never write over a file that can't be read.** Every page says so, which copy is the newest and what it brings back, with one button for it. Copies say only what differs from now (`src/copies.ts`). Never "saved" while a change waits.
 - The browser holds only changes that are waiting because the app was closed. They are sent when it is back.
 - Pictures from the wall are files of their own in `Personal App\pictures`, named after what is in them, made smaller first (at
   most 1600 px). `data.json` and the backups only hold their names. "Download a copy" is one file with the pictures inside.
@@ -81,7 +81,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - The body stands there twice, front and back, like a chart, with every muscle named beside it (`labelSpots` in `places.ts` keeps the lines short and apart). Click a muscle or its name, or
   hold the button and go over several. Black by day, white at night, means picked.
 - **Recent** colours by days since a muscle was trained, from today to five days ago, then it is at rest. **4 weeks** colours by how often. The labels say the same in words. It counts calendar days.
-- Push, pull and leg day are one click. Quick picks are combinations trained at least twice in 90 days, topped up with those three.
+- Push, pull and leg day are one click. Quick picks are combinations trained at least twice in 90 days, topped up with those three. They stand in fixed places (`picksInPlace`): a log never moves a button.
+- **What was planned is the first answer** (`plans.ts`): its pick is dashed, and it has the planned hour and length. A workout with other muscles leaves that plan open, everywhere (`keptBy`).
+- One line does it too, typed anywhere: `push day 1h evening, bench 70x8`. The headline and the body show what it means before Enter.
 - Pointing at a past day shows the body as it was then. Clicking it stays there to edit, delete or add.
 - A log can't start in the future. If the usual hour is already over, a new one stands there, with a `~`, and not at the time it is now.
 - **Best lifts** (`lifts.ts`, `BestLifts.tsx`) are optional: one line like `bench 70x8`, the best set, not every set. What was done last time with these muscles is offered with one click, and a
@@ -132,6 +134,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Each part has its name, its number and its picture in the same place every day. **Three ways to write anything:** click the number and type it, pull it, or write it in the one line at the top left. Always with undo.
 - **The one line** (`line.ts`) takes a whole day: `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine, push day 1h, dal rice`. All of it is read on the laptop; only a meal nobody knows yet goes to Claude, and only when they ask.
   It says what it understood first, also that a number replaces one that is there ("instead of 8,769"). `+1500 steps` adds. What can't be read is said and never guessed, and never sent as a meal. No word gets lost.
+  A meal nobody knows doesn't hold up the rest: what is known is logged at once, and the meal stays in the line (`apart.ts`).
 - **Sleep** (`sleep.ts`): the day you got up is its day. "As usual" offers your usual night, as a dotted line, roughly (`~`). The nights before hang there faintly, so how alike they are is something you see. From 4 nights on it says
   "Usually about 1:40 to 9:20, give or take 30 min" (medians, round the clock). That is all it says: no score, no target, no too late or too little.
 - **Weight**: the line is a smoothed trend (`trend.ts`), each weigh-in hangs on it as a dot. Up and down look equally good, and nothing says a change was good or bad. One weigh-in a day; a second one replaces it. Each keeps the unit it
@@ -153,10 +156,11 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - The row at the bottom has all of them, in the order they were hung (`inOrder`). Run along it with the button down and they riffle past.
 - `c` in `WallWorld.tsx` is a number that runs on, also halfway between two pieces; where a piece stands is worked out from it, and each eases to that. So everything can turn round halfway. Nothing is written while nothing moves.
 - Each piece is drawn as large as it is in front and made smaller behind, so it stays sharp. `size` is kept in the data and only counts behind. It can't be changed by hand any more.
+- The headline is about the wall: how many pieces, whose day it is, and whose tomorrow. The one in front never covers another's words: beside it they hang smaller.
 - One piece is today's: it is in front when you come in, and on Home. Every piece gets its day before one comes again (`pieceOn` in `wall/pieces.ts`), and the day is saved on the piece (`shown`), so it stays the same all day
   and in every browser. Going through them changes nothing; "Make it today's" does.
 - Positions are shares of the wall, for the middle of a piece, so they hold in every window size. What hangs behind the front piece or the words is shown beside them.
-- Notes like "8th workout this month" come from `src/health/notes.ts`. They count what was done. Never write one about a gap, a
+- Notes like "8th workout this month" come from `src/health/notes.ts` and are said when something is logged. They count what was done. Never write one about a gap, a
   drop, or something missed; if there is nothing good to say, say nothing.
 
 ## Home (`src/front/`)

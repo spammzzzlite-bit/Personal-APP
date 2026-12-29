@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { addDays } from '../data/dates'
 import type { Piece } from '../data/format'
 import { keepPicture, remove as removeOne, save as saveOne, useStore } from '../data/store'
 import { PRINT, readPhoto } from '../food/photo'
-import { notesFor } from '../health/notes'
 import { useToday } from '../health/useDays'
 import { useUndo } from '../health/useUndo'
 import { inOrder, newPiece, pieceOn } from './pieces'
@@ -10,7 +10,7 @@ import { inOrder, newPiece, pieceOn } from './pieces'
 const called = (p: Piece) => (p.kind === 'picture' ? 'Picture' : p.kind === 'line' ? 'Line' : 'Postcard')
 
 /** The words on the back of the piece in front. */
-const onBack = () => document.querySelector<HTMLInputElement>('[data-back]')
+const onBack = () => document.querySelector<HTMLTextAreaElement>('[data-back]')
 
 /** Everything the Wall remembers while you use it. */
 export function useWall() {
@@ -29,7 +29,8 @@ export function useWall() {
   const lit = useMemo(() => pieceOn(wall, today), [wall, today])
   const pieces = useMemo(() => inOrder(wall), [wall])
   const front = pieces.find((p) => p.id === chosen) ?? lit ?? pieces.at(-1) ?? null
-  const notes = useMemo(() => notesFor(store, today), [store, today])
+  /** Whose turn it is tomorrow. */
+  const next = useMemo(() => (lit ? pieceOn(wall.map((p) => (p.id === lit.id ? { ...p, shown: today } : p)), addDays(today, 1)) : null), [wall, lit, today])
   // The day has its piece now. The next one gets its turn tomorrow.
   useEffect(() => {
     if (ready && !problem && lit && lit.shown !== today) saveOne('wall', { ...lit, shown: today })
@@ -100,7 +101,8 @@ export function useWall() {
   }, [text, addLine])
   /** Other words on a piece. A line can't be left without any. */
   const reword = useCallback((p: Piece, words: string) => {
-    const now = words.trim()
+    // Its lines break by themselves.
+    const now = words.replace(/\s+/g, ' ').trim()
     if (now !== p.text && (now || p.kind === 'picture')) change(p, { text: now }, 'Changed.')
   }, [change])
 
@@ -137,7 +139,7 @@ export function useWall() {
 
   const key = useCallback((e: KeyboardEvent): boolean => {
     const target = e.target as HTMLElement
-    const typing = target.tagName === 'INPUT'
+    const typing = target.matches('input, textarea')
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(typing && (target as HTMLInputElement).value)) {
       undo()
       return true
@@ -188,11 +190,11 @@ export function useWall() {
 
   return useMemo(
     () => ({
-      store, wall, pieces, front, turned, today, lit, notes, text, busy, said, undoable,
+      store, wall, pieces, front, turned, today, lit, next, text, busy, said, undoable,
       setSaid, setText, show, step, turn, addPictures, addLine, write, reword, move, takeDown, light, undo, forget, leave, key,
     }),
     [
-      store, wall, pieces, front, turned, today, lit, notes, text, busy, said, undoable,
+      store, wall, pieces, front, turned, today, lit, next, text, busy, said, undoable,
       setSaid, show, step, turn, addPictures, addLine, write, reword, move, takeDown, light, undo, forget, leave, key,
     ],
   )
