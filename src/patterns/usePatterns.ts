@@ -12,8 +12,8 @@ import { clamp, reducedMotion } from '../motion'
 import { newPiece } from '../wall/pieces'
 import { NOTHING, sameQuestion, type Question, type Rule } from './ask'
 import { answers, daysOf, Live, readOrder, spans, stretchOf, useLive, writeOrder, type SpanId } from './live'
-import { offersFor, type Offer } from './offers'
-import { readQuestion } from './read'
+import { linesFor, middleOf, offersFor, type Offer } from './offers'
+import { meant, readQuestion } from './read'
 import { dayNumber, fromNumber, gather, isRow, rowOf, type RowId } from './rows'
 import { days, nameOfQuestion, wallText } from './say'
 
@@ -53,11 +53,12 @@ export function usePatterns() {
   const stop = useCallback(() => { cancelAnimationFrame(playing.current); playing.current = 0 }, [])
   useEffect(() => stop, [stop])
   /** Asks something else. It can be taken back like anything that is saved. */
-  const ask = useCallback((q: Question, was = live.state.q, words = '') => {
+  const ask = useCallback((q: Question, was = live.state.q, words = '', look: RowId | null = q.rules.length ? live.state.look : null) => {
     stop()
-    live.set({ q, tryout: null })
-    if (sameQuestion(q, was)) return
-    did(words, 'As it was before.', () => { stop(); live.set({ q: was, tryout: null }) })
+    const { look: before } = live.state
+    live.set({ q, look, tryout: null })
+    if (sameQuestion(q, was) && look === before) return
+    did(words, 'As it was before.', () => { stop(); live.set({ q: was, look: before, tryout: null }) })
   }, [live, did, stop])
   const without = useCallback((row: string) => {
     const { q } = live.state
@@ -108,7 +109,7 @@ export function usePatterns() {
     const { q } = offer
     const r = q.rules[0]
     const row = isRow(r.row) ? now.current.table.rows.get(r.row) : null
-    ask(q)
+    ask(q, undefined, '', null)
     if (!row || row.def.whole || r.from === null || r.to !== null || reducedMotion()) return
     const over = stretchOf(now.current.table, live.state.span, live.state.back)
     const known = row.values.slice(Math.max(0, over.from)).filter((v) => !Number.isNaN(v))
@@ -208,29 +209,28 @@ export function usePatterns() {
 
   // The line you type.
   const unit = table.unit
+  const reads = useCallback((text: string) => { const { table: t } = now.current; return readQuestion(text, today, unit, (id) => middleOf(t, stretchOf(t, live.state.span, live.state.back), id)) }, [live, today, unit])
   const write = useCallback((text: string) => {
-    const read = text.trim() ? readQuestion(text, today, unit) : null
-    const { q } = live.state
-    const next = read?.rules.length ? { rules: [...q.rules.filter((r) => !read.rules.some((x) => x.row === r.row)), ...read.rules], after: read.after || q.after } : null
-    live.set({ text, tryout: next, stuck: false })
-  }, [live, today, unit])
-  /** Takes what was read. What couldn't be read stays in the line. */
+    const read = text.trim() ? reads(text) : null
+    live.set({ text, tryout: read?.rules.length ? meant(read, live.state.q) : null, stuck: false })
+  }, [live, reads])
+  /** Takes what was read. What couldn't be read stays in the line, and is added once it can be. */
   const enter = useCallback(() => {
     const { text, q } = live.state
-    const read = readQuestion(text, today, unit)
+    const read = reads(text)
     if (!read.rules.length) return live.set({ stuck: true })
-    ask({ rules: [...q.rules.filter((r) => !read.rules.some((x) => x.row === r.row)), ...read.rules], after: read.after || q.after })
-    live.set({ text: read.puzzles.map((p) => p.words).join(', '), stuck: read.puzzles.length > 0, tryout: null })
+    ask(meant(read, q), undefined, '', read.look ?? (read.and ? live.state.look : null))
+    live.set({ text: read.puzzles.length ? `and ${read.puzzles.map((p) => p.words).join(', ')}` : '', stuck: read.puzzles.length > 0, tryout: null })
     reveal(live.state.q)
-  }, [live, ask, today, unit, reveal])
-  const open = useCallback((q: Question) => { ask(q); reveal(q) }, [ask, reveal])
+  }, [live, ask, reads, reveal])
+  const open = useCallback((q: Question) => { ask(q, undefined, '', null); reveal(q) }, [ask, reveal])
 
   const leave = useCallback(() => {
     stop()
     setSaid(null)
     live.set({ hovered: null, pinned: null, about: null, near: null, tryout: null, hand: null, order: null, text: '', stuck: false })
   }, [live, stop, setSaid])
-  const forget = useCallback(() => { leave(); forgetSteps(); live.set({ q: NOTHING, back: 0 }) }, [leave, forgetSteps, live])
+  const forget = useCallback(() => { leave(); forgetSteps(); live.set({ q: NOTHING, look: null, back: 0 }) }, [leave, forgetSteps, live])
 
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
@@ -272,6 +272,9 @@ export function usePatterns() {
   }, [live, undo, clear, enter, write, pin, step1])
 
   const offers = useMemo(() => (begun ? offersFor(table, stretchOf(table, span, 0), longText) : []), [table, span, begun])
+  /** The row whose line stands there ready to be pulled, before anything is asked, and where. */
+  const way = useMemo(() => offers.find((o) => isRow(o.q.rules[0].row) && o.q.rules[0].row !== 'sky' && shown.includes(o.q.rules[0].row)) ?? null, [offers, shown])
+  const tries = useMemo(() => (begun ? linesFor(table, stretchOf(table, span, 0), shown) : []), [table, span, begun, shown])
   const views = useMemo(() => {
     // As far as there are days.
     const all = spans.filter((_, i) => !i || table.n > spans[i - 1].days)
@@ -282,10 +285,10 @@ export function usePatterns() {
 
   const status = table.written ? `${days(table.written)} written down` : 'All your days'
   return useMemo(() => ({
-    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, finds, answerTo, lookAt,
+    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, way, tries, reads, finds, answerTo, lookAt,
     ask, open, without, clear, rule, edge, toggle, stretch, setAfter, play, setBack, pin, look, putAway, bringBack, moveTo, keep, letGo, hang, write, enter,
   } satisfies Module & Record<string, unknown>), [
-    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, finds, answerTo, lookAt,
+    store, today, said, turn, undoable, undo, forget, leave, key, views, status, live, table, shown, away, begun, offers, way, tries, reads, finds, answerTo, lookAt,
     ask, open, without, clear, rule, edge, toggle, stretch, setAfter, play, setBack, pin, look, putAway, bringBack, moveTo, keep, letGo, hang, write, enter,
   ])
 }

@@ -87,7 +87,7 @@ function Asking({ it, links, hour }: { it: Patterns; links: Links; hour: number 
     const w = places.wide / n
     const scales = new Map(ids.map((id) => [id, scaleOf(id, table.rows.get(id)!, from, n)]))
     return {
-      stage: plainStage(), it, places, from, n, answer, w, after: asking.after && on, asked: new Set(asking.rules.map((r) => r.row)), rows: ids.map((id, i) => ({ id, scale: scales.get(id)!, lane: places.lanes[i] })), near: null,
+      stage: plainStage(), it, places, from, n, answer, w, after: asking.after && on, asked: new Set(asking.rules.map((r) => r.row)), rows: ids.map((id, i) => ({ id, scale: scales.get(id)!, lane: places.lanes[i] })), near: null, lead: null,
       out: asking.rules.flatMap((r) => { const scale = isRow(r.row) && !(r.row === 'sky' && r.from === r.to) ? scales.get(r.row) : null; return scale ? [{ id: r.row as RowId, from: r.from === null ? null : lineDown(r.row as RowId, scale, 'from', r.from), to: r.to === null ? null : lineDown(r.row as RowId, scale, 'to', r.to) }] : [] }),
       dayAt: (x: number) => { const c = Math.floor((x - (root.current?.getBoundingClientRect().left ?? 0)) / w); return c < 0 || c >= n || from + c < 0 ? null : dateAt(table, from + c) },
     } satisfies View
@@ -132,7 +132,8 @@ function Words({ it, q, answer: a }: { it: Patterns; q: Question; answer: Answer
   const { table, finds, offers } = it
   const [open, setOpen] = useState<string | null>(null)
   const parts = a ? sentence(q, a.lit, table) : []
-  const short = a && inShort(a, q, table)
+  const look = useLive(it.live, (s) => s.look)
+  const short = a && inShort(a, q, table, look)
   const begin = useMemo(() => [
     ...[...finds].sort((x, y) => y.created.localeCompare(x.created)).filter((f) => f.rules.every((r) => isRow(r.row) || r.row === 'weekday' || r.row === 'dates')).slice(0, 2).map((f) => { const own = { rules: f.rules, after: !!f.after }; return { id: f.id, name: nameOfQuestion(own, table), says: 'kept', go: () => it.open(own) } }),
     ...offers.map((o) => ({ id: o.id, name: o.name, says: days(o.lit), go: () => it.play(o) })),
@@ -147,7 +148,7 @@ function Words({ it, q, answer: a }: { it: Patterns; q: Question; answer: Answer
       </h1>
       {short && a ? (
         <>
-          <p className="s-pat-answer" aria-live="polite">{short.none ?? short.clear.map((c) => <span key={c.what}><b>{c.what}:</b> {together(c.lit)}, {together(c.others)}.</span>)}</p>
+          <p className="s-pat-answer" aria-live="polite">{short.none ?? short.clear.map((c) => <span key={c.what}><b>{c.what}:</b> {c.lit ? `${together(c.lit)}, ${together(c.others)}.` : ''}</span>)}</p>
           <p className="s-note">{restText(a, q)}{!short.none && ' This can’t say why.'} <button type="button" className="quiet" {...still} onClick={it.clear}>Clear</button></p>
           <Acts it={it} q={q} />
         </>

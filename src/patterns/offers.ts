@@ -1,7 +1,25 @@
 import { answer, ENOUGH, median, type Question, type Stretch } from './ask'
-import type { Table } from './rows'
+import { readQuestion } from './read'
+import { rowOf, type RowId, type Table } from './rows'
 
 export interface Offer { id: string; name: string; q: Question; lit: number }
+
+/** Where a line halves the days of a row, on a step of it. Where most days have none, the days there was any. */
+export function middleOf(t: Table, over: Stretch, id: RowId): number | null {
+  const known = t.rows.get(id)?.values.slice(Math.max(0, over.from), over.from + over.n).filter((v) => !Number.isNaN(v))
+  if (!known?.length) return null
+  const { step, often } = rowOf(id)
+  const at = Math.round(median(known) / step) * step
+  return often || (at <= 0 && id !== 'bed') ? (known.some((v) => v > 0) ? step : null) : at
+}
+const LINES = ['sleep when i train', 'sleep vs spending', 'steps vs sleep', 'study after gym', 'slept under 7 h', 'over 8000 steps', 'weekends', 'mondays, no gym', 'after gold days', 'spent over 500']
+/** Lines that can be typed here and get an answer from your own days. Shown when one couldn't be read. */
+export const linesFor = (t: Table, over: Stretch, look: readonly RowId[]) => LINES.filter((line) => {
+  const read = readQuestion(line, t.today, t.unit, (id) => middleOf(t, over, id))
+  if (!read.rules.length || read.puzzles.length || (read.look && !look.includes(read.look))) return false
+  const a = answer(t, read, over, [])
+  return a.lit >= ENOUGH && a.others >= ENOUGH
+}).slice(0, 3)
 
 /**
  * Three questions to begin with, made from what is there: your best days, your longer nights, the days you trained, and if one

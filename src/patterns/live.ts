@@ -10,6 +10,8 @@ export interface State {
   q: Question
   /** What you type or point at, shown in the rows before it is asked. */
   tryout: Question | null
+  /** The row you wondered about: "sleep vs spending" is answered for that one first. */
+  look: RowId | null
   span: SpanId
   /** How many days ago the last column is. */
   back: number
@@ -27,7 +29,7 @@ export interface State {
   /** A name in your hand: the order as it would be. */
   order: string[] | null
 }
-const START: State = { q: NOTHING, tryout: null, span: '28', back: 0, hovered: null, pinned: null, text: '', stuck: false, about: null, near: null, hand: null, order: null }
+const START: State = { q: NOTHING, tryout: null, look: null, span: '28', back: 0, hovered: null, pinned: null, text: '', stuck: false, about: null, near: null, hand: null, order: null }
 
 /**
  * What changes with every move of the hand. It is kept outside of React's own state, because App holds every page: like this a

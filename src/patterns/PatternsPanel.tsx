@@ -9,11 +9,11 @@ import { Drop } from '../health/Drop'
 import { deskPlaces } from '../health/places'
 import { Said, Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
-import { sameQuestion, ENOUGH, rulesOn, type Answer, type Question } from './ask'
+import { sameQuestion, ENOUGH, rulesOn, type Answer, type Compared, type Question } from './ask'
 import { stretchOf, useLive } from './live'
-import { readQuestion, readValue } from './read'
+import { meant, readValue } from './read'
 import { fromNumber, isRow, rowOf, type RowId } from './rows'
-import { days, findingText, join, moreOrLess, nameOfQuestion, restText, sentence, shortDate, silence, valueText } from './say'
+import { days, findingText, join, moreOrLess, nameOfQuestion, restText, sentence, shortDate, silence, valueText, WONDERED, wonderedText } from './say'
 import { BEGINS, type Patterns } from './usePatterns'
 
 /** The left of Patterns: the question as a sentence you can change word by word, what differs on those days, and what you kept. */
@@ -31,7 +31,7 @@ export function PatternsPanel({ stage, title, onBackups, it }: PanelProps & { it
       <div className="desk-head">
         <h1 ref={title} tabIndex={-1} className={asking ? 'pat-asks' : undefined}>{a ? <Sentence it={it} q={q} count={a.lit} /> : 'What goes together?'}</h1>
         {a ? <p>{restText(a, q)} <button type="button" className="quiet" {...still} onClick={it.clear}>Clear</button></p>
-          : <p>{!table.written ? 'Here you ask your days a question.' : begun ? `${days(table.written)} written down. Pull a line across a row, and only the days that fit stay lit.` : `${days(table.written)} written down so far. From ${BEGINS} on you can ask them something.`}</p>}
+          : <p>{!table.written ? 'Here you ask your days a question.' : begun ? `${days(table.written)} written down. Which of them were alike?` : `${days(table.written)} written down so far. From ${BEGINS} on you can ask them something.`}</p>}
         <Said store={store} said={it.said} undoable={it.undoable} undo={it.undo} />
       </div>
       {begun && <>
@@ -130,16 +130,26 @@ function DatesChange({ it, from, to }: { it: Patterns; from: string; to: string 
 
 /** The question can be typed, too. What it understood lights up in the rows before Enter. */
 export function Ask({ it }: { it: Patterns }) {
-  const { live, table, today } = it
+  const { live, table, reads } = it
+  const q = useLive(live, (s) => s.q)
   const text = useLive(live, (s) => s.text)
-  const read = useMemo(() => (text.trim() ? readQuestion(text, today, table.unit) : null), [text, today, table.unit])
+  const read = useMemo(() => (text.trim() ? reads(text) : null), [text, reads])
   const stuck = useLive(live, (s) => s.stuck)
   // What you are still in the middle of typing isn't a riddle yet.
   const first = read?.puzzles.find((p) => stuck || !text.toLowerCase().trimEnd().endsWith(p.words))
+  const line = text.trim()
+  const says = read?.rules.length ? meant(read, q) : null
   return (
     <Line
       value={text} onChange={it.write} onEnter={it.enter} label="Ask your days" hint="slept over 7 h, mondays, no gym" button="Ask"
-      reads={read?.rules.length ? <p className="pat-reads">{nameOfQuestion(read, table)}</p> : undefined} puzzled={first && (first.why.includes('“') ? first.why : `“${first.words}”: ${first.why}`)}
+      reads={read && says ? (
+        <>
+          <p className="pat-reads">{nameOfQuestion(says, table)}{read.look && `, and ${WONDERED[read.look]} then`}</p>
+          {read.half && <p>The line is at your middle. You can pull it anywhere.</p>}
+          {q.rules.length > 0 && !read.and && <p>This is a new question. <button type="button" className="quiet" {...still} onClick={() => it.write(`and ${line}`)}>Add it to this one</button></p>}
+          {q.rules.length > 0 && read.and && <p>Added to what you asked. <button type="button" className="quiet" {...still} onClick={() => it.write(line.replace(/^(?:(?:and|also|plus|but)\b|[+&,])\s*(?:also\b\s*)?/i, ''))}>Start new</button></p>}
+        </>
+      ) : first && it.tries.length ? <div className="empty-tries pat-tries"><p>These work with your days:</p>{it.tries.map((t) => <button key={t} type="button" {...still} onClick={() => it.write(t)}>{t}</button>)}</div> : undefined} puzzled={first && (first.why.includes('“') ? first.why : `“${first.words}”: ${first.why}`)}
     />
   )
 }
@@ -158,22 +168,26 @@ export function Acts({ it, q }: { it: Patterns; q: Question }) {
 /** The two or three rows that differ most clearly, with both numbers and both counts. Or that there are none. */
 function Findings({ it, a, q }: { it: Patterns; a: Answer; q: Question }) {
   const { live, table } = it
-  const none = silence(a, q)
+  const look = useLive(live, (s) => s.look)
+  const wondered = look && a.rows.get(look)
+  const quiet = silence(a, q)
+  const none = wondered && a.lit >= ENOUGH && a.others >= ENOUGH ? null : quiet
+  const list: Compared[] = none ? [] : [...(wondered ? [wondered] : []), ...a.clear.filter((c) => c !== wondered)].slice(0, 3)
   const seen = [...a.rows.values()].filter((c) => !c.asked && !c.few).length
   const few = a.lit < ENOUGH || a.others < ENOUGH || !seen
   return (
     <section className="pat-found" aria-live="polite">
       {none ? <p className="pat-none">{none}</p> : (
         <ul>
-          {a.clear.slice(0, 3).map((c) => {
-            const f = findingText(c, table)
+          {list.map((c) => {
+            const f = c === wondered ? wonderedText(c, a, table) : { what: moreOrLess(c), ...findingText(c, table) }
             return (
               <li key={c.id}>
                 <button
                   type="button" className={`pat-finding of-${rowOf(c.id).area}`} {...still} onPointerEnter={() => live.set({ near: c.id })} onPointerLeave={() => live.set({ near: null })} onFocus={() => live.set({ near: c.id })} onBlur={() => live.set({ near: null })}
                   onClick={() => live.set({ about: { row: c.id, held: true } })}
                 >
-                  <b>{moreOrLess(c)}</b><span className="pat-both"><b>{f.lit}</b>, {f.others}</span>
+                  <b>{f.what}</b>{f.lit && <span className="pat-both"><b>{f.lit}</b>, {f.others}</span>}
                   {f.from && <small>{f.from}</small>}
                 </button>
               </li>
@@ -181,7 +195,7 @@ function Findings({ it, a, q }: { it: Patterns; a: Answer; q: Question }) {
           })}
         </ul>
       )}
-      {!few && <p className="pat-why">{none ? `Looked at ${seen === 1 ? 'one other row' : `${seen} other rows`}.` : 'What went together. It can’t say why.'}</p>}
+      {!few && <p className="pat-why">{!a.clear.length ? `Looked at ${seen === 1 ? 'one other row' : `${seen} other rows`}.` : 'What went together. It can’t say why.'}</p>}
     </section>
   )
 }

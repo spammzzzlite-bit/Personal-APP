@@ -10,7 +10,7 @@ import { minutesOf } from '../health/workouts'
 import { hourX, type Stage } from '../layout'
 import { plotOf } from '../money/flight'
 import { clamp, lerp, progress } from '../motion'
-import { patternPlaces } from '../patterns/places'
+import { patternPlaces, roomyRows } from '../patterns/places'
 import { areaOf } from '../todos/words'
 import { boxOf, lettering } from '../wall/pieces'
 import { wallPlaces } from '../wall/places'
@@ -205,7 +205,7 @@ function Days({ it, world: { patterns }, w, h, y0, y1, land }: Pic) {
   const x = side * daysAt(w) + 22 * (1 - side)
   const own = { x, y: lerp(y0 + 4, 20, side), w: w - x, h: Math.max(20, lerp(y1 - y0 - 18, h - 36, side)) }
   const shown = patterns.shown
-  const page = land && patternPlaces(land.stage, shown.map(() => false))
+  const page = land && patternPlaces(land.stage, roomyRows(shown, patterns.live.state.q.rules, patterns.live.state.q.rules.length ? null : (patterns.way?.q.rules[0].row as (typeof shown)[number]) ?? null))
   const room = between(own, page && on(land, page.lane, 0, page.wide, 1), t)
   const at = rowsIn(own, rows.length, clamp(own.h * 0.035, 3, 10)).map((r, i) => {
     const lane = page?.lanes[shown.indexOf(rows[i].id as (typeof shown)[number])]

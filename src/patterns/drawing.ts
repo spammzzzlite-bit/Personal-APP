@@ -38,11 +38,14 @@ export interface Scene {
   out: Out[]
   /** The row pointed at in the words: its two middles are drawn across it. */
   near: RowId | null
+  /** At rest: the row that stands out. The others wait, paler. */
+  lead: RowId | null
 }
 
 /** What isn't lit, and everything while nothing is asked. */
 const DIM = 0.17
-const REST = 0.8
+const REST = 0.86
+const WAITS = 0.42
 /** The part of the page the canvas covers. */
 export const canvasBox = (p: Places) => ({ x: p.left - 4, y: p.top - 14, w: p.right - p.left + 8, h: p.base - p.top + 48 })
 
@@ -59,6 +62,8 @@ export class Lanes extends Moving {
   private come = 0
   private at = new Map<RowId, Lane>()
   private middles = 0
+  /** How far each row stands back at rest. */
+  private waits = new Map<RowId, number>()
   private seen: RowId | null = null
   private marks = new Map<RowId, { lit: number; others: number; there: number }>()
   private signs = skies.map((s) => new Path2D(skyPath(s.id)))
@@ -109,6 +114,7 @@ export class Lanes extends Moving {
     for (const { id, lane } of s.rows) {
       const now = this.at.get(id) ?? lane
       this.at.set(id, { top: go(now.top, lane.top, calm, 0.2), high: go(now.high, lane.high, calm, 0.2) })
+      this.waits.set(id, go(this.waits.get(id) ?? 0, s.lead && s.lead !== id && s.near !== id ? 1 : 0, calm))
       const c = s.answer?.rows.get(id)
       const there = c && !c.asked && !c.few
       const all = there ? c.lit.n + c.others.n : 1
@@ -142,14 +148,16 @@ export class Lanes extends Moving {
     }
     ctx.globalAlpha = 1
     ctx.lineWidth = 1
-    ctx.strokeStyle = paint.rule
-    ctx.beginPath()
-    for (const { id, lane } of s.rows.slice(1)) {
+    // Rows of one area belong together: between two areas the line goes all the way, inside of one it only begins at the days.
+    s.rows.slice(1).forEach(({ id, lane }, i) => {
       const y = Math.round(this.at.get(id)!.top - (lane.head ?? 0)) + 0.5
-      ctx.moveTo(p.left, y)
+      const apart = !!lane.head || rowOf(id).area !== rowOf(s.rows[i].id).area
+      ctx.strokeStyle = apart && !lane.head ? paint.edge : paint.rule
+      ctx.beginPath()
+      ctx.moveTo(apart ? p.left : p.lane, y)
       ctx.lineTo(p.right, y)
-    }
-    ctx.stroke()
+      ctx.stroke()
+    })
     ctx.strokeStyle = paint.edge
     ctx.beginPath()
     ctx.moveTo(p.lane, p.base + 0.5)
@@ -219,11 +227,12 @@ export class Lanes extends Moving {
     const foot = y0 + body
     const thick = w > 14 ? w - 10 : w > 5 ? w - 2.4 : Math.max(1, w - 0.5)
     const wideDays = w > 14
+    const rest = REST + (WAITS - REST) * (this.waits.get(id) ?? 0)
     const alphaOf = (c: number) => {
       const came = clamp(this.come * 1.7 - (c / n) * 1.4)
       // Today isn't over yet, so it stands there lighter and isn't lit.
       const open = s.from + c >= table.over ? 0.5 : 1
-      return came * open * (REST + this.asking * ((1 - DIM) * strength[c] + DIM - REST))
+      return came * open * (rest + this.asking * ((1 - DIM) * strength[c] + DIM - rest))
     }
     if (drawn === 'line' && table.trend) {
       ctx.strokeStyle = colour.soft

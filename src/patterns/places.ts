@@ -1,6 +1,7 @@
 import { deskPlaces } from '../health/places'
 import { MARGIN, type Stage } from '../layout'
 import { clamp } from '../motion'
+import type { Rule } from './ask'
 import { rowOf, type Row, type RowId } from './rows'
 
 /** The names of the rows, with where the days are typically. */
@@ -18,6 +19,8 @@ export interface Lane {
 }
 export const padOf = (high: number) => (high > 58 ? 9 : 5.5)
 export const bodyOf = (high: number) => high - 2 * padOf(high)
+/** Which rows get more room: the ones with a line in them, and at rest the one that is offered. */
+export const roomyRows = (ids: readonly RowId[], lined: readonly Rule[], lead: RowId | null) => ids.map((id) => id === lead || lined.some((r) => r.row === id && !(id === 'sky' && r.from === r.to)))
 /** `roomy` says of every row, from the top, whether a line is in it. */
 export function patternPlaces(s: Stage, roomy: readonly boolean[]) {
   const { free, base } = deskPlaces(s)

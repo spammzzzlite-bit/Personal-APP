@@ -1,8 +1,8 @@
-import { FITS, type Answer, type Question } from '../patterns/ask'
+import { ENOUGH, FITS, type Answer, type Question } from '../patterns/ask'
 import { WORDS } from '../patterns/drawing'
 import type { Lane, Places } from '../patterns/places'
 import type { RowId, Table } from '../patterns/rows'
-import { findingText, moreOrLess, silence } from '../patterns/say'
+import { findingText, moreOrLess, silence, wonderedText } from '../patterns/say'
 
 /* Where the rows of Patterns stand in a narrow window, and what is said over them. The questions and the answers are its own. */
 
@@ -36,9 +36,11 @@ export const inOrder = (look: readonly RowId[], clear: readonly RowId[], picked:
 
 export interface Short { what: string; lit: string; others: string }
 /** The answer in two lines: what differs most clearly, with both numbers, or why there is nothing to say. Never why it is so. */
-export function inShort(a: Answer, q: Question, t: Table): { clear: Short[]; none: string | null } {
-  const none = silence(a, q)
-  return { none, clear: none ? [] : a.clear.slice(0, 2).map((c) => { const { lit, others } = findingText(c, t); return { what: moreOrLess(c), lit, others } }) }
+export function inShort(a: Answer, q: Question, t: Table, look: RowId | null = null): { clear: Short[]; none: string | null } {
+  // What you wondered about is answered in any case.
+  const wondered = look && a.lit >= ENOUGH && a.others >= ENOUGH ? a.rows.get(look) : undefined
+  const none = wondered ? null : silence(a, q)
+  return { none, clear: none ? [] : [...(wondered ? [wondered] : []), ...a.clear.filter((c) => c !== wondered)].slice(0, 2).map((c) => { if (c === wondered) return wonderedText(c, a, t); const { lit, others } = findingText(c, t); return { what: moreOrLess(c), lit, others } }) }
 }
 
 /** The lit days that stand next to each other, as [first column, how many]. */

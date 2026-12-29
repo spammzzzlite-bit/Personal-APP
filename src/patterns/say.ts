@@ -164,6 +164,17 @@ export function findingText(c: Compared, u: Units): { lit: string; others: strin
   if (rowOf(c.id).often) return { lit: `${c.lit.some} of ${days(c.lit.n)}`, others: `the others ${c.others.some} of ${c.others.n.toLocaleString()}`, from: '' }
   return { lit: typicalText(c.id, c.lit, u), others: `the others ${typicalText(c.id, c.others, u)}`, from: `from ${c.lit.n.toLocaleString()} and ${days(c.others.n)}` }
 }
+/** The other half of "sleep vs spending", as it is said of those days. */
+export const WONDERED: Record<RowId, string> = {
+  sky: 'how they were', sleep: 'your sleep', bed: 'when you went to bed', weight: 'your weight', water: 'what you drank', steps: 'your steps', calories: 'what you ate', protein: 'your protein', taken: 'your supplements', gym: 'the gym',
+  study: 'your study', classes: 'your classes', done: 'what you got done', spent: 'what you spent', letters: 'your letters',
+}
+/** The row you wondered about gets its answer in any case, also that it isn't different. */
+export function wonderedText(c: Compared, a: Answer, u: Units): { what: string; lit: string; others: string; from: string } {
+  const clear = a.clear.some((x) => x.id === c.id)
+  const { name } = rowOf(c.id)
+  return { what: c.few ? `${name}: too few days to say` : clear ? moreOrLess(c) : `${name}: not clearly different`, ...(c.few ? { lit: '', others: '', from: '' } : findingText(c, u)) }
+}
 /** Why there is nothing to say, or null when there is. */
 export function silence(a: Answer, q: Question): string | null {
   const only = (n: number) => (n === 1 ? 'Only 1 day' : `Only ${n} days`)

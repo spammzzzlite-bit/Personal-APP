@@ -10,6 +10,12 @@ import { dayNumber, rowOf, type RowId } from './rows'
  * read is said and never guessed.
  */
 export interface Read extends Question {
+  /** It began with "and": it is added to the question that stands there. Otherwise it is a new one. */
+  and: boolean
+  /** The row you wondered about, in "sleep vs spending": it is answered first, also when nothing is different. */
+  look: RowId | null
+  /** The line was put at your own middle, because you named no number. */
+  half: boolean
   puzzles: { words: string; why: string }[]
 }
 
@@ -19,8 +25,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
 /** The first that fits counts, so the narrower words come first. */
 const NAMES: [RowId, RegExp][] = [
-  ['bed', /\b(?:(?:to|in) bed|bed ?time|bed|asleep)\b/], ['sleep', /\b(?:sle(?:pt|ep)|nights?)\b/], ['weight', /\b(?:weigh(?:ed|t|s)?)\b/], ['water', /\b(?:water|drank|drink)\b/], ['steps', /\b(?:steps?|walk(?:ed)?)\b/],
-  ['protein', /\bprotein\b/], ['calories', /\b(?:calories|kcal|ate|eaten|food)\b/], ['taken', /\b(?:supplements?|pills?)\b/], ['gym', /\b(?:gym|train(?:ed|ing)?|work(?:ed)?[ -]?outs?|lift(?:ed)?)\b/], ['study', /\b(?:stud(?:y|ied|ying)|revis(?:ed?|ion|ing))\b/],
+  ['bed', /\b(?:(?:to|in) bed|bed ?time|bed|asleep)\b/], ['sleep', /\b(?:slept|sleep(?:ing)?|nights?)\b/], ['weight', /\b(?:weigh(?:ed|t|s)?)\b/], ['water', /\b(?:water|drank|drink(?:ing)?)\b/], ['steps', /\b(?:steps?|walk(?:ed|ing)?)\b/],
+  ['protein', /\bprotein\b/], ['calories', /\b(?:calories|kcal|ate|eat(?:en|ing)?|food)\b/], ['taken', /\b(?:supplements?|pills?)\b/], ['gym', /\b(?:gym|train(?:ed|ing)?|work(?:ed)?[ -]?outs?|lift(?:ed)?)\b/], ['study', /\b(?:stud(?:y|ied|ying)|revis(?:ed?|ion|ing))\b/],
   ['classes', /\b(?:class(?:es)?|lectures?)\b/], ['spent', /\b(?:spen[dt](?:ing)?|money|paid)\b/], ['letters', /\b(?:letters?|wrote|outreach|e-?mails?)\b/], ['done', /\b(?:done|did|tasks?|to-?dos?|things)\b/],
 ]
 const SKIES: [number, RegExp][] = [[1, /\b(?:rough|stormy?|bad)\b/], [2, /\bgr[ea]y\b/], [3, /\b(?:okay|ok|hazy|haze)\b/], [4, /\b(?:good|clear)\b/], [5, /\b(?:gold(?:en)?|great|best)\b/]]
@@ -138,7 +144,7 @@ function readOne(words: string, today: string, unit: Unit): Rule[] | string {
   }
   const list = numbersIn(words.replace(/(\d)\s*\+/g, '$1 or more'), id, unit)
   if (!list || list.length > 2) return `Like ${LIKE[id]}.`
-  const left = leftIn(words, /\d+(?:[.,:]\d+)*(?:h|m|k|l|g|ml|kg|lbs?|am|pm|a|p)?\b/g, MORE, LESS, NO, UNIT, ...NAMES.filter(([x]) => x === id).map(([, re]) => re), ...(id === 'weight' || id === 'water' ? [UNIT] : []), ...(id === 'sleep' || id === 'protein' ? [/\b(?:long|ate|eat)\b/] : []))
+  const left = leftIn(words, /\d+(?:[.,:]\d+)*(?:h|m|k|l|g|ml|kg|lbs?|am|pm|a|p)?\b/g, MORE, LESS, NO, UNIT, ...NAMES.filter(([x]) => x === id).map(([, re]) => re), ...(id === 'weight' || id === 'water' ? [UNIT] : []), ...(id === 'sleep' || id === 'protein' ? [/\b(?:long|ate|eat(?:ing)?)\b/] : []))
   if (left) return `I don’t understand “${left}”.`
   const { step, whole } = rowOf(id)
   if (!list.length || (list.length === 1 && !list[0] && PLAIN.includes(id))) {
@@ -153,14 +159,69 @@ function readOne(words: string, today: string, unit: Unit): Rule[] | string {
   return less ? [{ row: id, from: null, to: list[0] - past }] : [{ row: id, from: list[0] + past, to: null }]
 }
 
-export function readQuestion(text: string, today: string, unit: Unit): Read {
-  let t = text.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim()
+/** What stands around the names in a question like "do i sleep better when i train". Which way it goes is what the answer says. */
+const ROUND = /\b(?:do|does|did|is|are|am|be|been|how|what|whether|really|better|worse|well|badly|good|bad|less|fewer|longer|shorter|higher|lower|different|differently|change|tend|usually|go|going|gone|get|getting|have|has|me|you|lot|late|later|early|earlier|long|short|high|low|often|amount|level|hours|then|next|of|it|enough)\b/g
+const MOOD = /\b(?:mood|feel(?:ing)?|days?)\b/
+/** The one row some words name without a number. null when they say anything else, too. */
+function rowNamed(words: string): RowId | null {
+  if (/\d/.test(words)) return null
+  const id = NAMES.find(([, re]) => re.test(words))?.[0] ?? (MOOD.test(words) ? 'sky' : null)
+  return id && !leftIn(words, ROUND, ...(id === 'sky' ? [MOOD] : NAMES.filter(([x]) => x === id).map(([, re]) => re)), ...(id === 'protein' ? [/\beat(?:ing)?\b/] : [])) ? id : null
+}
+/** Where a line stands that halves your days, for a row. null when there are none. */
+export type Middle = (id: RowId) => number | null
+const PAIRS: [RegExp, asked: number, look: number][] = [
+  [/^(.+?)\s+(?:vs\.?|versus|against|compared (?:to|with))\s+(.+)$/, 1, 2],
+  [/^(.+?)\s+(?:when(?:ever)?|if|on (?:the )?days? (?:when|that|after|with|i))\s+(.+)$/, 2, 1],
+  [/^(?:when(?:ever)?|if)\s+(.+?)(?:\s*,\s*|\s+(?=do i|is |are |am i|how ))(.+)$/, 1, 2],
+  [/^(?:(?:how )?(?:does|do|did|can|will) )?(.+?)\s+(?:depends? on|come from)\s+(.+)$/, 2, 1],
+  [/^(?:(?:how )?(?:does|do|did|can|will) )?(.+?)\s+(?:affects?|changes?|influences?|impacts?|helps?|hurts?|matters? (?:for|to)|goe?s? with|makes?)\s+(.+)$/, 1, 2],
+  [/^(.+?)\s+(after)\s+(.+)$/, 3, 1],
+  [/^(.+?)\s*(?:\band\b|\bwith\b|&)\s*(.+)$/, 1, 2],
+]
+/** "sleep vs spending", "do i sleep better when i train": one of them picks the days, the other is what you wonder about. */
+function pairIn(t: string, today: string, unit: Unit, middle: Middle): Omit<Read, 'and'> | null {
+  const words = t.replace(/[?!.]+$/, '').trim()
+  const bare = (x: string) => String(readOne(x, today, unit)).startsWith('How much')
+  for (const [re, a, b] of PAIRS) {
+    const m = words.match(re)
+    if (!m) continue
+    const [asks, after] = [m[a].trim(), m[2] === 'after']
+    const look = rowNamed(m[b])
+    if (!look) continue
+    // "gym and study" are two questions already.
+    const both = re.source.includes('&')
+    if (both && !bare(asks) && !bare(m[b])) continue
+    const said = readAll(asks, today, unit)
+    const own = rowNamed(asks)
+    if (said.rules.length && !said.puzzles.length) {
+      if (!said.rules.some((r) => r.row === look)) return { ...said, after: after || said.after, look, half: false }
+      if (own === look && !both) return { rules: [], after: false, puzzles: [{ words: asks, why: 'That is the same row twice.' }], look: null, half: false }
+      continue
+    }
+    const at = own && own !== look ? (own === 'sky' ? 4 : middle(own)) : null
+    if (own && at !== null) return { rules: [{ row: own, ...(/\b(?:less|fewer|shorter|lower|early|earlier|badly|worse|bad|low|short)\b/.test(asks) ? { from: null, to: at } : { from: at, to: null }) }], after, puzzles: [], look, half: own !== 'sky' }
+    if (!after && !both) return { rules: [], after: false, puzzles: [{ words: asks, why: own === look ? 'That is the same row twice.' : own ? `There is nothing in ${rowOf(own).name} yet.` : said.puzzles[0]?.why ?? 'I don’t know a row like that.' }], look: null, half: false }
+  }
+  return null
+}
+
+export function readQuestion(text: string, today: string, unit: Unit, middle: Middle = () => null): Read {
+  const said = text.toLowerCase().replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim()
+  const t = said.replace(/^(?:(?:and|also|plus|but)\b|[+&,])\s*(?:also\b\s*)?/, '')
+  const and = t !== said
+  return { ...(pairIn(t, today, unit, middle) ?? { ...readAll(t, today, unit), look: null, half: false }), and }
+}
+/** What a typed line asks: something new, or with "and" in front one more thing of the same days. */
+export const meant = (read: Read, q: Question): Question => (read.and ? { rules: [...q.rules.filter((r) => !read.rules.some((x) => x.row === r.row)), ...read.rules], after: read.after || q.after } : { rules: read.rules, after: read.after })
+function readAll(text: string, today: string, unit: Unit): Pick<Read, 'rules' | 'after' | 'puzzles'> {
+  let t = text
   let after = false
   t = t.replace(/^(?:(?:on )?the )?(?:days? after|next day|day after)\b[: ,]*|^after\b[: ,]*|[ ,]+(?:the )?(?:day after|next day)$/, () => { after = true; return '' }).trim()
   // The "and" inside "between 6 and 7", and between two days, holds together.
   t = t.replace(/\bbetween (.+?) and (?=\d|midnight)/g, '$1 to ').replace(new RegExp(`\\b(${DAY})\\s*(?:and|or|,|&)\\s*(?=${DAY}\\b)`, 'g'), '$1 ')
     .replace(/\b(rough|gr[ea]y|okay|ok|good|clear|gold|golden)\s+(?:and|or)\s+(?=(?:rough|gr[ea]y|okay|ok|good|clear|gold|golden)\b)/g, '$1 ').replace(/(\d),(?=\d{2,3}\b)/g, '$1')
-  const out: Read = { rules: [], after, puzzles: [] }
+  const out: Pick<Read, 'rules' | 'after' | 'puzzles'> = { rules: [], after, puzzles: [] }
   for (const words of t.split(/\s*(?:[,;\n]|\band\b)\s*/).filter(Boolean)) {
     const got = readOne(words, today, unit)
     if (typeof got === 'string') out.puzzles.push({ words, why: got })

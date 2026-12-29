@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { answer, CLEAR, compareAmounts, compareShares, fits, FITS, mixed, NOTHING, OPEN, OTHER, spreadOf, UNKNOWN, type Question } from '../src/patterns/ask'
-import { offersFor } from '../src/patterns/offers'
+import { linesFor, middleOf, offersFor } from '../src/patterns/offers'
 import { readOrder, stretchOf, writeOrder } from '../src/patterns/live'
 import { lineDown, lineValue, patternPlaces, scaleOf } from '../src/patterns/places'
-import { readQuestion, readValue } from '../src/patterns/read'
+import { meant, readQuestion, readValue } from '../src/patterns/read'
 import { stageFor } from '../src/layout'
 import { dayNumber, gather, rowIds, type Logs } from '../src/patterns/rows'
 import { dayValue, findingText, moreOrLess, nameOfQuestion, plain, sentence, silence, wallText, typicalText } from '../src/patterns/say'
@@ -200,6 +200,46 @@ describe('words', () => {
     expect(s(ask('weekday', 1, 1, true), 4)).toBe('On the 4 days after Mondays')
   })
   it('rounds no finer than is known', () => expect(typicalText('steps', { n: 9, some: 9, typical: 7234, rough: true }, u)).toBe('~7,200'))
+})
+
+describe('one thing against another', () => {
+  const half = (id: string) => ({ sleep: 450, steps: 7000, spent: 300, study: 60, gym: 5, bed: 100, protein: 80 } as Record<string, number>)[id] ?? null
+  const read = (text: string) => {
+    const r = readQuestion(text, today, 'kg', half)
+    return r.rules.length ? `${nameOfQuestion(r, u)}${r.look ? ` | ${r.look}` : ''}${r.half ? ' ~' : ''}` : `? ${r.puzzles[0]?.words}: ${r.puzzles[0]?.why}`
+  }
+  it.each([
+    ['sleep vs spending', 'Days you slept 7 h 30 or more | spent ~'],
+    ['steps versus sleep', 'Days you walked 7,000 steps or more | sleep ~'],
+    ['sleep and spending', 'Days you slept 7 h 30 or more | spent ~'],
+    ['gym and steps', 'Days you trained | steps'],
+    ['do i sleep better when i train', 'Days you trained | sleep'],
+    ['Do I sleep better when I train?', 'Days you trained | sleep'],
+    ['how do i sleep after gym', 'The day after you trained | sleep'],
+    ['when i sleep less do i spend more', 'Days you slept 7 h 30 or less | spent ~'],
+    ['do i spend more when i sleep less than 6', 'Days you slept 6 h or less | spent'],
+    ['are my days better when i train', 'Days you trained | sky'],
+    ['does sleep affect my mood', 'Days you slept 7 h 30 or more | sky ~'],
+    ['does study depend on sleep', 'Days you slept 7 h 30 or more | study ~'],
+    ['do i eat more protein on days when i train', 'Days you trained | protein'],
+    ['how much do i spend on days with no classes', 'Days you had no classes | spent'],
+    // What was a question before still is the same one.
+    ['gym and study', 'Days you trained and you studied'], ['slept under 7 and gym', 'Days you slept 7 h or less and you trained'], ['in bed after 1:30', 'Days you went to bed at 1:30 AM or later'], ['after gold days', 'The day after golden days'],
+    ['do i sleep better when i juggle', '? i juggle: I don’t know a row like that.'], ['sleep vs weight', 'Days you slept 7 h 30 or more | weight ~'], ['letters vs letters', '? letters: That is the same row twice.'],
+  ])('%s', (text, says) => expect(read(text)).toBe(says))
+  it('a typed question is a new one, and "and" adds to the one there is', () => {
+    const q = readQuestion('slept less than 7', today, 'kg')
+    const then = (text: string) => nameOfQuestion(meant(readQuestion(text, today, 'kg', half), q), u)
+    expect([then('gym days'), then('and gym'), then('and slept over 8'), then('also mondays'), then('+ no gym')]).toEqual(['Days you trained', 'Days you slept 7 h or less and you trained', 'Days you slept 8 h or more', 'Mondays you slept 7 h or less', 'Days you slept 7 h or less and you didn’t train'])
+  })
+  it('the lines that are shown all work with these days', () => {
+    const t = gather(saved, today, name)
+    const over = { from: 0, n: t.n }
+    const lines = linesFor(t, over, rowIds)
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(answer(t, readQuestion(line, today, 'kg', (id) => middleOf(t, over, id)), over, []).lit).toBeGreaterThanOrEqual(5)
+    expect(linesFor(gather(logs({}), today, name), { from: 0, n: 1 }, rowIds)).toEqual([])
+  })
 })
 
 describe('what is offered to begin with', () => {
