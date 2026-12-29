@@ -291,6 +291,7 @@ header .backups-open {
 }
 .backups {
   position: absolute;
+  z-index: 1200;
   top: 66px;
   right: 48px;
   width: 470px;

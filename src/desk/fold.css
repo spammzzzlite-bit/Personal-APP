@@ -119,6 +119,10 @@
   min-height: 172px;
 }
 
+/* The way out of what is supposed stands beside it (CLEAR in headline.ts). */
+.top .college-column h1[data-if] {
+  max-width: 264px;
+}
 /* Headlines are set as large as their words allow (Words.tsx). */
 .top .desk-words h1[data-set] {
   overflow: visible;

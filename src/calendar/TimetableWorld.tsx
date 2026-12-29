@@ -56,7 +56,7 @@ export function TimetableWorld({ stage, tt }: { stage: Stage; tt: Timetable }) {
         )
       })}
 
-      <div className="terms">
+      <div className="terms on-field">
         {current && (
           <div>
             {current.from > today ? 'Next semester, from' : 'Semester from'}{' '}

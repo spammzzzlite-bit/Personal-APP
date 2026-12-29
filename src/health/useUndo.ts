@@ -41,21 +41,23 @@ interface View {
   undoable: number
   /** What is said is about something done elsewhere, so that its Undo is about the latest thing of all. */
   far: boolean
+  /** Nothing was done, so there is nothing to take back beside it. */
+  plain: boolean
 }
-const EMPTY: View = { said: null, turn: 0, undoable: 0, far: false }
+const EMPTY: View = { said: null, turn: 0, undoable: 0, far: false, plain: false }
 const views = new Map<Undoer, View>()
 const listeners = new Set<() => void>()
 const show = (by: Undoer, next: Partial<View>) => {
   const was = views.get(by) ?? EMPTY
   const own = done.filter((d) => d.by === by).length
   const far = next.far ?? was.far
-  const is = { ...was, ...next, far, undoable: far && done.length ? Math.max(1, own) : far ? 0 : own }
+  const is = { ...was, ...next, far, undoable: next.plain || (next.plain === undefined && was.plain) ? 0 : far && done.length ? Math.max(1, own) : far ? 0 : own }
   if ((Object.keys(is) as (keyof View)[]).every((k) => is[k] === was[k])) return
   views.set(by, is)
   listeners.forEach((f) => f())
 }
 const listen = (f: () => void) => { listeners.add(f); return () => void listeners.delete(f) }
-const say = (by: Undoer, said: string) => show(by, { said, turn: (views.get(by) ?? EMPTY).turn + 1, far: false })
+const say = (by: Undoer, said: string) => show(by, { said, turn: (views.get(by) ?? EMPTY).turn + 1, far: false, plain: false })
 
 /** Everything done while this runs is one thing for Ctrl+Z. */
 export function asOne(run: () => void) {
@@ -131,9 +133,9 @@ export function doAgain(): Taken | null {
   return it
 }
 /** Says something on a page that was done on another one. */
-export const tellOn = (by: Undoer, words: string) => show(by, { said: words, turn: (views.get(by) ?? EMPTY).turn, far: true })
+export const tellOn = (by: Undoer, words: string, plain = false) => show(by, { said: words, turn: (views.get(by) ?? EMPTY).turn, far: true, plain })
 /** Where it was is said elsewhere already. */
-export const hush = (by: Undoer) => show(by, { said: null, far: false })
+export const hush = (by: Undoer) => show(by, { said: null, far: false, plain: false })
 /** Nothing has been done yet. For the tests. */
 export function newHistory() { done = []; again = []; views.clear() }
 
@@ -141,7 +143,7 @@ export function newHistory() { done = []; again = []; views.clear() }
 export function useUndo(by: Undoer) {
   const read = () => views.get(by) ?? EMPTY
   const { said, turn, undoable } = useSyncExternalStore(listen, read, read)
-  const setSaid = useCallback((words: string | null) => show(by, { said: words, far: false }), [by])
+  const setSaid = useCallback((words: string | null) => show(by, { said: words, far: false, plain: false }), [by])
 
   const did = useCallback((words: string, undone: string, run: () => void) => {
     const w = real(justWritten())
@@ -163,7 +165,7 @@ export function useUndo(by: Undoer) {
   const forget = useCallback(() => {
     done = done.filter((d) => d.by !== by)
     again = []
-    show(by, { said: null, far: false })
+    show(by, { said: null, far: false, plain: false })
   }, [by])
   return { said, setSaid, turn, undoable, did, act, undo, forget }
 }

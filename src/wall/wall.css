@@ -1,7 +1,9 @@
 /* The Wall: a room with your pieces in it, one behind the other. The light is where the pointer is. */
+/* The pieces are stacked among themselves only, so that whatever opens on the page lies over all of them. */
 .wall-room {
   position: absolute;
   inset: 0;
+  isolation: isolate;
 }
 .piece {
   position: absolute;

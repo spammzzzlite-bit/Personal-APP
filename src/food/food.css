@@ -396,8 +396,16 @@
   color: var(--mute);
   font: 600 13.5px/18px 'Instrument Sans Variable', sans-serif;
 }
+/* Later today: only the outline of it, in quieter words */
 .slots [data-ahead] {
-  opacity: 0.45;
+  color: var(--mute);
+}
+.slots [data-ahead] .chip {
+  background: none;
+  color: inherit;
+}
+.slots [data-ahead] .split {
+  opacity: 0;
 }
 .slot {
   display: grid;
@@ -458,7 +466,7 @@
   color: var(--desk);
 }
 .chip[data-had] > span {
-  color: color-mix(in oklab, var(--desk) 72%, var(--on-desk));
+  color: color-mix(in oklab, var(--desk) 80%, var(--on-desk));
 }
 .chip[data-had][data-near],
 .chip[data-had]:hover {

@@ -10,7 +10,7 @@ vi.mock('../src/data/store', async () => {
   return { save: (list: string, x: { id: string }) => put(list, x.id, x), remove: (list: string, id: string) => put(list, id, null) }
 })
 import { save, remove } from '../src/data/store'
-import { asOne, doAgain, newHistory, nextAgain, nextBack, step, takeBackLast, useUndo, type Undoer } from '../src/health/useUndo'
+import { asOne, doAgain, newHistory, nextAgain, nextBack, step, takeBackLast, tellOn, useUndo, type Undoer } from '../src/health/useUndo'
 
 const use = (by: Undoer) => {
   let got: ReturnType<typeof useUndo>
@@ -23,6 +23,14 @@ const log = (by: Undoer, list: 'spends' | 'todos', x: never, words: string) => u
 beforeEach(() => { file.all.clear(); newHistory() })
 
 describe('the last thing', () => {
+  it('has no Undo beside a sentence about nothing', () => {
+    log('money', 'spends', chai, 'Chai, ₹20, written down.')
+    expect(use('money').undoable).toBe(1)
+    tellOn('money', 'There is nothing to do again.', true)
+    expect([use('money').said, use('money').undoable]).toEqual(['There is nothing to do again.', 0])
+    log('money', 'spends', chai, 'Chai, ₹20, written down.')
+    expect(use('money').undoable).toBe(2)
+  })
   it('is taken back from anywhere, and says what and where', () => {
     log('money', 'spends', chai, 'Chai, ₹20, written down.')
     log('todos', 'todos', milk, 'Added.')

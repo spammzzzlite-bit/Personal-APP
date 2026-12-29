@@ -14,9 +14,12 @@ export function sizeOf(text: string, under: string[], facts: boolean, { tall, wi
   const { size } = fit(text, wide, left, most, facts ? 1 : rows)
   return size >= least ? size : 0
 }
-function setHead(box: HTMLElement, room: Head) {
+/** How much of the first row "Clear what ifs" takes, beside a headline that only supposes something. */
+const CLEAR = 128
+function setHead(box: HTMLElement, all: Head) {
   const h1 = box.querySelector('h1')
   if (!h1) return
+  const room = h1.dataset.if === undefined ? all : { ...all, wide: all.wide - CLEAR, least: 26 }
   const [under, beside] = [[] as string[], [] as Element[]]
   for (let el = h1.nextElementSibling; el; el = el.nextElementSibling) if (el.matches('p:not(.said)')) under.push(el.textContent ?? ''); else beside.push(el)
   // A question made of buttons keeps the size it has.

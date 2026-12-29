@@ -295,7 +295,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
       >
         <section aria-label="Sleep" style={{ left: fx(sleep.left), top: 0, width: sleep.width }}>
           <Figure
-            name="Sleep" value={n ? n.to - n.from : null} text={(v) => longText(Math.round(v / 5) * 5)} held={held === 'night'} live={live} typed={n ? `${shortAt(n.from)} to ${shortAt(n.to)}` : ''} hint="1 to 9"
+            name="Sleep" value={n ? n.to - n.from : null} text={(v) => longText(Math.round(v))} held={held === 'night'} live={live} typed={n ? `${shortAt(n.from)} to ${shortAt(n.to)}` : ''} hint="1 to 9"
             read={(t) => { const r = readNight(t, { usual, latest: habits.latestOn(on), bare: true }); return r && ('night' in r ? { is: r.night } : r) }}
             onSet={(to) => habits.rest(to)} onDrop={n ? () => habits.rest(null) : undefined}
           >
