@@ -65,7 +65,7 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
   const onWrite = useCallback(() => onGo('calendar'), [onGo])
   const own = says ?? it.said[id]
   // While you pull the water it is the number.
-  const said = useMemo(() => (held?.what === 'water' && id === 'daily' ? { big: mlText(held.value), line: 'of water today.' } : logged?.said ? { ...own, line: logged.said } : own), [held, id, logged?.said, own])
+  const said = useMemo(() => (held?.what === 'water' && id === 'daily' ? { big: mlText(held.value), line: 'of water today.' } : logged?.said && !says ? { ...own, line: logged.said } : own), [held, id, logged?.said, own, says])
   const writing = id === 'calendar' && todos.text !== null && !todos.picked
   const begins = id === 'calendar' && it.blanks.length > 0 && !says
   const set = settingOf(id, { w, h }, said, room, loud, id === 'daily' ? glassOf(w) - 8 : 0)
@@ -115,7 +115,7 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
           )}
         </div>
       )}
-      {asking && asks > 0.4 && <Ask {...asking} w={w} h={h} k={stage.k} shown={smooth(progress(asks, 0.5, 0.92))} world={world} it={it} />}
+      {asking && <Ask {...asking} w={w} h={h} k={stage.k} shown={smooth(progress(asks, 0.5, 0.92))} world={world} it={it} />}
     </section>
   )
 })

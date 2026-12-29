@@ -276,6 +276,8 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
         return true
       }
       const typed = el.tagName === 'INPUT'
+      // What you type goes into the line, wherever you were.
+      if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) document.querySelector<HTMLElement>('.ask input')?.focus({ preventScroll: true })
       if (e.key === 'Escape') stop()
       else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Enter') { if (typed || !el.closest('.ask button:not([role="radio"])')) { e.preventDefault(); enter.current?.() } }
@@ -284,13 +286,6 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
       return true
     },
   }), [near, rest, walkTo, arrive, walk, writes, typing, begin, stop, next])
-  // Where the question can be answered from the keyboard, the keyboard is there.
-  useEffect(() => {
-    if (!asked) return
-    const timer = setTimeout(() => { if (!document.activeElement?.closest('.ask')) document.querySelector<HTMLElement>('.ask [role="slider"], .ask input, .ask [role="radiogroup"]')?.focus({ preventScroll: true }) }, reduced ? 0 : 240)
-    return () => clearTimeout(timer)
-  }, [asked, reduced])
-
   const [gone, setGone] = useState(false)
   useFrame(() => { const now = !here && clamp(open[leads[last.current].area].get()) > 0.998; if (now !== gone) setGone(now) })
   if (!here && gone) return null

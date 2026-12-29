@@ -26,7 +26,7 @@
 .front .f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
 .front [data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
 /* What matters now. There is only one of it. */
-.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); }
+.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: var(--f-loud-deep); }
 
 .front .field {
   position: absolute;
@@ -145,7 +145,7 @@
   height: 34px;
   padding: 0 14px;
   border-radius: 4px;
-  background: color-mix(in oklab, var(--i) 14%, var(--g));
+  background: var(--do, color-mix(in oklab, var(--i) 14%, var(--g)));
   color: var(--i);
   font-size: 15px;
   font-weight: 650;
@@ -168,7 +168,7 @@
 .front kbd {
   margin-left: 9px;
   font: 600 13px/1 'Instrument Sans Variable', sans-serif;
-  opacity: 0.72;
+  opacity: 0.86;
 }
 .front .words button:focus-visible,
 .front .ask button:focus-visible,
@@ -522,6 +522,9 @@
   position: absolute;
   inset: 0;
 }
+.front .ask:focus {
+  outline: none;
+}
 .front .ask > * {
   position: absolute;
 }
@@ -668,7 +671,7 @@
 }
 .front .ask-count input::placeholder,
 .front .ask-line input::placeholder {
-  opacity: 0.34;
+  opacity: 0.42;
 }
 .front .ask-list {
   top: 190px;

@@ -189,7 +189,7 @@ function Threads({ it, world: { today, outreach }, w, y0, y1, land }: Pic) {
             {r.next !== null && <><path className="ahead" d={`M${threads.now.toFixed(1)} 0H${r.next.toFixed(1)}`} /><circle className="next" cx={r.next} r={4.5} /></>}
             {r.knots.map((k, j) => <circle key={j} className={k.came ? 'came' : 'sent'} cx={k.x} r={k.came ? 6 : 4.5} />)}
             {r.waits && <circle className="waits" cx={threads.now} r={8} />}
-            {named > 0 && <text x={22} y={-9} opacity={named}>{lead.name}</text>}
+            {named > 0.2 && <text x={22} y={-9} opacity={named}>{lead.name}</text>}
           </g>
         )
       })}
@@ -250,15 +250,17 @@ function Hours({ it, world, w, h, land, held }: Pic) {
       {bare && <path className="ruler" d={Array.from({ length: HOURS[1] - HOURS[0] - 1 }, (_, i) => HOURS[0] + 1 + i).map((v) => { const high = v % 3 ? tall * 0.5 : tall * 1.35; return rect(x(v) - 1, foot - high, 2, high) }).join('')} />}
       {all.map((b) => {
         const [l, r] = [x(b.at[0]), Math.max(x(b.at[1]), x(b.at[0]) + 8)]
-        const size = lengthOf(b.title) * 14.4
+        const title = b.title.length > 26 ? `${b.title.slice(0, 25).trimEnd()}…` : b.title
+        const size = lengthOf(title) * 14.4
         const line = l > ends[0] + 10 ? 0 : l > ends[1] + 10 ? 1 : -1
-        const shown = names > 0 && line >= 0 && l + size < w - 8
+        const mine = held?.what === 'block' && held.id === b.id
+        const shown = names > 0 && !mine && line >= 0 && l + size < w - 8
         if (shown) ends[line] = l + size
         const y = top !== null ? lerp(foot - tall, top + (b.as === 'class' ? 7 : CLASSES + 5) - land!.dy, t) : foot - tall
         return (
-          <g key={b.id} className={`hour of-${b.area}`} data-as={b.as} data-held={(held?.what === 'block' && held.id === b.id) || undefined}>
+          <g key={b.id} className={`hour of-${b.area}`} data-as={b.as} data-held={mine || undefined}>
             <path d={rect(l, y, r - l - 2, lerp(tall, 44, t))} />
-            {shown && <text x={l + 1} y={foot - tall - 9 - line * 19} opacity={names}>{b.title}</text>}
+            {shown && <text x={l + 1} y={foot - tall - 9 - line * 19} opacity={names}>{title}</text>}
           </g>
         )
       })}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { World } from '../anything/world'
 import { Figure } from '../art/Figure'
 import { still } from '../calendar/Answers'
@@ -57,8 +57,11 @@ const LEFT = 40
 
 export function Ask({ what, enter, onDone, onSkip, onStop, onLog, shown, ...at }: Props) {
   const Part = parts[what]
+  const el = useRef<HTMLDivElement>(null)
+  // The keyboard is there at once, so nothing typed quickly is lost.
+  useLayoutEffect(() => el.current!.querySelector<HTMLElement>('input, [role="slider"], [role="radiogroup"]')?.focus({ preventScroll: true }), [what])
   return (
-    <div className="ask" role="group" aria-label={QUESTIONS[what]} style={{ opacity: shown }} data-ask={what}>
+    <div ref={el} tabIndex={-1} className="ask" role="group" aria-label={QUESTIONS[what]} style={{ opacity: shown }} data-ask={what}>
       <Part key={what} {...at} enter={enter} done={onDone} log={onLog} />
       <h2>{QUESTIONS[what]}</h2>
       <div className="ask-ways">
@@ -176,7 +179,7 @@ function Count({ w, h, level, placeholder, unit, before, value, text, setText, s
       </svg>
       <label className="ask-count" style={{ width: w * 0.5 - LEFT - 20 }}>
         <input
-          autoFocus inputMode="decimal" autoComplete="off" spellCheck={false} value={text} placeholder={placeholder} aria-label={unit} style={{ fontSize: Math.min(150, (w * 0.5 - 70) / 3.4) }} onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7))}
+          inputMode="decimal" autoComplete="off" spellCheck={false} value={text} placeholder={placeholder} aria-label={unit} style={{ fontSize: Math.min(150, (w * 0.5 - 70) / 3.4) }} onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7))}
           onKeyDown={(e) => { const by = { ArrowUp: step, ArrowDown: -step }[e.key]; if (by) { e.preventDefault(); const from = value || Number(placeholder.replace(/,/g, '')); setText(String(Math.round((from + by) * 10) / 10)) } }}
         /><span>{unit}</span>
       </label>
@@ -258,7 +261,7 @@ function Ate({ w, h, world: { food, daily, today }, it, enter, done, log }: Part
           )
         })}
         <div className="ask-line">
-          <input autoFocus autoComplete="off" spellCheck={false} value={text} aria-label="What you ate" placeholder="2 rotis, dal and curd" onChange={(e) => tell(e.target.value)} />
+          <input autoComplete="off" spellCheck={false} value={text} aria-label="What you ate" placeholder="2 rotis, dal and curd" onChange={(e) => tell(e.target.value)} />
           <p>{daily.trouble ?? (puzzle?.is === 'puzzle' ? puzzle.why : daily.asking ? 'Working out what is in it.' : guess?.whole ? `${guess.name}, ${kcalText(guess.foods)}. Enter writes it down.` : meal ? 'Enter asks Claude what is in it.' : 'Or in your own words, and Enter.')}</p>
         </div>
       </div>
@@ -304,7 +307,7 @@ function Spent({ w, h, world: { money }, enter, done, log }: Part) {
     <>
       <svg className="ask-pic" width={w} height={h} aria-hidden="true">{days.map((v, i) => <path key={i} className={i === days.length - 1 ? 'is' : 'was'} d={rect(left + i * each, h - (v / most) * h * 0.36, each - 4, (v / most) * h * 0.36)} />)}</svg>
       <div className="ask-line wide">
-        <input autoFocus autoComplete="off" spellCheck={false} value={text} aria-label="What you spent" placeholder="chai 20, auto 80" onChange={(e) => { setText(e.target.value); setStuck(false) }} />
+        <input autoComplete="off" spellCheck={false} value={text} aria-label="What you spent" placeholder="chai 20, auto 80" onChange={(e) => { setText(e.target.value); setStuck(false) }} />
         <p>{stuck ? 'What was it, and how much? Like chai 20.' : sum ? `${money.text(sum)} today. Enter writes it down.` : 'In one line, with commas. Enter if it was nothing.'}</p>
       </div>
     </>
