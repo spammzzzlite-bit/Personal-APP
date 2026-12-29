@@ -1946,6 +1946,8 @@ exports[`words > to-do: read chapter 4 in the evening 1`] = `
   "read": {
     "date": "2026-12-17",
     "kind": "study",
+    "part": "evening",
+    "rough": true,
     "said": {
       "day": false,
       "time": true,

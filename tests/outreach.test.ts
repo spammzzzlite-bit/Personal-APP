@@ -85,6 +85,59 @@ describe('a day in an answer', () => {
   it.each([['Hello,\nlet us talk on Monday', { date: '2026-12-21', what: 'Talk' }], ['Can you do a call on tuesday?', { date: '2026-12-22', what: 'Call' }], ['Thanks, we will see.', null]])('%s', (t, next) => expect(stepFrom(t, today, now)).toEqual(next))
 })
 
+describe('a letter, and what comes after it', () => {
+  it.each<[string, Partial<Touch>, { date: string; what: string }]>([
+    ['wrote to Splinter Unit about growth intern, follow up in 5 days', { way: 'sent', date: today, text: 'Growth intern' }, { date: '2026-12-22', what: 'Follow up' }],
+    ['splinter unit wrote today follow up 5 jan', { way: 'sent', date: today }, { date: '2027-01-05', what: 'Follow up' }],
+    ['wrote to nova yesterday and follow up on 5 jan', { way: 'sent', date: '2026-12-16' }, { date: '2027-01-05', what: 'Follow up' }],
+    ['wrote to north will follow up again next week', { way: 'sent', date: today }, { date: '2026-12-21', what: 'Follow up' }],
+    ['sent the samples to nova, call friday 4pm', { way: 'sent', text: 'The samples' }, { date: '2026-12-18', what: 'Call at 4 PM' }],
+    ['nova replied, follow up monday', { way: 'reply', date: today }, { date: '2026-12-21', what: 'Follow up' }],
+    ['wrote to nova, follow up if no reply in 4 days', { way: 'sent' }, { date: '2026-12-21', what: 'Follow up' }],
+  ])('%s', (t, touch, next) => {
+    const r = got(t)
+    expect(r.touch).toMatchObject(touch)
+    expect(r.next).toEqual(next)
+    expect(r.says).toContain(`Next: ${next.what}`)
+  })
+  it('keeps the words that plan nothing', () => {
+    expect(got('wrote to nova about the follow up plan')).toMatchObject({ touch: { text: 'The follow up plan' } })
+    expect(got('wrote to nova about the follow up plan').next).toBeUndefined()
+    expect(got('wrote to nova, follow up').says).toBe('You wrote today. Then it asks when to follow up.')
+  })
+  it('a part of the day is no exact hour', () => expect(got('nova call friday afternoon').next).toEqual({ date: '2026-12-18', what: 'Call in the afternoon' }))
+})
+
+describe('a sentence makes nobody new', () => {
+  const some = [...leads, lead('moss', 'Moss & Tide'), lead('long', 'The Extraordinarily Long Named Lantern & Paper Company'), lead('fern', 'Fernway')]
+  it.each<[string, string, object]>([
+    ['moss followed up', 'moss', { touch: { way: 'sent', date: today } }], ['moss followed up yesterday about the issue', 'moss', { touch: { way: 'sent', date: '2026-12-16', text: 'About the issue' } }],
+    ['lantern replied', 'long', { touch: { way: 'reply', date: today } }], ['fernwya replied', 'fern', { touch: { way: 'reply', date: today } }], ['moss no reply yet', 'moss', { touch: { way: 'note', text: 'No answer yet' } }],
+    ['kite labs hasn’t replied', 'kite', { touch: { way: 'note', text: 'No answer yet' } }], ['nova busy until january', 'nova', { touch: { way: 'note', text: 'Busy until january' } }], ['lantern', 'long', { open: true }],
+    ['moss follow up in 5 days', 'moss', { next: { date: '2026-12-22', what: 'Follow up' } }],
+  ])('%s', (t, id, is) => expect(got(t, some)).toMatchObject({ lead: { id }, ...is }))
+  it('says when it is only nearly the name', () => {
+    expect(got('lantern replied', some).says).toContain('For someone new, begin with “new”.')
+    expect(got('moss replied', some).says).not.toContain('begin with')
+  })
+  it.each([['SoeMind no reply', /called “SoeMind”.*“wrote to SoeMind”/], ['acme followed up', /called “Acme”/], ['paper crane is busy', /begin with “new”/]])('%s', (t, words) => expect(why(t, some)).toMatch(words))
+  it('and a name still does', () => expect(['moss agency', 'atlas labs', 'kite works growth intern', 'new lantern'].map((t) => got(t, some).fresh?.name)).toEqual(['Moss Agency', 'Atlas Labs', 'Kite Works', 'Lantern']))
+})
+
+describe('a step is moved', () => {
+  const some = [lead('kite', 'Kite Labs', { person: 'Mira', next: { date: '2026-12-18', what: 'Call at 4 PM' } }), lead('nova', 'Nova Studio'), lead('north', 'Northwind Paper', { next: { date: '2026-12-14', what: 'Follow up' } })]
+  it.each<[string, { date: string; what: string }]>([
+    ['call with kite moved to sat 5pm', { date: '2026-12-19', what: 'Call at 5 PM' }], ['kite call moved to monday', { date: '2026-12-21', what: 'Call at 4 PM' }], ['move kite to monday', { date: '2026-12-21', what: 'Call at 4 PM' }],
+    ['push kite by a week', { date: '2026-12-25', what: 'Call at 4 PM' }], ['kite rescheduled to 6pm', { date: '2026-12-18', what: 'Call at 6 PM' }], ['postpone the call with mira to 5 jan', { date: '2027-01-05', what: 'Call at 4 PM' }],
+    ['north moved to 22 dec', { date: '2026-12-22', what: 'Follow up' }], ['call moved to sat', { date: '2026-12-19', what: 'Call at 4 PM' }], ['nova meeting moved to sat 5pm', { date: '2026-12-19', what: 'Meeting at 5 PM' }],
+  ])('%s', (t, next) => expect(got(t, some).next).toEqual(next))
+  it('says where it was', () => expect(got('call with kite moved to sat 5pm', some).says).toBe('Call at 5 PM, Sat, Dec 19. It was tomorrow at 4 PM.'))
+  it('and what is missing', () => expect(['nova moved to monday', 'kite moved', 'call with acme moved to friday', 'interview moved to friday'].map((t) => why(t, some))).toEqual([
+    'Nothing is planned with Nova Studio yet. Write what it is behind the name, like “call friday 4pm”.', 'To when? Add a day, like “to friday 5pm”.', 'Nobody here is called “Acme”. Write “wrote to Acme” to begin with them.', 'With whom?',
+  ]))
+  it('somebody else’s move is a note', () => expect(got('kite moved offices to berlin', some)).toMatchObject({ touch: { way: 'note', text: 'Moved offices to berlin' } }))
+})
+
 describe('what can’t be read is said', () => {
   it.each([['call with mira', /^When\?/], ['follow up', /^With whom/], ['wrote to', /^To whom/], ['call mom tomorrow', /called “mom”/]])('%s', (t, words) => expect(why(t)).toMatch(words))
   it('nothing yet', () => expect([read('', leads, today, now), read('k', leads, today, now)]).toEqual([null, null]))

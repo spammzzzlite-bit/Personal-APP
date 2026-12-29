@@ -15,8 +15,10 @@ export function settle<T extends Draft>(d: T, days: Days, today: string, now: nu
   if (!d.part || !d.time || d.dates || d.every) return d
   const within: Limits = d.date !== today ? {} : d.past ? { before: now / 60 } : { after: now / 60 }
   const long = d.minutes ?? FREE
-  const hour = freeIn(d.part, long, takenOn(days.on(d.date), !!d.past, but), within) ?? freeIn(d.part, long, [], within)
-  return hour === null ? d : { ...d, time: timeOf(Math.round(hour * 60)) }
+  const found = freeIn(d.part, long, takenOn(days.on(d.date), !!d.past, but), within) ?? freeIn(d.part, long, [], within)
+  // Longer than that part of the day has lasted so far: it is over by now, so it began before.
+  const hour = found ?? (within.before ? Math.floor((within.before - long / 60) * 4) / 4 : null)
+  return hour === null || hour < 0 ? d : { ...d, time: timeOf(Math.round(hour * 60)) }
 }
 
 /** One thing of a line, where it lies along the day before it is saved. */

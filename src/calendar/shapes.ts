@@ -13,7 +13,7 @@ export const TRAY_Y = 172
 /** How many exams and deadlines stand below each other once they are a list. */
 export const ROWS = 3
 /** How wide the exams at the top right are. */
-export const examsWide = (n: number) => (n > ROWS ? 2 * 300 + 16 : n * 236)
+export const examsWide = (n: number) => (n > ROWS ? 2 * 300 + 16 : n * 270)
 export const RULER_Y = 232
 export const dayPlaces = (s: Stage) => ({ top: 262, foot: s.h - 184, tasks: s.h - 168, last: s.h - 74 })
 export function weekPlaces(s: Stage) {

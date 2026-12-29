@@ -227,6 +227,13 @@ describe('what a line can mean', () => {
     expect(said('bed 1:30 up 9:15', world)).toHaveLength(1)
     expect(said('meeting raj tomorrow 5', world)).toEqual(['To-do: Meeting raj | tomorrow at 5:00 PM'])
   })
+  it('rough times and days that were', () => {
+    const night = worldAt('22:35')
+    expect(['study physics 2h evening', 'gym 12 dec', 'gym 1h evening', 'gaming 2h night'].map((t) => said(t, night)[0])).toEqual([
+      'Done: Study physics | today around 6:00 PM, 2 h', 'Done: Gym | Sat, Dec 12', 'Done: Gym | today around 6:00 PM, 1 h', 'Done: Gaming | today around 8:30 PM, 2 h',
+    ])
+    expect(rowsFor('what did i do on 12 dec', knownFrom(thingsOf(night.gym.store, today), night), night, new Set())[0]).toMatchObject({ id: 'day', name: 'Day' })
+  })
   it('a day of last year is no plan for next year', () => expect(readAll('dal 17 november', worldAt('15:05'))[0].sure).toBeLessThan(0.4))
   it('another day', () => {
     const world = worldAt('14:05')

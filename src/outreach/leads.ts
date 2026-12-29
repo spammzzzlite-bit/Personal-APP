@@ -180,11 +180,12 @@ export function todoFor(l: Lead): Omit<Todo, 'id' | 'created' | 'changed'> | nul
   const { what, date } = l.next
   const read = readTodo(`X ${what}`, date, 0, { date, done: true })
   const time = read?.said.time && read.time && minutesOf(read.time) < 1800 ? read.time : null
+  const rough = time && read!.rough ? { rough: true } : {}
   const plain = (time ? read!.text.replace(/^X\s*/, '') : what).trim() || what
   const call = wayOf(what) === 'met'
   const who = call && l.person ? `${l.person}, ${l.name}` : l.name
   const text = (what === WRITE ? `Write to ${l.name}` : /\b(?:with|to)$/i.test(plain) ? `${plain} ${who}` : `${upper(plain)} ${call || what === FOLLOW ? 'with' : 'for'} ${who}`).slice(0, 200)
-  return { date, time, text, kind: call ? 'call' : 'plain', done: null, ...(guessRole(text) ? { role: 'plain' } : {}) }
+  return { date, time, ...rough, text, kind: call ? 'call' : 'plain', done: null, ...(guessRole(text) ? { role: 'plain' } : {}) }
 }
 /** The one that stands there already, on that day or on another. */
 export const todoOf = (todos: Todo[], l: Lead) => {

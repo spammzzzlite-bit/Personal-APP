@@ -534,7 +534,7 @@ function Exams({ cal, picked }: { cal: Calendar; picked: string | null }) {
         const { id, text } = e.todo
         const about = `${text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`
         // A long name takes the line of the note, which is said when you point at it.
-        const long = wide(text, 15.5, 600) > 146
+        const long = wide(text, 15.5, 600) > 180
         return (
           <button key={id} type="button" className="exam" data-id={id} data-role={e.role} data-picked={picked === id || undefined} aria-label={`${about} Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => (many || long) && cal.point(about)} onPointerLeave={() => cal.point(null)}>
             {many
