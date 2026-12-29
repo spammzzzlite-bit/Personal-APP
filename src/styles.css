@@ -534,3 +534,53 @@ button.token {
     transition-delay: 0s !important;
   }
 }
+
+/* What is said at the top, and typing something to do there */
+.headline .said button,
+.headline .add-line,
+.headline .add-open {
+  pointer-events: auto;
+}
+.headline > p.said {
+  margin-top: 9px;
+  font-size: 18px;
+}
+.add-open {
+  margin-left: 12px;
+}
+.add-line input {
+  display: block;
+  width: 900px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  caret-color: currentColor;
+  font: 650 44px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 96%;
+  letter-spacing: -0.018em;
+  outline: none;
+  user-select: text;
+}
+.add-line input::placeholder {
+  color: inherit;
+  opacity: 0.42;
+}
+.add-line p {
+  display: flex;
+  gap: 5px;
+}
+.add-line p .quiet {
+  font-size: 18px;
+}
+.add-line p .quiet + .quiet,
+.add-line p span + .quiet {
+  margin-left: 14px;
+}
+
+/* Something is in your hand. */
+.grabbing,
+.grabbing * {
+  cursor: grabbing !important;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-/** The room before anything stands in it: the way into the app while your file is being read. It says what to do when nobody answers. */
+/** The nine fields of Home before anything is in them: the way into the app while your file is being read. It says what to do when nobody answers. */
 export function Arriving() {
   const [long, setLong] = useState(0)
   useEffect(() => {
@@ -9,12 +9,11 @@ export function Arriving() {
   }, [])
   return (
     <div className="arriving" role="status" aria-busy={long < 2}>
-      <svg width="300" height="128" viewBox="0 0 300 128" aria-hidden="true">
-        <path pathLength={1} d="M14 118V41A15 15 0 0 1 44 41V118" />
-        <path pathLength={1} d="M62 118V40A28 28 0 0 1 90 12H258A28 28 0 0 1 286 40V118" style={{ animationDelay: '0.1s' }} />
-        <path pathLength={1} d="M132 107V24H232V107" style={{ animationDelay: '0.2s' }} />
-        <circle className="arriving-window" pathLength={1} cx={202} cy={62} r={18} data-out={long === 2 || undefined} style={{ animationDelay: '0.3s' }} />
-        <path className="arriving-ground" pathLength={1} d="M0 118H300" />
+      <svg width="300" height="168" viewBox="0 0 300 168" aria-hidden="true">
+        <path pathLength={1} d="M2 2H298V166H2Z" />
+        <path pathLength={1} d="M136 2V166M196 2V166" style={{ animationDelay: '0.1s' }} />
+        <path pathLength={1} d="M2 104H136M66 104V166M136 100H196" style={{ animationDelay: '0.2s' }} />
+        <path pathLength={1} d="M196 14H298M196 72H298M196 134H298M248 72V134" style={{ animationDelay: '0.3s' }} />
       </svg>
       <div className="arriving-words">
         {long === 1 && <p>Reading your file…</p>}

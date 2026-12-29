@@ -289,24 +289,15 @@
 .arriving svg {
   flex: none;
   width: 300px;
-  height: 128px;
+  height: 168px;
 }
-.arriving svg path,
-.arriving svg circle {
+.arriving svg path {
   fill: none;
   stroke: var(--on-desk);
   stroke-width: 1.8;
   stroke-linejoin: round;
   stroke-dasharray: 1;
   animation: draw 1.1s cubic-bezier(0.4, 0, 0.2, 1) backwards;
-}
-/* Its light is on while it reads, and off while nobody answers */
-.arriving svg .arriving-window {
-  fill: var(--sun);
-  transition: fill 0.6s;
-}
-.arriving svg [data-out] {
-  fill: var(--slot);
 }
 .arriving h1 {
   font: 650 30px/1.15 'Bricolage Grotesque Variable', sans-serif;

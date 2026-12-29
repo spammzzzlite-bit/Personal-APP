@@ -7,14 +7,13 @@ import { EVENING } from '../calendar/useCalendar'
 import { headline } from '../data/copy'
 import { addDays, daysBetween } from '../data/dates'
 import { clock, type Snapshot } from '../data/derive'
-import { lists, type Saved } from '../data/format'
 import { mlText } from '../daily/useHabits'
 import { longText } from '../daily/sleep'
 import { gramsOf, kcalText, mealsOn, sumGrams } from '../food/meals'
 import { slots, slotOf } from '../food/slots'
 import { agoText, minutesOf, durationText, lastOf, musclesOf, nameFor, timeOf, tones, trained } from '../health/workouts'
 import type { Place } from '../health/sides'
-import { blanksOf, mealsLeft, type Blank } from './evening'
+import { blanksOf, listed, mealsLeft, untouched, type Blank } from './evening'
 import type { AreaId } from '../modules'
 import type { RowId } from '../patterns/rows'
 import { valueIn, weightText } from '../weight/trend'
@@ -25,12 +24,6 @@ export const leads: Record<FieldId, { name: string; area: AreaId; place?: Place 
   calendar: { name: 'Calendar', area: 'calendar' }, gym: { name: 'Gym', area: 'health', place: 'gym' }, food: { name: 'Food', area: 'health', place: 'food' },
   daily: { name: 'Daily', area: 'health', place: 'daily' }, wall: { name: 'Wall', area: 'health', place: 'wall' }, college: { name: 'College', area: 'college' },
   money: { name: 'Money', area: 'money' }, outreach: { name: 'Outreach', area: 'outreach' }, patterns: { name: 'Patterns', area: 'patterns' },
-}
-/** Nothing was ever written down here. A choice you made, like pounds, doesn't count. */
-export const untouched = (of: Saved['health'] & { problem: string | null }) => !of.problem && lists.every((list) => list === 'settings' || !of[list].length)
-export const listed = (all: string[], most = 3) => {
-  const list = all.length > most ? [...all.slice(0, most - 1), `${all.length - most + 1} more`] : all
-  return list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
 }
 /** Where what isn't written down yet is written. */
 export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', meals: 'food', gym: 'gym', spent: 'money', sky: 'calendar' }

@@ -8,8 +8,8 @@ import type { Stage } from '../layout'
 import type { AreaId } from '../modules'
 import { clamp, progress, useFrame } from '../motion'
 import type { Asking } from './Ask'
-import type { Blank } from './evening'
-import { homeOf, leads, listed, useFacts, type Facts, type Said } from './facts'
+import { listed, type Blank } from './evening'
+import { homeOf, leads, useFacts, type Facts, type Said } from './facts'
 import { Field, type FieldProps, type Now } from './Field'
 import type { Held } from './pictures'
 import { ASKING, beside, fieldIds, layout, pullOf, settle, swell, type Boxes, type FieldId, type Full, type Weights } from './plan'
@@ -194,7 +194,8 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     }
     const a = arrive.get()
     const grown = a > 0 ? 'calendar' : last.current
-    const by = a > 0 ? a : clamp(open[leads[grown].area].get())
+    // The others are out of the window before the words of the page come.
+    const by = a > 0 ? a : 1 - (1 - progress(open[leads[grown].area].get(), 0, 0.74)) ** 1.4
     // Nothing has changed since the last frame, so there is nothing to work out.
     if (!moving && !now && s.still && s.by === by) return
     s.by = by

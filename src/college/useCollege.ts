@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Volume } from '../art/Books'
 import { daysBetween, minutesNow } from '../data/dates'
 import type { Mark, Subject, Term, Topic } from '../data/format'
 import { useStore } from '../data/store'
@@ -9,7 +8,7 @@ import { byTab, DAYS, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
 import { ifText, num, own, readLine, type Read } from './read'
-import { comingFor, daysText, inDays, sessionsOf } from './study'
+import { comingFor, inDays, sessionsOf } from './study'
 import { averageOf, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
 export type View = 'now' | 'all'
@@ -78,8 +77,6 @@ export function useCollege() {
   const studied = useMemo(() => sessionsOf(store, courses, today), [store.todos, courses.map((c) => c.key).join(), today])
   const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
   const next = coming.find((c) => c.course && c.todo.date >= today && c.days <= NEAR) ?? null
-  const slip = next && `${next.course!.key} ${next.days}`
-  const shelf = useMemo((): Volume[] => mine.map((c) => ({ name: c.name, ...(next?.course === c ? { slip: daysText(next.days) } : {}) })), [mine.map((c) => c.name).join('\n'), slip])
   const status = next ? `${next.course!.name} ${next.role === 'exam' ? 'exam' : 'due'} ${inDays(next.days)}`
     : real.points !== null ? `SGPA ${real.points.toFixed(2)}${real.counts.length < mine.length ? ' so far' : ''}` : mine.length ? `${mine.length} subject${mine.length > 1 ? 's' : ''}` : 'Add your timetable'
 
@@ -400,13 +397,13 @@ export function useCollege() {
   const guess = !saved
   const over = at !== (current?.id ?? NONE) ? semesters.find((s) => s.id === at) ?? null : null
   return useMemo(() => ({
-    store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status, shelf,
+    store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status,
     view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
     day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   }), [
-    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, shelf, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
+    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   ]) satisfies Module & { look: (name: string) => void }

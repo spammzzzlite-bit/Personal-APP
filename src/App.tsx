@@ -44,13 +44,10 @@ import { GymPanel } from './health/GymPanel'
 import { GymWorld } from './health/GymWorld'
 import { Party } from './health/party'
 import { Sides } from './health/SideBySide'
-import { placeCalled, placeIds, standsFor, type At, type Place } from './health/sides'
+import { placeCalled, placeIds, type At, type Place } from './health/sides'
 import { useGym } from './health/useGym'
+import { You } from './health/You'
 import { tones as tonesOf, trained } from './health/workouts'
-import { doorsOf, framesOf } from './home/doors'
-import { You } from './home/HealthLayer'
-import { untouched } from './home/glance'
-import { useWalk } from './home/useWalk'
 import { axis, stageFor } from './layout'
 import { modules } from './modules'
 import { clamp, progress, smooth, useFrame } from './motion'
@@ -79,18 +76,6 @@ type Logged = Place | 'todos' | 'money' | 'outreach'
 const desks = ['college', 'money', 'outreach', 'patterns'] as const
 type DeskId = (typeof desks)[number]
 const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
-
-/** You, the figure of the gym, are only there on the way to Health and in it. On the main page the field of the gym draws its own. */
-function Body({ open, children }: { open: MotionValue<number>; children: ReactNode }) {
-  const el = useRef<HTMLDivElement>(null)
-  useFrame(() => {
-    const shown = String(smooth(progress(open.get(), 0.5, 0.92)))
-    if (!el.current || el.current.style.opacity === shown) return
-    el.current.style.opacity = shown
-    el.current.style.visibility = shown === '0' ? 'hidden' : ''
-  })
-  return <div ref={el} className="layer" style={{ opacity: 0, visibility: 'hidden' }}>{children}</div>
-}
 
 /** The header and the words of a page come once its field has filled the window, and those of the main page once the fields are back. */
 function Top({ inside, home, children }: { inside: MotionValue<number>; home: boolean; children: ReactNode }) {
@@ -137,7 +122,6 @@ export function App() {
   /** What can be undone from the main page. */
   const undoes = { ...health, todos, money, outreach }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
-  const stands = useMemo(() => standsFor(stage), [stage])
   const inside = page === 'health' ? place : null
   const inGym = inside === 'gym'
   const pushed = useRef(false)
@@ -152,11 +136,6 @@ export function App() {
       inside: motionValue(page === 'home' ? 0 : 1),
     }
   })
-  /** Nothing is written down anywhere yet, so the room says what it is. */
-  const fresh = useMemo(() => untouched(gym.store), [gym.store])
-  const doors = useMemo(() => doorsOf(stage, fresh), [stage, fresh])
-  const frames = useMemo(() => framesOf(stage, doors), [stage, doors])
-  const [feet] = useState(() => motionValue(9999))
 
   useEffect(() => {
     let live = true
@@ -242,8 +221,6 @@ export function App() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [visit, clear])
-
-  const walk = useWalk({ page, area: null, reduced, go })
 
   // Focus goes to the new page's headline, and back to the door it came from.
   const from = useRef<Page>(page)
@@ -468,7 +445,7 @@ export function App() {
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
     stage, day.hour, data, reduced, page, place, turning, backups, logged, problem, gym.store.waiting,
-    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, gym.look, tonesToday,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, gym.look, tonesToday,
   ]
 
   return (
@@ -477,10 +454,9 @@ export function App() {
       <main>
         <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} />
         {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} onAsk={ask} backups={backups} onBackups={toggleBackups} keys={front} />}
-        <Body open={open.health}><You
-          stage={stage} doors={doors} frames={frames} open={open} walk={walk} at={at} stands={stands} inside={page === 'health'} home={false} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
+        <You
+          stage={stage} open={open.health} at={at} inside={page === 'health'} tones={inGym ? gym.tones : tonesToday} near={near}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
-          onFocus={() => undefined}
           world={(
             <><DayBars stage={stage} place={place} open={open.health} at={at} gym={gym} food={food} habits={daily} />
             <Sides
@@ -493,7 +469,7 @@ export function App() {
               }}
             /></>
           )}
-        /></Body>
+        />
         <Still on={rest}>
           <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={links.health} />
           <Party stage={stage} />

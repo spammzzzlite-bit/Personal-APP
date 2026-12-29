@@ -1,4 +1,5 @@
 import { addDays } from '../data/dates'
+import { lists, type Saved } from '../data/format'
 import type { DayNote, Dose, Meal, Sleep, Spend, Steps, Supplement, Todo, Water, Weight, Workout } from '../data/format'
 import { slotOf } from '../food/slots'
 
@@ -55,4 +56,11 @@ export function blanksOf(kept: Kept, today: string): Blank[] {
   if (often(kept.spends)) out.push({ id: 'spent', words: 'what you spent' })
   if (open(kept.days)) out.push({ id: 'sky', words: 'how it was' })
   return out
+}
+
+/** Nothing was ever written down here. A choice you made, like pounds, doesn't count. */
+export const untouched = (of: Saved['health'] & { problem: string | null }) => !of.problem && lists.every((list) => list === 'settings' || !of[list].length)
+export const listed = (all: string[], most = 3) => {
+  const list = all.length > most ? [...all.slice(0, most - 1), `${all.length - most + 1} more`] : all
+  return list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`
 }

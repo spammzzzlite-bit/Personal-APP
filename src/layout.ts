@@ -39,14 +39,3 @@ export function hourAt(s: Stage, x: number) {
   const { x0, x1 } = axis(s)
   return clamp(s.from + ((x - x0) / (x1 - x0)) * (s.to - s.from), s.from, s.to)
 }
-
-/** How deep the floor of the main page is. It carries the whole day, so it gets room. */
-export const HOME_FLOOR = (s: Stage) => 204 + (s.h - BASE.h) * 0.2
-/** Top of the ground on the main page and inside a module, and the line of today inside one. */
-export const ground = (s: Stage) => ({ home: s.h - HOME_FLOOR(s), inside: s.h - 108, line: s.h - 61 })
-
-export interface Pose {
-  x: number
-  y: number
-  scale: number
-}

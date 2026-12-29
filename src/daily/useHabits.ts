@@ -25,8 +25,6 @@ export type Show = (typeof shows)[number]['id']
 export type Number_ = 'steps' | 'water'
 /** Everything that can answer when it went in. */
 export type What = Show | 'weight'
-/** Days without a weigh-in after which the main page asks. */
-export const QUIET = 3
 /** How far back the line of your weight goes. */
 export const spans = [{ days: 28, name: '4 weeks' }, { days: 91, name: '3 months' }, { days: 365, name: 'A year' }] as const
 export type Span = (typeof spans)[number]['days']
@@ -526,12 +524,8 @@ export function useHabits() {
   const first = useMemo(() => [...steps, ...water, ...doses, ...weights, ...sleeps].reduce((most, x) => Math.max(most, daysBetween(x.date, today)), 0), [steps, water, doses, weights, sleeps, today])
   const used = steps.length > 0 || sleeps.length > 0 || water.length > 0 || supplements.length > 0 || targets.some((t) => (t.what === 'steps' || t.what === 'water') && t.value !== null)
 
-  // What the main page asks.
+  /** The last weigh-in. */
   const last = useMemo(() => [...weights].sort((a, b) => a.date.localeCompare(b.date)).at(-1) ?? null, [weights])
-  const since = last ? daysBetween(last.date, today) : 0
-  /** Days since the last weigh-in, once the main page may ask. Never before the first one. */
-  const missingWeight = last && since >= QUIET && settings.find((s) => s.id === 'weigh-later')?.value !== today ? since : null
-  const later = useCallback(() => setChoice('weigh-later', today), [today])
   const setUnit = useCallback((to: Unit) => {
     if (sliding) setSliding({ ...sliding, value: tenth(convert(sliding.value, unit, to)) })
     setChoice('unit', to)
@@ -544,17 +538,17 @@ export function useHabits() {
 
   return useMemo(() => ({
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used,
-    unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, missingWeight, stepsBy, waterBy, weighed, sleptBy,
+    unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: day === today ? 'Today' : dayText(day, today),
-    heavy, trendOn, weigh, slept, rest, latestOn, listed, later, setUnit, setWeeks, setSpan,
+    heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used,
-    unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, missingWeight, stepsBy, waterBy, weighed, sleptBy,
-    heavy, trendOn, weigh, slept, rest, latestOn, listed, later, setUnit,
+    unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
+    heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key,
   ])
