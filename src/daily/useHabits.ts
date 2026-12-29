@@ -415,18 +415,20 @@ export function useHabits() {
   const log = useCallback((parts: Part[], date: string) => {
     const { changes, names } = changesFor(parts, date)
     if (!changes.length) return false
-    const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : 'Logged.'
+    const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : date === today ? 'Logged.' : `Logged on ${dayText(date, today)}.`
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
     return true
   }, [changesFor, today, act, show])
   const save = useCallback(() => {
     if (!log(parts, on)) return
+    // The page stays on the day the line named.
+    if (aside) setPinned(on === today ? null : on)
     setText('')
     setGuesses({})
     setTrouble(null)
     setStuck(false)
-  }, [log, parts, on])
+  }, [log, parts, on, aside, today, setPinned])
   /** Enter in the line: ask about the meals, and once everything is there, save it all. */
   const enter = useCallback(() => {
     if (!parts.length || asking) return

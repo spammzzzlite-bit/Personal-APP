@@ -259,6 +259,11 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **One history** (`src/health/useUndo.ts`): `Ctrl+Z` takes back what was done last on any page and says what and where, `Ctrl+Y` or `Ctrl+Shift+Z` does it again, also as `undo` and `redo` in Ctrl K. Every hook gives its name to `useUndo`.
   The button beside a sentence takes back just that. While something is written in Gym or Food the keys belong to that. What only changes a view (a question in Patterns, a "what if") counts only on its own page.
 - **Words that plainly belong to another page** say so under the line ("That's Money: Auto, ₹80"), `Enter` puts them there, "Leave it here" keeps them (`belongs.ts`, `Elsewhere.tsx`, one for all pages). Only what can be nothing else: a plan like "call Kite Labs friday" stays a to-do.
+- **`tests/evening.test.ts` is the table of what he types of an evening**, over 200 lines on every page with what each is first taken for. A reader is only changed with a line there.
+- A day a line names wins over the day the page is on, wherever it stands ("leg day yesterday 45 min"): the page stands on it while you type and after `Enter`. "kal" is yesterday in what happened, and tomorrow only with "karna".
+- A question (`src/words/ask.ts`) is never saved by any line. It is answered under the line with `answers.ts`, and `Enter` goes where the answer comes from.
+- College: a usual short name (`dbms`, `m3`) or a slip is only offered to click, and nothing is learned from it. A new subject only for what is plainly a name, said as "New subject: …". The compre is the endsem. Absent is 0 and says so. What is due, or has its day still to come, goes to the Calendar.
+- Weight x reps is never money. Without muscles it goes to the workout of that day, or the Gym asks which it was.
 - **Questions in Ctrl K** (`answers.ts`) are answered on the laptop with the pages' own numbers, always with what it is based on. What isn't written down is said, and one it doesn't know gets three it does. Free time is said as from when to when, never as a sum.
 - Money: "split 3 ways" without names writes down only your part and says so. A minus, or two people who each paid a part, is asked about, never guessed. A date that doesn't exist is said, everywhere.
 

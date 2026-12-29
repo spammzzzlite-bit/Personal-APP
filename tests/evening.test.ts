@@ -37,6 +37,7 @@ import { useMoney } from '../src/money/useMoney'
 import { useOutreach } from '../src/outreach/useOutreach'
 import { usePatterns } from '../src/patterns/usePatterns'
 import { useTodos } from '../src/todos/useTodos'
+import { fold } from '../src/money/sums'
 import { useWall } from '../src/wall/useWall'
 
 const today = '2026-12-17'
@@ -341,3 +342,10 @@ it('a question is never saved, and what is put elsewhere is what the file takes'
     for (const [list, x] of caught.saved) expect(problemWith[list as List](x)).toBeNull()
   }
 })
+
+it('a lift goes to the workout of its day', () => {
+  const w = worldAt('21:30')
+  expect(first('ask', 'bench 82x5 on tuesday', w)).toMatch(/^Gym: Bench 82 kg × 5 \| added to .*Dec 15/)
+  expect(first('gym', 'bench 82x5 on tuesday', w)).toMatch(/^to .*2026-12-15, Bench 82x5$/)
+})
+it('“Wi-Fi”, “wi-fi” and “wifi” are one thing', () => expect(new Set(['Wi-Fi', 'wi-fi', 'wifi', 'wi fi'].map(fold)).size).toBe(1))
