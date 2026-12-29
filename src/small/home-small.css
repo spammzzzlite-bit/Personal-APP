@@ -32,8 +32,8 @@
   font: 600 13.5px/1 'Instrument Sans Variable', sans-serif;
 }
 /* A name that would be cut off isn't there */
-.f-college .sh-pic[data-slim] text,
-.f-calendar .sh-pic[data-slim] .tick:first-of-type {
+.sh-tile.f-college .sh-pic[data-slim] text,
+.sh-tile.f-calendar .sh-pic[data-slim] .tick:first-of-type {
   opacity: 0;
 }
 .sh-pic [data-faint] {
