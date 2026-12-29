@@ -139,6 +139,13 @@ export function averageOf(courses: Course[], sums: Map<string, Sum>, scale: Grad
   }
 }
 
+const two = (n: number) => n.toFixed(2)
+/** The average as it can be said: one number once every subject counts, else from where to where it can still end. What has settled so far is no average of the semester. */
+export const averageText = (a: Average): string | null => {
+  if (a.points !== null && !a.open.length) return two(a.points)
+  return a.low === null ? null : two(a.low) === two(a.high!) ? two(a.low) : `${two(a.low)} to ${two(a.high!)}`
+}
+
 /** What you can get in steps of: whole marks, and halves in a small test. */
 export const stepOf = (most: number) => (most <= 20 ? 0.5 : 1)
 const up = (n: number, by: number) => tidy(Math.ceil(n / by - 1e-6) * by)

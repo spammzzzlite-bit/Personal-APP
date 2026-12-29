@@ -216,7 +216,7 @@ export function readLine(typed: string, known: Known): Understood | null {
   if (what) {
     if (!was || was.got !== null) return puzzle(was ? `${name} is known already: ${own(was.got!)} of ${own(was.most)}.` : `${course.name} has no ${name} yet. Say how much it counts first.`)
     if (got === null) return puzzle(`If you get how much of ${own(was.most)}?`)
-    return { read: { is: 'if', course, id: was.id, got: Math.min(got, was.most) }, lines: [`If ${course.name}, ${name} gives ${own(got)} of ${own(was.most)}. Only supposed, not saved`] }
+    return { read: { is: 'if', course, id: was.id, got: Math.min(got, was.most) }, lines: [`If ${course.name}, ${name} gives ${own(Math.min(got, was.most))} of ${own(was.most)}${got > was.most ? ', which is all of it' : ''}. Only supposed, not saved`] }
   }
   const spare = Math.max(0, 100 - course.marks.reduce((n, m) => n + (m === was ? 0 : m.weight), 0))
   const about = [course.name, name, got !== null ? `${own(got)} of ${own(most!)}` : most !== null && (full || was) ? `not known yet, out of ${own(most)}` : 'not known yet']
@@ -228,6 +228,7 @@ export function readLine(typed: string, known: Known): Understood | null {
     read: { is: 'mark', course, name, got: got ?? was?.got ?? null, most, weight, ...(date ?? was?.date ? { date: date ?? was!.date } : {}), was },
     lines: [
       said([...about, `counts ${own(weight)} of 100`, date && dayText(date, today)]),
+      ...(got !== null && got > most ? [`That is ${own(Math.round((got - most) * 100) / 100)} more than it is out of, counted as a bonus.`] : []),
       ...(was && was.got !== null && got !== null && (was.got !== got || was.most !== most) ? [`Instead of ${own(was.got)} of ${own(was.most)}.`] : []),
       ...(together > 100 ? [`All its marks would then count ${own(together)} of 100.`] : []),
     ],

@@ -9,7 +9,7 @@ import { step, useUndo, type Step } from '../health/useUndo'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
 import { ifText, num, own, readLine, type Read } from './read'
 import { comingFor, inDays, sessionsOf } from './study'
-import { averageOf, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
+import { averageOf, averageText, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
 export type View = 'now' | 'all'
 /** What the small box is about. */
@@ -78,7 +78,10 @@ export function useCollege() {
   const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
   const next = coming.find((c) => c.course && c.todo.date >= today && c.days <= NEAR) ?? null
   const status = next ? `${next.course!.name} ${next.role === 'exam' ? 'exam' : 'due'} ${inDays(next.days)}`
-    : real.points !== null ? `SGPA ${real.points.toFixed(2)}${real.counts.length < mine.length ? ' so far' : ''}` : mine.length ? `${mine.length} subject${mine.length > 1 ? 's' : ''}` : 'Add your timetable'
+    : real.points !== null || (real.low !== null && mine.some((c) => c.marks.length)) ? `SGPA ${averageText(real)}` : mine.length ? `${mine.length} subject${mine.length > 1 ? 's' : ''}` : 'Add your timetable'
+
+  /** The average as it stands, without what is supposed. null before there are marks. */
+  const stands = mine.some((c) => c.marks.length) ? averageText(real) : null
 
   /** The line of all semesters. This one is the last, unless you kept it already. */
   const all = useMemo(() => {
@@ -340,8 +343,9 @@ export function useCollege() {
   const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'subject' || picked?.is === 'rest' ? !courses.some((c) => c.key === picked.key) : false
   useEffect(() => { if (lost) setPicked(null) }, [lost])
 
-  const latest = useRef({ courses, open })
-  latest.current = { courses, open }
+  const supposing = Object.keys(ifs).length > 0 || wish !== null
+  const latest = useRef({ courses, open, supposing })
+  latest.current = { courses, open, supposing }
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
     const typing = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
@@ -358,6 +362,8 @@ export function useCollege() {
         const was = latest.current.open
         if (byTab()) setTimeout(() => document.querySelector<HTMLElement>(`[data-course="${CSS.escape(was)}"] .beam-name`)?.focus({ preventScroll: true }))
       } else if (chosen) into(null)
+      // What is only supposed goes before the page does.
+      else if (latest.current.supposing) clearIfs()
       else return false
       return true
     }
@@ -385,7 +391,7 @@ export function useCollege() {
       return true
     }
     return typing || !!el.closest('[data-arrows]')
-  }, [takeBack, picked, text, write, pinned, setPinned, chosen, into, enter, view])
+  }, [takeBack, picked, text, write, pinned, setPinned, chosen, into, enter, view, clearIfs])
 
   const first = useMemo(() => studied.reduce((most, s) => Math.max(most, daysBetween(s.date, today)), 0), [studied, today])
   /** It is one of the 28 days along the bottom. */
@@ -398,12 +404,12 @@ export function useCollege() {
   const over = at !== (current?.id ?? NONE) ? semesters.find((s) => s.id === at) ?? null : null
   return useMemo(() => ({
     store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status,
-    view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
+    view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
     day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   }), [
-    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
+    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   ]) satisfies Module & { look: (name: string) => void }

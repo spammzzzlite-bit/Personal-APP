@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { still } from '../calendar/Answers'
+import { doesText } from '../daily/apart'
 import { Figure, readMl } from '../daily/Figure'
 import { PartRow } from '../daily/DailyPanel'
 import { Pill } from '../daily/PillList'
@@ -96,7 +97,7 @@ export function Pills({ habits, onAdd, onChange }: { habits: Habits; onAdd?: () 
 export function WholeLine({ habits }: { habits: Habits }) {
   const { text, parts, asking, open, trouble, stuck } = habits
   const puzzled = parts.some((p) => p.is === 'puzzle')
-  const button = asking ? 'Stop' : open.length ? `Estimate ${open.length > 1 ? `${open.length} meals` : 'the meal'}` : parts.length > 1 ? 'Log all of it' : 'Log it'
+  const button = asking ? 'Stop' : doesText(parts, open.length)
   return (
     <div className="s-whole">
       <div className="lift-line" data-puzzled={(stuck && puzzled) || undefined}>

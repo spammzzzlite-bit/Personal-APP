@@ -135,6 +135,10 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
       coil: { left: steps.left + 8, y: middle, high: round, turns: walked / loop, pitch: (wide * loop) / far, target: goal === null || goal > far ? null : steps.left + 8 + (wide * goal) / far },
       ink: colours.ink, mute: colours.mute, edge: colours.edge, full: colours.full, water: colours.line, pale: colours.pale, desk: colours.desk, dark: colours.dark,
     }
+    if (habits.blank) Object.assign(drawn, {
+      sample: true, night: hangOf({ from: 60, to: 540 }), offer: null, pool: { ...drawn.pool, share: 0.5, marks: [] }, coil: { ...drawn.coil, turns: (far * 0.62) / loop },
+      trend: { ...drawn.trend, used: true, before: 0, ys: Array.from({ length: SAMPLES }, (_, i) => bottom - (bottom - top) * (0.3 + 0.22 * Math.sin(i / 11) + i / 160)), bead: top + 20 },
+    } satisfies Partial<Drawn>)
     t.set(drawn)
   })
   // Another day: a wave runs through all of it.
@@ -399,6 +403,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
           <p className="line-note trip" style={{ top: steps.height - 20 }}>
             {walked > 0 && <span>About {kmText(kmOf(walked))} km</span>}
             {trip && km > 0 && <><span>{trip.name}: {kmText(km)} of {kmText(trip.km)} km</span><i><i style={{ width: `${Math.min(100, (km / trip.km) * 100)}%` }} /></i></>}
+            {habits.blank && <span>Type how many, or pull the coil.</span>}
             {!trip && done.length > 0 && <span>Every long walk, end to end</span>}
           </p>
         </section>

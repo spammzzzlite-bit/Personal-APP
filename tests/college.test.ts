@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Lesson, Mark, Semester, Subject, Term } from '../src/data/format'
-import { beamPlaces, gripOf, piecesOf, slotsOf } from '../src/college/beam'
+import { beamPlaces, gripOf, piecesOf, slotsOf, type Piece } from '../src/college/beam'
 import { stageFor } from '../src/layout'
 import { cutsOf, fitsScale, gradeAt, moveCut, readScale, scaleText, USUAL } from '../src/college/grades'
 import { readLine, takesText, type Known } from '../src/college/read'
 import { whose } from '../src/college/study'
-import { averageOf, coursesOf, inOrder, overall, restOf, semesterAt, sumOf, takes, wanted, type Course, type Ifs } from '../src/college/sums'
+import { labelOf } from '../src/college/Beams'
+import { averageOf, averageText, coursesOf, inOrder, overall, restOf, semesterAt, sumOf, takes, wanted, type Course, type Ifs } from '../src/college/sums'
 
 const at = { created: '2026-12-01T10:00:00.000Z', changed: '2026-12-01T10:00:00.000Z' }
 const today = '2026-12-17'
@@ -105,6 +106,10 @@ describe('averages', () => {
     expect(a.points).toBeCloseTo((4 * 10 + 2 * 8) / 6)
     expect([a.credits, a.all, a.counts.length, a.open.map((c) => c.name), a.bare.map((c) => c.name)]).toEqual([6, 9, 2, ['C'], ['D']])
     expect([a.low, a.high]).toEqual([(40 + 16 + 3 * 2) / 9, (40 + 16 + 3 * 9) / 9])
+    // The 9.33 of the two that are settled can't be reached by all three, so it is never the headline.
+    expect(averageText(a)).toBe('6.89 to 9.22')
+    expect(averageText(averageOf(list.slice(0, 2), sums(list), USUAL))).toBe('9.33')
+    expect(averageText(averageOf([], new Map(), USUAL))).toBeNull()
   })
   it('go on with what you suppose', () => {
     const a = averageOf(list, sums(list, { [restOf('c')]: 50 }), USUAL)
@@ -194,6 +199,8 @@ describe('the line', () => {
     expect(read('physics midsem 34/50 weight 30')!.lines).toEqual(['Physics, Midsem, 34 of 50, counts 30 of 100', 'Instead of 31 of 50.'])
     expect(read('maths endsem 40%')!.lines).toEqual(['Maths III, Endsem, not known yet, taken as out of 40, counts 40 of 100'])
     expect(read('physics project 8/10 40%')!.lines[1]).toBe('All its marks would then count 110 of 100.')
+    expect(read('physics endsem 60/40')!.lines).toEqual(['Physics, Endsem, 60 of 40, counts 40 of 100', 'That is 20 more than it is out of, counted as a bonus.'])
+    expect(read('if physics endsem 60')!.lines).toEqual(['If Physics, Endsem gives 40 of 40, which is all of it. Only supposed, not saved'])
   })
   it('knows when it was, and the nearest date counts', () => {
     expect(read('physics quiz 1 8/10 5% 12 dec')!.read).toMatchObject({ date: '2026-12-12' })
@@ -281,4 +288,12 @@ describe('a beam', () => {
       expect(open.rows[Math.floor(n / 2)].h).toBeGreaterThanOrEqual(open.below + 60)
     }
   })
+})
+
+describe('what stands in a part of a beam', () => {
+  const part = (name: string, kind: Piece['kind'], got: number | null = 8) => ({ kind, x: 0, w: 1, part: { id: 'x', mark: name ? mark(name, got, 10, 15) : null, name, weight: 15, most: name ? 10 : 15, got, sup: kind === 'if' ? 6 : null } }) as Piece
+  it.each([
+    [part('Quiz 1', 'got'), 200, 'Quiz 1 8/10'], [part('Quiz 1', 'got'), 70, 'Quiz 1'], [part('Quiz 1', 'got'), 40, 'Q1'], [part('Quiz', 'got'), 20, 'Q'], [part('Quiz', 'got'), 8, ''], [part('Endsem', 'open', null), 50, 'E'],
+    [part('', 'open', null), 200, '15 not said yet'], [part('', 'open', null), 80, '15 left'], [part('', 'open', null), 40, ''], [part('Viva', 'if', null), 80, 'if Viva'], [part('Viva', 'if', null), 40, 'if'],
+  ] as const)('never a number without what it is', (p, room, says) => expect(labelOf(p, room)).toBe(says))
 })

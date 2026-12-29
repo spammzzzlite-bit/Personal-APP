@@ -801,6 +801,24 @@ li:hover > .pill-edit,
   padding: 4px 8px;
   animation: fade 0.18s;
 }
+.parts[data-many] li {
+  gap: 8px;
+  min-height: 31px;
+  padding: 1px 8px;
+}
+.parts[data-many] li > span {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.parts[data-many] b {
+  flex: none;
+  max-width: 60%;
+}
+.parts[data-many] [data-is='puzzle'] > span {
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
 .parts li + li {
   border-top: 1px solid var(--rule);
 }
@@ -850,6 +868,13 @@ li:hover > .pill-edit,
   margin-top: 10px;
   font-size: 14px;
   line-height: 19px;
+}
+.daily-first {
+  margin: 14px 0 18px;
+}
+.daily-first p {
+  width: 100%;
+  margin-bottom: 4px;
 }
 .others {
   margin-top: 12px;

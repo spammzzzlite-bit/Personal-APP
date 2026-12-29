@@ -303,6 +303,12 @@ export class Pool {
     ctx.quadraticCurveTo(r - t - 1, bottom, r - t, bottom - CORNER)
     ctx.lineTo(r, top)
   }
+  /** Only the glass. */
+  edge(ctx: CanvasRenderingContext2D) {
+    ctx.beginPath()
+    this.outline(ctx)
+    ctx.stroke()
+  }
   draw(ctx: CanvasRenderingContext2D) {
     const s = this.is
     if (!s) return

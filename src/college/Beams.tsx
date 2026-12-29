@@ -260,7 +260,7 @@ export function Beams({ stage, it, near, setNear }: { stage: Stage; it: College;
                   const room = p.w * unit
                   return (
                     <i key={key} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} data-id={p.part.id} data-near={lit === p.part || undefined} data-x={`x:${key}`} data-w={`w:${key}`}>
-                      {!row.slim && <span>{labelOf(p, room)}</span>}
+                      {!row.slim && <span data-sign={labelOf(p, room).length < 4 || undefined}>{labelOf(p, room)}</span>}
                     </i>
                   )
                 })}
@@ -334,13 +334,15 @@ function tipAt(pieces: Piece[], part: Part, end: boolean): number {
   const p = pieces.find((p) => p.part === part)
   return p ? p.x + p.w / 2 : 0
 }
-/** As much of its name and number as fits. */
+/** As much of its name and number as fits. A number never stands there without saying what it is. */
 export function labelOf(p: Piece, room: number): string {
   const { part, kind } = p
   if (kind === 'gone') return ''
   const score = kind === 'got' ? `${own(part.got!)}/${own(part.most)}` : kind === 'if' ? `${own(part.sup!)}/${own(part.most)}` : ''
-  const all = !part.mark ? (kind === 'if' ? [`if ${own(part.sup!)} of the rest`, `if ${own(part.sup!)}`, 'if'] : [`${own(part.weight)} not said yet`, own(part.weight)]) : kind === 'open' ? [`${part.name}, counts ${own(part.weight)}`, part.name] : kind === 'if' ? [`if ${part.name} ${score}`, `if ${score}`, 'if'] : [`${part.name} ${score}`, part.name, score]
-  return all.find((t) => t.length * 7.3 + 18 < room) ?? ''
+  const all = !part.mark ? (kind === 'if' ? [`if ${own(part.sup!)} of the rest`, `if ${own(part.sup!)}`, 'if'] : [`${own(part.weight)} not said yet`, `${own(part.weight)} left`]) : kind === 'open' ? [`${part.name}, counts ${own(part.weight)}`, part.name] : kind === 'if' ? [`if ${part.name} ${score}`, `if ${part.name}`, 'if'] : [`${part.name} ${score}`, part.name]
+  // The shortest sign of a name takes less room: "Quiz 1" is Q1.
+  const sign = part.mark && kind !== 'if' ? `${part.name[0].toUpperCase()}${part.name.match(/\d+$/)?.[0] ?? ''}` : ''
+  return all.find((t) => t.length * 7.3 + 18 < room) ?? (sign.length * 8 + 6 < room ? sign : '')
 }
 /** What a part is, in the hand or under it. */
 function PartWords({ part: p, sum, hand }: { part: Part; sum: Sum; hand: boolean }) {

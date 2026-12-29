@@ -75,10 +75,10 @@ function Supposing({ it }: { it: College }) {
   const { average: a, all, view } = it
   const range = a.low !== null && a.open.length ? `${a.low.toFixed(2)} to ${a.high!.toFixed(2)}` : null
   // Until what you suppose settles something, only the range moves with your hand.
-  const words = view === 'all' ? (all.points === null ? null : `CGPA ${all.points.toFixed(2)}`) : a.supposed && a.points !== null ? `SGPA ${a.points.toFixed(2)}` : range && `SGPA ${range}`
+  const words = view === 'all' ? (all.points === null ? null : `CGPA ${all.points.toFixed(2)}`) : a.supposed && a.points !== null && !range ? `SGPA ${a.points.toFixed(2)}` : range && `SGPA ${range}`
   return (
     <div className="of-college s-supposing">
-      <p role="status">{words ? <><small>if</small> <b>{words}</b></> : <b>Only supposed</b>}{view === 'now' && a.supposed && range && <span>ends at {range}</span>}</p>
+      <p role="status">{words ? <><small>if</small> <b>{words}</b></> : <b>Only supposed</b>}</p>
       <button type="button" className="act" {...still} onClick={it.clearIfs}>Clear what ifs</button>
     </div>
   )
@@ -204,7 +204,7 @@ function Beam({ it, course: c, most, onTap }: { it: College; course: Course; mos
     >
       {scale.slice(0, -1).map((g, i) => <i key={g.name} className="s-cut" data-has={sum.low >= c.cuts[i] - 1e-6 || undefined} style={{ left: c.cuts[i] * unit }} />)}
       {pieces.map((p) => (
-        <i key={`${p.part.id}:${p.kind}`} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} style={{ left: p.x * unit, width: p.w * unit }}><span>{labelOf(p, p.w * unit)}</span></i>
+        <i key={`${p.part.id}:${p.kind}`} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} style={{ left: p.x * unit, width: p.w * unit }}><span data-sign={labelOf(p, p.w * unit).length < 4 || undefined}>{labelOf(p, p.w * unit)}</span></i>
       ))}
       {sum.low > 0 && <i className="s-beam-end" style={{ left: sum.low * unit }} />}
       {open.map((p) => <i key={p.id} className="s-beam-grip" data-if={p.sup !== null || undefined} style={{ left: (gripOf(pieces, p.id) ?? 0) * unit }} {...slider(c, sum, p)} />)}

@@ -11,7 +11,7 @@ import { clockText, durationText } from '../health/workouts'
 import { Roll } from '../Roll'
 import { own } from './read'
 import { minutesIn } from './study'
-import type { Course } from './sums'
+import { averageText, type Course } from './sums'
 import type { College } from './useCollege'
 
 const two = (n: number) => n.toFixed(2)
@@ -68,14 +68,17 @@ export function About({ it, title }: { it: College; title: Ref<HTMLHeadingElemen
   const none = courses.every((c) => !c.marks.length)
   const bare = a.bare.length > 0 && a.bare.length < n && `${names(a.bare)} ${a.bare.length > 1 ? 'have' : 'has'} no credits yet.`
   const from1 = a.counts.length === n ? `all ${n} subjects` : a.counts.length > 1 ? `${a.counts.length} of ${n} subjects` : names(a.counts)
+  const said = none ? null : averageText(a)
+  const span = !!said?.includes(' ')
+  const supposing = Object.keys(it.ifs).length > 0
   return (
     <>
-      <h1 ref={title} tabIndex={-1} data-if={a.supposed || undefined}>
-        {a.points !== null ? <>{a.supposed && <small>if </small>}SGPA <Roll value={a.points} text={two} /></> : a.low !== null && !none ? `SGPA ${two(a.low)} to ${two(a.high!)}` : `${n} subject${n > 1 ? 's' : ''}`}
+      <h1 ref={title} tabIndex={-1} data-if={supposing || undefined}>
+        {!said ? `${n} subject${n > 1 ? 's' : ''}` : <>{supposing && <small>if </small>}SGPA {span ? <><Roll value={a.low!} text={two} /> to <Roll value={a.high!} text={two} /></> : <Roll value={a.points ?? a.low!} text={two} />}</>}
       </h1>
       <p>
-        {a.points !== null ? `${a.supposed ? 'With what you suppose, from' : 'From'} ${from1}${a.open.length ? `. With the others${!a.supposed && Object.keys(it.ifs).length ? ', and what you suppose,' : ''} it can still end between ${two(a.low!)} and ${two(a.high!)}` : ''}.`
-          : a.low !== null && !none ? 'That is where it can still end. Pull a beam to see what it takes.'
+        {a.points !== null && !a.open.length ? `${a.supposed ? 'With what you suppose, from' : 'From'} ${from1}.`
+          : said ? `That is where it can still end. ${a.points !== null ? `So far ${two(a.points)}${a.supposed ? ' with what you suppose' : ''}, from ${from1}.` : 'Pull a beam to see what it takes.'}`
             : none ? 'No marks yet. Write one down, or pull a beam to see what it would come to.' : 'Say how many credits they have, and there is an average.'}
       </p>
       {bare && a.low !== null && <p className="also">{bare}</p>}

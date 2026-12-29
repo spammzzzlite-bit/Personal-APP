@@ -9,6 +9,7 @@ import { useSomewhere } from '../health/useDays'
 import { aboutTime, clockText, durationText, musclesOf, nameFor, on as workoutsOn } from '../health/workouts'
 import type { Stage } from '../layout'
 import { amountText } from '../supplements/kinds'
+import { doesText } from './apart'
 import { partName, type Part } from './line'
 import { PillList } from './PillList'
 import { longText, spanText } from './sleep'
@@ -41,9 +42,9 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
   ].filter(Boolean) as string[]
   const steady = !hovered || hovered === (pinned ?? today)
   const puzzled = parts.some((p) => p.is === 'puzzle')
-  const button = asking ? 'Stop' : open.length ? `Estimate ${open.length > 1 ? `${open.length} meals` : 'the meal'}` : parts.length > 1 ? 'Log all of it' : 'Log it'
+  const button = asking ? 'Stop' : doesText(parts, open.length)
   return (
-    <div className="desk-column daily-column" data-weeks={habits.weeks || undefined} style={{ height: deskPlaces(stage).free.bottom - 82 }}>
+    <div className="desk-column daily-column" data-weeks={habits.weeks || undefined} style={{ height: deskPlaces(stage).top - 72 - 82 }}>
       <div className="desk-head">
         <h1 ref={title} tabIndex={-1}>{habits.dayName}</h1>
         <div className="switch small mode" role="group" aria-label="How much of it">
@@ -63,8 +64,8 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
       </div>
       {parts.length > 0 ? (
         <>
-          <ul className="parts" aria-label="What it was read as">{parts.map((p, i) => <PartRow key={`${p.is} ${p.words} ${i}`} part={p} habits={habits} />)}</ul>
-          {trouble && <p className="parts-note" role="alert">{trouble} The rest can be logged without it: take the meal out with its cross.</p>}
+          <ul className="parts" data-many={parts.length > 4 || undefined} data-scroll aria-label="What it was read as">{parts.map((p, i) => <PartRow key={`${p.is} ${p.words} ${i}`} part={p} habits={habits} />)}</ul>
+          {trouble && <p className="parts-note" role="alert">{trouble}{parts.length > open.length && ' The rest can be logged without it: take the meal out with its cross.'}</p>}
           {stuck && puzzled && <p className="parts-note" role="alert">Put right what is marked, or take it out.</p>}
           <div className="acts">
             <button type="button" className="solid" {...still} onClick={asking ? habits.cancelAsk : habits.enter}>{button}</button>
@@ -72,12 +73,20 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
           </div>
           {open.length > 0 && !asking && !trouble && <p className="parts-note">Only the words of {open.length > 1 ? 'these meals' : 'this meal'} go to Claude. Then you check, and log.</p>}
         </>
-      ) : <><PillList habits={habits} />{!habits.editing && habits.list.length < 7 && <Others habits={habits} onOpen={onOpen} />}</>}
+      ) : <>{habits.blank && <First habits={habits} />}<PillList habits={habits} />{!habits.editing && habits.list.length < 7 && <Others habits={habits} onOpen={onOpen} />}</>}
       </>}
     </div>
   )
 }
 
+const TRIES = ['slept 1 to 9', '72.4 kg', '6000 steps', '1.5 l water', 'push day 1h']
+/** Before anything was written down: lines to begin with. A click writes one, and nothing is saved yet. */
+export const First = ({ habits }: { habits: Habits }) => (
+  <div className="daily-first empty-tries">
+    <p>Write one of these, or all of them. The line beside it then hangs, dips and winds like your own day.</p>
+    {TRIES.map((t) => <button key={t} type="button" {...still} onClick={() => { habits.write(habits.text.trim() ? `${habits.text}, ${t}` : t); document.querySelector<HTMLElement>('[data-line]')?.focus({ preventScroll: true }) }}>{t}</button>)}
+  </div>
+)
 /** What is there already is replaced, and that is said before it happens. */
 const instead = (was: number | undefined, is: number, say: (n: number) => string) => (was && was !== is ? `instead of ${say(was)}` : '')
 const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', water: 'Water', weight: 'Weight', sleep: 'Sleep', dose: 'Supplement', meal: 'Meal', puzzle: '?' }

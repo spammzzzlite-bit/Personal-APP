@@ -408,6 +408,14 @@
   white-space: nowrap;
   transform: translateY(-50%);
 }
+.stretch span[data-sign],
+.stretch[data-kind='open'] span[data-sign] {
+  left: 0;
+  width: calc(100% - 1.5px);
+  padding: 0;
+  background: none;
+  text-align: center;
+}
 .stretch[data-kind='got']::before {
   background: var(--m0);
 }
@@ -952,7 +960,7 @@ section[data-slim]:hover .outcome-words {
 }
 .beam-outline {
   display: block;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
   overflow: visible;
 }
 .beam-outline rect {
@@ -961,8 +969,23 @@ section[data-slim]:hover .outcome-words {
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
+.beam-outline .had rect {
+  fill: var(--area-tint);
+}
+.beam-outline .gone rect {
+  stroke: var(--edge);
+}
 .beam-outline .hair {
   stroke: var(--edge);
+  stroke-dasharray: 3 4;
+}
+.beam-outline text {
+  fill: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+}
+.beam-outline .says {
+  font: 650 19px 'Bricolage Grotesque Variable', sans-serif;
 }
 .bars-say {
   position: absolute;

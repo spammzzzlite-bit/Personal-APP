@@ -27,6 +27,8 @@ export interface Drawn {
   pale: string
   desk: string
   dark: boolean
+  /** Nothing was ever written down: it is a day as it could be, in dashes, and no number of anyone. */
+  sample?: boolean
 }
 type Part = 'night' | 'trend' | 'coil'
 
@@ -271,6 +273,7 @@ export class Thread extends Moving {
     const { ctx } = this
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
+    if (s.sample) return this.soon(s)
     // The nights before. Where they lie on each other it gets darker by itself.
     ctx.strokeStyle = s.ink
     ctx.lineWidth = 1.3
@@ -363,6 +366,25 @@ export class Thread extends Moving {
     const { x, y } = this.end
     this.knob(x, y, 9, s.coil.turns > 0)
     this.pool.drawFlying(ctx)
+  }
+  private soon(s: Drawn) {
+    const { ctx } = this
+    ctx.strokeStyle = s.mute
+    ctx.lineWidth = 2.2
+    ctx.setLineDash([1, 7])
+    ctx.globalAlpha = 0.85
+    this.run(0, START.coil + 1)
+    ctx.stroke()
+    this.half(true)
+    ctx.stroke()
+    ctx.globalAlpha = 0.35
+    this.half(false)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.lineWidth = 1.4
+    ctx.globalAlpha = 0.6
+    this.pool.edge(ctx)
+    ctx.globalAlpha = 1
   }
   /** Something to take hold of. */
   private knob(x: number, y: number, r: number, full: boolean) {

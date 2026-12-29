@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Dose, Food, Meal, Sleep, Steps, Supplement, Target, Unit, Water, Weight, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
-import { dateKey, dayText, daysBetween, minutesNow } from '../data/dates'
+import { addDays, dateKey, dayText, daysBetween, minutesNow } from '../data/dates'
 import { setChoice, useStore } from '../data/store'
 import { roughly } from '../day/parts'
 import { estimate } from '../food/estimate'
@@ -16,6 +16,7 @@ import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
 import { readLine, type Known, type Part } from './line'
+import { apart } from './apart'
 import { LATEST, longText, nightOf, nightsTo, offered, savedAs, usualOf, type Night } from './sleep'
 
 /** What the bars along the bottom are about. */
@@ -426,10 +427,15 @@ export function useHabits() {
   const enter = useCallback(() => {
     if (!parts.length || asking) return
     if (parts.some((p) => p.is === 'puzzle')) return setStuck(true)
-    const open = parts.filter((p): p is Mark => p.is === 'meal' && !foodsOf(p)?.whole)
-    if (open.length) return void ask(open)
-    save()
-  }, [parts, asking, foodsOf, ask, save])
+    const { now, open, words } = apart(parts, (p) => !!foodsOf(p)?.whole)
+    if (!open.length) return save()
+    // What is known doesn't wait for the meal. Only the meal stays in the line.
+    if (now.length) {
+      const again = readLine(words, knownOn(on))
+      if (again.length === open.length && again.every((p, i) => p.is === 'meal' && p.name === open[i].name) && log(now, on)) setText(words)
+    }
+    void ask(open)
+  }, [parts, asking, foodsOf, ask, save, log, knownOn, on])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()
@@ -519,6 +525,8 @@ export function useHabits() {
     if (store.problem) reset()
   }, [store.problem, reset])
 
+  /** Nothing of all this was ever written down. */
+  const blank = !steps.length && !water.length && !sleeps.length && !doses.length && !weights.length && !pulling && !sliding && !dreaming
   const trip = useMemo(() => journey(steps), [steps])
   /** The oldest day there is anything on, for how far the bars go back. */
   const first = useMemo(() => [...steps, ...water, ...doses, ...weights, ...sleeps].reduce((most, x) => Math.max(most, daysBetween(x.date, today)), 0), [steps, water, doses, weights, sleeps, today])
@@ -537,16 +545,16 @@ export function useHabits() {
   }, [list, dosesBy])
 
   return useMemo(() => ({
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
-    dayName: day === today ? 'Today' : dayText(day, today),
+    dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key,
   }), [
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setHovered, setBack,
