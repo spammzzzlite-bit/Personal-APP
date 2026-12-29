@@ -1,0 +1,380 @@
+/* The main page. It has a ground of its own: a dial of pale metal by day, and by night a dark one on which only what matters is lit. */
+.front {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 970;
+  overflow: clip;
+  background: var(--front-ground);
+  color: var(--front-ink);
+  --a: var(--front-ink);
+  --on-a: var(--front-disc);
+}
+.front svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.front .f-plate {
+  touch-action: none;
+  cursor: grab;
+}
+.grabbing .front .f-plate {
+  cursor: grabbing;
+}
+.front .f-shutter {
+  pointer-events: none;
+}
+.front .f-shutter path {
+  fill: var(--a);
+  stroke: var(--on-a);
+  stroke-width: 1.5;
+}
+.front .f-shutter path[data-odd] {
+  fill: color-mix(in oklab, var(--a) 86%, var(--on-a));
+}
+
+/* The metal */
+.front .f-disc {
+  fill: var(--front-disc);
+}
+.front .f-well {
+  fill: var(--front-well);
+  stroke: var(--front-edge);
+  stroke-width: 1.5;
+}
+.front .f-edge {
+  fill: none;
+  stroke: var(--front-edge);
+  stroke-width: 1.5;
+}
+.front .f-hair {
+  fill: none;
+  stroke: var(--front-faint);
+  stroke-width: 1;
+}
+.front .f-grip {
+  stroke: var(--front-faint);
+  stroke-width: 1.6;
+}
+.front .f-tick {
+  stroke: var(--front-faint);
+  stroke-width: 1.2;
+}
+.front .f-tick[data-quarter] {
+  stroke: var(--front-mid);
+  stroke-width: 1.5;
+}
+.front .f-tick[data-hour] {
+  stroke: var(--front-ink);
+  stroke-width: 3;
+}
+.front text {
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  text-anchor: middle;
+}
+.front .f-numeral {
+  fill: var(--front-numeral);
+  font-size: 76px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.front .f-numeral[data-on] {
+  fill: var(--front-ink);
+}
+.front .f-day {
+  fill: var(--front-ink);
+  font-size: 34px;
+  font-weight: 650;
+  text-anchor: start;
+}
+.front .f-day[text-anchor='end'] {
+  fill: var(--front-mid);
+  text-anchor: end;
+}
+.front .f-dawn {
+  stroke: var(--front-ink);
+  stroke-width: 2;
+}
+.front .f-now path {
+  stroke: var(--front-mark);
+  stroke-width: 2;
+  stroke-dasharray: 3 4;
+}
+
+/* What lies on it: done is filled, a plan is an outline. */
+.front .f-thing {
+  cursor: pointer;
+  outline: none;
+}
+.front .f-thing path,
+.front .f-thing circle,
+.front .f-thing rect {
+  fill: var(--front-disc);
+  stroke: var(--a-line);
+  stroke-width: 2;
+}
+.front .f-thing[data-done] path,
+.front .f-thing[data-done] circle,
+.front .f-thing[data-done] rect {
+  fill: var(--a);
+  stroke: var(--a);
+}
+.front .f-thing .f-touch,
+.front .f-thing[data-done] .f-touch {
+  fill: transparent;
+  stroke: none;
+}
+.front .f-thing[data-done] .f-fold {
+  fill: none;
+  stroke: var(--on-a);
+  stroke-width: 1.6;
+}
+/* What lies on something longer keeps a rim of metal around it. */
+.front .f-thing .f-over * {
+  stroke: var(--front-disc) !important;
+  fill: var(--front-disc) !important;
+  stroke-width: 9 !important;
+}
+.front .f-thing[data-as='night'] path {
+  stroke-width: 1.4;
+}
+.front .f-thing[data-held] {
+  opacity: 0.25;
+}
+.front .f-thing text {
+  font: 600 16.5px 'Instrument Sans Variable', sans-serif;
+}
+.front .f-in {
+  fill: var(--front-ink);
+}
+.front .f-thing[data-done] .f-in {
+  fill: var(--on-a);
+}
+.front .f-out {
+  fill: var(--front-mid);
+  text-anchor: start;
+}
+.front .f-thing:hover .f-out {
+  fill: var(--front-ink);
+}
+.front .f-hand path {
+  fill: var(--a);
+  stroke: var(--front-disc);
+  stroke-width: 3;
+}
+.front .f-hand[data-plan] path {
+  fill: var(--front-disc);
+  stroke: var(--a-line);
+  stroke-dasharray: 5 4;
+  stroke-width: 2.5;
+}
+.front .f-hand text {
+  fill: var(--on-a);
+  font: 600 16.5px 'Instrument Sans Variable', sans-serif;
+}
+
+/* The mark */
+.front .f-mark {
+  pointer-events: none;
+}
+.front .f-mark path {
+  stroke: var(--front-mark);
+  stroke-width: 3;
+}
+.front .f-mark path[data-thin] {
+  stroke-width: 1.5;
+}
+.front .f-mark .f-needle {
+  fill: var(--front-mark);
+  stroke: none;
+}
+
+/* The nine places */
+.front .f-place {
+  cursor: pointer;
+  outline: none;
+  --i: var(--front-place);
+  --m: var(--front-mid);
+  --o: var(--front-faint);
+}
+.front .f-place[data-on] {
+  --i: var(--on-a);
+  --m: var(--on-a);
+  --o: color-mix(in oklab, var(--on-a) 42%, var(--a));
+}
+.front .f-slot {
+  fill: transparent;
+}
+.front .f-place[data-over]:not([data-on]) .f-slot {
+  fill: var(--front-over);
+}
+.front .f-place:focus-visible .f-slot {
+  stroke: var(--front-ink);
+  stroke-width: 3;
+}
+.front .f-window {
+  fill: var(--a);
+}
+.front .f-name {
+  fill: var(--i);
+  font-size: 23px;
+  font-weight: 650;
+}
+.front .f-value {
+  fill: var(--i);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.front .f-what {
+  fill: var(--m);
+  font: 600 15px 'Instrument Sans Variable', sans-serif;
+}
+.front .f-art .on,
+.front .f-art .stair {
+  fill: var(--i);
+}
+.front .f-art .off {
+  fill: var(--o);
+}
+.front .f-art .rule {
+  fill: none;
+  stroke: var(--o);
+  stroke-width: 1.5;
+}
+.front .f-art .fold {
+  fill: none;
+  stroke: var(--front-well);
+  stroke-width: 1.6;
+}
+.front .f-place[data-on] .fold {
+  stroke: var(--a);
+}
+
+/* What is said */
+.front .f-hour,
+.front .f-says {
+  position: absolute;
+  opacity: var(--come, 1);
+}
+.front .f-hour {
+  text-align: right;
+}
+.front .f-digits {
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  font-weight: 500;
+  height: 116px;
+  line-height: 116px;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.front .f-digits small {
+  margin-left: 10px;
+  color: var(--front-mid);
+  font-size: 26px;
+  letter-spacing: 0;
+}
+.front .f-hour p + p {
+  margin-top: 6px;
+  color: var(--front-mid);
+  font-size: 19px;
+  font-weight: 600;
+}
+.front .f-hour .f-word {
+  margin-top: 8px;
+}
+.front h1 {
+  display: flex;
+  align-items: center;
+  height: 116px;
+  font-weight: 650;
+  font-stretch: 94%;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.front h1[data-two] {
+  line-height: 0.98;
+  white-space: normal;
+}
+.front .f-about,
+.front .said {
+  margin-top: 6px;
+  color: var(--front-mid);
+  font-size: 19px;
+  font-weight: 500;
+}
+.front .said {
+  display: flex;
+  gap: 12px;
+  color: var(--front-ink);
+}
+.front .f-word {
+  color: var(--front-ink);
+  font-size: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.front .f-word:hover {
+  text-decoration-thickness: 3px;
+}
+.front .f-acts {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.front .f-acts button {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 21px;
+  box-shadow: inset 0 0 0 1.5px var(--front-faint);
+  font-size: 16.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.front .f-acts button:hover {
+  box-shadow: inset 0 0 0 2px var(--front-ink);
+}
+.front .f-acts button[data-first] {
+  background: var(--a);
+  box-shadow: none;
+  color: var(--on-a);
+}
+.front .f-acts kbd {
+  margin-left: 10px;
+  font: 500 13px 'Instrument Sans Variable', sans-serif;
+  opacity: 0.75;
+}
+.front .f-add,
+.front .f-add .add-line {
+  width: auto;
+  max-width: none;
+  padding: 0;
+  animation: none;
+}
+.front .f-add input {
+  width: 100%;
+  height: 116px;
+  font-size: 84px;
+  font-weight: 650;
+  font-stretch: 94%;
+  letter-spacing: -0.035em;
+}
+.front .f-add p {
+  margin-top: 6px;
+  font-size: 19px;
+}
+.front .f-add > .f-word {
+  margin-top: 14px;
+}
+
+/* The words of the page that opens lie under the main page while it opens. */
+.words-top {
+  padding-top: 72px;
+}
+/* Its header stays above it, and only as long as it is there: on the other pages nothing changes. */
+.front-head {
+  z-index: 980;
+}

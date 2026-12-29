@@ -220,6 +220,22 @@ function roomAt(hour: number): Record<string, string> {
   return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), 'beam-1': dark ? '0.13' : String(Math.round((0.5 - 0.3 * warm) * 100) / 100) }
 }
 
+/** The main page: a dial of pale metal by day, a dark one at night. */
+function frontAt(hour: number): Record<string, string> {
+  const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
+  const at = (l: number, c: number): Lch => blend([l, c, 215], [l, c * 1.4, 80], warm)
+  const out: Record<string, Lch> = isDark(hour)
+    ? {
+        'front-ground': [0.135, 0.01, 235], 'front-disc': [0.185, 0.012, 232], 'front-well': [0.155, 0.011, 234], 'front-ink': [0.965, 0.006, 90], 'front-mid': [0.72, 0.012, 225], 'front-numeral': [0.44, 0.014, 228], 'front-place': [0.8, 0.01, 225], 'front-faint': [0.36, 0.014, 230],
+        'front-edge': [0.42, 0.014, 230], 'front-over': [0.23, 0.014, 230], 'front-mark': [0.86, 0.16, 85],
+      }
+    : {
+        'front-ground': at(0.905, 0.007), 'front-disc': at(0.985, 0.003), 'front-well': at(0.95, 0.005), 'front-ink': [0.2, 0.02, 230], 'front-mid': [0.46, 0.018, 225], 'front-numeral': [0.2, 0.02, 230], 'front-place': [0.2, 0.02, 230], 'front-faint': at(0.76, 0.01),
+        'front-edge': at(0.62, 0.012), 'front-over': at(0.91, 0.007), 'front-mark': [0.6, 0.21, 35],
+      }
+  return Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)]))
+}
+
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
 export function flowAt(hour: number) {
   const dark = isDark(hour)
@@ -255,7 +271,7 @@ export function themeAt(hour: number): Record<string, string> {
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     line: css([p.dark[0], 0.02, 20]),
   }
-  Object.assign(out, deskAt(hour), roomAt(hour))
+  Object.assign(out, deskAt(hour), roomAt(hour), frontAt(hour))
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep

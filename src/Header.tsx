@@ -6,7 +6,7 @@ import { modules, type AreaId } from './modules'
 import { Thumb } from './Thumb'
 
 export type Page = AreaId | 'home'
-const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Today' }, ...modules]
+const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Home' }, ...modules]
 
 interface Props {
   page: Page

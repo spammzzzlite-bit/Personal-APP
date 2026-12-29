@@ -1,9 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { animate, motionValue, useReducedMotion, type MotionValue } from 'motion/react'
 import { FigureCuts } from './art/Figure'
-import { Books } from './art/Books'
-import { Letters } from './art/Letters'
-import { Stairs } from './art/Stairs'
 import { Anything } from './anything/Anything'
 import type { World } from './anything/world'
 import { CollegePanel } from './college/CollegePanel'
@@ -26,7 +23,6 @@ import { usePatterns } from './patterns/usePatterns'
 import { Sheet } from './small/Sheet'
 import { isSmall, Small } from './small/Small'
 import { derive } from './data/derive'
-import { describe, headline, status } from './data/copy'
 import type { AreaId } from './modules'
 import { hoursOf } from './day/hours'
 import { useDay } from './day/useDay'
@@ -52,25 +48,19 @@ import { Sides } from './health/SideBySide'
 import { placeCalled, placeIds, standsFor, type At, type Place } from './health/sides'
 import { useGym } from './health/useGym'
 import { tones as tonesOf, trained } from './health/workouts'
-import { doorsOf, framesOf, FLOOR, floorAxis, floorX, nicheIds, placeOfNiche } from './home/doors'
-import { Floor, type Held } from './home/Floor'
+import { doorsOf, framesOf } from './home/doors'
+import { Front } from './front/Front'
 import { You } from './home/HealthLayer'
-import { Land } from './home/Land'
-import { blanksOf, type Blank } from './home/evening'
-import { closer, FIRST, untouched, volumesOf } from './home/glance'
-import { Niches } from './home/Niches'
-import { Room as Walls } from './home/Room'
-import { standingOf } from './home/today'
+import { untouched } from './home/glance'
 import { useWalk } from './home/useWalk'
 import { axis, stageFor } from './layout'
 import { modules } from './modules'
 import { clamp } from './motion'
-import { Boxes, ItemBox } from './calendar/Boxes'
+import { Boxes } from './calendar/Boxes'
 import { CalendarPanel } from './calendar/CalendarPanel'
 import { CalendarWorld } from './calendar/CalendarWorld'
 import { calendarStage } from './calendar/shapes'
-import { EVENING, useCalendar, views as calendarViews } from './calendar/useCalendar'
-import { AddLine } from './todos/AddLine'
+import { useCalendar, views as calendarViews } from './calendar/useCalendar'
 import { useTodos } from './todos/useTodos'
 import { useWall } from './wall/useWall'
 import { WallPanel } from './wall/WallPanel'
@@ -92,6 +82,8 @@ const desks = ['college', 'money', 'outreach', 'patterns'] as const
 type DeskId = (typeof desks)[number]
 const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
 
+const noFocus = () => {}
+
 export function App() {
   const reduced = useReducedMotion() ?? false
   const day = useDay(reduced)
@@ -102,7 +94,6 @@ export function App() {
   const [place, setPlace] = useState<Place>(() => fromHash().place ?? 'gym')
   /** What the pointer or keyboard is on. */
   const [area, setArea] = useState<AreaId | null>(null)
-  const [entry, setEntry] = useState<string | null>(null)
   /** Set briefly while one page turns into another. */
   const [turning, setTurning] = useState<'in' | 'out' | null>(null)
   const [backups, setBackups] = useState(false)
@@ -110,8 +101,6 @@ export function App() {
   const [asking, setAsking] = useState(false)
   /** Where something logged from the main page went, and until when it says so. */
   const [logged, setLogged] = useState<{ place: Logged; key: number; fresh: boolean } | null>(null)
-  /** A to-do being pulled along the floor. */
-  const [held, setHeld] = useState<Held | null>(null)
   /** The sun or its light is in your hand. */
   const [peeking, setPeeking] = useState(false)
   const gym = useGym()
@@ -152,7 +141,7 @@ export function App() {
   const fresh = useMemo(() => untouched(gym.store), [gym.store])
   const doors = useMemo(() => doorsOf(stage, fresh), [stage, fresh])
   const frames = useMemo(() => framesOf(stage, doors), [stage, doors])
-  const [light] = useState(() => motionValue(floorX(stage, day.hour)))
+  const since = useRef<Page>(page)
   const [feet] = useState(() => motionValue(9999))
 
   useEffect(() => {
@@ -179,8 +168,11 @@ export function App() {
     }
   }, [page, place, reduced, open, at])
   useLayoutEffect(() => {
+    // The main page opens over the next one like an iris, so that one already stands as it is.
+    const past = since.current === 'home' || page === 'home'
+    since.current = page
     const move = (value: MotionValue<number>, to: number) => {
-      if (reduced) value.jump(to)
+      if (reduced || past) value.jump(to)
       else if (value.get() !== to || value.isAnimating()) animate(value, to, SPRING)
     }
     for (const m of modules) move(open[m.id], page === m.id ? 1 : 0)
@@ -195,10 +187,8 @@ export function App() {
   onDesk.current = desk
   const clear = useCallback(() => {
     setArea(null)
-    setEntry(null)
     setBackups(false)
     setLogged(null)
-    setHeld(null)
     for (const id of placeIds) latest.current[id].leave()
     latest.current.todos.leave()
     for (const id of desks) onDesk.current[id].leave()
@@ -243,7 +233,7 @@ export function App() {
     return () => window.removeEventListener('popstate', onPop)
   }, [visit, clear])
 
-  const walk = useWalk({ page, area: peeking || held ? null : area, reduced, go })
+  const walk = useWalk({ page, area: peeking ? null : area, reduced, go })
 
   // Focus goes to the new page's headline, and back to the door it came from.
   const from = useRef<Page>(page)
@@ -267,6 +257,7 @@ export function App() {
     return () => cancelAnimationFrame(frame)
   }, [page, place])
 
+  const frontKeys = useRef<((e: KeyboardEvent) => boolean) | null>(null)
   const { problem } = gym.store
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -294,6 +285,7 @@ export function App() {
         if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
+      if (page === 'home' && !problem && frontKeys.current?.(e)) return e.preventDefault()
       if (page === 'home' && logged && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLInputElement).value) {
         e.preventDefault()
         latest.current[logged.place].undo()
@@ -349,10 +341,6 @@ export function App() {
     return () => clearTimeout(timer)
   }, [logged])
   const onLog = useCallback((to: Logged) => setLogged({ place: to, key: Date.now(), fresh: true }), [])
-  const onPlan = useCallback(() => {
-    setEntry(null)
-    onLog('todos')
-  }, [onLog])
   // In the Calendar whatever changes says so.
   const { turn } = todos
   const turned = useRef(turn)
@@ -360,10 +348,6 @@ export function App() {
     if (turned.current !== turn && page === 'calendar') onLog('todos')
     turned.current = turn
   }, [turn, page, onLog])
-  /** What was just done is said first, even if things then move along under the pointer. */
-  const loggedAt = logged?.fresh ? logged.key : 0
-  const onPick = useCallback((id: string | null) => setEntry(id && Date.now() - loggedAt < 900 ? null : id), [loggedAt])
-
   /** Dragging the sun, the moon or the marker on the day peeks at another time; letting go brings now back. */
   const { scrub, release } = day
   const letGo = useRef(0)
@@ -385,30 +369,23 @@ export function App() {
   const grab = useCallback(
     (e: React.PointerEvent) => {
       e.preventDefault()
-      // The light on the floor stays under your hand. The sun starts from where it is.
-      const onFloor = page === 'home'
-      const { x0, x1 } = onFloor ? floorAxis(stage) : axis(along)
-      const [from, until] = onFloor ? [FLOOR, stage.to] : [along.from, along.to]
-      /** A click on the window that goes nowhere looks out of it. */
-      const window1 = onFloor && (e.currentTarget as Element).classList.contains('gate')
+      const { x0, x1 } = axis(along)
       const pressed = { x: e.clientX, y: e.clientY }
       let moved = false
-      const start = onFloor && (e.currentTarget as Element).classList.contains('gate') ? floorX(stage, day.value.get()) - e.clientX / stage.k : 0
-      const to = (px: number) => scrub(clamp(from + ((px / stage.k + start - x0) / (x1 - x0)) * (until - from), from, until - 0.02))
+      const to = (px: number) => scrub(clamp(along.from + ((px / stage.k - x0) / (x1 - x0)) * (along.to - along.from), along.from, along.to - 0.02))
       const move = (ev: PointerEvent) => {
         if (!moved && Math.hypot(ev.clientX - pressed.x, ev.clientY - pressed.y) < 4) return
         moved = true
         setPeeking(true)
         to(ev.clientX)
       }
-      const end = (ev: PointerEvent) => {
+      const end = () => {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', end)
         window.removeEventListener('pointercancel', end)
         document.documentElement.classList.remove('winding')
         setPeeking(false)
         release()
-        if (window1 && !moved && ev.type === 'pointerup') go('patterns')
       }
       clearTimeout(letGo.current)
       document.documentElement.classList.add('winding')
@@ -416,7 +393,7 @@ export function App() {
       window.addEventListener('pointerup', end)
       window.addEventListener('pointercancel', end)
     },
-    [stage, along, page, day.value, scrub, release, go],
+    [stage, along, scrub, release],
   )
 
   const { workouts, today } = gym
@@ -438,21 +415,6 @@ export function App() {
     },
     [inside, go],
   )
-  /** While you peek, what the light passes over stands up. Otherwise it is what is now or next. */
-  const things = useMemo(() => {
-    const plain = standingOf(stage, data, peeking ? null : data.focus?.id ?? null, page === 'home' && !todos.picked ? todos.draft : null, today, page === 'home' && !peeking)
-    if (!peeking) return plain
-    const x = floorX(stage, data.hour)
-    const near = plain.filter((s) => s.as === 'open' || s.as === 'done').sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]
-    return near && Math.abs(near.x - x) < 62 ? plain.map((s) => (s === near ? { ...s, as: 'lit' as const, room: Math.max(s.room, 170) } : s)) : plain
-  }, [stage, data, peeking, page, todos.draft, todos.picked, today])
-  const lightAt = peeking ? floorX(stage, data.hour) : things.find((s) => s.as === 'lit')?.x ?? floorX(stage, data.hour)
-  // What isn't used isn't shown: its place stays plain wall.
-  const used = {
-    weight: !!daily.last, food: meals.length > 0 || food.usuals.length > 0, daily: daily.used, wall: !!wall.lit || wall.notes.length > 0,
-  }
-  const niches = nicheIds.filter((id) => fresh || used[id])
-
   /** From one page to a thing on another. */
   const links = useMemo<Links>(() => ({
     go,
@@ -477,32 +439,11 @@ export function App() {
     )
   }
 
-  const picked = entry ? data.live.find((x) => x.id === entry) ?? null : null
-  const words = page === 'home' ? headline(page, data) : null
-  const detail = picked
-    ? `${describe(picked)}${page === 'home' && picked.todo && picked.state !== 'done' ? ' Click it to change or delete it, or slide it to another time.' : ''}`
-    : null
-  const plans = page === 'home'
   const shared = { stage, doors, frames, open, walk, at }
-  const evening = plans && day.hour >= EVENING
-  /** In the evening the line leads to what isn't written down yet, each word to its place. */
-  const blanks = evening && !fresh ? blanksOf(gym.store, today) : []
-  const fill = (b: Blank) => {
-    if (b.id === 'meals') return links.health('food', today)
-    if (b.id !== 'sky') return links.health('daily', today)
-    links.day(today)
-    calendar.setNoting(today)
-  }
-  const headed = !words ? '' : fresh ? 'This is your room' : evening && !data.focus && !data.plannedToday ? 'How was today?' : words.title
-  const lead: ReactNode = fresh ? <>Everything in it fills up with what you write down. Begin with any one thing.</>
-    : !blanks.length ? words?.note
-      : <>Not written down yet: {blanks.map((b, i) => <span key={b.words}>{i > 0 && (i === blanks.length - 1 ? ' and ' : ', ')}<button type="button" className="quiet blank-word" onClick={() => fill(b)}>{b.words}</button></span>)}.</>
-  /** Under the name of each area: how it is going, more of it while you point at it, or what to do first. */
+  /** How each area is going, for the ring of the main page. */
   const due = outreach.due.map((d) => (d.lead.person ?? d.lead.name).split(' ')[0])
   const spent = sumOf(money.days.get(today) ?? [])
   const glance = { data, today, coming: college.coming, due, letters: outreach.letters.all, subjects: college.shelf.length, workouts: workouts.filter((w) => w.date > addDays(today, -7) && w.date <= today).length, spentToday: spent ? money.text(spent) : null }
-  const under = (id: AreaId, now: string) => (fresh ? <>{FIRST[id].is}<em>{FIRST[id].first}</em></> : area === id && plans ? closer(id, glance) : now)
-  const pointAt = (id: AreaId, on: boolean) => setArea((now) => (on ? id : now === id ? null : now))
 
   /** The muscle you point at changes nothing in the words. */
   const { near, ...unpointed } = gym
@@ -521,40 +462,19 @@ export function App() {
 
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
-    stage, day.hour, data, things, niches.join(), reduced, page, place, area, entry, turning, backups, logged, held, peeking, problem, gym.store.waiting,
-    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, onPick, gym.look, tonesToday,
+    stage, day.hour, data, reduced, page, place, area, turning, backups, logged, problem, gym.store.waiting,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.shelf, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, gym.look, tonesToday,
   ]
 
   return (
     <div className="stage" style={{ width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
       <FigureCuts />
       <main>
-        <Still on={rest}>
-          <Walls
-            stage={stage} doors={doors} frames={frames} open={open} walk={walk} hour={day.value} now={day.hour} page={page} reduced={reduced}
-            status={{ college: under('college', college.status), money: under('money', money.status), outreach: under('outreach', outreach.status), patterns: under('patterns', patterns.status) }}
-            widths={{ college: doors.door.x0 - doors.books.x - 24, money: doors.gate.x - doors.gate.r - 28 - doors.stairs.x, patterns: doors.gate.r * 2 + 30, outreach: doors.arch.x1 - 24 - doors.rack.x }}
-            onFocus={pointAt} onGo={go} onGrab={grab} onNudge={nudge} hungry={!!held} eating={held?.on === 'away'}
-            books={<Books books={volumesOf(college.shelf, college.coming, today)} lifted={page === 'home' && area === 'college'} />}
-            stairs={<Stairs {...money.stairs} wide={doors.month} lifted={page === 'home' && area === 'money'} />}
-            letters={<Letters all={outreach.letters.all} due={due} lifted={page === 'home' && area === 'outreach'} />}
-          >
-            <Niches doors={doors} shown={niches} food={food} habits={daily} wall={wall} go={(to) => go('health', placeOfNiche(to))} onLog={(id) => onLog(placeOfNiche(id))} />
-            <button
-              type="button" className="door-name gym-name" data-door="health" style={{ top: doors.top + 2 }}
-              onPointerEnter={() => pointAt('health', true)} onPointerLeave={() => pointAt('health', false)} onFocus={() => pointAt('health', true)} onBlur={() => pointAt('health', false)}
-              onClick={() => go('health', 'gym')}
-            >
-              <b>Gym</b><span>{under('health', status('health', data))}</span>
-            </button>
-          </Walls>
-          <Land stage={stage} doors={doors} frames={frames} open={open} walk={walk} light={light} to={lightAt} held={peeking} reduced={reduced} home={page === 'home'} onGrab={grab} onOpen={() => go('calendar')} onFocus={(on) => pointAt('calendar', on)} />
-        </Still>
         <Desk open={[open.health, open.college, open.money, open.outreach, open.patterns]} />
         <You
-          {...shared} stands={stands} inside={page === 'health'} home={page === 'home'} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
+          {...shared} stands={stands} inside={page === 'health'} home={false} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
-          onClick={page === 'home' ? () => go('health', 'gym') : undefined} onFocus={(on) => pointAt('health', on)}
+          onFocus={noFocus}
           world={(
             <><DayBars stage={stage} place={place} open={open.health} at={at} gym={gym} food={food} habits={daily} />
             <Sides
@@ -569,15 +489,7 @@ export function App() {
           )}
         />
         <Still on={rest}>
-          <button
-            type="button" className="door-name ground-label" data-door="calendar" style={{ top: stage.h - 84 }} inert={page !== 'home'} data-away={page !== 'home' || undefined}
-            onPointerEnter={() => pointAt('calendar', true)} onPointerLeave={() => pointAt('calendar', false)} onFocus={() => pointAt('calendar', true)} onBlur={() => pointAt('calendar', false)}
-            onClick={() => go('calendar')}
-          >
-            <b>Calendar</b><span>{under('calendar', status('calendar', data))}</span>
-          </button>
           <CalendarWorld stage={stage} cal={calendar} hour={day.hour} now={day.value} open={open.calendar} here={page === 'calendar' && !problem} onGrab={grab} onNudge={nudge} onHealth={links.health} />
-          <Floor stage={stage} doors={doors} inside={open.inside} here={page === 'home'} hour={day.hour} things={things} todos={todos} held={held} setHeld={setHeld} onPick={onPick} onOpen={(x) => openEntry('health', x)} onLog={onPlan} />
           <Party stage={stage} />
         </Still>
         <DeskPage area="college" open={open.college} inside={page === 'college'}><Still on={[stage, day.hour, links, ...Object.values(college)]}><CollegeWorld stage={stage} it={college} hour={day.hour} links={links} /></Still></DeskPage>
@@ -586,29 +498,9 @@ export function App() {
         <DeskPage area="patterns" open={open.patterns} inside={page === 'patterns'}><Still on={[stage, day.hour, links, ...Object.values(patterns)]}><PatternsWorld stage={stage} it={patterns} hour={day.hour} links={links} /></Still></DeskPage>
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
-      {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
-      <div className="top on-desk">
-        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} waiting={gym.store.waiting} onAsk={() => setAsking(true)} /></Still>
+      {page !== 'home' && <div className="top on-desk words-top">
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
-          {words ? (
-            <>
-              {plans && problem ? (
-                <>
-                  <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
-                  <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
-                </>
-              ) : plans && todos.text !== null && !todos.picked ? <AddLine todos={todos} onAdd={onPlan} /> : (
-                <>
-                  <h1 ref={title} tabIndex={-1}>{headed}</h1>
-                  {plans && !detail && logged?.fresh && (undoes[logged.place].said || gym.store.waiting > 0) ? (
-                    <Said store={gym.store} said={undoes[logged.place].said} undoable={undoes[logged.place].undoable} undo={() => { undoes[logged.place].undo(); onLog(logged.place) }} />
-                  ) : (
-                    <p>{detail ?? lead}{plans && !detail && <button type="button" className="quiet add-open" onClick={() => todos.begin()}>Add</button>}{plans && !detail && evening && !fresh && <button type="button" className="quiet add-open" onClick={() => links.day(today)}>What did you do today?</button>}</p>
-                  )}
-                </>
-              )}
-            </>
-          ) : page === 'calendar' ? (
+          {page === 'calendar' ? (
             problem ? (
               <>
                 <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
@@ -625,6 +517,22 @@ export function App() {
             panels[place]
           )}
         </Words>
+      </div>}
+      {problem ? page === 'home' && (
+        <div className="top on-desk words-top">
+          <div className="headline">
+            <h1 ref={title} tabIndex={-1}>Your data can’t be read</h1>
+            <p>Nothing has been changed or overwritten.<button type="button" className="quiet add-open" onClick={() => setBackups(true)}>Restore a backup</button></p>
+          </div>
+        </div>
+      ) : (
+        <Front
+          stage={stage} world={world} data={data} glance={glance} fresh={fresh} here={page === 'home'} reduced={reduced} title={page === 'home' ? title : null} keys={frontKeys} go={go} onAsk={() => setAsking(true)} onLog={onLog}
+          note={logged?.fresh && (undoes[logged.place].said || gym.store.waiting > 0) ? <Said store={gym.store} said={undoes[logged.place].said} undoable={undoes[logged.place].undoable} undo={() => { undoes[logged.place].undo(); onLog(logged.place) }} /> : null}
+        />
+      )}
+      <div className={page === 'home' || turning ? 'top on-desk front-head' : 'top on-desk'}>
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} waiting={gym.store.waiting} onAsk={() => setAsking(true)} /></Still>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </div>
       {line}
