@@ -116,9 +116,9 @@ function Slept({ w, h, k, world: { daily, today }, it, enter, done, log }: Part)
   return (
     <>
       <svg className="ask-pic" width={w} height={h} aria-hidden="true">
-        {it.spans.map((n, i) => n && i < 6 && <path key={i} className="night" d={hangIn({ from: x(n.from), to: x(n.to), deep: deep(n) }, y)} />)}
-        <path className="night" d={`M0 ${y}H${w}`} />
-        <path className="night last" d={hangIn({ from: x(night.from), to: x(night.to), deep: deep(night) }, y)} />
+        {it.spans.map((n, i) => n && i < 6 && <path key={i} className="night" strokeWidth={4.5} d={hangIn({ from: x(n.from), to: x(n.to), deep: deep(n) }, y)} />)}
+        <path className="night" strokeWidth={4.5} d={`M0 ${y}H${w}`} />
+        <path className="night last" strokeWidth={8} d={hangIn({ from: x(night.from), to: x(night.to), deep: deep(night) }, y)} />
       </svg>
       {end('from')}{end('to')}
       <b className="ask-huge" style={{ left: (x(night.from) + x(night.to)) / 2, top: y + deep(night) * 0.42, transform: 'translate(-50%, -50%)', fontSize: Math.min(116, (x(night.to) - x(night.from)) * 0.2) }}>{longText(night.to - night.from)}</b>

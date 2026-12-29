@@ -73,7 +73,7 @@ export function useFacts(world: World, data: Snapshot) {
     return of.map((m) => gramsOf(m.foods))
   }, [eaten, food.meals, today])
   const beams = useMemo(() => college.courses.slice(0, 7).map((c) => ({ name: c.name, pieces: piecesOf(college.sums.get(c.key)!, {}) })), [college.courses, college.sums])
-  const threads = useMemo(() => outreach.leads.filter((l) => outreach.inView.includes(l)).slice(0, 9), [outreach.leads, outreach.inView])
+  const threads = useMemo(() => outreach.inView.slice(0, 9), [outreach.inView])
   const waiting = useMemo(() => new Set(outreach.due.map((d) => d.lead.id)), [outreach.due])
   const rows = useMemo(() => {
     const { table } = patterns

@@ -52,7 +52,7 @@ const [STIFF, DAMP] = [190, 22]
 const [FORTH, CALM] = [150, 25]
 const zero = () => Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights
 const same = (a: Now, b: Now) =>
-  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
+  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.over === b.over && a.still === b.still && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
 
 /** Where every field is right now. Each field listens only for itself, so in every frame only those are drawn again that changed. */
 class Places {
@@ -195,10 +195,12 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     const a = arrive.get()
     const grown = a > 0 ? 'calendar' : last.current
     // The others are out of the window before the words of the page come.
-    const by = a > 0 ? a : 1 - (1 - progress(open[leads[grown].area].get(), 0, 0.74)) ** 1.4
+    const far = clamp(open[leads[grown].area].get())
+    const by = a > 0 ? a : 1 - (1 - progress(far, 0, 0.74)) ** 1.4
+    const over = a > 0 ? 0 : progress(far, 0.9, 0.99)
     // Nothing has changed since the last frame, so there is nothing to work out.
-    if (!moving && !now && s.still && s.by === by) return
-    s.by = by
+    if (!moving && !now && s.still && s.by === by + over) return
+    s.by = by + over
 
     const fulls: Full[] = [...(by > 0 ? [{ id: grown, by }] : []), ...fieldIds.flatMap((id) => (s.forth[id] > 0 ? [{ id, by: s.forth[id] * (1 - by), most: ASKING }] : []))]
     const boxes = (s.boxes = layout(stage.w, stage.h, s.x, fulls))
@@ -219,7 +221,7 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
       const b = boxes[id]
       const [x, y] = [Math.round(b.x), Math.round(b.y)]
       const asks = id === 'corner' ? 0 : s.forth[id]
-      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)) })
+      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, over: id === grown ? over : 0, still: s.still && (by === 0 || by === 1), away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)) })
     }
   }, [reduced, here, asked, locked, weights, rest, middle, arrive, open, stage, saidIn, loud, world, it, data, places])
   if (!places.now.calendar) step(0, true)

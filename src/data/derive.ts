@@ -186,12 +186,12 @@ export function derive(hour: number, { workouts, meals, weights, doses, todos }:
 }
 export type Snapshot = ReturnType<typeof derive>
 
+// Making one takes far longer than using it.
+const clockwork = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 /** 14.5 → "2:30", or "2:30 PM" with `full`. Follows the laptop's own 12 or 24 hour setting. */
 export function clock(hour: number, full = false): string {
   const minutes = Math.round(hour * 60)
-  const parts = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).formatToParts(
-    new Date(2000, 0, 1, Math.floor(minutes / 60) % 24, minutes % 60),
-  )
+  const parts = clockwork.formatToParts(new Date(2000, 0, 1, Math.floor(minutes / 60) % 24, minutes % 60))
   return parts.filter((p) => full || p.type !== 'dayPeriod').map((p) => p.value).join('').trim()
 }
 

@@ -397,12 +397,10 @@
 .front .night {
   fill: none;
   stroke: color-mix(in oklab, var(--edge) var(--go, 0%), var(--mid));
-  stroke-width: 4.5;
   stroke-linejoin: round;
 }
 .front .night.last {
   stroke: color-mix(in oklab, var(--health-m0) var(--go, 0%), var(--lit));
-  stroke-width: 7;
 }
 .front .water {
   fill: color-mix(in oklab, var(--water) var(--go, 0%), var(--deep));

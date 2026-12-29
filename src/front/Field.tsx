@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo, useRef } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import type { Snapshot } from '../data/derive'
@@ -20,12 +20,15 @@ import { firstOf, tools, type Hand } from './Tools'
 export interface Now {
   box: Box
   room: Room
-  /** How far it has grown to fill the window as its page, how far another one has, and how far it has come forward to ask something. */
+  /** How far it has grown to fill the window as its page, and how much the page's own drawing has taken over from it. How far another one has, and how far it has come forward to ask something. */
   by: number
+  over: number
   away: number
   asks: number
   /** How far another one has, so that this one stands at the edge. Then only its name and its drawing are left. */
   aside: number
+  /** Nothing in it moves any more. */
+  still: boolean
 }
 export interface FieldProps {
   id: FieldId
@@ -52,12 +55,14 @@ export interface FieldProps {
   onOpen: (id: FieldId) => void
   onNear: (id: FieldId | null) => void
 }
+/** What can be done there doesn't change while the field moves. */
+const Tools = memo(function Tools({ id, ...hand }: Hand & { id: FieldId }) { const Tool = tools[id]; return <Tool {...hand} /> })
 const Picture = memo(function Picture({ id, ...pic }: Pic & { id: FieldId }) { return pictures[id](pic) })
 
 export const Field = memo(function Field({ id, now, it, world, data, stage, near, loud, pale, door, logged, held, setHeld, asking, says, onLog, onGo, onOpen, onNear }: FieldProps) {
-  const { box: { x, y, w, h }, room, by, away, asks, aside } = now
+  const { box: { x, y, w, h }, room, by, over, away, asks, aside, still: rests } = now
   const { todos } = world
-  const Tool = tools[id]
+  const onWrite = useCallback(() => onGo('calendar'), [onGo])
   const own = says ?? it.said[id]
   // While you pull the water it is the number.
   const said = useMemo(() => (held?.what === 'water' && id === 'daily' ? { big: mlText(held.value), line: 'of water today.' } : logged?.said ? { ...own, line: logged.said } : own), [held, id, logged?.said, own])
@@ -67,6 +72,11 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
   const rows = Math.ceil(room.rows - 0.05)
   // At the edge the drawing has the whole field.
   const [y0, y1] = [lerp(set.y0, HEAD, aside), lerp(set.y1, h, aside)]
+  // Next to the one under your hand a drawing is only stretched a little while all of it moves, and drawn again when that would show.
+  const drawn = useRef({ w, h, y0, y1 })
+  const was = drawn.current
+  if (rests || near || by > 0 || asks > 0 || Math.abs(w / was.w - 1) > 0.025 || Math.abs(h / was.h - 1) > 0.025 || Math.abs(y0 - was.y0) > 9 || Math.abs(y1 - was.y1) > 9) drawn.current = { w, h, y0, y1 }
+  const of = drawn.current
   const land = useMemo(() => (by > 0 ? { stage, t: smooth(progress(by, 0.05, 0.86)), dx: x, dy: y } : null), [by, stage, x, y])
   if (w < 2 || h < 2) return null
   // Grown to a page, pushed out by one, or asking something, a field has no words of its own.
@@ -82,8 +92,8 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
       style={{ left: x, top: y, width: w, height: h, ...(by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name}
       onFocus={(e) => { if (e.target.matches('.face')) onNear(id) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onNear(null) }}
     >
-      <svg className="pic" width={w} height={h} aria-hidden="true" style={{ opacity: (1 - progress(asks, 0.1, 0.5) * (asking ? 1 : 0)) * (1 - progress(by, 0.93, 1)) }}>
-        <Picture id={id} world={world} it={it} w={w} h={h} y0={y0} y1={y1} land={land} held={held} />
+      <svg className="pic" width={w} height={h} viewBox={`0 0 ${of.w} ${of.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ opacity: (1 - progress(asks, 0.1, 0.5) * (asking ? 1 : 0)) * (1 - over) }}>
+        <Picture id={id} world={world} it={it} w={of.w} h={of.h} y0={of.y0} y1={of.y1} land={land} held={held} />
       </svg>
       <button type="button" className="face" data-door={door} aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={() => onGo(id)} inert={asks > 0.05} />
       {calm && !it.empty && id === 'calendar' && w > 470 && <Blocks it={it} world={world} w={w} h={h} k={stage.k} held={held} setHeld={setHeld} onDone={() => onLog('todos')} />}
@@ -100,7 +110,7 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
                   {said.line}{logged?.said && !says && logged.undoable > 0 && <button type="button" className="undo" {...still} onClick={logged.undo}>Undo</button>}
                 </p>
               )}
-              {set.tools.tall > 12 && <div className="tools" inert={room.tools < 0.6} style={{ top: set.tools.top, opacity: smooth(clamp(room.tools)) }}><Tool world={world} it={it} data={data} rows={rows} w={w} k={stage.k} onLog={onLog} saying={!!says} onWrite={begins ? () => onGo(id) : null} /></div>}
+              {set.tools.tall > 12 && <div className="tools" inert={room.tools < 0.6} style={{ top: set.tools.top, opacity: smooth(clamp(room.tools)) }}><Tools id={id} world={world} it={it} data={data} rows={rows} w={Math.round(w / 40) * 40} k={stage.k} onLog={onLog} saying={!!says} onWrite={begins ? onWrite : null} /></div>}
             </div>
           )}
         </div>

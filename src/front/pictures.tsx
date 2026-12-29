@@ -131,9 +131,9 @@ function Nights({ it, w, h, y0, y1, land, held }: Pic) {
     <>
       {level > 0 && <path className="water" d={rect(pool.x, pool.y, pool.w, pool.h)} />}
       <g data-faint={it.empty || undefined}>
-        <path className="night" d={`M${long[0].toFixed(1)} ${line.toFixed(1)}H${long[1].toFixed(1)}`} />
-        {loops.length > 0 && <path className="night" d={loops.map((n) => hangIn(n, line)).join('')} />}
-        {last && <path className="night last" d={hangIn(last, line)} />}
+        <path className="night" strokeWidth={lerp(4.5, 2, t)} d={`M${long[0].toFixed(1)} ${line.toFixed(1)}H${long[1].toFixed(1)}`} />
+        {loops.length > 0 && <path className="night" strokeWidth={lerp(4.5, 1.6, t)} d={loops.map((n) => hangIn(n, line, t)).join('')} />}
+        {last && <path className="night last" strokeWidth={lerp(7, 4, t)} d={hangIn(last, line, t)} />}
       </g>
     </>
   )
@@ -172,11 +172,11 @@ function Threads({ it, world: { today, outreach }, w, y0, y1, land }: Pic) {
   const count = Math.max(1, it.threads.length)
   const own: Room = { x: 0, y: y0, w, h: Math.max(10, y1 - y0 - 12) }
   const free = land && deskPlaces(land.stage).free
-  const row = free ? clamp((free.bottom - free.top - 66) / count, PAGE.least, PAGE.most) : 0
+  const row = free ? clamp((free.bottom - free.top - 100) / count, PAGE.least, PAGE.most) : 0
   const room = between(own, free && on(land, free.left + PAGE.names, free.top + PAGE.top, free.right - free.left - PAGE.names, row * count), t)
   if (!it.threads.length) return <g data-faint="">{SAMPLE.threads.map((from, i) => <path key={i} className="strand" d={`M${w * from} ${y0 + (own.h * (i + 0.5)) / 5}H${w * 0.72}`} />)}</g>
   const each = room.h / count
-  const threads = threadsIn(room, each, it.threads, it.waiting, today)
+  const threads = threadsIn(room, lerp(clamp(each * 0.3, 3, 15), 5, t), it.threads, it.waiting, today)
   const named = t ? 0 : progress(w, 400, 480) * progress(each, 26, 34)
   return (
     <g transform={`translate(${room.x.toFixed(1)} ${room.y.toFixed(1)})`}>

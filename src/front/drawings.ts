@@ -1,7 +1,7 @@
 import type { Lead } from '../data/format'
 import { axisFor, knotsOf, lively, reach, strands, xOf } from '../outreach/strands'
 import { isOpen } from '../outreach/leads'
-import { clamp, lerp } from '../motion'
+import { lerp } from '../motion'
 
 /* What is drawn in each field, worked out anew for every size it has. Only numbers and paths, no React. */
 
@@ -43,12 +43,13 @@ export function beamsIn({ x, w }: Room, at: { y: number; h: number }[], rows: Be
 
 /** One night as it hangs from the line: from where to where, and how deep. */
 export interface Hang { from: number; to: number; deep: number }
-/** A night, hanging down from the line at `y` as far as you slept long. Its shoulders are round, and so is its foot. */
-export function hangIn({ from, to, deep }: Hang, y: number) {
+/** A night, hanging down from the line at `y` as far as you slept long. Its shoulders are round, and so is its foot. In Daily itself it hangs like a cloth, which is `soft`. */
+export function hangIn({ from, to, deep }: Hang, y: number, soft = 0) {
   const long = to - from
-  const r = Math.min(long * 0.5, deep * 0.9)
+  const r = lerp(Math.min(long * 0.5, deep * 0.9), deep * 0.94, soft)
+  const c = long * 0.3 * soft
   const s = Math.min(7, long * 0.12)
-  return `M${n(from - s)} ${n(y)}Q${n(from)} ${n(y)} ${n(from)} ${n(y + s)}V${n(y + deep - r)}C${n(from)} ${n(y + deep + r * 0.33)} ${n(to)} ${n(y + deep + r * 0.33)} ${n(to)} ${n(y + deep - r)}V${n(y + s)}Q${n(to)} ${n(y)} ${n(to + s)} ${n(y)}`
+  return `M${n(from - s)} ${n(y)}Q${n(from)} ${n(y)} ${n(from)} ${n(y + s)}V${n(y + deep - r)}C${n(from + c)} ${n(y + deep + r * 0.33)} ${n(to - c)} ${n(y + deep + r * 0.33)} ${n(to)} ${n(y + deep - r)}V${n(y + s)}Q${n(to)} ${n(y)} ${n(to + s)} ${n(y)}`
 }
 /** Seven nights side by side, the one you just had with the room of two. `nights` are shares of the height. */
 export function nightsIn({ x, w, h }: Room, nights: (number | null)[]): (Hang | null)[] {
@@ -103,9 +104,8 @@ export function flowIn(at: Ends, meals: Split[], most = 54) {
 }
 
 /** Everyone you are in touch with, a thread each, tied where one of you wrote. What is still to come lies right of today. */
-export function threadsIn({ w }: Room, each: number, leads: Lead[], due: ReadonlySet<string>, today: string) {
+export function threadsIn({ w }: Room, high: number, leads: Lead[], due: ReadonlySet<string>, today: string) {
   const axis = axisFor(w, today, 0)
-  const high = clamp(each * 0.3, 3, 15)
   return {
     now: axis.now,
     rows: leads.map((l) => {
