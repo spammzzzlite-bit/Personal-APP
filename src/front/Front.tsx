@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type Ref } from 'react'
 import { animate, motionValue, type MotionValue } from 'motion/react'
 import type { World } from '../anything/world'
-import { still } from '../calendar/Answers'
-import type { Snapshot } from '../data/derive'
+import { clock, dayDate, type Snapshot } from '../data/derive'
 import type { Page } from '../Header'
 import type { Place } from '../health/sides'
 import type { Stage } from '../layout'
 import type { AreaId } from '../modules'
-import { clamp, progress, smooth, useFrame } from '../motion'
-import { AddLine } from '../todos/AddLine'
-import { leads, useFacts, type Facts } from './facts'
-import { glassOf, pictures } from './pictures'
-import { beside, fieldIds, fit, layout, LEAD, lengthOf, pullOf, roomFor, settle, swell, type Box, type Boxes, type FieldId, type Weights } from './plan'
-import { tools, type Hand } from './Tools'
+import { clamp, progress, useFrame } from '../motion'
+import type { Asking } from './Ask'
+import type { Blank } from './evening'
+import { homeOf, leads, listed, useFacts, type Facts, type Said } from './facts'
+import { Field, type FieldProps, type Now } from './Field'
+import type { Held } from './pictures'
+import { ASKING, beside, fieldIds, layout, pullOf, settle, swell, type Boxes, type FieldId, type Full, type Weights } from './plan'
+import { roomAim, type Room } from './setting'
+import { rowsFor, type Hand } from './Tools'
 import './front.css'
 
-/** What the keys do here that belong to the page: an arrow walks on to the next field. */
-export interface FrontKeys { walk: (key: string) => void; skip: () => boolean }
+/** What the keys do here that belong to the page: an arrow walks on to the next field, and in the evening Enter goes from question to question. */
+export interface FrontKeys { walk: (key: string) => void; skip: () => boolean; key: (e: KeyboardEvent) => boolean }
 interface Props {
   world: World
   data: Snapshot
@@ -29,33 +31,121 @@ interface Props {
   onLog: Hand['onLog']
   /** What was just done from here, until its words make room again. */
   logged: { field: FieldId; said: string | null; undoable: number; undo: () => void } | null
+  onAsk: () => void
+  backups: boolean
+  onBackups: () => void
   keys: Ref<FrontKeys>
 }
-type Shows = Record<FieldId, { line: number; tools: number }>
-const showing = (boxes: Boxes) => Object.fromEntries(fieldIds.map((id) => { const r = roomFor(id, boxes[id]); return [id, { line: r.line ? 1 : 0, tools: r.tools ? 1 : 0 }] })) as Shows
-/** The spring every field is on. A little soft, so that it gives when you come and swings in. */
-const [STIFF, DAMP] = [190, 22]
-const PAD = 22
 const fieldAt = (page: Page, place: Place): FieldId | null => (page === 'home' ? null : page === 'health' ? place : page)
 
-/**
- * The whole app from above. The window is one surface of nine fields, each a part of the app with its own live drawing. A field
- * swells under your hand and the others give way; clicked, it fills the window and is the page.
- */
-export function Front({ world, data, stage, page, place, open, reduced, go, onLog, logged, keys }: Props) {
-  const it = useFacts(world, data)
+/** Home: the whole app from above. The window is one surface of nine fields, each a part of the app with its own live drawing. */
+export function Front(props: Props) {
+  const it = useFacts(props.world, props.data)
+  return <Mosaic {...props} it={it} />
+}
+
+/* ---------- What moves ---------- */
+
+/** The spring every field is on. A little soft, so that it gives when you come and swings in. */
+const [STIFF, DAMP] = [190, 22]
+/** The one a field comes forward on. It doesn't swing. */
+const [FORTH, CALM] = [150, 25]
+const zero = () => Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights
+const same = (a: Now, b: Now) =>
+  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.away === b.away && a.asks === b.asks && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
+
+/** Where every field is right now. Each field listens only for itself, so in every frame only those are drawn again that changed. */
+class Places {
+  now = {} as Record<FieldId | 'corner', Now>
+  private heard = new Map<string, Set<() => void>>()
+  put(id: FieldId | 'corner', next: Now) {
+    if (this.now[id] && same(this.now[id], next)) return
+    this.now[id] = next
+    this.heard.get(id)?.forEach((f) => f())
+  }
+  listen = (id: string) => (f: () => void) => {
+    const all = this.heard.get(id) ?? new Set()
+    this.heard.set(id, all.add(f))
+    return () => void all.delete(f)
+  }
+}
+const useNow = (places: Places, id: FieldId | 'corner') => useSyncExternalStore(useMemo(() => places.listen(id), [places, id]), () => places.now[id])
+const At = ({ places, ...of }: { places: Places } & Omit<FieldProps, 'now'>) => <Field {...of} now={useNow(places, of.id)} />
+
+/** How the day stood when you last came here or wrote something down. Nothing moves by itself while you look at it. */
+function useStanding(it: Facts, here: boolean) {
+  const [standing, set] = useState({ weights: it.weights, loud: it.loud })
+  const latest = useRef(it)
+  latest.current = it
+  const take = useCallback(() => set((was) => (was.weights === latest.current.weights && was.loud === latest.current.loud ? was : { weights: latest.current.weights, loud: latest.current.loud })), [])
+  useLayoutEffect(take, [it.turn, here, take])
+  useEffect(() => {
+    let seen = Date.now()
+    // Back at the laptop, or in this window again.
+    const back = () => { if (document.visibilityState === 'visible') take() }
+    const move = () => { if (Date.now() - seen > 90_000) take(); seen = Date.now() }
+    window.addEventListener('focus', back)
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('pointermove', move)
+    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); window.removeEventListener('pointermove', move) }
+  }, [take])
+  return standing
+}
+
+type Ask = Blank['id']
+function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog, logged, onAsk, backups, onBackups, keys }: Props & { it: Facts }) {
   const here = page === 'home'
-  const rest = useMemo(() => layout(stage.w, stage.h, it.weights), [stage, it.weights])
+  const { weights, loud } = useStanding(it, here)
+  const rest = useMemo(() => layout(stage.w, stage.h, weights), [stage, weights])
   /** The hand, or the field the keyboard is on. */
   const at = useRef<{ x: number; y: number } | null>(null)
   const byKey = useRef(false)
   const [near, setNear] = useState<FieldId | null>(null)
-  const size = useRef<{ x: Weights; v: Weights } | null>(null)
-  size.current ??= { x: { ...it.weights }, v: Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights }
+  const [held, setHeld] = useState<Held | null>(null)
   /** The page you are in, or last were in. */
   const last = useRef<FieldId>(fieldAt(page, place) ?? 'calendar')
   const inside = fieldAt(page, place)
   if (inside) last.current = inside
+
+  /* Writing the day down */
+  const [walk, setWalk] = useState<{ list: Ask[]; at: number } | null>(null)
+  const [says, setSays] = useState<Said | null>(null)
+  const asked = walk ? walk.list[walk.at] : null
+  const enter = useRef<(() => void) | null>(null)
+  const unwritten = useRef(it.blanks)
+  unwritten.current = it.blanks
+  const isOpen = (what: Ask) => unwritten.current.some((b) => b.id === what)
+  const stop = useCallback(() => {
+    setWalk(null)
+    const left = [...new Set(unwritten.current.map((b) => b.words))]
+    setSays(left.length ? { big: 'That’s it for now', line: `Still pale: ${listed(left, 9)}.` } : { big: 'That’s the day', line: 'All of it is written down.' })
+  }, [])
+  const next = useCallback((by: 1 | -1 = 1) => setWalk((was) => {
+    if (!was) return was
+    // What is written down by now is passed over, on the way back as well.
+    for (let i = was.at + by; i >= 0 && i < was.list.length; i += by) if (by < 0 || isOpen(was.list[i])) return { ...was, at: i }
+    if (by > 0) queueMicrotask(stop)
+    return was
+  }), [stop])
+  const begin = useCallback(() => {
+    const list = [...new Set(unwritten.current.map((b) => b.id))]
+    if (!list.length) return
+    at.current = null
+    setNear(null)
+    setSays(null)
+    setWalk({ list, at: 0 })
+  }, [])
+  useEffect(() => { if (!here) { setWalk(null); setSays(null) } }, [here])
+  useEffect(() => { if (!says) return; const timer = setTimeout(() => setSays(null), 7000); return () => clearTimeout(timer) }, [says])
+  // Taken back with Ctrl+Z: the question it answered comes again.
+  const were = useRef(it.blanks)
+  useEffect(() => {
+    const came = it.blanks.find((b) => !were.current.some((w) => w.id === b.id))
+    were.current = it.blanks
+    if (came) setWalk((w) => (w && w.list.includes(came.id) ? { ...w, at: w.list.indexOf(came.id) } : w))
+  }, [it.blanks])
+  const asking = useMemo<Asking | null>(() => asked && { what: asked, enter, onDone: () => next(), onSkip: () => next(), onStop: stop, onLog }, [asked, next, stop, onLog])
+
   /** Opening the app: the first field fills the window, and the others push in. */
   const [arrive] = useState(() => motionValue(here && !reduced ? 1 : 0))
   useEffect(() => {
@@ -66,70 +156,104 @@ export function Front({ world, data, stage, page, place, open, reduced, go, onLo
     window.addEventListener('keydown', skip)
     return () => { run.stop(); window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip) }
   }, [arrive])
-  const fullNow = useCallback(() => {
-    const a = arrive.get()
-    return a > 0 ? { id: 'calendar' as FieldId, by: a } : { id: last.current, by: clamp(open[leads[last.current].area].get()) }
-  }, [arrive, open])
-  /** How much of its line and of what you can do there each field shows. It goes by where the field is going, so it never stops halfway. */
-  const shows = useRef<Shows | null>(null)
-  shows.current ??= showing(rest)
-  const [frame, setFrame] = useState<{ boxes: Boxes; id: FieldId; by: number; shows: Shows }>(() => { const f = fullNow(); return { ...f, boxes: layout(stage.w, stage.h, it.weights, f), shows: shows.current! } })
 
   /** While you write in a field it stays as large as it is, wherever the hand goes. */
   const typing = world.todos.text !== null
-  const held = useCallback((): FieldId | null => {
+  const locked = useCallback((): FieldId | null => {
     if (typing) return 'calendar'
+    if (held) return held.what === 'water' ? 'daily' : 'calendar'
     const el = document.activeElement
     return el?.tagName === 'INPUT' ? (el.closest<HTMLElement>('.front .field')?.dataset.field as FieldId | undefined) ?? null : null
-  }, [typing])
+  }, [typing, held])
   const middle = useCallback((id: FieldId) => ({ x: rest[id].x + rest[id].w / 2, y: rest[id].y + rest[id].h / 2 }), [rest])
 
-  const latest = useRef(frame)
-  latest.current = frame
+  const [places] = useState(() => new Places())
+  const spring = useRef({ x: { ...weights }, v: zero(), room: null as Record<FieldId, Room> | null, forth: zero(), fv: zero(), boxes: rest as Boxes, by: 0, still: false })
+  const saidIn = useCallback((id: FieldId) => (says && id === 'calendar' ? says : it.said[id]), [says, it.said])
+  const step = useCallback((dt: number, now = false) => {
+    const s = spring.current
+    const jump = reduced || !s.room
+    const n = Math.max(1, Math.ceil(dt / 0.008))
+    const lock = here && !asked ? locked() : null
+    const want = swell(weights, pullOf(rest, here && !asked ? (lock ? middle(lock) : at.current) : null))
+    const toward = asked ? homeOf[asked] : null
+    let moving = false
+    for (const id of fieldIds) {
+      const goal = id === toward ? 1 : 0
+      if (jump) { s.x[id] = want[id]; s.v[id] = 0; s.forth[id] = goal; s.fv[id] = 0; continue }
+      for (let i = 0; i < n; i++) {
+        s.v[id] += ((want[id] - s.x[id]) * STIFF - s.v[id] * DAMP) * (dt / n)
+        s.x[id] = Math.max(0.05, s.x[id] + s.v[id] * (dt / n))
+        s.fv[id] += ((goal - s.forth[id]) * FORTH - s.fv[id] * CALM) * (dt / n)
+        s.forth[id] = clamp(s.forth[id] + s.fv[id] * (dt / n))
+      }
+      if (Math.abs(want[id] - s.x[id]) < 0.002 && Math.abs(s.v[id]) < 0.01) s.x[id] = want[id]
+      else moving = true
+      if (Math.abs(goal - s.forth[id]) < 0.002 && Math.abs(s.fv[id]) < 0.02) s.forth[id] = goal
+      else moving = true
+    }
+    const a = arrive.get()
+    const grown = a > 0 ? 'calendar' : last.current
+    const by = a > 0 ? a : clamp(open[leads[grown].area].get())
+    // Nothing has changed since the last frame, so there is nothing to work out.
+    if (!moving && !now && s.still && s.by === by) return
+    s.by = by
+
+    const fulls: Full[] = [...(by > 0 ? [{ id: grown, by }] : []), ...fieldIds.flatMap((id) => (s.forth[id] > 0 ? [{ id, by: s.forth[id] * (1 - by), most: ASKING }] : []))]
+    const boxes = (s.boxes = layout(stage.w, stage.h, s.x, fulls))
+    // What a field shows goes by where it is going, so it never stops halfway.
+    const goal = layout(stage.w, stage.h, want)
+    const ease = jump ? 1 : 1 - Math.exp(-dt * 12)
+    s.room ??= {} as Record<FieldId, Room>
+    let eased = true
+    for (const id of fieldIds) {
+      const aim = roomAim(id, goal[id], saidIn(id), here && !asked && want[id] > weights[id] * 1.02, loud === id, (spare) => rowsFor(id, { world, it, data }, spare))
+      const was = s.room[id] ?? aim
+      const to = (k: keyof Room) => { const d = aim[k] - was[k]; if (Math.abs(d) < 0.01) return aim[k]; eased = false; return was[k] + d * ease }
+      s.room[id] = { line: to('line'), tools: to('tools'), tier: to('tier'), rows: aim.rows ? to('rows') : was.tools > 0.05 && !jump ? was.rows : 0 }
+    }
+    s.still = !moving && eased
+    for (const id of [...fieldIds, 'corner'] as const) {
+      const b = boxes[id]
+      const [x, y] = [Math.round(b.x), Math.round(b.y)]
+      const asks = id === 'corner' ? 0 : s.forth[id]
+      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, away: id === grown ? 0 : by, asks })
+    }
+  }, [reduced, here, asked, locked, weights, rest, middle, arrive, open, stage, saidIn, loud, world, it, data, places])
+  if (!places.now.calendar) step(0, true)
+  useFrame(step)
+  // A new size of the window, or something written down, is there at once.
+  useLayoutEffect(() => step(0.016, true), [step])
+
   useEffect(() => {
-    if (!here) { at.current = null; setNear(null); return }
+    if (!here || asked) { at.current = null; setNear(null); return }
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return
       if ((e.target as Element).closest?.('.bubble, .any, .backups, [role="dialog"]')) return
       byKey.current = false
-      const p = settle(latest.current.boxes, rest, e.clientX / stage.k, e.clientY / stage.k)
+      const [x, y] = [e.clientX / stage.k, e.clientY / stage.k]
+      const { corner } = spring.current.boxes
+      // The clock is no field: over it nothing swells.
+      if (x > corner.x && y < corner.y + corner.h) { at.current = null; return setNear(null) }
+      const p = settle(spring.current.boxes, rest, x, y)
       at.current = p
+      spring.current.still = false
       setNear(p.id)
     }
-    const out = (e: PointerEvent) => { if (!e.relatedTarget) { at.current = null; setNear(null) } }
+    const out = (e: PointerEvent) => { if (!e.relatedTarget) { at.current = null; spring.current.still = false; setNear(null) } }
     window.addEventListener('pointermove', move)
     document.addEventListener('pointerout', out)
     return () => { window.removeEventListener('pointermove', move); document.removeEventListener('pointerout', out) }
-  }, [here, rest, stage.k])
+  }, [here, asked, rest, stage.k])
 
-  const drawn = useRef('')
-  const step = useCallback((dt: number) => {
-    const full = fullNow()
-    const lock = held()
-    const want = swell(it.weights, pullOf(rest, here ? (lock ? middle(lock) : at.current) : null))
-    const { x, v } = size.current!
-    const aim = showing(layout(stage.w, stage.h, want))
-    const s = shows.current!
-    const ease = reduced ? 1 : 1 - Math.exp(-dt * 13)
-    for (const id of fieldIds) for (const k of ['line', 'tools'] as const) s[id][k] = Math.abs(aim[id][k] - s[id][k]) < 0.01 ? aim[id][k] : s[id][k] + (aim[id][k] - s[id][k]) * ease
-    for (const id of fieldIds) {
-      if (reduced) { x[id] = want[id]; v[id] = 0; continue }
-      const n = Math.max(1, Math.ceil(dt / 0.008))
-      for (let i = 0; i < n; i++) {
-        v[id] += ((want[id] - x[id]) * STIFF - v[id] * DAMP) * (dt / n)
-        x[id] = Math.max(0.05, x[id] + v[id] * (dt / n))
-      }
-      if (Math.abs(want[id] - x[id]) < 0.002 && Math.abs(v[id]) < 0.01) x[id] = want[id]
-    }
-    const key = `${full.id} ${full.by.toFixed(4)} ${stage.w} ${stage.h} ${fieldIds.map((id) => x[id].toFixed(3) + s[id].line.toFixed(2) + s[id].tools.toFixed(2)).join()}`
-    if (key === drawn.current) return
-    drawn.current = key
-    setFrame({ ...full, boxes: layout(stage.w, stage.h, x, full), shows: Object.fromEntries(fieldIds.map((id) => [id, { ...s[id] }])) as Shows })
-  }, [fullNow, held, it.weights, rest, here, middle, reduced, stage])
-  useFrame(step)
-  // A new size of the window is there at once.
-  useLayoutEffect(() => step(0.016), [stage, step])
-
+  const onNear = useCallback((id: FieldId | null) => {
+    if (id) { byKey.current = true; at.current = middle(id) } else if (byKey.current) { byKey.current = false; at.current = null } else return
+    spring.current.still = false
+    setNear(id)
+  }, [middle])
+  const onOpen = useCallback((id: FieldId) => go(leads[id].area, leads[id].place), [go])
+  const writes = it.blanks.length > 0 && !says
+  const onGo = useCallback((id: FieldId) => (id === 'calendar' && writes ? begin() : onOpen(id)), [writes, begin, onOpen])
   const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .face`)?.focus({ preventScroll: true }), [])
   useImperativeHandle(keys, () => ({
     walk: (key) => {
@@ -137,107 +261,63 @@ export function Front({ world, data, stage, page, place, open, reduced, go, onLo
       walkTo(now ? beside(rest, now, key) : 'calendar')
     },
     skip: () => { if (!arrive.get()) return false; arrive.jump(0); return true },
-  }), [near, rest, walkTo, arrive])
+    key: (e) => {
+      const el = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey) return false
+      if (!walk) {
+        // Enter with nothing in particular chosen begins the day.
+        if (e.key !== 'Enter' || typing || !writes || el.closest('button, input, [tabindex="0"]')) return false
+        e.preventDefault()
+        begin()
+        return true
+      }
+      const typed = el.tagName === 'INPUT'
+      if (e.key === 'Escape') stop()
+      else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1) }
+      else if (e.key === 'Enter') { if (typed || !el.closest('.ask button:not([role="radio"])')) { e.preventDefault(); enter.current?.() } }
+      else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) next()
+      else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) next(-1)
+      return true
+    },
+  }), [near, rest, walkTo, arrive, walk, writes, typing, begin, stop, next])
+  // Where the question can be answered from the keyboard, the keyboard is there.
+  useEffect(() => {
+    if (!asked) return
+    const timer = setTimeout(() => { if (!document.activeElement?.closest('.ask')) document.querySelector<HTMLElement>('.ask [role="slider"], .ask [autofocus], .ask input')?.focus({ preventScroll: true }) }, reduced ? 0 : 240)
+    return () => clearTimeout(timer)
+  }, [asked, reduced])
 
-  const { boxes, id: grown, by } = frame
-  if (!here && by > 0.998) return null
-  const lit = here ? (held() ?? near) : null
+  const [gone, setGone] = useState(false)
+  useFrame(() => { const now = !here && clamp(open[leads[last.current].area].get()) > 0.998; if (now !== gone) setGone(now) })
+  if (!here && gone) return null
+  const lit = here && !asked ? (locked() ?? near) : null
   return (
-    <div className="front" inert={!here} data-moving={by > 0.01 || undefined}>
+    <div className="front" inert={!here} data-asking={!!asked || undefined}>
       {fieldIds.map((id) => (
-        <Field
-          key={id} id={id} box={boxes[id]} room={frame.shows[id]} it={it} world={world} data={data} by={id === grown ? by : 0} away={id === grown ? 0 : by} near={lit === id}
-          door={leads[id].place && leads[id].place !== place ? undefined : leads[id].area} logged={logged?.field === id ? logged : null} onLog={onLog}
-          onGo={() => go(leads[id].area, leads[id].place)}
-          onKey={() => { byKey.current = true; at.current = middle(id); setNear(id) }} onLeave={() => { if (byKey.current) { byKey.current = false; at.current = null; setNear(null) } }}
+        <At
+          key={id} places={places} id={id} it={it} world={world} data={data} stage={stage} near={lit === id} loud={!asked && !says && loud === id} pale={it.lacking.includes(id) && id !== 'calendar'}
+          door={leads[id].place && leads[id].place !== place ? undefined : leads[id].area} logged={logged?.field === id && !asked ? logged : null} held={held && (held.what === 'water') === (id === 'daily') ? held : null} setHeld={setHeld}
+          asking={asked && homeOf[asked] === id ? asking : null} says={id === 'calendar' ? says : null} onLog={onLog} onGo={onGo} onOpen={onOpen} onNear={onNear}
         />
       ))}
+      <Corner places={places} hour={data.hour} waiting={world.gym.store.waiting} backups={backups} onAsk={onAsk} onBackups={onBackups} />
     </div>
   )
 }
+const NONE: Room = { line: 0, tools: 0, tier: 0, rows: 0 }
 
-interface FieldProps {
-  id: FieldId
-  box: Box
-  room: { line: number; tools: number }
-  it: Facts
-  world: World
-  data: Snapshot
-  /** How far it has grown to fill the window. */
-  by: number
-  /** How far another one has. */
-  away: number
-  near: boolean
-  door: AreaId | undefined
-  logged: Props['logged']
-  onLog: Hand['onLog']
-  onGo: () => void
-  onKey: () => void
-  onLeave: () => void
-}
-/** Where the words stand, how much of the height the big ones may take, and how large they get. */
-const SET: Record<FieldId, { foot?: true; big: number; most: number; rows: number; side?: number; tools: number }> = {
-  calendar: { big: 0.4, most: 118, rows: 3, tools: 0 }, gym: { foot: true, big: 0.17, most: 104, rows: 1, tools: 1 }, food: { foot: true, big: 0.24, most: 120, rows: 1, tools: 1 },
-  daily: { foot: true, big: 0.27, most: 130, rows: 1, tools: 2 }, wall: { foot: true, big: 1, most: 128, rows: 5, tools: 0 }, college: { big: 0.32, most: 150, rows: 1, tools: 2 },
-  money: { big: 0.3, most: 150, rows: 1, tools: 1 }, outreach: { big: 0.3, most: 190, rows: 1, tools: 3 }, patterns: { big: 0.36, most: 110, rows: 2, side: 0.42, tools: 3 },
-}
-const [NAME, LINE, ROW] = [26, 21, 42]
-
-function Field({ id, box, room, it, world, data, by, away, near, door, logged, onLog, onGo, onKey, onLeave }: FieldProps) {
-  const x = Math.round(box.x)
-  const y = Math.round(box.y)
-  const w = Math.max(0, Math.round(box.x + box.w) - x)
-  const h = Math.max(0, Math.round(box.y + box.h) - y)
-  const set = SET[id]
-  const { big, line } = it.said[id]
-  const beside = set.side ? progress(w, 340, 362) : 0
-  const wide = Math.max(60, (beside ? w - beside * (w - Math.min(w * set.side!, 250)) : w) - PAD * 2 + (beside ? 10 : 0))
-  const wall = id === 'wall'
-  /** The small line stays clear of the glass in Daily. */
-  const across = id === 'daily' ? wide - glassOf(w) + 8 : wide
-  const writing = id === 'calendar' && world.todos.text !== null && !world.todos.picked && !it.day.tasks.some((t) => t.id === world.todos.picked?.id)
-  // An empty field has only its name, so it doesn't stand there twice.
-  const named = big !== leads[id].name
-  const top = PAD - 4 + (id === 'college' && !named ? NAME + 4 : 0)
-  const letters = fit(big, wide, wall ? h - NAME - PAD * 2 - (room.tools ? ROW : 0) : Math.max(36, h * set.big), set.most, set.rows)
-  const text = logged?.said ?? line
-  const lines = text ? Math.min(id === 'calendar' || id === 'daily' ? 3 : 2, Math.ceil((lengthOf(text) * 16.8) / across)) : 0
-  const bigTall = letters.lines.length * letters.size * LEAD
-  const lineTall = room.line * lines * LINE + (lines ? 10 * room.line : 0)
-  const spare = h - top - NAME - bigTall - lineTall
-  // The Calendar has its list, as far as there is room above the hours.
-  const rows = id === 'calendar' ? Math.max(0, Math.floor((spare - clamp(h * 0.13, 28, 92) - 78) / ROW)) : set.tools
-  const shownTools = it.empty && !['calendar', 'money', 'daily'].includes(id) ? 0 : id === 'calendar' ? room.tools * (rows > 0 ? 1 : 0) : room.tools
-  const many = id === 'outreach' ? Math.min(rows, world.outreach.due.length) : id === 'college' ? Math.min(rows, Math.max(0, world.college.coming.length - 1)) : id === 'patterns' ? Math.min(rows, world.patterns.offers.length) : id === 'food' ? Math.min(1, it.usual.length) : wall ? 1 : rows
-  const toolTall = shownTools * (many * ROW + (many ? 10 : 0))
-  const words = top + (named ? NAME : 0) + bigTall + lineTall + toolTall + PAD
-  // Grown to a page, or pushed out by one, a field has no words.
-  const gone = (1 - smooth(progress(by, 0.04, 0.34))) * (1 - progress(away, 0.2, 0.55)) * progress(h, 64, 112) * progress(w, 96, 150)
-  const Pic = pictures[id]
-  const Tool = tools[id]
-  const style = { left: x, top: y, width: w + 1, height: h + 1 }
-  if (w < 2 || h < 2) return null
+/** The strip over the right column: the day, the line for everything, the backups and the time. */
+function Corner({ places, hour, waiting, backups, onAsk, onBackups }: { places: Places; hour: number; waiting: number; backups: boolean; onAsk: () => void; onBackups: () => void } & Partial<ComponentProps<'div'>>) {
+  const { box: { x, y, w, h } } = useNow(places, 'corner')
+  if (w < 60 || h < 12) return null
   return (
-    <section className={`field f-${id}`} data-field={id} data-near={near || undefined} data-foot={set.foot} style={style} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.face')) onKey() }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onLeave() }}>
-      <svg className="pic" width={w + 1} height={h + 1} aria-hidden="true"><Pic world={world} it={it} w={w} h={h} words={words} /></svg>
-      <button type="button" className="face" data-door={door} aria-label={`${leads[id].name}. ${big}${line ? `, ${line}` : ''}`} onClick={onGo} />
-      <div className="words" style={{ opacity: gone, ...(set.foot && !wall ? { top: h - words } : { top: 0 }), height: wall ? h : words, width: wide + PAD * 2 } as CSSProperties}>
-        {named && <span className="name" style={{ top }}>{leads[id].name}</span>}
-        {writing ? <div className="adding" style={{ top: top + NAME + 4 }}><AddLine todos={world.todos} onAdd={() => onLog('todos')} /></div> : (
-          <>
-            <b className="big" style={{ top: wall ? h - PAD - bigTall - toolTall : top + (named ? NAME : 0), fontSize: `${letters.size.toFixed(2)}px`, lineHeight: `${(letters.size * LEAD).toFixed(2)}px` }}>{letters.lines.map((l, i) => <span key={i}>{l}</span>)}</b>
-            {lines > 0 && (
-              <p className="line" style={{ top: top + (named ? NAME : 0) + bigTall + 10, opacity: room.line, width: across }}>
-                {text}{logged?.said && logged.undoable > 0 && <button type="button" className="undo" {...still} onClick={logged.undo}>Undo</button>}
-              </p>
-            )}
-            {shownTools > 0.02 && many > 0 && (
-              <div className="tools" inert={shownTools < 0.6} style={{ opacity: smooth(shownTools), ...(wall ? { bottom: PAD - 8 } : { top: top + (named ? NAME : 0) + bigTall + lineTall + 12 }) }}><Tool world={world} it={it} data={data} rows={rows} onLog={onLog} /></div>
-            )}
-          </>
-        )}
-      </div>
-      {by > 0.3 && <i className="veil" style={{ opacity: smooth(progress(by, 0.36, 0.74)) }} />}
-    </section>
+    <div className="front-corner" style={{ left: x, top: y, width: w, height: h, opacity: progress(w, 340, 420) * progress(h, 30, 50) }}>
+      <span className="corner-day">{waiting ? <b role="status" title="The app was closed. Open start.bat again, and they are saved by themselves. Until then they are kept here.">{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for start.bat</b> : dayDate(0).toLocaleDateString(undefined, w > 520 ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+      <button type="button" className="corner-ask" onClick={onAsk} aria-label="Find or log anything" title="Find or log anything (Ctrl K)">
+        <svg width="17" height="17" viewBox="0 0 17 17" aria-hidden="true"><circle cx="7.500" cy="7.500" r="5" /><path d="M11.300 11.300L15 15" /></svg><kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" className="corner-backups" data-backups aria-expanded={backups} onClick={onBackups}>Backups</button>
+      <time>{clock(hour, true)}</time>
+    </div>
   )
 }

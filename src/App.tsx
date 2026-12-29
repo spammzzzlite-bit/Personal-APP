@@ -288,6 +288,7 @@ export function App() {
         if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
+      if (page === 'home' && !problem && front.current?.key(e)) return
       const plans = page === 'home' || page === 'calendar'
       if (page === 'calendar' && !problem && planner.current.key(e)) {
         const inside = (e.target as HTMLElement).tagName === 'INPUT'
@@ -365,6 +366,8 @@ export function App() {
     },
     [day.value, along, scrub, release],
   )
+  const ask = useCallback(() => setAsking(true), [])
+  const toggleBackups = useCallback(() => setBackups((b) => !b), [])
   const closeBackups = useCallback(() => setBackups(false), [])
   const restored = useCallback(() => {
     for (const id of placeIds) latest.current[id].forget()
@@ -473,7 +476,7 @@ export function App() {
       <FigureCuts />
       <main>
         <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} />
-        {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} keys={front} />}
+        {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} onAsk={ask} backups={backups} onBackups={toggleBackups} keys={front} />}
         <Body open={open.health}><You
           stage={stage} doors={doors} frames={frames} open={open} walk={walk} at={at} stands={stands} inside={page === 'health'} home={false} tones={inGym ? gym.tones : tonesToday} near={near} feet={feet}
           onNear={inGym ? gym.setNear : undefined} onPress={inGym && !problem ? gym.press : undefined} onStroke={gym.stroke}
@@ -503,7 +506,7 @@ export function App() {
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       <Top inside={open.inside} home={page === 'home' && !problem}>
-        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={() => setBackups((b) => !b)} waiting={gym.store.waiting} onAsk={() => setAsking(true)} /></Still>
+        <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         <Words className={page === 'health' ? `headline ${place} desk-words` : isDesk(page) ? `headline ${page} desk-words of-${page}` : 'headline'} key={page === 'health' ? place : page}>
           {page === 'home' ? problem && (
             <>

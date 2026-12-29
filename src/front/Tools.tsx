@@ -2,14 +2,16 @@ import { useState } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import { Check } from '../calendar/Icon'
-import { skies, SkyIcon } from '../calendar/skies'
 import { clock, type Live, type Snapshot } from '../data/derive'
 import { shortAt } from '../daily/sleep'
 import { kcalText } from '../food/meals'
 import { quickPicks } from '../health/workouts'
 import type { Place } from '../health/sides'
+import { clamp } from '../motion'
 import { wayOf } from '../outreach/leads'
 import type { Facts } from './facts'
+import { Stroke } from './Hands'
+import { ROW } from './setting'
 import type { FieldId } from './plan'
 
 /* What can be done right in a field, once it is large enough. One row of it, or a few lines. */
@@ -18,46 +20,53 @@ export interface Hand {
   world: World
   it: Facts
   data: Snapshot
-  /** How many rows of 38 there is room for. */
+  /** How many rows there is room for. */
   rows: number
+  /** How wide the field is. */
+  w: number
+  /** How large the stage is drawn. */
+  k: number
+  /** In the evening: begins with what isn't written down yet. */
+  onWrite: (() => void) | null
   /** Something was logged here, so its words and its undo belong here. */
   onLog: (to: Place | 'todos' | 'money' | 'outreach') => void
 }
 const short = (t: string, most = 22) => (t.length <= most ? t : `${t.slice(0, most - 1).trimEnd()}…`)
 
-/** What is open today, each with a circle to tick. The first one is what the big words say. */
-function Todo({ x, world, onLog, big }: { x: Live; world: World; onLog: Hand['onLog']; big?: boolean }) {
-  const { todos } = world
-  const todo = x.todo!
-  return (
-    <span className="todo" data-big={big || undefined}>
-      <button type="button" className="tick-it" aria-label={`${todo.text} is done`} {...still} onClick={() => { todos.finish(todo); onLog('todos') }}><Check on={false} size={big ? 34 : 24} />{big && <b>Done</b>}</button>
-      {!big && <button type="button" className="open-it" data-id={todo.id} onClick={() => todos.pick(todo)}><b>{short(todo.text, 30)}</b><span>{x.loose || !x.plan ? 'any time' : clock(x.plan[0], true)}</span></button>}
-    </span>
-  )
-}
-function Plan({ world, it, data, rows, onLog }: Hand) {
-  const { todos, calendar, today } = world
-  const { focus } = data
-  const first = focus?.todo && focus.state !== 'done' ? focus : null
-  const rest = data.today.filter((x) => x.todo && x.state !== 'done' && x !== first).sort((a, b) => Number(!!a.loose) - Number(!!b.loose) || a.plan![0] - b.plan![0])
-  const { note } = it.day
-  const asks = it.evening && !it.empty
-  const free = Math.max(0, rows - 1 - (asks ? 1 : 0))
+/** The to-do that the big words are about. */
+export const firstOf = ({ focus }: Snapshot) => (focus?.todo && focus.state !== 'done' ? focus : null)
+const openIn = (data: Snapshot, but: Live | null) => data.today.filter((x) => x.todo && x.state !== 'done' && x !== but).sort((a, b) => Number(!!b.loose) - Number(!!a.loose) || a.plan![0] - b.plan![0])
+/** What is still open today, first what has no hour, because the rest stands on the hours below. Draw a stroke through a name, or press its circle. */
+function Plan({ world, it, data, rows, w, k, onLog, onWrite }: Hand) {
+  const { todos, links } = world
+  const first = firstOf(data)
+  const said = it.loud === 'calendar' && !onWrite && !it.lesson ? first : null
+  const rest = openIn(data, said)
+  const done = (x: Live) => { todos.finish(x.todo!); onLog('todos') }
+  const across = w > 620 ? 2 : 1
+  const shown = rest.slice(0, Math.max(0, rows - 1) * across)
+  const more = rest.length - shown.length
   return (
     <>
       <div className="row">
-        {first && <Todo x={first} world={world} onLog={onLog} big />}
-        {first?.todo && <button type="button" className="do" data-id={first.todo.id} onClick={() => todos.pick(first.todo!)}>Change</button>}
+        {onWrite && <button type="button" className="do main" onClick={onWrite}>Write it down<kbd>Enter</kbd></button>}
+        {said && <button type="button" className="tick-it" aria-label={`${said.todo!.text} is done`} {...still} onClick={() => done(said)}><Check on={false} size={34} /><b>Done</b></button>}
+        {said && <button type="button" className="do" data-id={said.todo!.id} onClick={() => todos.pick(said.todo!)}>Change</button>}
         <button type="button" className="do" onClick={() => todos.begin()}>Add something</button>
+        {more > 0 && <button type="button" className="more" onClick={() => links.go('calendar')}>{more} more today</button>}
       </div>
-      {asks && rows > 1 && (
-        <div className="row skies-row" role="group" aria-label="How the day was">
-          <span>{note ? skies.find((s) => s.id === note.sky)?.name : 'How was it?'}</span>
-          {skies.map((s) => <button key={s.id} type="button" className="sky" aria-pressed={note?.sky === s.id} aria-label={s.name} title={s.name} onClick={() => calendar.setSky(today, s.id)}><SkyIcon sky={s.id} size={26} /></button>)}
+      {shown.length > 0 && (
+        <div className="todos" style={{ '--across': across, width: Math.min(w - 44, across * 330) } as React.CSSProperties}>
+          {shown.map((x) => (
+            <div key={x.id} className="row todo">
+              <button type="button" className="tick-it" aria-label={`${x.todo!.text} is done`} {...still} onClick={() => done(x)}><Check on={false} size={24} /></button>
+              <Stroke rows={[short(x.todo!.text, 24)]} className="open-it" k={k} label={`${x.todo!.text}, ${x.loose || !x.plan ? 'any time' : clock(x.plan[0], true)}`} onDone={() => done(x)} onOpen={() => todos.pick(x.todo!)}>
+                {!x.loose && x.plan && <em>{clock(x.plan[0], true)}</em>}
+              </Stroke>
+            </div>
+          ))}
         </div>
       )}
-      {rest.slice(0, rest.length > free ? Math.max(0, free) : free).map((x) => <div key={x.id} className="row"><Todo x={x} world={world} onLog={onLog} /></div>)}
     </>
   )
 }
@@ -71,7 +80,7 @@ function Eat({ world: { food, today }, it, onLog }: Hand) {
     </div>
   )
 }
-function Keep({ world: { daily, today }, onLog }: Hand) {
+function Keep({ world: { daily, today }, rows, onLog }: Hand) {
   const left = daily.missing(today)
   const night = daily.day === today ? daily.offer : null
   const [text, setText] = useState('')
@@ -84,10 +93,10 @@ function Keep({ world: { daily, today }, onLog }: Hand) {
         {daily.list.length > 0 && left.length > 0 && <button type="button" className="do" onClick={() => { daily.tookAll(today); onLog('daily') }}>Took all</button>}
         {night && <button type="button" className="do" onClick={() => { daily.rest(night, { date: today }); onLog('daily') }}>{`Slept ~${shortAt(night.from)} to ${shortAt(night.to)}`}</button>}
       </div>
-      <form className="row write" onSubmit={(e) => { e.preventDefault(); if (good && daily.log(parts, today)) { daily.write(''); setText(''); onLog('daily') } }}>
+      {rows > 1 && <form className="row write" onSubmit={(e) => { e.preventDefault(); if (good && daily.log(parts, today)) { daily.write(''); setText(''); onLog('daily') } }}>
         <input value={text} autoComplete="off" spellCheck={false} aria-label="Steps, weight, sleep or water" placeholder="8200 steps, 72.4 kg" onChange={(e) => { setText(e.target.value); daily.write(e.target.value) }} />
         {text && <button type="submit" className="do" disabled={!good}>Log</button>}
-      </form>
+      </form>}
     </>
   )
 }
@@ -122,3 +131,12 @@ function Ask({ world: { patterns, links } }: Hand) {
 const Hang = ({ world: { links } }: Hand) => <div className="row"><button type="button" className="do" onClick={() => links.go('health', 'wall')}>Hang something</button></div>
 
 export const tools: Record<FieldId, (p: Hand) => React.ReactNode> = { calendar: Plan, gym: Train, food: Eat, daily: Keep, wall: Hang, college: Learn, money: Spend, outreach: Write, patterns: Ask }
+
+/** How many rows a field has to show, for as much height as is left over. */
+export function rowsFor(id: FieldId, { world, it, data }: Pick<Hand, 'world' | 'it' | 'data'>, spare: number): number {
+  if (it.empty) return id === 'calendar' || id === 'money' || id === 'daily' ? 1 : 0
+  // The hours below need their room, and something above them.
+  if (id === 'calendar') return clamp(Math.floor((spare - 132) / ROW), 0, 1 + openIn(data, null).length)
+  const most = { gym: 1, food: Math.min(1, it.usual.length), daily: 2, wall: 1, money: 1, outreach: Math.min(3, world.outreach.due.length), college: Math.min(3, Math.max(0, world.college.coming.length - 1)), patterns: Math.min(3, world.patterns.offers.length) }[id]
+  return clamp(Math.floor((spare - 90) / ROW), 0, most)
+}

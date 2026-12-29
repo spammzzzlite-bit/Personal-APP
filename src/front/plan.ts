@@ -1,4 +1,4 @@
-import { clamp, lerp } from '../motion'
+import { clamp } from '../motion'
 
 /*
  * How the window is divided. Every field keeps its neighbours for good and only its size changes: a tree of cuts, down and
@@ -9,25 +9,29 @@ export type FieldId = 'calendar' | 'money' | 'outreach' | 'gym' | 'food' | 'coll
 /** In the order you read them, which is the order Tab takes. */
 export const fieldIds: readonly FieldId[] = ['calendar', 'gym', 'college', 'daily', 'wall', 'food', 'patterns', 'money', 'outreach']
 
+/** The strip with the clock, Ctrl K and Backups is a small part of its own, over the right column. */
+type Leaf = FieldId | 'corner'
 type Cut = { across: Part[] } | { down: Part[] }
-type Part = FieldId | Cut
+type Part = Leaf | Cut
 const TREE: Part = { across: [
   { down: ['calendar', { across: ['money', 'outreach'] }] },
   { down: ['gym', 'food'] },
-  { down: ['college', { across: ['daily', 'wall'] }, 'patterns'] },
+  { down: ['corner', 'college', { across: ['daily', 'wall'] }, 'patterns'] },
 ] }
 
 export interface Box { x: number; y: number; w: number; h: number }
-export type Boxes = Record<FieldId, Box>
+export type Boxes = Record<Leaf, Box>
 export type Weights = Record<FieldId, number>
 
-/** No field gets smaller than this, so its name can always be read. College has the corner with the clock in it. */
-const [LEAST_W, LEAST_H] = [168, 122]
-const LEAST: Partial<Record<FieldId, [w: number, h: number]>> = { college: [430, 204], calendar: [300, 200], gym: [LEAST_W, 280], food: [LEAST_W, 190] }
+/** No field gets smaller than this, so its name and its number can always be read. */
+const [LEAST_W, LEAST_H] = [178, 122]
+/** How tall the strip with the clock is. It never grows. */
+export const CORNER = 54
+const LEAST: Partial<Record<Leaf, [w: number, h: number]>> = { corner: [430, CORNER], college: [430, 170], calendar: [340, 250], gym: [204, 290], food: [204, 190], money: [184, 150], outreach: [184, 150] }
 
 const parts = (p: Cut) => ('across' in p ? p.across : p.down)
-const weigh = (p: Part, w: Weights): number => (typeof p === 'string' ? w[p] : parts(p).reduce((sum, c) => sum + weigh(c, w), 0))
-const has = (p: Part, id: FieldId): boolean => (typeof p === 'string' ? p === id : parts(p).some((c) => has(c, id)))
+const weigh = (p: Part, w: Weights): number => (typeof p === 'string' ? (p === 'corner' ? 0 : w[p]) : parts(p).reduce((sum, c) => sum + weigh(c, w), 0))
+const has = (p: Part, id: Leaf): boolean => (typeof p === 'string' ? p === id : parts(p).some((c) => has(c, id)))
 /** The least a part needs along one side. */
 function least(p: Part, wide: boolean): number {
   if (typeof p === 'string') return LEAST[p]?.[wide ? 0 : 1] ?? (wide ? LEAST_W : LEAST_H)
@@ -49,18 +53,29 @@ export function share(length: number, weights: number[], mins: number[]): number
   }
 }
 
-/** One field on its way to fill the window. It pushes the others over the edges. */
-export interface Full { id: FieldId; by: number }
+/** One field on its way to fill the window, or as much of its width and height as `most` says. It pushes the others to the edges, or over them. */
+export interface Full { id: FieldId; by: number; most?: number }
+/** How much of the window the field you are asked in takes. */
+export const ASKING = 0.8
 
-export function layout(w: number, h: number, weights: Weights, full: Full | null = null): Boxes {
+/** The window, divided. Several may be on their way at once, one leaving as the next one comes; together never more than one whole. */
+export function layout(w: number, h: number, weights: Weights, full: Full | readonly Full[] | null = null): Boxes {
+  const fulls = (full ? [full].flat() as Full[] : []).filter((f) => f.by > 0)
+  const over = Math.max(1, fulls.reduce((sum, f) => sum + f.by, 0))
   const out = {} as Boxes
   const lay = (p: Part, box: Box) => {
     if (typeof p === 'string') return void (out[p] = box)
     const wide = 'across' in p
     const all = parts(p)
     const long = wide ? box.w : box.h
-    let sizes = share(long, all.map((c) => weigh(c, weights)), all.map((c) => least(c, wide)))
-    if (full && full.by > 0 && has(p, full.id)) sizes = sizes.map((s, i) => lerp(s, has(all[i], full.id) ? long : 0, Math.min(1, full.by)))
+    const plain = share(long, all.map((c) => weigh(c, weights)), all.map((c) => least(c, wide)))
+    const sizes = [...plain]
+    for (const { id, by, most = 1 } of fulls) {
+      const own = all.findIndex((c) => has(c, id))
+      if (own < 0) continue
+      const others = long - plain[own]
+      plain.forEach((s, i) => { sizes[i] += (by / over) * ((i === own ? Math.max(s, long * most) : others ? (s / others) * (long - Math.max(plain[own], long * most)) : 0) - s) })
+    }
     let at = 0
     all.forEach((c, i) => {
       lay(c, wide ? { x: box.x + at, y: box.y, w: sizes[i], h: box.h } : { x: box.x, y: box.y + at, w: box.w, h: sizes[i] })
@@ -142,26 +157,41 @@ export interface Standing {
   /** Nothing is written down anywhere. */
   empty: boolean
 }
-const BASE: Weights = { calendar: 2.9, gym: 1.35, college: 1.15, daily: 0.8, wall: 0.95, food: 0.8, patterns: 0.85, money: 1.1, outreach: 0.8 }
-/** What matters now gets more room, so the window itself says how the day stands. */
+const BASE: Weights = { calendar: 3.2, gym: 1.35, college: 1.25, daily: 0.75, wall: 0.8, food: 0.85, patterns: 0.8, money: 1.05, outreach: 0.85 }
+/** What matters now. There is always exactly one: it has the one hot colour and the largest words. */
+export function loudOf(s: Standing): FieldId {
+  if (s.empty || (s.hour >= 20 && s.blanks.length)) return 'calendar'
+  if (s.due !== null && s.due <= 1) return 'college'
+  return (s.soon && s.about) || 'calendar'
+}
+/** What matters now gets more room, so the window itself says how the day stands: the morning, a class, the gym, the evening and the day before an exam are different pictures. */
 export function weightsFor(s: Standing): Weights {
   const w = { ...BASE }
-  if (s.empty) return { ...w, calendar: 3.1, wall: 0.8 }
-  if (s.soon) w.calendar += 0.7
-  if (s.about && s.about !== 'calendar') w[s.about] += s.soon ? 0.8 : 0.35
-  if (s.due !== null) w.college += s.due <= 1 ? 2.4 : s.due <= 3 ? 1 : s.due <= 7 ? 0.35 : 0
-  w.outreach += Math.min(0.5, s.letters * 0.13)
-  if (s.bill !== null && s.bill <= 3) w.money += 0.45
-  if (s.hungry) w.food += 0.7
-  if (s.trained) w.gym += 0.35
-  if (s.hour < 11) w.wall += 0.55
-  for (const id of new Set(s.blanks)) w[id] += 0.9
-  if (s.hour >= 21 && !s.blanks.length) w.patterns += 0.6
+  if (s.empty) return { ...w, calendar: 3.4, college: 1, patterns: 0.9 }
+  const loud = loudOf(s)
+  const evening = s.hour >= 20 && s.blanks.length > 0
+  // Before the day begins: the night you had and the line on your wall.
+  if (s.hour < 11 && loud !== 'college') Object.assign(w, { calendar: 2.7, daily: 1.75, wall: 1.75, college: 1.05, patterns: 0.55, gym: 0.95 })
+  if (loud !== 'calendar') {
+    w.calendar = 1.9
+    w[loud] = loud === 'college' ? 4.4 : 3.7
+    if (loud === 'gym') w.food = 0.7
+  } else if (s.soon) w.calendar += 0.5
+  if (s.due !== null && loud !== 'college') w.college += s.due <= 1 ? 1.6 : s.due <= 3 ? 0.8 : s.due <= 7 ? 0.3 : 0
+  w.outreach += Math.min(0.4, s.letters * 0.11)
+  if (s.bill !== null && s.bill <= 3) w.money += 0.4
+  if (s.hungry && !evening) w.food += 0.6
+  if (s.trained) w.gym += 0.3
+  if (evening) {
+    w.patterns = 0.5
+    w.college = Math.min(w.college, 1)
+    for (const id of new Set(s.blanks)) if (id !== 'calendar') w[id] += 0.6
+  } else if (s.hour >= 20) w.patterns += 1
   return w
 }
 
 /** From what size on there is room for what you can do in a field. */
-const TOOLS: Record<FieldId, [w: number, h: number]> = { calendar: [300, 300], gym: [420, 400], food: [400, 360], daily: [380, 400], wall: [420, 340], college: [430, 430], money: [330, 340], outreach: [400, 440], patterns: [400, 300] }
+const TOOLS: Record<FieldId, [w: number, h: number]> = { calendar: [300, 300], gym: [420, 400], food: [400, 360], daily: [380, 400], wall: [420, 340], college: [430, 400], money: [330, 340], outreach: [400, 440], patterns: [400, 300] }
 /** What fits in a field: its number always, then a line, then what you can do there. */
 export const roomFor = (id: FieldId, { w, h }: Box) => ({ line: w >= 210 && h >= 158, tools: w >= TOOLS[id][0] && h >= TOOLS[id][1] })
 

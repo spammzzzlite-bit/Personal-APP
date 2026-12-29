@@ -1,18 +1,47 @@
-/* The main page: nine fields that touch. Every colour comes from FRONT in day/theme.ts. */
+/* Home: nine fields that touch. Every colour comes from FRONT in day/theme.ts. */
 .front {
   position: absolute;
   inset: 0;
   overflow: clip;
-  background: var(--f-calendar-g);
-  --ease: cubic-bezier(0.3, 0.9, 0.25, 1);
+  background: var(--desk);
 }
 .front[inert] {
   pointer-events: none;
 }
+
+/* The colours of each field: its ground, what is written in it, and what is drawn in it from what counts to what lies behind. */
+.f-calendar { --g: var(--f-calendar-g); --i: var(--f-calendar-i); --lit: var(--f-calendar-lit); --mid: var(--f-calendar-mid); --deep: var(--f-calendar-deep); }
+.f-gym { --g: var(--f-gym-g); --i: var(--f-gym-i); --lit: var(--f-gym-lit); --mid: var(--f-gym-mid); --deep: var(--f-gym-deep); }
+.f-food { --g: var(--f-food-g); --i: var(--f-food-i); --lit: var(--f-food-lit); --mid: var(--f-food-mid); --deep: var(--f-food-deep); }
+.f-daily { --g: var(--f-daily-g); --i: var(--f-daily-i); --lit: var(--f-daily-lit); --mid: var(--f-daily-mid); --deep: var(--f-daily-deep); }
+.f-wall { --g: var(--f-wall-g); --i: var(--f-wall-i); --lit: var(--f-wall-lit); --mid: var(--f-wall-mid); --deep: var(--f-wall-deep); }
+.f-college { --g: var(--f-college-g); --i: var(--f-college-i); --lit: var(--f-college-lit); --mid: var(--f-college-mid); --deep: var(--f-college-deep); }
+.f-money { --g: var(--f-money-g); --i: var(--f-money-i); --lit: var(--f-money-lit); --mid: var(--f-money-mid); --deep: var(--f-money-deep); }
+.f-outreach { --g: var(--f-outreach-g); --i: var(--f-outreach-i); --lit: var(--f-outreach-lit); --mid: var(--f-outreach-mid); --deep: var(--f-outreach-deep); }
+.f-patterns { --g: var(--f-patterns-g); --i: var(--f-patterns-i); --lit: var(--f-patterns-lit); --mid: var(--f-patterns-mid); --deep: var(--f-patterns-deep); }
+/* Not written down yet: pale, with a breath of its own colour. */
+.front .f-gym[data-pale] { --g: var(--f-gym-pale); --i: var(--f-gym-ink); --deep: var(--f-gym-faint); }
+.front .f-food[data-pale] { --g: var(--f-food-pale); --i: var(--f-food-ink); --deep: var(--f-food-faint); }
+.front .f-daily[data-pale] { --g: var(--f-daily-pale); --i: var(--f-daily-ink); --deep: var(--f-daily-faint); }
+.front .f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
+.front [data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
+/* What matters now. There is only one of it. */
+.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); }
+
 .front .field {
   position: absolute;
   overflow: clip;
   contain: strict;
+  /* On the way into its page the ground turns into the page's. */
+  background: color-mix(in oklab, var(--desk) var(--go, 0%), var(--g));
+  color: var(--i);
+  transition: background-color 0.5s ease-out;
+}
+.front .field[data-moving] {
+  transition: none;
+}
+.front[data-asking] .field {
+  transition: background-color 0.7s ease-out;
 }
 .front .pic {
   position: absolute;
@@ -20,7 +49,9 @@
   left: 0;
   display: block;
 }
-.front .pic text {
+.front .pic text,
+.front .ask-pic text {
+  fill: var(--i);
   font: 600 14px/1 'Instrument Sans Variable', sans-serif;
 }
 .front .face {
@@ -36,9 +67,11 @@
   outline: 4px solid var(--i);
   outline-offset: -9px;
 }
+
+/* The words */
 .front .words {
   position: absolute;
-  left: 0;
+  inset: 0;
   pointer-events: none;
 }
 .front .words > * {
@@ -46,8 +79,18 @@
   left: 22px;
 }
 .front .name {
-  font: 650 17px/20px 'Bricolage Grotesque Variable', sans-serif;
+  top: 17px;
+  height: 22px;
+  font: 650 17px/22px 'Bricolage Grotesque Variable', sans-serif;
   white-space: nowrap;
+}
+.front button.name {
+  pointer-events: auto;
+}
+.front button.name:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 .front .big {
   display: block;
@@ -59,14 +102,14 @@
   letter-spacing: -0.035em;
   white-space: nowrap;
 }
-.front .big span {
+.front .big > span {
   display: block;
 }
 .front .line {
   margin: 0;
-  text-wrap: balance;
   font-size: 16px;
   line-height: 21px;
+  text-wrap: balance;
 }
 .front .undo {
   height: 21px;
@@ -78,17 +121,8 @@
   text-underline-offset: 3px;
   pointer-events: auto;
 }
-.front .veil {
-  position: absolute;
-  inset: 0;
-  background: var(--desk);
-  pointer-events: none;
-}
 
-/* What you can do there. */
-.front .tools {
-  pointer-events: none;
-}
+/* What you can do there */
 .front .tools button,
 .front .tools input {
   pointer-events: auto;
@@ -107,26 +141,39 @@
   height: 34px;
   padding: 0 14px;
   border-radius: 4px;
-  background: var(--i);
-  color: var(--g);
+  background: color-mix(in oklab, var(--i) 14%, var(--g));
+  color: var(--i);
   font-size: 15px;
   font-weight: 650;
 }
 .front .do:hover {
-  background: color-mix(in oklab, var(--i) 84%, var(--g));
+  background: color-mix(in oklab, var(--i) 26%, var(--g));
+}
+.front .do.main,
+.front .write .do {
+  background: var(--i);
+  color: var(--g);
+}
+.front .do.main:hover,
+.front .write .do:hover {
+  background: color-mix(in oklab, var(--i) 86%, var(--g));
 }
 .front .do:disabled {
   opacity: 0.45;
 }
-.front .do:focus-visible,
-.front .tick-it:focus-visible,
-.front .open-it:focus-visible,
-.front .sky:focus-visible {
+.front kbd {
+  margin-left: 9px;
+  font: 600 13px/1 'Instrument Sans Variable', sans-serif;
+  opacity: 0.72;
+}
+.front .words button:focus-visible,
+.front .ask button:focus-visible,
+.front-corner button:focus-visible {
   outline: 3px solid var(--i);
   outline-offset: 2px;
 }
 .front .write input {
-  width: 214px;
+  width: 200px;
   height: 34px;
   padding: 0;
   border: 0;
@@ -138,17 +185,25 @@
   outline: none;
   user-select: text;
 }
-.front .write input::placeholder {
+.front input::placeholder {
   color: var(--i);
-  opacity: 0.62;
+  opacity: 0.6;
 }
 .front .to {
   font-size: 15.5px;
 }
+.front .more {
+  margin-left: 8px;
+  font-size: 15px;
+}
+/* Two beside each other, as far as there is room. */
+.front .todos {
+  display: grid;
+  grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+  gap: 0 22px;
+}
 .front .todo {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+  gap: 9px;
 }
 .front .tick-it {
   display: flex;
@@ -158,213 +213,220 @@
   color: var(--i);
   font-size: 17px;
 }
-.front .tick-it .check-ring {
+.front .row > .tick-it + .do {
+  margin-left: 10px;
+}
+.front .check-ring {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
 }
-.front .tick-it .check-ring path {
+.front .check-ring path {
   opacity: 0;
 }
-.front .tick-it:hover .check-ring path {
+.front .tick-it:hover .check-ring path,
+.front .check-ring[data-on] path {
   opacity: 1;
 }
-.front .todo[data-big] {
-  margin-right: 14px;
+
+/* A stroke through a name, as long as the hand has gone. Pointed at, it begins. */
+.front .stroke {
+  color: inherit;
+  text-align: left;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.front .strike-big {
+  display: block;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.front .stroke-row {
+  display: block;
+}
+.front .stroke-row > span {
+  position: relative;
+  display: inline-block;
+}
+.front .stroke-row i {
+  position: absolute;
+  top: 54%;
+  left: -0.05em;
+  width: var(--drawn, 0%);
+  height: max(2px, 0.075em);
+  background: currentColor;
+  opacity: 0;
+  transition: width 0.22s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.front .stroke:hover .stroke-row i,
+.front .stroke[data-drawing] .stroke-row i {
+  width: var(--drawn, 7%);
+  opacity: 1;
+}
+.front .stroke[data-drawing='on'] .stroke-row i {
+  transition: none;
+}
+.front .stroke[data-drawing='through'] {
+  opacity: 0.62;
 }
 .front .open-it {
   display: flex;
-  gap: 9px;
-  height: 34px;
+  gap: 10px;
   align-items: baseline;
-  font-size: 16px;
+  height: 34px;
+  font-size: 17px;
+  font-weight: 650;
   line-height: 34px;
 }
-.front .open-it span {
+.front .open-it em {
   font-size: 15px;
-  opacity: 0.72;
+  font-style: normal;
+  font-weight: 500;
 }
-.front .open-it:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+
+/* The hours */
+.front .block-hand,
+.front .surface,
+.front .ask-end,
+.front .ask-level {
+  position: absolute;
+  touch-action: none;
 }
-.front .skies-row > span {
-  margin-right: 8px;
-  font-size: 16px;
-  font-weight: 600;
+.front .block-hand {
+  cursor: grab;
 }
-.front .sky {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
-  line-height: 0;
+.front .block-hand:hover,
+.front .block-hand[data-held] {
+  box-shadow: inset 0 0 0 2px var(--i);
 }
-.front .sky svg {
-  margin: 0 auto;
+.front .block-hand:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 1px;
 }
-.front .sky:hover {
-  background: var(--b);
-}
-.front .sky[aria-pressed='true'] {
+.front .block-hand b {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  padding: 0 9px;
   background: var(--i);
   color: var(--g);
+  font: 650 17px/28px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+}
+/* The water */
+.front .surface {
+  cursor: ns-resize;
+}
+.front .surface i {
+  position: absolute;
+  top: 15px;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--lit);
+}
+.front .surface:hover i,
+.front .surface[data-held] i {
+  top: 13px;
+  height: 7px;
+}
+.front .surface:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: -4px;
 }
 
-/* Each field, and what is drawn in it */
-.f-calendar {
-  --g: var(--f-calendar-g);
-  --i: var(--f-calendar-i);
-  --b: var(--f-calendar-b);
-}
-.f-gym {
-  --g: var(--f-gym-g);
-  --i: var(--f-gym-i);
-}
-.f-food {
-  --g: var(--f-food-g);
-  --i: var(--f-food-i);
-}
-.f-daily {
-  --g: var(--f-daily-g);
-  --i: var(--f-daily-i);
-}
-.f-wall {
-  --g: var(--f-wall-g);
-  --i: var(--f-wall-i);
-}
-.f-college {
-  --g: var(--f-college-g);
-  --i: var(--f-college-i);
-}
-.f-money {
-  --g: var(--f-money-g);
-  --i: var(--f-money-i);
-}
-.f-outreach {
-  --g: var(--f-outreach-g);
-  --i: var(--f-outreach-i);
-}
-.f-patterns {
-  --g: var(--f-patterns-g);
-  --i: var(--f-patterns-i);
-}
-.front .field {
-  background: var(--g);
-  color: var(--i);
-}
-.front .pic text {
-  fill: var(--i);
-}
+/* What is drawn in each */
 .front [data-faint] {
-  opacity: 0.4;
+  opacity: 0.55;
 }
-
 .f-calendar .gone {
-  fill: var(--b);
+  fill: var(--deep);
+}
+.f-calendar .ruler {
+  fill: var(--mid);
 }
 .f-calendar .now {
   fill: var(--i);
 }
-.f-calendar .pic .tick {
+.front .pic .tick {
   font-size: 13px;
 }
+.f-calendar .hour {
+  --h: var(--f-of-calendar);
+}
+.f-calendar .hour.of-college { --h: var(--f-of-college); }
+.f-calendar .hour.of-health { --h: var(--f-of-health); }
+.f-calendar .hour.of-money { --h: var(--f-of-money); }
+.f-calendar .hour.of-outreach { --h: var(--f-of-outreach); }
+.f-calendar .hour.of-calendar { --h: var(--lit); }
+.f-calendar[data-loud] .hour { --h: var(--lit); }
 .f-calendar .hour path {
   fill: var(--h);
 }
 .f-calendar .hour[data-as='class'] path {
-  fill: color-mix(in oklab, var(--i) 24%, var(--g));
+  fill: var(--mid);
 }
 .f-calendar .hour[data-as='done'] path {
-  opacity: 0.5;
-}
-.f-calendar .hour {
-  --h: var(--i);
-}
-.f-calendar .hour.of-college {
-  --h: var(--f-college-g);
-}
-.f-calendar .hour.of-health {
-  --h: var(--f-gym-g);
-}
-.f-calendar .hour.of-money {
-  --h: var(--f-money-g);
-}
-.f-calendar .hour.of-outreach {
-  --h: var(--f-outreach-strand);
+  opacity: 0.45;
 }
 
 .f-gym .figure {
-  --seam: var(--g);
-  --body: var(--f-gym-body);
-  --limb: var(--f-gym-limb);
-  --m0: var(--f-gym-lit);
-  --m1: var(--f-gym-lit);
-  --m2: color-mix(in oklab, var(--f-gym-lit) 82%, var(--g));
-  --m3: color-mix(in oklab, var(--f-gym-lit) 52%, var(--g));
-  --m4: color-mix(in oklab, var(--f-gym-lit) 26%, var(--g));
+  --seam: color-mix(in oklab, var(--page-seam) var(--go, 0%), var(--g));
+  --body: color-mix(in oklab, var(--page-body) var(--go, 0%), var(--deep));
+  --limb: color-mix(in oklab, var(--page-limb) var(--go, 0%), color-mix(in oklab, var(--deep) 74%, var(--g)));
+  --m0: color-mix(in oklab, var(--health-m0) var(--go, 0%), var(--lit));
+  --m1: color-mix(in oklab, var(--health-m1) var(--go, 0%), color-mix(in oklab, var(--lit) 86%, var(--mid)));
+  --m2: color-mix(in oklab, var(--health-m2) var(--go, 0%), color-mix(in oklab, var(--lit) 58%, var(--mid)));
+  --m3: color-mix(in oklab, var(--health-m3) var(--go, 0%), var(--mid));
+  --m4: color-mix(in oklab, var(--health-m4) var(--go, 0%), color-mix(in oklab, var(--mid) 55%, var(--deep)));
 }
 .f-gym .ground {
-  fill: var(--g);
+  fill: color-mix(in oklab, var(--desk) var(--go, 0%), var(--g));
 }
-
 .f-food .thread {
   fill: none;
 }
-.f-food .protein {
-  stroke: var(--f-food-protein);
-}
-.f-food .carbs {
-  stroke: var(--f-food-carbs);
-}
-.f-food .fat {
-  stroke: var(--f-food-fat);
-}
-
-.f-daily .night {
+.f-food .protein { stroke: color-mix(in oklab, var(--flow-protein) var(--go, 0%), var(--deep)); }
+.f-food .carbs { stroke: color-mix(in oklab, var(--flow-carbs) var(--go, 0%), var(--mid)); }
+.f-food .fat { stroke: color-mix(in oklab, var(--flow-fat) var(--go, 0%), var(--lit)); }
+.front .night {
   fill: none;
-  stroke: var(--f-daily-before);
-  stroke-width: 5;
+  stroke: color-mix(in oklab, var(--edge) var(--go, 0%), var(--mid));
+  stroke-width: 4.5;
   stroke-linejoin: round;
 }
-.f-daily .night.last {
-  stroke: var(--f-daily-line);
+.front .night.last {
+  stroke: color-mix(in oklab, var(--health-m0) var(--go, 0%), var(--lit));
   stroke-width: 7;
 }
-.f-daily .water {
-  fill: var(--f-daily-water);
+.front .water {
+  fill: color-mix(in oklab, var(--water) var(--go, 0%), var(--deep));
 }
-
-.f-college .got {
-  fill: var(--f-college-got);
+.f-wall .piece path {
+  fill: var(--deep);
 }
-.f-college .open {
-  fill: var(--f-college-open);
+.front .f-wall .piece text {
+  font: 650 40px/1 'Bricolage Grotesque Variable', sans-serif;
+  font-size: inherit;
+  letter-spacing: -0.02em;
 }
-.f-college .gone {
-  fill: var(--f-college-gone);
+.f-wall .piece.other path {
+  fill: color-mix(in oklab, var(--mid) 60%, var(--g));
 }
-.f-college .pic text.in {
-  fill: var(--g);
-}
-
-.f-money .flight {
-  fill: var(--f-money-flight);
-}
-.f-money .later {
-  fill: color-mix(in oklab, var(--f-money-flight) 20%, var(--g));
-}
-.f-money .rise {
-  fill: var(--f-money-rise);
-}
-
+.f-college .got { fill: color-mix(in oklab, var(--college-m0) var(--go, 0%), var(--lit)); }
+.f-college .open { fill: color-mix(in oklab, var(--college-tint) var(--go, 0%), var(--mid)); }
+.f-college .gone { fill: color-mix(in oklab, var(--slot) var(--go, 0%), var(--deep)); }
+.front .f-college .pic text.in { fill: var(--g); }
+.f-money .flight { fill: color-mix(in oklab, var(--money-tint) var(--go, 0%), var(--lit)); }
+.f-money .later { fill: color-mix(in oklab, var(--desk) var(--go, 0%), var(--deep)); }
+.f-money .rise { fill: color-mix(in oklab, var(--money-m0) var(--go, 0%), var(--mid)); }
 .f-outreach .strand,
 .f-outreach .ahead,
 .f-outreach .today {
   fill: none;
-  stroke: var(--f-outreach-strand);
-  stroke-width: 2.4;
+  stroke: color-mix(in oklab, var(--outreach-m1) var(--go, 0%), var(--mid));
+  stroke-width: 2.2;
 }
 .f-outreach .today {
   stroke-width: 1.5;
@@ -373,38 +435,17 @@
   stroke-dasharray: 2 5;
 }
 .f-outreach .sent,
-.f-outreach .next {
-  fill: var(--f-outreach-strand);
-}
+.f-outreach .next { fill: color-mix(in oklab, var(--outreach-m1) var(--go, 0%), var(--mid)); }
 .f-outreach .came,
-.f-outreach .waits {
-  fill: var(--f-outreach-lit);
-}
-.f-outreach [data-waits] .strand {
-  stroke: var(--f-outreach-lit);
-}
-
-.f-patterns .none {
-  fill: var(--f-patterns-none);
-}
-.f-patterns .some {
-  fill: var(--p, var(--f-patterns-none));
-}
-.f-patterns .of-health {
-  --p: var(--f-patterns-health);
-}
-.f-patterns .of-college {
-  --p: var(--f-patterns-college);
-}
-.f-patterns .of-calendar {
-  --p: var(--f-patterns-calendar);
-}
-.f-patterns .of-money {
-  --p: var(--f-patterns-money);
-}
-.f-patterns .of-outreach {
-  --p: var(--f-patterns-outreach);
-}
+.f-outreach .waits { fill: color-mix(in oklab, var(--outreach-m0) var(--go, 0%), var(--lit)); }
+.f-outreach [data-waits] .strand { stroke: color-mix(in oklab, var(--outreach-m0) var(--go, 0%), var(--lit)); }
+.f-patterns .none { fill: color-mix(in oklab, var(--edge) var(--go, 0%), var(--deep)); }
+.f-patterns .some { fill: color-mix(in oklab, var(--q, var(--edge)) var(--go, 0%), var(--p, var(--deep))); }
+.f-patterns .of-health { --p: var(--f-of-health); --q: var(--health-m0); }
+.f-patterns .of-college { --p: var(--f-of-college); --q: var(--college-m0); }
+.f-patterns .of-calendar { --p: var(--f-of-calendar); --q: var(--calendar-m0); }
+.f-patterns .of-money { --p: var(--f-of-money); --q: var(--money-m0); }
+.f-patterns .of-outreach { --p: var(--f-of-outreach); --q: var(--outreach-m0); }
 
 /* Something to do is typed right where the big words were. */
 .front .adding {
@@ -413,49 +454,347 @@
 }
 .front .add-line input {
   width: 100%;
-  font-size: 46px;
+  font-size: 66px;
+  line-height: 1.1;
 }
 .front .add-line p {
   margin: 8px 0 0;
 }
 
-/* Up here the areas are the fields themselves. What is left of the header stands in College's corner. */
-.top[data-home] header,
-.top[data-home] header * {
-  pointer-events: none;
+/* The strip with the clock */
+.front-corner {
+  --g: var(--f-patterns-g);
+  --i: var(--f-patterns-i);
+  position: absolute;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 0 22px;
+  overflow: clip;
+  background: var(--g);
+  color: var(--i);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.top[data-home] header .ask-open,
-.top[data-home] header .backups-open {
-  pointer-events: auto;
+.corner-day {
+  margin-right: auto;
 }
+.corner-ask {
+  display: flex;
+  align-items: center;
+  height: 34px;
+}
+.corner-ask svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+.front-corner kbd {
+  margin-left: 8px;
+  font: 600 14px/1 'Instrument Sans Variable', sans-serif;
+}
+.corner-backups {
+  height: 34px;
+  font-weight: 600;
+}
+.corner-ask:hover,
+.corner-backups:hover,
+.corner-backups[aria-expanded='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.front-corner time {
+  font: 650 20px/1 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+/* On Home the areas are the fields themselves. */
 .top[data-home] header {
-  height: 58px;
-  padding-right: 22px;
-  color: var(--f-college-i);
-}
-/* Not before the fields have come in. */
-.top[data-home] header {
-  animation: front-corner 0.3s 0.5s backwards;
-}
-@keyframes front-corner {
-  from {
-    opacity: 0;
-  }
-}
-.top[data-home] nav {
   visibility: hidden;
 }
-.top[data-home] .ask-open {
-  background: var(--f-college-gone);
+
+/* Writing the day down */
+.front .ask {
+  position: absolute;
+  inset: 0;
 }
-.top[data-home] .ask-open kbd {
+.front .ask > * {
+  position: absolute;
+}
+.front .ask h2 {
+  top: 46px;
+  left: 40px;
+  margin: 0;
+  font: 700 66px/1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.front .ask-say {
+  top: 122px;
+  left: 42px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+.front .ask-ways {
+  bottom: 30px;
+  left: 40px;
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+.front .ask .do {
+  height: 40px;
+  padding: 0 17px;
+  font-size: 16px;
+}
+.front .way {
+  height: 40px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.front .way:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.front .ask-pic {
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.front .ask-pic.live {
+  pointer-events: auto;
+}
+.front .ask-huge {
+  font: 700 150px/0.95 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.front .ask-end {
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  cursor: ew-resize;
+}
+.front .ask-end::before {
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: var(--lit);
+  content: '';
+}
+.front .ask-end:hover::before,
+.front .ask-end:focus-visible::before {
+  inset: 5px;
+}
+.front .ask-end:focus-visible {
+  outline: 3px solid var(--i);
+  outline-offset: 1px;
+}
+.front .ask-end b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  font: 650 22px/28px 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.front .ask-level {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  cursor: ns-resize;
+}
+.front .ask-level i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 6px;
+  margin-top: -3px;
+  background: var(--lit);
+}
+.front .ask-level:focus-visible {
+  outline: none;
+}
+.front .ask-level:focus-visible i {
+  height: 10px;
+  margin-top: -5px;
+}
+.front .mark {
+  stroke: var(--i);
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.front .ask-more {
+  left: 40px;
+  display: flex;
+  gap: 8px;
+}
+.front .ask .was { fill: var(--deep); }
+.front .ask .is { fill: var(--lit); }
+.front .ask-count {
+  top: 50%;
+  left: 40px;
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  transform: translateY(-46%);
+  font: 650 28px/1 'Bricolage Grotesque Variable', sans-serif;
+}
+.front .ask-count input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 5px solid var(--i);
   background: none;
-  color: inherit;
+  color: var(--i);
+  caret-color: var(--lit);
+  font: 700 150px/1.05 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.04em;
+  outline: none;
 }
-.top[data-home] .backups-open {
-  margin-right: 0;
-  color: inherit;
+.front .ask-count input::placeholder,
+.front .ask-line input::placeholder {
+  opacity: 0.34;
 }
-.top[data-home] .clock {
-  min-width: 84px;
+.front .ask-list {
+  top: 190px;
+  left: 40px;
+  right: 40px;
+  bottom: 96px;
+  display: flex;
+  flex-flow: column wrap;
+  gap: 4px 40px;
+  align-content: flex-start;
+}
+.front .ask-item {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  height: 62px;
+  font-size: 17px;
+  white-space: nowrap;
+}
+.front .ask-item b {
+  font: 700 44px/1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.03em;
+}
+.front .ask-item:hover .check-ring path {
+  opacity: 1;
+}
+.front .ask-meals {
+  top: 176px;
+  left: 40px;
+  right: 40px;
+}
+.front .ask-meal {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 62px;
+  border-top: 2px solid color-mix(in oklab, var(--i) 30%, var(--g));
+  font-size: 17px;
+  white-space: nowrap;
+}
+.front .ask-meal > b {
+  width: 190px;
+  font: 700 34px/1 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.03em;
+}
+.front .ask-meal .do:not(.main) {
+  background: var(--i);
+  color: var(--g);
+}
+.front .ask-meal[data-had] > span {
+  font-size: 22px;
+  font-weight: 600;
+}
+.front .ask-line {
+  padding-top: 12px;
+  border-top: 2px solid color-mix(in oklab, var(--i) 30%, var(--g));
+}
+.front .ask-line.wide {
+  top: 196px;
+  left: 40px;
+  right: 40px;
+  border-top: 0;
+}
+.front .ask-line input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--i);
+  background: none;
+  color: var(--i);
+  caret-color: var(--lit);
+  font: 700 40px/1.4 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.03em;
+  outline: none;
+}
+.front .ask-line.wide input {
+  font-size: 88px;
+  line-height: 1.2;
+}
+.front .ask-line p {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 24px;
+}
+.front .ask-picks {
+  top: 178px;
+  left: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.front .ask-picks button {
+  height: 66px;
+  font: 700 52px/66px 'Bricolage Grotesque Variable', sans-serif;
+  font-stretch: 94%;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.front .ask-picks button:hover,
+.front .ask-picks button:focus-visible {
+  color: var(--lit);
+  text-decoration: underline;
+  text-decoration-thickness: 5px;
+  text-underline-offset: 6px;
+}
+.front .ask-skies {
+  top: 210px;
+  left: 40px;
+  right: 40px;
+  display: flex;
+  justify-content: space-between;
+}
+.front .ask-skies button {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  width: 18.5%;
+  padding: 26px 0 22px;
+  border-radius: 4px;
+}
+.front .ask-skies b {
+  font: 650 22px/1.1 'Bricolage Grotesque Variable', sans-serif;
+}
+.front .ask-skies button[data-on],
+.front .ask-skies button:hover {
+  background: var(--i);
+  color: var(--g);
 }

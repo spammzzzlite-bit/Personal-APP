@@ -192,53 +192,74 @@ function deskAt(hour: number): Record<string, string> {
     out[`on-${area}-accent`] ??= dark ? [0.19, 0.03, hue] : [0.99, 0.006, hue]
     if (area === 'health') for (const m of ['m0', 'm1', 'm2', 'm3', 'm4']) out[`health-${m}`] = out[m]
   }
+  // Under names of their own, for Home, where these mean something else.
+  for (const name of ['body', 'limb', 'seam']) out[`page-${name}`] = out[name]
   return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), scheme: dark ? 'dark' : 'light', lift: dark ? '0.5' : '0.16' }
 }
 
 /**
- * The main page is the same desk, folded into a room: the wall you stand in is the ground of every other page, the rooms
- * behind it have a breath of their area's colour, and only the window at the end shows the real light of the hour.
+ * Home: nine fields that touch, so each is chosen against its neighbours. Old pigments, by day and by night: ink, oxblood,
+ * cobalt, ochre, forest and bone. Dark, middle and pale ones take turns. `g` is the field, `i` what is written in it, and
+ * `lit`, `mid` and `deep` what is drawn in it, from what counts to what is behind it.
  */
-function roomAt(hour: number): Record<string, string> {
-  const dark = isDark(hour)
-  const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
-  const [l, c, h]: Lch = dark ? [0.2, 0.012, 220] : blend([0.966, 0.006, 215], [0.957, 0.009, 80], warm)
-  const of = (area: (typeof AREAS)[number], light: number, strength: number): Lch => [light, strength * Math.min(1, HUES[area][1] + 0.1), HUES[area][0]]
-  const out: Record<string, Lch> = dark
-    ? {
-        wall1: [l, c, h], side1: [0.15, 0.01, h], wall2: of('college', 0.262, 0.038), side2: of('college', 0.2, 0.032), wall3: of('money', 0.285, 0.022), side3: of('money', 0.225, 0.02),
-        floor1: [0.168, 0.011, h], floor2: of('college', 0.205, 0.034), floor3: of('money', 0.235, 0.024), seamline: [0.46, 0.014, h], shelf: [0.235, 0.012, h],
-        book0: of('college', 0.56, 0.115), book1: [0.8, 0.012, 85], book2: of('college', 0.4, 0.1), book3: [0.33, 0.014, 230], book4: of('college', 0.68, 0.07), book5: of('money', 0.62, 0.1), book6: [0.47, 0.02, 230],
-      }
-    : {
-        wall1: [l, c, h], side1: [l - 0.1, c + 0.003, h], wall2: of('college', l - 0.065, 0.027), side2: of('college', l - 0.14, 0.04), wall3: [l - 0.025, 0.03, 84], side3: [l - 0.115, 0.05, 80],
-        floor1: [l - 0.045, c + 0.002, h], floor2: of('college', l - 0.12, 0.03), floor3: [l - 0.075, 0.028, 82], seamline: [0.5, 0.018, h], shelf: [l - 0.02, c, h],
-        book0: of('college', 0.46, 0.16), book1: [0.985, 0.006, 85], book2: of('college', 0.66, 0.095), book3: [0.27, 0.025, 240], book4: of('college', 0.8, 0.055), book5: of('money', 0.76, 0.12), book6: [0.58, 0.02, 235],
-      }
-  const ink = (on: Lch): Lch => (on[0] > 0.62 ? [0.24, 0.025, 240] : [0.985, 0.006, 90])
-  for (let i = 0; i < 7; i++) out[`on-book${i}`] = ink(out[`book${i}`])
-  return { ...Object.fromEntries(Object.entries(out).map(([name, colour]) => [name, css(colour)])), 'beam-1': dark ? '0.13' : String(Math.round((0.5 - 0.3 * warm) * 100) / 100) }
+type Field = Record<'g' | 'i' | 'lit' | 'mid' | 'deep', Lch>
+const FRONT: Record<string, [day: Field, night: Field]> = {
+  calendar: [
+    { g: [0.918, 0.021, 84], i: [0.21, 0.025, 245], lit: [0.21, 0.025, 245], mid: [0.7, 0.024, 80], deep: [0.862, 0.026, 82] },
+    { g: [0.235, 0.022, 245], i: [0.93, 0.016, 85], lit: [0.93, 0.016, 85], mid: [0.45, 0.022, 245], deep: [0.185, 0.018, 245] },
+  ],
+  gym: [
+    { g: [0.375, 0.132, 24], i: [0.955, 0.02, 62], lit: [0.865, 0.062, 42], mid: [0.6, 0.15, 30], deep: [0.29, 0.103, 23] },
+    { g: [0.305, 0.107, 23], i: [0.93, 0.024, 62], lit: [0.8, 0.07, 42], mid: [0.52, 0.135, 29], deep: [0.235, 0.082, 22] },
+  ],
+  food: [
+    { g: [0.765, 0.07, 54], i: [0.27, 0.062, 30], lit: [0.96, 0.028, 80], mid: [0.6, 0.14, 45], deep: [0.44, 0.145, 27] },
+    { g: [0.375, 0.072, 46], i: [0.945, 0.026, 72], lit: [0.87, 0.06, 78], mid: [0.68, 0.13, 55], deep: [0.27, 0.06, 42] },
+  ],
+  daily: [
+    { g: [0.255, 0.05, 8], i: [0.95, 0.018, 50], lit: [0.93, 0.03, 60], mid: [0.47, 0.085, 14], deep: [0.375, 0.095, 16] },
+    { g: [0.215, 0.044, 6], i: [0.93, 0.02, 50], lit: [0.9, 0.034, 60], mid: [0.41, 0.075, 12], deep: [0.315, 0.082, 15] },
+  ],
+  wall: [
+    { g: [0.948, 0.017, 88], i: [0.31, 0.105, 24], lit: [0.31, 0.105, 24], mid: [0.8, 0.045, 66], deep: [0.895, 0.026, 84] },
+    { g: [0.79, 0.032, 82], i: [0.25, 0.09, 23], lit: [0.25, 0.09, 23], mid: [0.64, 0.045, 66], deep: [0.735, 0.036, 80] },
+  ],
+  college: [
+    { g: [0.335, 0.128, 265], i: [0.965, 0.012, 262], lit: [0.95, 0.018, 82], mid: [0.5, 0.118, 263], deep: [0.278, 0.11, 265] },
+    { g: [0.3, 0.127, 264], i: [0.945, 0.016, 262], lit: [0.885, 0.024, 80], mid: [0.44, 0.135, 262], deep: [0.245, 0.105, 264] },
+  ],
+  money: [
+    { g: [0.7, 0.108, 74], i: [0.215, 0.04, 50], lit: [0.285, 0.062, 40], mid: [0.49, 0.112, 50], deep: [0.63, 0.1, 71] },
+    { g: [0.585, 0.112, 72], i: [0.145, 0.03, 50], lit: [0.205, 0.05, 42], mid: [0.41, 0.1, 50], deep: [0.52, 0.103, 70] },
+  ],
+  outreach: [
+    { g: [0.31, 0.047, 166], i: [0.95, 0.02, 110], lit: [0.915, 0.062, 104], mid: [0.6, 0.06, 158], deep: [0.255, 0.04, 166] },
+    { g: [0.27, 0.047, 165], i: [0.93, 0.022, 120], lit: [0.87, 0.08, 112], mid: [0.54, 0.066, 156], deep: [0.22, 0.04, 165] },
+  ],
+  patterns: [
+    { g: [0.225, 0.02, 250], i: [0.945, 0.012, 85], lit: [0.93, 0.016, 85], mid: [0.52, 0.02, 250], deep: [0.33, 0.02, 250] },
+    { g: [0.155, 0.014, 250], i: [0.92, 0.014, 85], lit: [0.86, 0.02, 85], mid: [0.44, 0.018, 250], deep: [0.27, 0.016, 250] },
+  ],
 }
-
-/**
- * The main page: nine fields that touch, so each is chosen against its neighbours. Three are paper, three are strong and three
- * are dark; by night all sink, and only the piece on your wall stays paper. `g` is the field, `i` what is written in it, and
- * the others what is drawn in it.
- */
-const FRONT: Record<string, [day: Record<string, Lch>, night: Record<string, Lch>]> = {
-  calendar: [{ g: [0.968, 0.009, 92], i: [0.2, 0.022, 235], b: [0.908, 0.014, 88] }, { g: [0.215, 0.018, 240], i: [0.945, 0.01, 90], b: [0.163, 0.014, 240] }],
-  gym: [{ g: [0.565, 0.2, 28], i: [0.985, 0.012, 70], body: [0.475, 0.175, 27], limb: [0.51, 0.185, 27.5], lit: [0.97, 0.024, 72] }, { g: [0.475, 0.17, 27.5], i: [0.965, 0.018, 70], body: [0.395, 0.145, 27], limb: [0.425, 0.153, 27], lit: [0.93, 0.035, 68] }],
-  food: [{ g: [0.86, 0.078, 66], i: [0.27, 0.075, 32], protein: [0.55, 0.195, 28], carbs: [0.665, 0.172, 45], fat: [0.97, 0.035, 85] }, { g: [0.33, 0.066, 48], i: [0.95, 0.028, 72], protein: [0.6, 0.175, 28], carbs: [0.7, 0.145, 52], fat: [0.89, 0.07, 82] }],
-  daily: [{ g: [0.275, 0.085, 16], i: [0.965, 0.018, 55], before: [0.47, 0.115, 18], line: [0.955, 0.035, 65], water: [0.4, 0.128, 18] }, { g: [0.225, 0.066, 15], i: [0.945, 0.022, 55], before: [0.39, 0.095, 17], line: [0.92, 0.045, 62], water: [0.325, 0.102, 17] }],
-  wall: [{ g: [0.945, 0.032, 84], i: [0.52, 0.195, 28] }, { g: [0.868, 0.042, 82], i: [0.46, 0.172, 27.5] }],
-  college: [{ g: [0.42, 0.18, 264], i: [0.985, 0.01, 262], got: [0.975, 0.012, 262], open: [0.56, 0.16, 262], gone: [0.36, 0.155, 264] }, { g: [0.35, 0.155, 264], i: [0.96, 0.014, 262], got: [0.9, 0.032, 262], open: [0.465, 0.155, 262], gone: [0.3, 0.135, 264] }],
-  money: [{ g: [0.8, 0.148, 80], i: [0.24, 0.05, 55], flight: [0.29, 0.06, 50], rise: [0.555, 0.135, 58] }, { g: [0.655, 0.13, 76], i: [0.17, 0.035, 55], flight: [0.215, 0.048, 48], rise: [0.44, 0.11, 58] }],
-  outreach: [{ g: [0.345, 0.07, 160], i: [0.965, 0.02, 145], strand: [0.72, 0.105, 155], lit: [0.93, 0.085, 125] }, { g: [0.275, 0.056, 162], i: [0.945, 0.022, 145], strand: [0.6, 0.09, 156], lit: [0.89, 0.095, 125] }],
-  patterns: [{ g: [0.235, 0.022, 245], i: [0.955, 0.008, 230], none: [0.36, 0.022, 245], health: [0.66, 0.185, 28], college: [0.66, 0.14, 262], calendar: [0.93, 0.012, 90], money: [0.82, 0.14, 82], outreach: [0.72, 0.115, 155] }, { g: [0.142, 0.014, 245], i: [0.93, 0.01, 230], none: [0.29, 0.018, 245], health: [0.585, 0.17, 28], college: [0.555, 0.14, 263], calendar: [0.85, 0.014, 90], money: [0.73, 0.13, 80], outreach: [0.62, 0.1, 156] }],
+/** The one hot red. It is always in one field: the one that matters now. */
+const LOUD: [day: Field, night: Field] = [
+  { g: [0.555, 0.212, 30], i: [0.99, 0.012, 78], lit: [0.985, 0.022, 78], mid: [0.71, 0.155, 33], deep: [0.475, 0.182, 29] },
+  { g: [0.5, 0.19, 29.5], i: [0.975, 0.016, 76], lit: [0.955, 0.03, 76], mid: [0.645, 0.15, 32], deep: [0.42, 0.16, 28.5] },
+]
+/** Every area in Patterns and in the hours, on dark, on pale and on red ground alike. */
+const MARKS: Record<string, [day: Lch, night: Lch]> = {
+  health: [[0.62, 0.195, 30], [0.565, 0.175, 30]], college: [[0.56, 0.155, 262], [0.52, 0.15, 262]], calendar: [[0.9, 0.018, 85], [0.84, 0.02, 85]], money: [[0.75, 0.13, 76], [0.68, 0.12, 75]], outreach: [[0.64, 0.085, 156], [0.57, 0.08, 157]],
 }
 function frontAt(hour: number): Record<string, string> {
   const at = isDark(hour) ? 1 : 0
-  return Object.fromEntries(Object.entries(FRONT).flatMap(([id, both]) => Object.entries(both[at]).map(([name, colour]) => [`f-${id}-${name}`, css(colour)])))
+  const out = Object.entries({ ...FRONT, loud: LOUD }).flatMap(([id, both]) => Object.entries(both[at]).map(([name, colour]) => [`f-${id}-${name}`, css(colour)]))
+  // What isn't written down yet in the evening is pale, with only a breath of its own colour.
+  for (const [id, both] of Object.entries(FRONT)) {
+    const hue = both[at].g[2]
+    out.push([`f-${id}-pale`, css([at ? 0.785 : 0.88, 0.034, hue])], [`f-${id}-faint`, css([at ? 0.705 : 0.8, 0.045, hue])], [`f-${id}-ink`, css([0.215, Math.min(0.06, both[at].g[1] * 0.5), hue])])
+  }
+  for (const [id, both] of Object.entries(MARKS)) out.push([`f-of-${id}`, css(both[at])])
+  return Object.fromEntries(out)
 }
 
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
@@ -276,7 +297,7 @@ export function themeAt(hour: number): Record<string, string> {
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     line: css([p.dark[0], 0.02, 20]),
   }
-  Object.assign(out, deskAt(hour), roomAt(hour), frontAt(hour))
+  Object.assign(out, deskAt(hour), frontAt(hour))
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep
