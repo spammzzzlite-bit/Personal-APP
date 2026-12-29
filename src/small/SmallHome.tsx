@@ -6,7 +6,7 @@ import { derive } from '../data/derive'
 import { leads, useFacts, type Facts, type Said } from '../front/facts'
 import { pictures } from '../front/pictures'
 import { beside, fit, LEAD, lengthOf, type Box, type Boxes, type FieldId } from '../front/plan'
-import { clamp, progress, smooth, useFrame } from '../motion'
+import { clamp, lerp, progress, smooth, useFrame } from '../motion'
 import { isWide, mix, mosaic, smallWeights, tileAt, tileIds } from './mosaic'
 import { Glass } from './signs'
 import { TodaySheets } from './SmallToday'
@@ -138,6 +138,12 @@ export function SmallHome({ world, w, h, by, grown, over, here, reduced, onOpen,
   }), [near, ways])
 
   const full = boxes.by
+  /** The pigment folds up into the head of the page that is under it. */
+  const [foot, setFoot] = useState(120)
+  useLayoutEffect(() => {
+    const head = over && document.querySelector('.s-under .s-crest')
+    if (head) setFoot(head.getBoundingClientRect().bottom - root.current!.getBoundingClientRect().top)
+  }, [over, grown])
   return (
     <div
       ref={root} className="s-home" inert={!here} style={{ height: h, opacity: over ? 1 - progress(full, 0.82, 1) : 1 }}
@@ -146,11 +152,11 @@ export function SmallHome({ world, w, h, by, grown, over, here, reduced, onOpen,
       {tileIds.map((id) => (
         <Tile
           key={id} id={id} box={boxes.boxes[id]} aim={ways.swollen[lit ?? 'calendar'][id]} on={id === 'calendar' ? 1 - Math.max(0, ...tileIds.map((x) => boxes.near[x] ?? 0)) : boxes.near[id] ?? 0}
-          near={lit === id} calm={!lit} wide={w} it={it} world={world} does={doing[id]} by={id === grown ? full : 0} away={id === grown ? 0 : full} veiled={over}
+          near={lit === id} calm={!lit} wide={w} it={it} world={world} does={doing[id]} by={id === grown ? full : 0} away={id === grown ? 0 : full} veiled={over} below={foot}
           onTap={() => tap(id)} onKey={() => setNear(id)}
         />
       ))}
-      <button type="button" className="sh-ask" data-do aria-label="Find or log anything" style={{ opacity: 1 - progress(full, 0.04, 0.3), left: boxes.boxes.calendar.x + boxes.boxes.calendar.w - 50 }} onClick={onAsk}><Glass /></button>
+      <button type="button" className="sh-ask" data-do data-loud={it.loud === 'calendar' || undefined} aria-label="Find or log anything" style={{ opacity: 1 - progress(full, 0.04, 0.3), left: boxes.boxes.calendar.x + boxes.boxes.calendar.w - 50 }} onClick={onAsk}><Glass /></button>
       {here && <TodaySheets world={world} />}
     </div>
   )
@@ -180,6 +186,8 @@ interface TileProps {
   by: number
   away: number
   veiled: boolean
+  /** How far down the head of its page goes. */
+  below: number
   onTap: () => void
   onKey: () => void
 }
@@ -202,7 +210,7 @@ function set(id: FieldId, said: Said, name: boolean, box: Box, pad: number, wide
   return { letters, bigTall, lineTall: fits ? lines * LINE + 6 : 0, across }
 }
 
-function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, veiled, onTap, onKey }: TileProps) {
+function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, veiled, below, onTap, onKey }: TileProps) {
   const x = Math.round(box.x)
   const y = Math.round(box.y)
   const w = Math.max(0, Math.round(box.x + box.w) - x)
@@ -239,8 +247,8 @@ function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, v
   const late = !calendar && it.lacking.includes(id)
   const Big = calendar ? 'h1' : 'b'
   return (
-    <section className={`sh-tile f-${id}`} data-tile={id} data-near={near || undefined} style={{ left: x, top: y, width: w + 1, height: h + 1 }} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.sh-face:focus-visible')) onKey() }}>
-      <svg className="pic sh-pic" width={w + 1} height={h + 1} data-slim={slim || undefined} aria-hidden="true"><g transform={`translate(${pic.x} 0)`}><Pic world={world} it={threads === it.threads ? it : { ...it, threads }} w={w - pic.x} h={h} y0={foot ? 0 : pic.words} y1={foot ? h - pic.words : h} land={null} held={null} /></g></svg>
+    <section className={`sh-tile f-${id}`} data-tile={id} data-near={near || undefined} data-loud={it.loud === id || undefined} style={{ left: x, top: y, width: w + 1, height: h + 1, ...(veiled && by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.sh-face:focus-visible')) onKey() }}>
+      <svg className="pic sh-pic" width={w + 1} height={h + 1} style={{ opacity: veiled ? 1 - progress(by, 0.3, 0.75) : 1 }} data-slim={slim || undefined} aria-hidden="true"><g transform={`translate(${pic.x} 0)`}><Pic world={world} it={threads === it.threads ? it : { ...it, threads }} w={w - pic.x} h={h} y0={foot ? 0 : pic.words} y1={foot ? h - pic.words : h} land={null} held={null} /></g></svg>
       <button type="button" className="sh-face" aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={onTap} />
       <div className="sh-words" style={{ top, height: words, opacity: gone }}>
         {named && <span className="sh-name" style={{ top: head, left: pad }}>{leads[id].name}{calendar ? w > 250 && <small>{dayText(world.today, world.today)}</small> : late && w > 118 && h - words > 26 && <small>to write</small>}</span>}
@@ -249,7 +257,7 @@ function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, v
         {goal.lineTall > 0 && <p className="sh-line" style={{ top: head + (named ? NAME : 0) + bigTall + 6, left: pad, width: Math.min(goal.across, 560), opacity: lineOn }}>{said.line}</p>}
         {rows > 0 && on > 0.02 && <div className="sh-do" data-do inert={on < 0.6} style={{ top: words - pad * 0.8 - doTall + 4, left: pad, width: w - pad * 2, opacity: smooth(progress(on, 0.3, 1)) }}>{does.show(w - pad * 2)}</div>}
       </div>
-      {veiled && by > 0.3 && <i className="sh-veil" style={{ opacity: smooth(progress(by, 0.36, 0.74)) }} />}
+      {veiled && by > 0 && <i className="sh-paper" style={{ top: lerp(h, below, smooth(progress(by, 0.25, 0.85))) }} />}
     </section>
   )
 }

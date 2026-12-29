@@ -1,0 +1,36 @@
+import { useLayoutEffect, type RefObject } from 'react'
+import { fit, lengthOf } from '../front/plan'
+
+/** How tall the head of a page is, with the line under the headline and what stands beside it, how wide the headline may get, and in how many rows. */
+export interface Head { tall: number; wide: number; rows: number; most: number; least: number }
+const head = (tall: number, wide = 392): Head => ({ tall, wide, rows: 2, most: 66, least: 35 })
+/** Each page on a large window. What stands below the head never moves for it. */
+export const HEADS: Record<string, Head> = { gym: head(157), food: head(118), daily: head(112, 236), wall: head(140), college: head(150), money: head(104), outreach: head(157), patterns: head(172) }
+
+/** How large a headline can be there. 0 where it keeps its own size. */
+export function sizeOf(text: string, under: string[], facts: boolean, { tall, wide, rows, most, least }: Head): number {
+  const left = tall - 12 - under.reduce((sum, p) => sum + 7 + 22 * Math.ceil((lengthOf(p) * 15) / (wide < 300 ? 400 : wide)), 0) - (facts ? 52 : 0)
+  // Over the facts of something being written it stays in one row.
+  const { size } = fit(text, wide, left, most, facts ? 1 : rows)
+  return size >= least ? size : 0
+}
+function setHead(box: HTMLElement, room: Head) {
+  const h1 = box.querySelector('h1')
+  if (!h1) return
+  const [under, beside] = [[] as string[], [] as Element[]]
+  for (let el = h1.nextElementSibling; el; el = el.nextElementSibling) if (el.matches('p:not(.said)')) under.push(el.textContent ?? ''); else beside.push(el)
+  // A question made of buttons keeps the size it has.
+  const size = h1.querySelector('button, input') ? 0 : sizeOf(h1.textContent ?? '', under, beside.some((el) => el.matches('.facts, .acts, .several')), room)
+  if (size) { h1.dataset.set = ''; h1.style.setProperty('--set', `${size.toFixed(1)}px`) } else delete h1.dataset.set
+}
+/** Keeps the headline of a page as large as its words allow. */
+export function useHeadline(at: RefObject<HTMLElement | null>, room: Head | null) {
+  useLayoutEffect(() => {
+    const box = at.current
+    if (!room || !box) return
+    setHead(box, room)
+    const eyes = new MutationObserver(() => setHead(box, room))
+    eyes.observe(box, { childList: true, characterData: true, subtree: true })
+    return () => eyes.disconnect()
+  }, [at, room])
+}

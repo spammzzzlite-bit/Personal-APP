@@ -52,7 +52,7 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
           <button type="button" aria-pressed={!habits.weeks} {...still} onClick={() => habits.setWeeks(false)}>Day</button>
           <button type="button" aria-pressed={habits.weeks} {...still} onClick={() => habits.setWeeks(true)}>Weeks</button>
         </div>
-        <p>{habits.weeks ? (steady && habits.said ? '' : 'Click any day to write in it. Over the squares you can also pull.') : facts.length ? `${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.` : day === today ? 'What was today like? One line is enough.' : pinned === day ? 'What you write now goes to this day.' : 'Nothing written down.'}</p>
+        <p>{habits.weeks ? 'Click any day to write in it. Over the squares you can also pull.' : facts.length ? `${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.` : day === today ? 'What was today like? One line is enough.' : pinned === day ? 'What you write now goes to this day.' : 'Nothing written down.'}</p>
         {steady && <Said store={store} said={habits.said} undoable={habits.undoable} undo={habits.undo} />}
       </div>
       {!habits.weeks && <>

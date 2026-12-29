@@ -34,6 +34,8 @@ interface Props {
   onAsk: () => void
   backups: boolean
   onBackups: () => void
+  /** Daily shows its weeks. */
+  laid: boolean
   keys: Ref<FrontKeys>
 }
 const fieldAt = (page: Page, place: Place): FieldId | null => (page === 'home' ? null : page === 'health' ? place : page)
@@ -93,7 +95,7 @@ function useStanding(it: Facts, here: boolean) {
 }
 
 type Ask = Blank['id']
-function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog, logged, onAsk, backups, onBackups, keys }: Props & { it: Facts }) {
+function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog, logged, onAsk, backups, onBackups, laid, keys }: Props & { it: Facts }) {
   const here = page === 'home'
   const { weights, loud } = useStanding(it, here)
   const rest = useMemo(() => layout(stage.w, stage.h, weights), [stage, weights])
@@ -303,7 +305,7 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     <div className="front" inert={!here} data-asking={!!asked || undefined}>
       {fieldIds.map((id) => (
         <At
-          key={id} places={places} id={id} it={it} world={world} data={data} stage={stage} near={lit === id} loud={!asked && !says && loud === id} pale={it.lacking.includes(id) && id !== 'calendar'}
+          key={id} places={places} id={id} laid={laid} it={it} world={world} data={data} stage={stage} near={lit === id} loud={!asked && !says && loud === id} pale={it.lacking.includes(id) && id !== 'calendar'}
           door={leads[id].place && leads[id].place !== place ? undefined : leads[id].area} logged={logged?.field === id && !asked ? logged : null} held={held && (held.what === 'water') === (id === 'daily') ? held : null} setHeld={setHeld}
           asking={asked && homeOf[asked] === id ? asking : null} says={id === 'calendar' ? says : null} onLog={onLog} onGo={onGo} onOpen={onOpen} onNear={onNear}
         />

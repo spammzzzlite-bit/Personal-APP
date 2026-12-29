@@ -16,6 +16,7 @@ import { slots, spotsIn } from '../food/slots'
 import { durationText, latestStart } from '../health/workouts'
 import { Pills, SleepFigure, StepsFigure, WaterFigure, WeightFigure, WholeLine } from './figures'
 import { rowsOf, type Row } from './rows'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { Sheet } from './Sheet'
 
@@ -36,13 +37,13 @@ export function SmallToday({ world }: { world: World }) {
   const night = <WriteDown key="night" world={world} evening={evening} />
   return (
     <div className="s-page headline desk-words s-today">
-      <div className="s-now">
+      <Crest className="s-now">
         <div>
           <h1 tabIndex={-1}>{tick ? <button type="button" onClick={() => todos.pick(tick)}>{words.title}</button> : words.title}</h1>
           <p>{words.note}</p>
         </div>
         {tick && <button type="button" className="s-tick big" style={inkOf(tick.kind)} aria-label={`${tick.text} is done`} onClick={() => cal.tick(tick)}><Check on={false} size={32} /></button>}
-      </div>
+      </Crest>
       {evening ? [night, day] : [day, night]}
       <Dock><AddBar world={world} /></Dock>
       <TodaySheets world={world} />

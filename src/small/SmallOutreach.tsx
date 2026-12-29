@@ -16,6 +16,7 @@ import { Story } from '../outreach/Story'
 import { ALL, axisFor, xOf, type Axis } from '../outreach/strands'
 import { TRYOUT, type Outreach } from '../outreach/useOutreach'
 import { clamp } from '../motion'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { Glass } from './signs'
 import { endsText, within } from './shut'
@@ -49,9 +50,9 @@ export function SmallOutreach({ world: { outreach: it, links } }: { world: World
   const count = it.done.get(day)
   return (
     <div className="s-page headline desk-words s-outreach">
-      <h1 tabIndex={-1}>{past ? dayText(day, today) : shut ? `${n || 'No one'} closed` : headline(leads, today)}</h1>
-      <p>{past ? count ? `${countText(count)}.` : pinned ? 'Nothing written down. What you write now goes on this day.' : 'Nothing written down.' : shut ? n ? `${endsText(leads)}.` : 'Whoever says yes or no is put away here.' : factLine(leads, today)}</p>
-      <Write it={it} axis={axis} />
+      <Crest><h1 tabIndex={-1}>{past ? dayText(day, today) : shut ? `${n || 'No one'} closed` : headline(leads, today)}</h1>
+        <p>{past ? count ? `${countText(count)}.` : pinned ? 'Nothing written down. What you write now goes on this day.' : 'Nothing written down.' : shut ? n ? `${endsText(leads)}.` : 'Whoever says yes or no is put away here.' : factLine(leads, today)}</p>
+        <Write it={it} axis={axis} /></Crest>
       {offered && <After it={it} lead={offered} />}
       {past ? <ThatDay it={it} /> : !shut && <Due it={it} waits={waits} />}
       <Threads it={it} axis={axis} />
@@ -279,9 +280,9 @@ function Beginning({ it, width }: { it: Outreach; width: number }) {
   const names: [number, boolean, string][] = [[-22, false, 'what you sent'], [-12, true, 'what came'], [-6, false, 'a talk'], [6, false, 'what is next']]
   return (
     <div className="s-page headline desk-words s-outreach">
-      <h1 tabIndex={-1}>Who do you want to write to?</h1>
-      <p>Write a name first, and what it is about.</p>
-      <Write it={it} axis={axis} />
+      <Crest><h1 tabIndex={-1}>Who do you want to write to?</h1>
+        <p>Write a name first, and what it is about.</p>
+        <Write it={it} axis={axis} /></Crest>
       <Empty title="A thread for everyone you write to" tries={TRIES} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('[data-line]')?.focus() }}>
         Every letter and every answer hangs on it on its day, and what comes next is an open knot ahead. This page only remembers: nothing is ever sent from here.
       </Empty>

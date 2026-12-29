@@ -1,4 +1,4 @@
-/* The new look of Health: the quiet ground of the Calendar, one red, and what moves. */
+/* The new look of Health: quiet paper, one colour a place, and what moves. */
 .health-desk {
   /* A little over the edge, or a line of the old scenery shows there in some window sizes. */
   inset: -2px;
@@ -405,8 +405,8 @@
 
 /* The column of words */
 .desk-words {
-  width: 448px;
-  padding: 10px 0 0 48px;
+  width: 436px;
+  padding: 10px 0 0 36px;
   color: var(--on-desk);
   color-scheme: var(--scheme);
   --pill: var(--health-accent);

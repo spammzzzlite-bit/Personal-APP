@@ -11,6 +11,7 @@ import { Switch } from '../desk/kit'
 import { clamp } from '../motion'
 import { kmOf, kmText } from '../steps/walks'
 import { weightText } from '../weight/trend'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { Pills, SleepFigure, StepsFigure, WaterFigure, WeightFigure, WholeLine } from './figures'
 import { Strip } from './Strip'
@@ -31,9 +32,9 @@ export function SmallDaily({ world: { daily: habits } }: { world: World }) {
   const width = pageWidth()
   return (
     <div className="s-page headline desk-words s-daily">
-      <h1 tabIndex={-1}>{habits.dayName}</h1>
-      <p>{day === today ? 'One line is enough, or fill in what you like below.' : pinned === day ? 'What you write now goes to this day.' : ''}</p>
-      <WholeLine habits={habits} />
+      <Crest><h1 tabIndex={-1}>{habits.dayName}</h1>
+        <p>{day === today ? 'One line is enough, or fill in what you like below.' : pinned === day ? 'What you write now goes to this day.' : ''}</p>
+        <WholeLine habits={habits} /></Crest>
       <div className="s-thread">
         <Sleep habits={habits} width={width} />
         <Weight habits={habits} width={width} />

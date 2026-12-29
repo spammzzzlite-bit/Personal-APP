@@ -486,7 +486,7 @@ function Exams({ cal, picked }: { cal: Calendar; picked: string | null }) {
   const { exams, today } = cal
   const many = exams.length > 3
   return (
-    <div className="exams">
+    <div className="exams on-field">
       {exams.slice(0, many ? 6 : 3).map((e: Exam, i) => {
         const named = !many || i < 2
         return (

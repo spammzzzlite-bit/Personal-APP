@@ -18,7 +18,7 @@
   position: absolute;
   overflow: clip;
   contain: strict;
-  background: var(--g);
+  background: color-mix(in oklab, var(--field-desk, var(--g)) var(--go, 0%), var(--g));
   color: var(--i);
 }
 .sh-pic {
@@ -91,9 +91,11 @@
   line-height: 19px;
   text-wrap: balance;
 }
-.sh-veil {
+.sh-paper {
   position: absolute;
-  inset: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: var(--desk);
   pointer-events: none;
 }
@@ -197,6 +199,9 @@
   width: 48px;
   height: 46px;
   color: var(--f-calendar-i);
+}
+.small-app .sh-ask[data-loud] {
+  color: var(--f-loud-i);
 }
 
 /* Going back out: the page comes along under your finger until its field takes it back */

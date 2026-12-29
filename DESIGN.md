@@ -17,22 +17,28 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 6. Bundle fonts and assets locally so the app works offline.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
-## One system: the quiet ground
+## One system: every page is its field of Home, folded up
 
-Since December 28 every page but Home stands on the same ground, by day and by night. Nothing on a page is drawn in a look of its own. Only Home has one ("Home").
+Home is nine loud fields of pigment. Go into one, and it fills the window and folds up: its pigment draws back into the corner that holds the header and the words, and what is under it is paper, on which the page's one drawing stands. Go
+back, and it unfolds. So a page is loud where you read what it says, and quiet where you work.
 
-**Ground.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more
-quietly. They come from `deskAt` in `src/day/theme.ts`: light by day, a little warmer towards evening, dark from 8 PM to 6 AM. Never write a colour into a component.
+**Pigment** (`foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on the field's own colour. The Calendar and the weeks of Daily read across, so theirs is a band. Patterns has it down to its dates, the Wall only behind its words. On a small
+window it is the head of the page (`Crest`), edge to edge. Whatever stands on it is inside `.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
 
-**One colour an area.** Health red, College blue, Calendar teal, Money ochre, Outreach green, Patterns ink. Inside `.of-college` and the others (`src/desk/kit.css`) these names mean that area's own colour:
-`--m0` to `--m4` (from now to longest ago, or from most to least), `--area` and `--on-area` for the main button, `--area-line`, `--area-tint` and `--area-full` for things that stand on the page.
+**Paper.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each page's paper has a breath of its pigment. They come from
+`pageAt` in `src/day/theme.ts`: light by day, dark from 8 PM to 6 AM. Every text has at least 4.5 to 1 on what it stands on (`tests/pages.test.ts` checks it for all nine, by day and by night).
+
+**One colour a page.** Gym oxblood, Food clay, Daily wine, the Wall bone, College cobalt, the Calendar ink on bone, Money ochre, Outreach forest, Patterns ink. `--m0` to `--m4` go from now to longest ago, or from most to least. `--area` and `--on-area` are for the main button,
+`--area-line`, `--area-tint` and `--area-full` for things that stand on the page. `.of-college` and the others (`src/desk/kit.css`) are the same colour where an area shows on another page; there all of Health is red.
 Different things in one area are told apart by where they stand and what they are called, never by a rainbow. Planned, supposed or not known yet is a light tint with an outline, or dashed. Done and real is filled.
+The hot red of Home (`--now`) is on a page only where now is: the line of this moment in the Calendar.
 
-**Type.** Names and big numbers in Bricolage Grotesque, 650. Everything else in Instrument Sans, 500 to 650. A page has one headline of 35 px, words of 16, small ones of 13 to 14.5, and no size between that has no reason.
+**Type.** Names and big numbers in Bricolage Grotesque, 650, a headline 700. Everything else in Instrument Sans, 500 to 650. A page has one headline, set as large as its words allow, up to 66 px, in one row or two (`src/desk/headline.ts`), words of 16, small ones of 13 to 14.5.
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header.
+that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the pigment for nine seconds
+(`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
 waits for an animation, and with "reduce motion" things are simply where they end up. Whatever a hand can do, the keyboard can do too.
@@ -41,10 +47,10 @@ waits for an animation, and with "reduce motion" things are simply where they en
 
 **Always there:** a first look at an empty page that says what it will show and offers lines to begin with (`Empty`), never invented data; a sentence when something can't be done; a page that breaks takes nothing else with it (`Catch`).
 
-**Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings, emoji, icons that only decorate, more than one accent.
+**Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings, emoji, icons that only decorate, more than one accent, pigment under a drawing.
 
 ## Home
-The one page that doesn't stand on the quiet ground. The whole window is one surface of nine fields that touch: Calendar, Gym, College, Daily, Wall, Food, Patterns, Money, Outreach, each with the live drawing of its page, edge to edge. No
+The one page that is all pigment. The whole window is one surface of nine fields that touch: Calendar, Gym, College, Daily, Wall, Food, Patterns, Money, Outreach, each with the live drawing of its page, edge to edge. No
 cards, no gaps, no frame. It answers three questions at a glance: what now, how the day stands, and how each area is going.
 
 **Colour.** Old pigments (`FRONT` in `src/day/theme.ts`): ink, oxblood, cobalt, ochre, forest, clay and bone. Dark, middle and pale ones take turns, so no two neighbours are of the same weight. And one hot red (`LOUD`), always in exactly one
@@ -56,10 +62,13 @@ field: the one that matters now. By night everything sinks and stays rich. In th
 
 **Hands.** A field swells under the pointer and the others give way. A stroke through a name, and it is done. A block slides along the hours, the water in Daily is pulled. In the evening one unwritten field after the other comes forward with its one question.
 
-**Going in** is one movement: the field fills the window, and its drawing goes to exactly where the page has it, taking on the page's colours on the way. Back is the same in reverse.
+**Going in** is one movement: the field fills the window and folds up into the head of its page, while its drawing goes to exactly where the page has it and takes on the page's colours. Back is the same in reverse. From one page straight to another only the colour and the
+shape of the pigment change.
+
+**On a small window** the same fields, the same red for what matters now, the same fold.
 
 ## The Calendar
-The ground is neutral and flat, lines are hair-thin, and colour belongs only to
+Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to
 what is on the day, one quiet colour per area. Planned is a light tint with an outline, done is the full colour. Classes are grey and stay in the background; exams are the darkest thing
 there is, so they stand out without a warning colour. The page is light by day and dark from 8 PM, because that is when it is used most. No pictures, no faces, no confetti here.
 
@@ -69,8 +78,8 @@ choice stays folded away until it is asked for. A day is picked from a month, ne
 enough.
 
 ## Health: the new look
-Health is to look professional too: calm, but still yours and still fun. It stands on the Calendar's quiet ground, and the fun is in the hands: things are pulled, run along and painted, and they answer at
-once. One red carries everything, strong for today and weaker for what is longer ago; black by day and white at night is what you are picking right now. The 28 bars along the bottom are the thread
+Health is to look professional too: calm, but still yours and still fun. It stands on the same paper as every page, and the fun is in the hands: things are pulled, run along and painted, and they answer at
+once. One colour a place carries everything, strong for today and weaker for what is longer ago; black by day and white at night is what you are picking right now. The 28 bars along the bottom are the thread
 through all places: always the last four weeks, always the same gestures, only what they measure changes.
 
 Because it is filled in afterwards, a page asks what you did, not what you are doing. The usual answer is there already, roughly is enough, and nothing asks twice.

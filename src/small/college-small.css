@@ -77,9 +77,6 @@
   margin-top: 12px;
 }
 /* Room for a line more, so that the beams stay where they are when the words change. */
-.s-college[data-list] .s-top {
-  min-height: 126px;
-}
 .s-cuts {
   position: relative;
   height: 46px;

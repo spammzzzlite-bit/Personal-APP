@@ -10,6 +10,7 @@ import { boxOf } from '../wall/pieces'
 import type { WallState } from '../wall/useWall'
 import { WallPanel } from '../wall/WallPanel'
 import { Back, bare, nameOf } from '../wall/WallWorld'
+import { Crest } from './Crest'
 import { Dock } from './Dock'
 import { follow, pageWidth } from './touch'
 
@@ -44,7 +45,7 @@ export function SmallWall({ world: { wall, today, openBackups } }: { world: Worl
   }
   return (
     <div className="s-page headline desk-words wall s-wall">
-      <WallPanel wall={wall} title={null} onBackups={openBackups} />
+      <Crest><WallPanel wall={wall} title={null} onBackups={openBackups} /></Crest>
       {front ? (
         <>
           <div className="s-room" data-own data-held={dx !== null || undefined} style={{ height: room.h }} onPointerDown={push}>

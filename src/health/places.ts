@@ -11,7 +11,7 @@ export function deskPlaces(s: Stage) {
   /** What the bars stand on. The dates are below it. */
   const base = s.h - 52
   const top = base - height
-  return { base, height, top, free: { left: MARGIN + COLUMN + 24, right: s.w - MARGIN, top: 84, bottom: top - 34 } }
+  return { base, height, top, free: { left: MARGIN + COLUMN + 36, right: s.w - MARGIN, top: 84, bottom: top - 34 } }
 }
 
 /** You, twice: from the front and from behind, with the names of the muscles beside you. */

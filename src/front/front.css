@@ -26,7 +26,8 @@
 .front .f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
 .front [data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
 /* What matters now. There is only one of it. */
-.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: color-mix(in oklab, var(--f-loud-deep) 74%, var(--f-patterns-g)); }
+.front .field[data-loud],
+.sh-tile[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: color-mix(in oklab, var(--f-loud-deep) 74%, var(--f-patterns-g)); }
 
 .front .field {
   position: absolute;
@@ -394,21 +395,21 @@
 .f-food .protein { stroke: color-mix(in oklab, var(--flow-protein) var(--go, 0%), var(--deep)); }
 .f-food .carbs { stroke: color-mix(in oklab, var(--flow-carbs) var(--go, 0%), var(--mid)); }
 .f-food .fat { stroke: color-mix(in oklab, var(--flow-fat) var(--go, 0%), var(--lit)); }
-.front .night {
+.f-daily .night {
   fill: none;
   stroke: color-mix(in oklab, var(--edge) var(--go, 0%), var(--mid));
   stroke-linejoin: round;
 }
-.front .night.last {
+.f-daily .night.last {
   stroke: color-mix(in oklab, var(--health-m0) var(--go, 0%), var(--lit));
 }
-.front .water {
+.f-daily .water {
   fill: color-mix(in oklab, var(--water) var(--go, 0%), var(--deep));
 }
 .f-wall .poster path {
   fill: var(--deep);
 }
-.front .f-wall .poster text {
+.f-wall .poster text {
   font: 650 40px/1 'Bricolage Grotesque Variable', sans-serif;
   font-size: inherit;
   letter-spacing: -0.02em;
@@ -422,7 +423,7 @@
 .f-college .got { fill: color-mix(in oklab, var(--college-m0) var(--go, 0%), var(--lit)); }
 .f-college .open { fill: color-mix(in oklab, var(--college-tint) var(--go, 0%), var(--mid)); }
 .f-college .gone { fill: color-mix(in oklab, var(--slot) var(--go, 0%), var(--deep)); }
-.front .f-college .pic text.in { fill: var(--g); }
+.f-college .pic text.in { fill: var(--g); }
 .f-money .flight { fill: color-mix(in oklab, var(--money-tint) var(--go, 0%), var(--lit)); }
 .f-money .later { fill: color-mix(in oklab, var(--desk) var(--go, 0%), var(--deep)); }
 .f-money .rise { fill: color-mix(in oklab, var(--money-m0) var(--go, 0%), var(--mid)); }

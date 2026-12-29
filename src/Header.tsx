@@ -9,6 +9,8 @@ export type Page = AreaId | 'home'
 const pages: { id: Page; name: string }[] = [{ id: 'home', name: 'Home' }, ...modules]
 
 interface Props {
+  /** It stands on the pigment of a page. */
+  on: boolean
   page: Page
   place: Place
   day: Day
@@ -21,9 +23,9 @@ interface Props {
   waiting: number
   onAsk: () => void
 }
-export function Header({ page, place, day, onGo, views, backups, onBackups, waiting, onAsk }: Props) {
+export function Header({ on, page, place, day, onGo, views, backups, onBackups, waiting, onAsk }: Props) {
   return (
-    <header>
+    <header className={on ? 'on-field' : undefined}>
       <nav aria-label="Pages" inert={page === 'home'}>
         <Thumb at={page} />
         {pages.map((p) => (

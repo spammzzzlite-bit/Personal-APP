@@ -11,7 +11,14 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
 - **College, Money, Outreach and Patterns** are real since 28 December 2026, and so is the line for everything (Ctrl K, `src/anything/`). The invented samples are gone.
 - **Small windows** have a layout of their own (`src/small/`). It uses the same hooks as the large pages: change what something means there, never twice.
-- What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: the quiet ground").
+- What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: every page is its field of Home, folded up").
+
+## The look of all pages
+
+- **A page is its field of Home, folded up**: header and words on the pigment, the drawing on paper with a breath of it. The pages stay precise and quiet where you work. All colours of a page come from `pageAt` (`src/day/theme.ts`), what stands on pigment is inside `.on-field`.
+- Tried and dropped: only the header in colour (still a step down from Home), only a block behind the headline (a stump), the whole page in pigment (drawings lose their colours). Don't go back to one grey ground for all.
+- What was just done is said in a strip at the foot of the pigment (`JustDone`), nine seconds, never in room kept free. `useSaid` is the same for both layouts.
+- Headlines size themselves (`src/desk/headline.ts`). A new page needs an entry in `PAGES`, `foldOf` and `HEADS`.
 
 ## The day, and the person's nights
 
@@ -61,8 +68,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## The new look of Health (`Desk.tsx`, `Bars.tsx`, `desk.css`)
 
-- The user called the old look childish. **Professional and calm, still personal, and fun in how it moves.** The same family as the Calendar: `deskAt` in `theme.ts`, neutral ground,
-  hairlines, light by day and dark from 8 PM. **About 35 to 40 % professional, the rest creative, interactive and fun** (their words): never a health spreadsheet, a row of cards or a generic fitness dashboard with rings. One red, stronger or weaker, never a rainbow. No confetti, no faces, no drawings that only decorate.
+- The user called the old look childish. **Professional and calm, still personal, and fun in how it moves.** The same family as the Calendar: `pageAt` in `theme.ts`, quiet paper,
+  hairlines, light by day and dark from 8 PM. **About 35 to 40 % professional, the rest creative, interactive and fun** (their words): never a health spreadsheet, a row of cards or a generic fitness dashboard with rings. One colour a place, stronger or weaker, never a rainbow. No confetti, no faces, no drawings that only decorate.
 - What moves on a canvas extends `Moving` (`src/daily/canvas.ts`): springs that sleep as soon as nothing moves.
 - `veil` in `Desk.tsx` is how much of the quiet ground is there on the way in and out, and everything that changes on the way (the ground, the body's outline) follows it, so nothing jumps.
 - **It is filled in afterwards**: at night, or days later, never during the thing itself. No timers, nothing live, no exact time needed.

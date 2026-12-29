@@ -21,7 +21,7 @@ export function SmallTimetable({ cal }: { cal: Calendar }) {
   const days = WEEK.filter((d) => all.some((x) => x.slot.days.includes(d)))
   return (
     <div className="s-school">
-      <div className="calendar-words"><TimetableLines cal={cal} title={null} line={(note, buttons) => <><Said store={todos.store} said={null} undoable={0} undo={todos.undo} /><p>{note}{buttons}</p></>} /></div>
+      <div className="calendar-words s-crest on-field"><TimetableLines cal={cal} title={null} line={(note, buttons) => <><Said store={todos.store} said={null} undoable={0} undo={todos.undo} /><p>{note}{buttons}</p></>} /></div>
       {days.map((d) => (
         <section key={d} aria-label={dayName(d, 'long')}>
           <h2 className="s-h2">{dayName(d, 'long')}</h2>
