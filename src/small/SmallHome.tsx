@@ -240,7 +240,7 @@ function Tile({ id, box, aim, on, near, calm, wide, it, world, does, by, away, v
   const Big = calendar ? 'h1' : 'b'
   return (
     <section className={`sh-tile f-${id}`} data-tile={id} data-near={near || undefined} style={{ left: x, top: y, width: w + 1, height: h + 1 }} aria-label={leads[id].name} onFocus={(e) => { if (e.target.matches('.sh-face:focus-visible')) onKey() }}>
-      <svg className="pic sh-pic" width={w + 1} height={h + 1} data-slim={slim || undefined} aria-hidden="true"><g transform={`translate(${pic.x} 0)`}><Pic world={world} it={threads === it.threads ? it : { ...it, threads }} w={w - pic.x} h={h} words={pic.words} /></g></svg>
+      <svg className="pic sh-pic" width={w + 1} height={h + 1} data-slim={slim || undefined} aria-hidden="true"><g transform={`translate(${pic.x} 0)`}><Pic world={world} it={threads === it.threads ? it : { ...it, threads }} w={w - pic.x} h={h} y0={foot ? 0 : pic.words} y1={foot ? h - pic.words : h} land={null} held={null} /></g></svg>
       <button type="button" className="sh-face" aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={onTap} />
       <div className="sh-words" style={{ top, height: words, opacity: gone }}>
         {named && <span className="sh-name" style={{ top: head, left: pad }}>{leads[id].name}{calendar ? w > 250 && <small>{dayText(world.today, world.today)}</small> : late && w > 118 && h - words > 26 && <small>to write</small>}</span>}
