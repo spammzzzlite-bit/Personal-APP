@@ -2,6 +2,11 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
+## Paused (30 December, 2:20 AM): pick up here
+
+`main` has the first Dial with the older pages. This branch has more: the newest pages and, in the last commit but one, the finished Dial on large windows. **That Dial is unfinished work: it was stopped in the middle, and neither looked at nor fully tested here.**
+Start with types, tests, build and pictures by day and night. Then go on with the list below: point 1 is begun for large windows, small windows still show the mosaic, the colour columns of the pages are not checked.
+
 ## Next (29 December, 4:45 PM): start here
 
 Two reviews are done: design 7, originality 8, polish 6, function 6; after fixing 38 findings 8, 9, 7, 7. The 25 findings of the second one are fixed too, but not reviewed again.
