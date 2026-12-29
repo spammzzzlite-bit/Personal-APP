@@ -150,7 +150,7 @@ const AREAS = ['health', 'college', 'calendar', 'money', 'outreach', 'patterns']
 const DARK_FROM = 20
 const isDark = (hour: number) => hour >= DARK_FROM || hour < TURN
 /** The colour of each area on it. */
-const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [262, 1], calendar: [196, 0.62], money: [72, 0.82], outreach: [150, 0.72], patterns: [215, 0.16] }
+const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [264, 1], calendar: [240, 0.2], money: [70, 0.82], outreach: [161, 0.52], patterns: [250, 0.12] }
 function deskAt(hour: number): Record<string, string> {
   const dark = isDark(hour)
   const warm = Math.min(1, Math.max(0, (hour - 15) / 3))
@@ -262,6 +262,67 @@ function frontAt(hour: number): Record<string, string> {
   return Object.fromEntries(out)
 }
 
+/**
+ * A page is its field on Home, folded up: the pigment holds the header and the words, and the drawing stands on paper with a breath of the same
+ * pigment. `ground` is the hue and strength of that breath, `ramp` those of what is drawn on the paper, from what counts to what lies behind,
+ * and `from` how dark the ramp begins by day.
+ */
+export type PageId = 'calendar' | 'gym' | 'food' | 'daily' | 'wall' | 'college' | 'money' | 'outreach' | 'patterns'
+const PAGES: Record<PageId, { ground: [hue: number, strength: number]; ramp: [hue: number, strength: number]; from: number }> = {
+  calendar: { ground: [84, 1], ramp: [245, 0.035], from: 0.3 },
+  gym: { ground: [40, 0.9], ramp: [25, 0.172], from: 0.45 },
+  food: { ground: [62, 1.25], ramp: [40, 0.145], from: 0.53 },
+  daily: { ground: [15, 0.8], ramp: [12, 0.135], from: 0.4 },
+  wall: { ground: [86, 1.5], ramp: [24, 0.14], from: 0.4 },
+  college: { ground: [264, 0.8], ramp: [264, 0.165], from: 0.42 },
+  money: { ground: [80, 1.4], ramp: [68, 0.118], from: 0.55 },
+  outreach: { ground: [145, 0.85], ramp: [162, 0.075], from: 0.41 },
+  patterns: { ground: [250, 0.35], ramp: [250, 0.02], from: 0.3 },
+}
+const between = (a: Lch, b: Lch, t: number): Lch => blend(a, a[1] < 0.03 ? [b[0], b[1], b[2]] : b, t)
+/** `colour`, or as much of `ink` in it as it takes to be read on `ground`. */
+function readable(colour: Lch, ink: Lch, ground: Lch, least = 4.6): Lch {
+  for (let t = 0; t < 1; t += 0.05) { const c = between(colour, ink, t); if (contrast(c, ground) >= least) return c }
+  return ink
+}
+const STEPS = ['m0', 'm1', 'm2', 'm3', 'm4'] as const
+/** What a page needs, under the names of the quiet ground, and once more with `field-` in front for what stands on the pigment. */
+export function pageAt(id: PageId, hour: number): Record<string, string> {
+  const dark = isDark(hour)
+  const { ground: [hue, breath], ramp: [h, c], from } = PAGES[id]
+  const at = (l: number, k = 1): Lch => [l, 0.0135 * breath * k, hue]
+  const ink: Lch = dark ? [0.945, 0.01, hue] : [0.235, Math.min(0.03, c + 0.01), h]
+  const desk = dark ? at(0.195) : at(0.965)
+  const step = (i: number): Lch => dark ? [[0.7, 0.595, 0.5, 0.415, 0.35][i], c * [1, 0.86, 0.66, 0.42, 0.24][i], h + i] : [from + (0.845 - from) * [0, 0.3, 0.58, 0.82, 1][i], c * [1, 0.86, 0.62, 0.4, 0.24][i], h + i * 2]
+  const accent = readable(step(0), ink, desk)
+  const paper: Record<string, Lch> = {
+    desk, panel: dark ? at(0.245) : at(0.992, 0.35), slot: dark ? at(0.285, 1.2) : at(0.915, 1.35), rule: dark ? at(0.29, 1.2) : at(0.905, 1.2), edge: dark ? at(0.41, 1.4) : at(0.79, 1.8),
+    'on-desk': ink, mute: dark ? [0.745, 0.016, hue] : [0.46, 0.022, hue], area: accent, 'on-area': dark ? [0.17, 0.03, h] : [0.99, 0.006, hue],
+    'area-line': dark ? [0.6, c * 0.8, h] : [Math.max(from, 0.6), c * 0.8, h], 'area-tint': dark ? [0.315, c * 0.42, h] : [0.92, c * 0.27, h], 'area-full': dark ? step(1) : step(0),
+  }
+  STEPS.forEach((name, i) => (paper[name] = step(i)))
+
+  // Calendar and Patterns are ink by day as well, so that their words stand out from the bone the drawing has.
+  const { g, i, lit, mid, deep } = FRONT[id][dark || id === 'calendar' ? 1 : 0]
+  const on = g[0] < 0.6
+  const shift = (d: number, k = 1): Lch => [Math.min(0.985, Math.max(0.1, g[0] + (on ? d : -d))), g[1] * k, g[2]]
+  const strong = readable(lit, i, g)
+  const field: Record<string, Lch> = {
+    desk: g, panel: on ? shift(0.055) : [Math.min(0.975, g[0] + 0.09), g[1] * 0.72, g[2]], slot: shift(on ? 0.085 : 0.055), rule: shift(on ? 0.11 : 0.085), edge: shift(on ? 0.22 : 0.2, 0.9),
+    'on-desk': i, mute: readable(between(i, g, 0.3), i, g, 5), area: strong, 'on-area': g, 'area-line': between(i, g, 0.35), 'area-tint': shift(on ? 0.1 : 0.07), 'area-full': i,
+    m0: strong, m1: between(lit, mid, 0.4), m2: mid, m3: between(mid, deep, 0.4), m4: between(mid, deep, 0.75), body: shift(on ? 0.16 : 0.14, 0.7), limb: shift(on ? 0.11 : 0.09, 0.7), seam: g,
+    'flow-protein': id === 'food' ? deep : strong, 'flow-carbs': mid, 'flow-fat': id === 'food' ? lit : between(lit, mid, 0.5),
+  }
+  const out: Record<string, string> = { ...named(paper), ...named(field, 'field-'), 'field-scheme': on ? 'dark' : 'light' }
+  for (const p of ['', 'field-']) {
+    Object.assign(out, { [`${p}accent`]: out[`${p}area`], [`${p}on-accent`]: out[`${p}on-area`], [`${p}health-accent`]: out[`${p}area`], [`${p}on-health-accent`]: out[`${p}on-area`] })
+  }
+  return out
+}
+const named = (all: Record<string, Lch>, before = '') => Object.fromEntries(Object.entries(all).map(([name, colour]) => [before + name, css(colour)]))
+/** The same as a style, for the element that holds the page. */
+export const pageStyle = (id: PageId, hour: number) => Object.fromEntries(Object.entries(pageAt(id, hour)).map(([name, colour]) => [`--${name}`, colour])) as Record<`--${string}`, string>
+
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
 export function flowAt(hour: number) {
   const dark = isDark(hour)
@@ -273,7 +334,7 @@ export function flowAt(hour: number) {
 
 /** What is drawn in Daily: the line in the one red, water in the blue the quiet ground already has a trace of, and the pills in the colours of food. */
 export function dailyAt(hour: number) {
-  const desk = deskAt(hour)
+  const desk = pageAt('daily', hour)
   const dark = isDark(hour)
   return {
     ink: desk['on-desk'], mute: desk.mute, edge: desk.edge, full: desk.m0, desk: desk.desk, dark,
@@ -298,6 +359,13 @@ export function themeAt(hour: number): Record<string, string> {
     line: css([p.dark[0], 0.02, 20]),
   }
   Object.assign(out, deskAt(hour), frontAt(hour))
+  // Wherever one of these areas shows, it has the colours of its page.
+  for (const id of ['college', 'money', 'outreach', 'patterns'] as const) {
+    const page = pageAt(id, hour)
+    for (const name of [...STEPS, 'accent']) out[`${id}-${name}`] = page[name]
+    for (const name of ['line', 'tint', 'full']) out[`${id}-${name}`] = page[`area-${name}`]
+    out[`on-${id}-accent`] = page['on-area']
+  }
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep

@@ -4,6 +4,8 @@ import { still } from '../calendar/Answers'
 import type { Snapshot } from '../data/derive'
 import { mlText } from '../daily/useHabits'
 import type { Place } from '../health/sides'
+import { foldOf } from '../desk/fold'
+import { Folded } from '../health/Desk'
 import type { Stage } from '../layout'
 import type { AreaId } from '../modules'
 import { clamp, lerp, progress, smooth } from '../motion'
@@ -32,6 +34,8 @@ export interface Now {
 }
 export interface FieldProps {
   id: FieldId
+  /** Its page lies on its side. */
+  laid: boolean
   now: Now
   it: Facts
   world: World
@@ -59,7 +63,7 @@ export interface FieldProps {
 const Tools = memo(function Tools({ id, ...hand }: Hand & { id: FieldId }) { const Tool = tools[id]; return <Tool {...hand} /> })
 const Picture = memo(function Picture({ id, ...pic }: Pic & { id: FieldId }) { return pictures[id](pic) })
 
-export const Field = memo(function Field({ id, now, it, world, data, stage, near, loud, pale, door, logged, held, setHeld, asking, says, onLog, onGo, onOpen, onNear }: FieldProps) {
+export const Field = memo(function Field({ id, laid, now, it, world, data, stage, near, loud, pale, door, logged, held, setHeld, asking, says, onLog, onGo, onOpen, onNear }: FieldProps) {
   const { box: { x, y, w, h }, room, by, over, away, asks, aside, still: rests } = now
   const { todos } = world
   const onWrite = useCallback(() => onGo('calendar'), [onGo])
@@ -92,6 +96,7 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
       style={{ left: x, top: y, width: w, height: h, ...(by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name}
       onFocus={(e) => { if (e.target.matches('.f-face')) onNear(id) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onNear(null) }}
     >
+      {by > 0 && <Folded fold={{ ...foldOf(id, stage, laid) }} w={w} h={h} t={smooth(progress(by, 0.3, 1))} />}
       <svg className="pic" width={w} height={h} viewBox={`0 0 ${of.w} ${of.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ opacity: (1 - progress(asks, 0.1, 0.5) * (asking ? 1 : 0)) * (1 - over) }}>
         <Picture id={id} world={world} it={it} w={of.w} h={of.h} y0={of.y0} y1={of.y1} land={land} held={held} />
       </svg>

@@ -1,7 +1,6 @@
 /* The Calendar: a quiet desk, hairlines for the hours, and colour only on what stands there. */
 .calendar-world {
   --ease: cubic-bezier(0.3, 0.9, 0.25, 1);
-  background: var(--desk);
   color: var(--on-desk);
   color-scheme: var(--scheme);
 }

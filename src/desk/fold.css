@@ -1,0 +1,52 @@
+/* A page is its field of Home, folded up (desk/fold.ts): what stands on the pigment takes its colours from it. */
+.on-field.on-field {
+  --desk: var(--field-desk);
+  --panel: var(--field-panel);
+  --slot: var(--field-slot);
+  --rule: var(--field-rule);
+  --edge: var(--field-edge);
+  --on-desk: var(--field-on-desk);
+  --mute: var(--field-mute);
+  --area: var(--field-area);
+  --on-area: var(--field-on-area);
+  --area-line: var(--field-area-line);
+  --area-tint: var(--field-area-tint);
+  --area-full: var(--field-area-full);
+  --accent: var(--field-accent);
+  --on-accent: var(--field-on-accent);
+  --health-accent: var(--field-health-accent);
+  --on-health-accent: var(--field-on-health-accent);
+  --m0: var(--field-m0);
+  --m1: var(--field-m1);
+  --m2: var(--field-m2);
+  --m3: var(--field-m3);
+  --m4: var(--field-m4);
+  --body: var(--field-body);
+  --limb: var(--field-limb);
+  --seam: var(--field-seam);
+  --flow-protein: var(--field-flow-protein);
+  --flow-carbs: var(--field-flow-carbs);
+  --flow-fat: var(--field-flow-fat);
+  --scheme: var(--field-scheme);
+  --health-line: var(--area-line);
+  --pill: var(--on-desk);
+  --pill-text: var(--desk);
+  color: var(--on-desk);
+  color-scheme: var(--scheme);
+}
+.fold > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--field-desk);
+}
+/* From one page straight to another it takes the new colour and the new shape. */
+.health-desk .fold > i {
+  transition:
+    width 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
+    height 0.42s cubic-bezier(0.3, 0.9, 0.25, 1),
+    background-color 0.35s;
+}
+.front .fold > i {
+  background: color-mix(in oklab, var(--field-desk) var(--go, 0%), var(--g));
+}
