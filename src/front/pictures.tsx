@@ -46,7 +46,7 @@ function Body({ it, w, h, y0, y1, land }: Pic) {
   const tall = Math.max(40, y1 - y0)
   const t = land?.t ?? 0
   const both = progress(w, 600, 720) * progress(w / tall, 1.05, 1.4) * progress(tall, 190, 250)
-  const s = Math.max(tall / 390, Math.min(w / lerp(370, 790, both), tall / 270))
+  const s = Math.max(tall / 390, Math.min(w / lerp(370, 790, both), Math.max(tall / 270, 0.62)))
   const mine = (x: number) => ({ x, y: y0 + 6 + (800 - 88) * s, scale: s })
   const spots = [mine(w / 2 - both * 196 * s), mine(w / 2 + (1 - both) * w * 0.9 + both * 196 * s)]
   const there = land && bodyPlaces(land.stage)
@@ -150,7 +150,7 @@ function Beams({ it, w, y0, y1, land }: Pic) {
   return (
     <g data-faint={!it.beams.length || undefined}>
       <path className="gone" d={b.gone} /><path className="open" d={b.open} /><path className="got" d={b.got} />
-      {it.beams.length > 0 && !t && b.names.map((n) => {
+      {it.beams.length > 0 && !t && w > 300 && b.names.map((n) => {
         const inside = n.room > lengthOf(n.text) * 14 + 34
         return n.tall > 16 && <text key={n.text} className={inside ? 'in' : ''} x={inside ? 22 : n.room + 14} y={n.y + 5} opacity={progress(n.tall, 16, 17.5)}>{n.text}</text>
       })}
@@ -263,11 +263,11 @@ function Hours({ it, world, w, h, land, held }: Pic) {
         )
       })}
       {!it.empty && !t && <path className="now" d={rect(x(hour) - 1.5, foot - tall - 3, 3, tall + 3 + FOOT)} />}
-      {!t && [6, 9, 12, 15, 18, 21, 24].map((v) => {
+      {!t && w > 300 && [6, 9, 12, 15, 18, 21, 24].map((v) => {
         const at = v === 6 ? 22 : x(v)
         // Never under the mark of now.
         const near = !it.empty && x(hour) > at - (v === 6 ? 6 : 24) && x(hour) < at + (v === 6 ? 44 : 24)
-        return <text key={v} className="tick" x={at} y={h - 10} textAnchor={v === 6 ? 'start' : 'middle'} opacity={near ? 0 : v % 6 ? progress(w, 540, 570) : 1}>{v % 12 || 12}{v === 6 ? ' AM' : v === 12 ? ' PM' : v === 24 ? ' AM' : ''}</text>
+        return <text key={v} className="tick" x={at} y={h - 10} textAnchor={v === 6 ? 'start' : 'middle'} opacity={near ? 0 : v % 6 ? progress(w, 512, 524) : 1}>{v % 12 || 12}{v === 6 ? ' AM' : v === 12 ? ' PM' : v === 24 ? ' AM' : ''}</text>
       })}
     </>
   )

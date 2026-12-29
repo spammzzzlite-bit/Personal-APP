@@ -52,7 +52,7 @@ const [STIFF, DAMP] = [190, 22]
 const [FORTH, CALM] = [150, 25]
 const zero = () => Object.fromEntries(fieldIds.map((id) => [id, 0])) as Weights
 const same = (a: Now, b: Now) =>
-  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.away === b.away && a.asks === b.asks && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
+  a.box.x === b.box.x && a.box.y === b.box.y && a.box.w === b.box.w && a.box.h === b.box.h && a.by === b.by && a.away === b.away && a.asks === b.asks && a.aside === b.aside && a.room.line === b.room.line && a.room.tools === b.room.tools && a.room.tier === b.room.tier && a.room.rows === b.room.rows
 
 /** Where every field is right now. Each field listens only for itself, so in every frame only those are drawn again that changed. */
 class Places {
@@ -213,11 +213,12 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
       s.room[id] = { line: to('line'), tools: to('tools'), tier: to('tier'), rows: aim.rows ? to('rows') : was.tools > 0.05 && !jump ? was.rows : 0 }
     }
     s.still = !moving && eased
+    const forth = fieldIds.reduce((sum, id) => sum + s.forth[id], 0)
     for (const id of [...fieldIds, 'corner'] as const) {
       const b = boxes[id]
       const [x, y] = [Math.round(b.x), Math.round(b.y)]
       const asks = id === 'corner' ? 0 : s.forth[id]
-      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, away: id === grown ? 0 : by, asks })
+      places.put(id, { box: { x, y, w: Math.max(0, Math.round(b.x + b.w) - x), h: Math.max(0, Math.round(b.y + b.h) - y) }, room: id === 'corner' ? NONE : s.room[id], by: id === grown ? by : 0, away: id === grown ? 0 : by, asks, aside: Math.min(1, Math.max(0, forth - asks)) })
     }
   }, [reduced, here, asked, locked, weights, rest, middle, arrive, open, stage, saidIn, loud, world, it, data, places])
   if (!places.now.calendar) step(0, true)
@@ -283,7 +284,7 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
   // Where the question can be answered from the keyboard, the keyboard is there.
   useEffect(() => {
     if (!asked) return
-    const timer = setTimeout(() => { if (!document.activeElement?.closest('.ask')) document.querySelector<HTMLElement>('.ask [role="slider"], .ask [autofocus], .ask input')?.focus({ preventScroll: true }) }, reduced ? 0 : 240)
+    const timer = setTimeout(() => { if (!document.activeElement?.closest('.ask')) document.querySelector<HTMLElement>('.ask [role="slider"], .ask input, .ask [role="radiogroup"]')?.focus({ preventScroll: true }) }, reduced ? 0 : 240)
     return () => clearTimeout(timer)
   }, [asked, reduced])
 

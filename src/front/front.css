@@ -74,9 +74,13 @@
   inset: 0;
   pointer-events: none;
 }
-.front .words > * {
+.front .words > *,
+.front .said > * {
   position: absolute;
   left: 22px;
+}
+.front .words > .said {
+  inset: 0;
 }
 .front .name {
   top: 17px;
@@ -682,12 +686,12 @@
   display: flex;
   gap: 16px;
   align-items: center;
-  height: 62px;
-  font-size: 17px;
+  height: 84px;
+  font-size: 22px;
   white-space: nowrap;
 }
 .front .ask-item b {
-  font: 700 44px/1 'Bricolage Grotesque Variable', sans-serif;
+  font: 700 66px/1 'Bricolage Grotesque Variable', sans-serif;
   font-stretch: 94%;
   letter-spacing: -0.03em;
 }
@@ -774,6 +778,13 @@
   text-decoration: underline;
   text-decoration-thickness: 5px;
   text-underline-offset: 6px;
+}
+.front .ask-pic .figure {
+  --body: color-mix(in oklab, var(--mid) 42%, var(--deep));
+  --limb: color-mix(in oklab, var(--mid) 26%, var(--deep));
+}
+.front .ask-skies:focus-visible {
+  outline: none;
 }
 .front .ask-skies {
   top: 210px;

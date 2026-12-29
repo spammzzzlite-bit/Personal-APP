@@ -14,7 +14,7 @@ import { nameFor, quickPicks } from '../health/workouts'
 import { clamp } from '../motion'
 import { doseText } from '../supplements/kinds'
 import { valueIn, weightText } from '../weight/trend'
-import { hangIn, rect } from './drawings'
+import { endsIn, flowIn, hangIn, rect } from './drawings'
 import type { Blank } from './evening'
 import type { Facts } from './facts'
 
@@ -48,9 +48,11 @@ interface Props extends Asking {
 interface Part { w: number; h: number; k: number; world: World; it: Facts; enter: Asking['enter']; done: () => void; log: Asking['onLog'] }
 
 const QUESTIONS: Record<Blank['id'], string> = {
-  night: 'When did you sleep?', weight: 'What did you weigh?', water: 'How much did you drink?', steps: 'How far did you walk?', supplements: 'What did you take?',
+  night: 'When did you sleep?', weight: 'What did you weigh?', water: 'How much did you drink?', steps: 'How many steps?', supplements: 'What did you take?',
   meals: 'What did you eat?', gym: 'What did you train?', spent: 'What did you spend?', sky: 'How was it?',
 }
+/** What Enter means, where that isn't just going on. */
+const ENTER: Partial<Record<Blank['id'], string>> = { night: 'That’s right', supplements: 'Took all' }
 const LEFT = 40
 
 export function Ask({ what, enter, onDone, onSkip, onStop, onLog, shown, ...at }: Props) {
@@ -60,7 +62,7 @@ export function Ask({ what, enter, onDone, onSkip, onStop, onLog, shown, ...at }
       <Part key={what} {...at} enter={enter} done={onDone} log={onLog} />
       <h2>{QUESTIONS[what]}</h2>
       <div className="ask-ways">
-        <button type="button" className="do main" {...still} onClick={() => enter.current?.()}>Next<kbd>Enter</kbd></button>
+        <button type="button" className="do main" {...still} onClick={() => enter.current?.()}>{ENTER[what] ?? 'Next'}<kbd>Enter</kbd></button>
         <button type="button" className="way" {...still} onClick={onSkip}>Skip<kbd>Tab</kbd></button>
         <button type="button" className="way" {...still} onClick={onStop}>Stop<kbd>Esc</kbd></button>
       </div>
@@ -98,8 +100,8 @@ function Slept({ w, h, k, world: { daily, today }, it, enter, done, log }: Part)
   const [x0, x1] = [LEFT + 20, w - 60]
   const each = (x1 - x0) / (last - first)
   const x = (m: number) => x0 + (m - first) * each
-  const y = Math.max(168, h * 0.27)
-  const deep = (n: Night) => ((n.to - n.from) / 660) * (h - y - 190) + 30
+  const y = Math.max(226, h * 0.34)
+  const deep = (n: Night) => ((n.to - n.from) / 660) * (h - y - 130) + 20
   const set = (part: 'from' | 'to', to: number) => {
     const m = Math.round(to / 15) * 15
     setNight((n) => (part === 'from' ? { from: clamp(m, first, n.to - 60), to: n.to } : { from: n.from, to: clamp(m, Math.max(240, n.from + 60), Math.min(last, latest)) }))
@@ -129,8 +131,8 @@ function Slept({ w, h, k, world: { daily, today }, it, enter, done, log }: Part)
 function Drank({ w, h, k, world: { daily, today }, it, enter, done, log }: Part) {
   const [ml, setMl] = useState(0)
   useEnter(enter, () => { if (ml) { daily.put('water', ml, { date: today }); log('daily') } done() })
-  const most = Math.max(it.glass * 1.25, 3000)
-  const tall = h - 130
+  const most = Math.ceil(Math.max(it.glass * 1.2, 3000) / 500) * 500
+  const tall = h - 176
   const y = h - (ml / most) * tall
   const at = (v: number) => clamp(Math.round(v / 50) * 50, 0, most)
   const marks = Array.from({ length: Math.floor(most / 500) }, (_, i) => (i + 1) * 500)
@@ -159,17 +161,18 @@ function Drank({ w, h, k, world: { daily, today }, it, enter, done, log }: Part)
 }
 
 /** One number, as large as the field. The two weeks before stand beside it, and today's rises as you type. */
-function Count({ w, h, placeholder, unit, before, value, text, setText, say, step }: { w: number; h: number; placeholder: string; unit: string; before: (number | null)[]; value: number; text: string; setText: (t: string) => void; say: string; step: number }) {
+function Count({ w, h, level, placeholder, unit, before, value, text, setText, say, step }: { w: number; h: number; level?: boolean; placeholder: string; unit: string; before: (number | null)[]; value: number; text: string; setText: (t: string) => void; say: string; step: number }) {
   const known = before.filter((v): v is number => v !== null)
-  const [least, most] = unit === 'steps' ? [0, Math.max(value, ...known, 1)] : [Math.min(value || Infinity, ...known) - 1.5, Math.max(value, ...known) + 0.5]
+  // A weight is a level and no amount, so it is a mark and doesn't stand on the ground.
+  const [least, most] = level ? [Math.min(value || Infinity, ...known) - 1, Math.max(value, ...known) + 0.3] : [0, Math.max(value, ...known, 1)]
   const [left, tall] = [w * 0.5, h - 250]
   const each = (w - left) / (before.length + 1.6)
   const high = (v: number) => (clamp((v - least) / (most - least || 1)) * tall)
   return (
     <>
       <svg className="ask-pic" width={w} height={h} aria-hidden="true">
-        {before.map((v, i) => (v === null ? null : <path key={i} className="was" d={rect(left + i * each, h - high(v), each - 4, high(v))} />))}
-        {value > 0 && <path className="is" d={rect(left + before.length * each, h - high(value), each * 1.6 + 2, high(value))} />}
+        {before.map((v, i) => (v === null ? null : <path key={i} className="was" d={rect(left + i * each, h - high(v), each - 4, level ? 7 : high(v))} />))}
+        {value > 0 && <path className="is" d={rect(left + before.length * each, h - high(value), each * 1.6 + 2, level ? 12 : high(value))} />}
       </svg>
       <label className="ask-count" style={{ width: w * 0.5 - LEFT - 20 }}>
         <input
@@ -197,7 +200,7 @@ function Weighed({ w, h, world: { daily, today, gym }, enter, done, log }: Part)
   const by = useMemo(() => new Map(gym.store.weights.map((x) => [x.date, valueIn(x, daily.unit)])), [gym.store.weights, daily.unit])
   const before = useMemo(() => Array.from({ length: 13 }, (_, i) => by.get(addDays(today, i - 13)) ?? null), [by, today])
   useEnter(enter, () => { if (value) { daily.weigh(value, { date: today }); log('daily') } done() })
-  return <Count w={w} h={h} unit={daily.unit} placeholder={daily.last ? weightText(valueIn(daily.last, daily.unit)) : '70'} before={before} value={value} text={text} setText={setText} step={0.1} say="Type it. The pale number is from last time." />
+  return <Count w={w} h={h} level unit={daily.unit} placeholder={daily.last ? weightText(valueIn(daily.last, daily.unit)) : '70'} before={before} value={value} text={text} setText={setText} step={0.1} say="Type it. The pale number is from last time." />
 }
 
 /** Everything on your list. Enter took all of it. */
@@ -209,7 +212,7 @@ function Took({ world: { daily, today }, enter, done, log }: Part) {
       <div className="ask-list">
         {daily.list.map((s) => {
           const on = !left.includes(s)
-          return <button key={s.id} type="button" className="ask-item" aria-pressed={on} {...still} onClick={() => { daily.mark([{ id: s.id, date: today }], !on); log('daily') }}><Check on={on} size={38} /><b>{s.name}</b><span>{doseText(s).replace(s.name, '').trim()}</span></button>
+          return <button key={s.id} type="button" className="ask-item" aria-pressed={on} {...still} onClick={() => { daily.mark([{ id: s.id, date: today }], !on); log('daily') }}><Check on={on} size={38} /><b>{s.name}</b><span>{doseText(s).replace(s.name, '').replace(/^[,\s]+/, '')}</span></button>
         })}
       </div>
       <p className="ask-say">{left.length === daily.list.length ? 'Enter took all of it. Or press only what you had.' : left.length ? 'Enter takes the rest as well. Tab leaves it as it is.' : 'All of it.'}</p>
@@ -218,7 +221,7 @@ function Took({ world: { daily, today }, enter, done, log }: Part) {
 }
 
 /** Each meal that isn't there yet, with the ones you often have then. Anything else in your own words. */
-function Ate({ w, world: { food, daily, today }, it, enter, done, log }: Part) {
+function Ate({ w, h, world: { food, daily, today }, it, enter, done, log }: Part) {
   const [open] = useState(() => it.left.split(' '))
   const [text, setText] = useState('')
   const left = open.filter((s) => it.left.split(' ').includes(s))
@@ -237,6 +240,9 @@ function Ate({ w, world: { food, daily, today }, it, enter, done, log }: Part) {
   const all = !it.left
   useEffect(() => { if (!all) return; const timer = setTimeout(done, 300); return () => clearTimeout(timer) }, [all]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => daily.write(''), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // What you have had so far, and every meal you add runs in.
+  const from = 176 + open.length * 62 + 130
+  const flow = useMemo(() => flowIn(endsIn({ x: w * 0.4, y: from, w: w * 0.6, h: Math.max(20, h - from - 24) }, it.plate), it.plate, 40), [w, h, from, it.plate])
   const puzzle = daily.stuck ? daily.parts.find((p) => p.is === 'puzzle') : undefined
   return (
     <>
@@ -256,6 +262,7 @@ function Ate({ w, world: { food, daily, today }, it, enter, done, log }: Part) {
           <p>{daily.trouble ?? (puzzle?.is === 'puzzle' ? puzzle.why : daily.asking ? 'Working out what is in it.' : guess?.whole ? `${guess.name}, ${kcalText(guess.foods)}. Enter writes it down.` : meal ? 'Enter asks Claude what is in it.' : 'Or in your own words, and Enter.')}</p>
         </div>
       </div>
+      {it.eaten.length > 0 && h > 560 && <svg className="ask-pic" width={w} height={h} aria-hidden="true">{(['protein', 'carbs', 'fat'] as const).map((k) => <path key={k} className={`thread ${k}`} d={flow[k]} strokeWidth={Math.max(1, flow.step * 0.7).toFixed(2)} />)}</svg>}
     </>
   )
 }
@@ -292,10 +299,10 @@ function Spent({ w, h, world: { money }, enter, done, log }: Part) {
   useEnter(enter, () => { if (!text.trim()) return done(); if (money.logLine(text)) { log('money'); done() } else setStuck(true) })
   const days = useMemo(() => { const last = money.stairs.steps; return last.map((v, i) => v - (last[i - 1] ?? 0)) }, [money.stairs])
   const most = Math.max(...days, 0.001)
-  const each = w / Math.max(1, days.length + 1)
+  const [left, each] = [w * 0.42, (w * 0.58) / Math.max(1, days.length)]
   return (
     <>
-      <svg className="ask-pic" width={w} height={h} aria-hidden="true">{days.map((v, i) => <path key={i} className={i === days.length - 1 ? 'is' : 'was'} d={rect(i * each * ((days.length + 1) / days.length), h - (v / most) * h * 0.3, each - 4, (v / most) * h * 0.3)} />)}</svg>
+      <svg className="ask-pic" width={w} height={h} aria-hidden="true">{days.map((v, i) => <path key={i} className={i === days.length - 1 ? 'is' : 'was'} d={rect(left + i * each, h - (v / most) * h * 0.36, each - 4, (v / most) * h * 0.36)} />)}</svg>
       <div className="ask-line wide">
         <input autoFocus autoComplete="off" spellCheck={false} value={text} aria-label="What you spent" placeholder="chai 20, auto 80" onChange={(e) => { setText(e.target.value); setStuck(false) }} />
         <p>{stuck ? 'What was it, and how much? Like chai 20.' : sum ? `${money.text(sum)} today. Enter writes it down.` : 'In one line, with commas. Enter if it was nothing.'}</p>
@@ -309,16 +316,17 @@ function Sky({ w, world: { calendar, today }, enter, done, log }: Part) {
   const [at, setAt] = useState(2)
   const [touched, setTouched] = useState(false)
   const put = (id: string) => { calendar.setSky(today, id); log('todos'); done() }
-  useEnter(enter, () => put(skies[at].id))
+  // Only what you pointed at or walked to. Enter alone goes on without an answer.
+  useEnter(enter, () => (touched ? put(skies[at].id) : done()))
   const size = Math.min(150, (w - 160) / 7)
   return (
     <>
-      <div className="ask-skies" role="radiogroup" aria-label="How the day was" data-arrows onKeyDown={(e) => {
+      <div className="ask-skies" role="radiogroup" tabIndex={0} aria-label="How the day was" data-arrows onKeyDown={(e) => {
         const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
         if (by) { e.preventDefault(); setTouched(true); setAt((v) => clamp(v + by, 0, 4)) }
         if (/^[1-5]$/.test(e.key)) put(skies[Number(e.key) - 1].id)
       }}>
-        {skies.map((s, i) => <button key={s.id} type="button" role="radio" aria-checked={i === at} autoFocus={i === 2} tabIndex={i === at ? 0 : -1} data-on={(touched && i === at) || undefined} {...still} onPointerEnter={() => { setAt(i); setTouched(true) }} onClick={() => put(s.id)}><SkyIcon sky={s.id} size={size} /><b>{s.name}</b></button>)}
+        {skies.map((s, i) => <button key={s.id} type="button" role="radio" aria-checked={i === at} tabIndex={-1} data-on={(touched && i === at) || undefined} {...still} onPointerEnter={() => { setAt(i); setTouched(true) }} onClick={() => put(s.id)}><SkyIcon sky={s.id} size={size} /><b>{s.name}</b></button>)}
       </div>
       <p className="ask-say">1 to 5, or the arrows and Enter.</p>
     </>

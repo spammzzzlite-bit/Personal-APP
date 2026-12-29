@@ -26,6 +26,8 @@ export interface Hand {
   w: number
   /** How large the stage is drawn. */
   k: number
+  /** The big words are about something else for a moment. */
+  saying: boolean
   /** In the evening: begins with what isn't written down yet. */
   onWrite: (() => void) | null
   /** Something was logged here, so its words and its undo belong here. */
@@ -37,10 +39,10 @@ const short = (t: string, most = 22) => (t.length <= most ? t : `${t.slice(0, mo
 export const firstOf = ({ focus }: Snapshot) => (focus?.todo && focus.state !== 'done' ? focus : null)
 const openIn = (data: Snapshot, but: Live | null) => data.today.filter((x) => x.todo && x.state !== 'done' && x !== but).sort((a, b) => Number(!!b.loose) - Number(!!a.loose) || a.plan![0] - b.plan![0])
 /** What is still open today, first what has no hour, because the rest stands on the hours below. Draw a stroke through a name, or press its circle. */
-function Plan({ world, it, data, rows, w, k, onLog, onWrite }: Hand) {
+function Plan({ world, it, data, rows, w, k, saying, onLog, onWrite }: Hand) {
   const { todos, links } = world
   const first = firstOf(data)
-  const said = it.loud === 'calendar' && !onWrite && !it.lesson ? first : null
+  const said = it.loud === 'calendar' && !onWrite && !saying && !it.lesson ? first : null
   const rest = openIn(data, said)
   const done = (x: Live) => { todos.finish(x.todo!); onLog('todos') }
   const across = w > 620 ? 2 : 1

@@ -63,7 +63,7 @@ export function useFacts(world: World, data: Snapshot) {
   const blanks = useMemo(() => (evening && !empty ? blanksOf(store, today) : []), [evening, empty, store, today])
   const missing = (...ids: string[]) => {
     const all = blanks.filter((b) => ids.includes(b.id)).map((b) => b.words)
-    return all.length ? `Not yet: ${listed(all, 4)}.` : ''
+    return !all.length ? '' : all.length > 3 ? 'Not written down yet.' : `Not yet: ${listed(all)}.`
   }
 
   const body = useMemo(() => {

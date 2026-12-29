@@ -79,5 +79,6 @@ export function roomAim(id: FieldId, box: Box, said: Said, near: boolean, loud: 
   if (r.tools) room.rows = rows(settingOf(id, box, said, room, loud).spare)
   return { ...room, tools: room.rows > 0 ? 1 : 0 }
 }
-/** The names fade once a field is squeezed to the edge. */
+export const named = (w: number, h: number) => progress(h, 30, 46) * progress(w, 80, 104)
+/** The words fade once a field is squeezed to the edge. */
 export const legible = (w: number, h: number) => clamp(progress(h, 66, 110)) * progress(w, 100, 150)
