@@ -198,6 +198,3 @@ export function clock(hour: number, full = false): string {
 export function dayDate(offset: number): Date {
   return fromKey(addDays(todayKey(), offset))
 }
-export function ago(days: number): string {
-  return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`
-}

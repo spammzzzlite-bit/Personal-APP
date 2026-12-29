@@ -24,7 +24,6 @@ const SET: Record<FieldId, { foot?: true; big: number; rows: number; side?: true
   calendar: { big: 0.4, rows: 3 }, gym: { foot: true, big: 0.36, rows: 2 }, food: { foot: true, big: 0.4, rows: 2 }, daily: { foot: true, big: 0.4, rows: 2 }, wall: { foot: true, big: 0.62, rows: 5 },
   college: { big: 0.44, rows: 2 }, money: { big: 0.42, rows: 2 }, outreach: { big: 0.42, rows: 2 }, patterns: { big: 0.5, rows: 2, side: true },
 }
-export const atFoot = (id: FieldId) => !!SET[id].foot
 /** How wide the words may be. In Patterns the days are beside them once there is room. */
 export const wideIn = (id: FieldId, w: number) => Math.max(60, (SET[id].side ? lerp(w, daysAt(w) + 10, besideIn(w)) : w) - PAD * 2)
 export const besideIn = (w: number) => progress(w, 340, 362)

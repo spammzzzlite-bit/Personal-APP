@@ -862,15 +862,3 @@ li:hover > .pill-edit,
   position: absolute;
   pointer-events: auto;
 }
-/* In its niche on the main page */
-.niche-stride {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  opacity: 0.4;
-}
-.niche-stride[data-done] {
-  stroke-width: 3.4;
-  opacity: 1;
-}

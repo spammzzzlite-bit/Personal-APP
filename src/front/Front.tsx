@@ -267,7 +267,7 @@ function Mosaic({ world, data, it, stage, page, place, open, reduced, go, onLog,
     if (i < 0) stop()
     else setWalk({ ...w, at: i })
   }, [writes, begin, onOpen, stop])
-  const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .face`)?.focus({ preventScroll: true }), [])
+  const walkTo = useCallback((id: FieldId) => document.querySelector<HTMLElement>(`.front [data-field="${id}"] > .f-face`)?.focus({ preventScroll: true }), [])
   useImperativeHandle(keys, () => ({
     walk: (key) => {
       const now = (document.activeElement?.closest<HTMLElement>('.front .field')?.dataset.field as FieldId | undefined) ?? near

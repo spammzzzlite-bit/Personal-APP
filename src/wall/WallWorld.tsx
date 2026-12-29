@@ -364,7 +364,7 @@ export function WallWorld({ stage, wall, active }: { stage: Stage; wall: WallSta
       {!front && (
         <div className="wall-empty" style={{ left: p.front.x, top: p.front.y, width: p.front.w, height: Math.min(p.front.h, p.front.w * 0.78) }}>
           <Empty title="Hang something here" tries={['One page.', 'Sleep first.', 'Again tomorrow.']} onTry={(line) => { wall.setText(line); document.querySelector<HTMLElement>('[data-line]')?.focus() }}>
-            A line you want to see, or a picture: type it, drop it, paste it, or <button type="button" className="quiet" onClick={() => document.querySelector<HTMLElement>('[data-chooser]')?.click()}>choose one</button>. One stands in front each day, here and on the main page.
+            A line you want to see, or a picture: type it, drop it, paste it, or <button type="button" className="quiet" onClick={() => document.querySelector<HTMLElement>('[data-chooser]')?.click()}>choose one</button>. One stands in front each day, here and on Home.
           </Empty>
         </div>
       )}

@@ -23,7 +23,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   The Calendar has the whole day instead, always 6 AM to 6 AM.
 - **Roughly** (`rough: true` on a to-do, workout or meal): shown with a `~`. Morning, Afternoon and so on (`src/day/parts.ts`) are only ways to a time and are
   never saved. A time that is typed or dragged is exact again.
-- From 8 PM (`EVENING`) the Calendar asks what you did, and the main page has a button to it. From 9 PM (`NIGHT`) a workout, a usual meal
+- From 8 PM (`EVENING`) the Calendar asks what you did, and Home has "Write the day down". From 9 PM (`NIGHT`) a workout, a usual meal
   and a supplement start at their usual hour, not now.
 
 ## Saving
@@ -153,28 +153,25 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - The row at the bottom has all of them, in the order they were hung (`inOrder`). Run along it with the button down and they riffle past.
 - `c` in `WallWorld.tsx` is a number that runs on, also halfway between two pieces; where a piece stands is worked out from it, and each eases to that. So everything can turn round halfway. Nothing is written while nothing moves.
 - Each piece is drawn as large as it is in front and made smaller behind, so it stays sharp. `size` is kept in the data and only counts behind. It can't be changed by hand any more.
-- One piece is today's: it is in front when you come in, and on the main page. Every piece gets its day before one comes again (`pieceOn` in `wall/pieces.ts`), and the day is saved on the piece (`shown`), so it stays the same all day
+- One piece is today's: it is in front when you come in, and on Home. Every piece gets its day before one comes again (`pieceOn` in `wall/pieces.ts`), and the day is saved on the piece (`shown`), so it stays the same all day
   and in every browser. Going through them changes nothing; "Make it today's" does.
 - Positions are shares of the wall, for the middle of a piece, so they hold in every window size. What hangs behind the front piece or the words is shown beside them.
 - Notes like "8th workout this month" come from `src/health/notes.ts`. They count what was done. Never write one about a gap, a
   drop, or something missed; if there is nothing good to say, say nothing.
 
-## The main page
+## Home (`src/front/`)
 
-- It is **a room you look through** (`src/home/doors.ts` has the geometry, `Room.tsx` the walls). You stand in Health's wall. Through
-  its doorway is College, through College's is Money, and in the last wall is a round window with the sun or moon.
-- Each area is a layer that is always there. Going into one is walking up to it: `open` in `useWalk.ts` has one value per area,
-  0 on the main page and 1 inside, and everything between is a mix of the two. So the way back is the same way in reverse,
-  and it can turn round halfway. Gym: you turn round, the room goes and your back steps out beside you. Calendar: the floor tips up.
-- Scrolling walks through the doors: main page, College, Money. Slow scrolling counts too.
-- Four niches beside you (`Niches.tsx`): weight, food, daily, wall. Each shows one number of today, opens when pointed at,
-  and leads to its place in Health when clicked (weight to Daily). **One that was never used is not shown.** Weighing in, steps, a usual meal and
-  a supplement work there without leaving the page, with undo.
-- After 3 days without a weigh-in the weight niche asks once a day. "Not today" puts it away until tomorrow. It never says how
-  long it has been. Someone who has never weighed in is not asked.
-- The floor is your day from left to right (`today.ts` places things, `Floor.tsx` draws them). Solid is done, dashed is to come, and what is
-  now or next stands large in the light. Nothing overlaps, also with 15 things.
-- One headline, one line under it, one line beside each area. No lists, no cards, nothing that only decorates.
+- The user found the room with its doorways weak and picked the direction of this one out of three (29 December). An earlier loud red, blue, yellow and green look they called childish: **keep the pigments deep, and only one hot red.**
+- `plan.ts` divides the window (a tree of cuts, every field with a weight), `setting.ts` sets the words, `facts.ts` is what each field says, `pictures.tsx` and `drawings.ts` what it draws, `Front.tsx` what moves. The first two are only numbers, with tests.
+- A field keeps its neighbours for good, only sizes change. Nothing can overlap and there is never a gap.
+- **What matters now is one field** (`loudOf`): the Calendar, but the gym or a subject when it is on or within the hour, and College the day before an exam or a deadline. It has the red and the huge words.
+- Weights and red are taken over only when you come back to Home or the window, after 90 seconds without a hand, or when something is saved (`useStanding`). Nothing jumps while they look.
+- **The evening** (`evening.ts`, `Ask.tsx`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question a field, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
+  its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing**: that is only seen by the fields that are still pale. Enter alone never answers "How was it?".
+- Every drawing knows where its page has the same thing (`land` in `pictures.tsx`), from the page's own places (`plotOf`, `beamPlaces`, `flowPlaces`, `bodyPlaces`). Move something on a page there, and Home follows.
+- Every field listens for its own size (`Places`), and only the one under the hand is drawn anew in every frame; the others are stretched up to 2.5 % and then drawn again. When nothing moves, nothing runs. Something in the hand is kept in `held` until it is let go, not saved in between.
+- The strip with the clock is a tenth, small part of the tree (`corner`). It never swells. The header belongs to the other pages.
+- An empty app shows pale shapes (`samples.ts`) that nothing says are data.
 - When the data file can't be read, the page says so and offers a backup. Typing is off then.
 
 ## To-dos (`src/todos/`)
@@ -182,11 +179,10 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.
   It can also have `did` (start and minutes, when that differed from the plan), `role` (`exam`, `due` or `plain`, only when the words don't say it
   already), `for` (the exam a study session is for) and `routine` (the daily task it is one day of).
-- Typing anywhere on the main page or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
+- Typing anywhere on Home or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
   Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
   `every` makes a daily task. `tonight at 1` and `fri 1am` belong to the night before. Kinds are permanent ids (`fun` is Backchodi); a kind the app doesn't know belongs to the Calendar.
-- On the main page it is the same as in the Calendar: a click opens the box, the circle on top says it is done, drag moves it. Dragging it out through the last door (or `Delete`) deletes it too.
-  All of it can be undone.
+- On Home a click on a name or a block opens the box, the circle or a stroke through the name says it is done, and a block is pulled along the hours. All of it can be undone.
 - **What isn't done** (`placeOf` in `when.ts`, worked out and never saved): a task goes on to the next day until it is done, without its hour if it
   had one. Study, gym and walks stay on their day as an outline, and are offered again when planning tomorrow. Meetings, appointments, meals, exams and
   deadlines stay on their day. **Never "missed", "late" or a count of what is left over.**
@@ -194,7 +190,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   workout opens it again.
 - A daily task (`Revise every day`) starts fresh each morning. Its days are worked out (`routinesOn`), and only a day that was ticked, moved or changed is
   saved, as a to-do with the id `routine_date`. No streaks, and a day that wasn't ticked doesn't go on to the next.
-- `src/todos/useTodos.ts` is the one place that changes to-dos. The main page and the Calendar share it, and its undo.
+- `src/todos/useTodos.ts` is the one place that changes to-dos. Home and the Calendar share it, and its undo.
 
 ## The Calendar (`src/calendar/`)
 
@@ -211,7 +207,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Whatever moves says its time**: sliding, stretching, drawing, pulling something new in, and pointing at an empty hour. It shows beside the pointer (`.in-hand`) and on the hours above, with lines down
   (`RulerMark`). Hours near it make room. Keep this for anything new that can be dragged.
 - **One small box** (`Bubble.tsx` places it, `Boxes.tsx` has what is in it) opens right beside whatever you click: something there, a class, an empty spot, how the day was, a class in the
-  timetable, and a to-do on the main page. It has the name, the day, time and length as one word each, and the buttons: Done, Move, Delete. The other answers only show when one of
+  timetable, and a to-do on Home. It has the name, the day, time and length as one word each, and the buttons: Done, Move, Delete. The other answers only show when one of
   those words is clicked. **Never show all the questions at once again**: a grid of them was built, and it was too clumsy. Whatever is optional stays folded away.
 - The box never covers what it is about, stays where it is while you use it (it only steps aside when a month opened in it would cover its thing), and everything around it stays as it was. A click elsewhere only closes it and moves nothing.
 - **A day is picked from a month** (`MonthGrid.tsx`), in the box, from the date at the top and for the dates of a semester. It opens on the month of the date it is about. No Today, Tomorrow, Fri
@@ -273,12 +269,12 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   Calendar being done by it; the way in, out and to the other places, also turning round halfway.
 - For Daily, check at least: each of the five typed, pulled, by keys, taken away and undone; the night drawn, both ends, all of it, "As usual", across midnight and at 2 AM; the glass pulled and poured; a pill clicked, pulled in, let go
   elsewhere, taken out, "Took all"; the list added to, changed, taken off; the one line with everything in it, with `+1500 steps`, and with nonsense; Weeks: a cell, `Tab`, `Escape`, several squares, each choice of the bars; a target for each of
-  the three; kg and lb; a past day; an empty folder; reduced motion; that the canvas sleeps when nothing moves; the 3-day question on the main page.
+  the three; kg and lb; a past day; an empty folder; reduced motion; that the canvas sleeps when nothing moves.
 - For the Wall, check at least: adding a picture and a line, also as the very first; throwing, pulling a little, scrolling, keys, running along the row; the back written on, left with Escape, and undone; taking down and undoing ten times in a row; moving one; making one today's; one piece alone, and twenty; reduced motion; that nothing is written while nothing moves; going from each place to another.
 - For food, check at least: estimate, change a number, tell Claude, log, undo; a usual meal clicked, changed first, and on a past day; the `+` of a time of day; each kind of trouble; entering by hand offline and while Claude thinks; a photo chosen,
   pasted, dropped and taken; a bundle pulled, on the day and in an open meal; a meal moved along the bars; each of the four views; a target set, pulled and taken away; beer; 2 AM; a day with 12 meals and one with none; Tab through the numbers.
-- For the main page, check at least: into every place and back, by click, keys and scrolling, also turning round halfway; each niche; adding,
-  opening, ticking, moving and deleting a to-do, with undo; a day with 15 things; an empty data folder; the next day.
+- For Home, check at least: 7:30, a class, before the gym, 10:35 PM and the day before an exam; into every field and back, by click and keys, also turning round halfway; every field under the hand; the whole evening from the keyboard, with skipping, going back and undo; a to-do typed,
+  opened, ticked, struck through and moved; the water pulled; a day with 15 things; an empty data folder; one piece on the wall; the next day.
 - For the night, check at least: every page at 2 AM; writing down study, gym, backchodi and a meal roughly, all on the right day; planning for after midnight; the morning after.
 - For the Calendar, check at least: the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; the time showing while sliding, stretching, drawing and pulling in; the month (another month, keys, a date far away, a click elsewhere); each button above the day, clicked and pulled, as a plan and as what you did; the circle and the click; how the day was, its line and undo; adding by typing, by clicking an empty hour and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
   session for it, a deadline; a daily task, ticked, moved for one day, stopped; a gym plan with a workout logged; a class added, pasted, changed, off for one day,

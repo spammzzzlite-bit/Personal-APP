@@ -10,7 +10,7 @@ import { clamp, lerp, progress, smooth } from '../motion'
 import { AddLine } from '../todos/AddLine'
 import { Ask, type Asking } from './Ask'
 import { leads, type Facts, type Said } from './facts'
-import { Blocks, Stroke, Surface } from './Hands'
+import { Blocks, finish, Stroke, Surface } from './Hands'
 import { glassOf, pictures, type Held, type Pic } from './pictures'
 import type { Box, FieldId } from './plan'
 import { HEAD, legible, named, settingOf, type Room } from './setting'
@@ -90,20 +90,20 @@ export const Field = memo(function Field({ id, now, it, world, data, stage, near
     <section
       className={`field f-${id}`} data-field={id} data-near={near || undefined} data-loud={loud || undefined} data-pale={(pale && asks < 0.3) || undefined} data-moving={!calm || undefined}
       style={{ left: x, top: y, width: w, height: h, ...(by > 0 ? { '--go': `${(100 * smooth(progress(by, 0.12, 0.8))).toFixed(1)}%` } : {}) } as React.CSSProperties} aria-label={leads[id].name}
-      onFocus={(e) => { if (e.target.matches('.face')) onNear(id) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onNear(null) }}
+      onFocus={(e) => { if (e.target.matches('.f-face')) onNear(id) }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onNear(null) }}
     >
       <svg className="pic" width={w} height={h} viewBox={`0 0 ${of.w} ${of.h}`} preserveAspectRatio="none" aria-hidden="true" style={{ opacity: (1 - progress(asks, 0.1, 0.5) * (asking ? 1 : 0)) * (1 - over) }}>
         <Picture id={id} world={world} it={it} w={of.w} h={of.h} y0={of.y0} y1={of.y1} land={land} held={held} />
       </svg>
-      <button type="button" className="face" data-door={door} aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={() => onGo(id)} inert={asks > 0.05} />
+      <button type="button" className="f-face" data-door={door} aria-label={`${leads[id].name}. ${said.big}${said.line ? `, ${said.line}` : ''}`} onClick={() => onGo(id)} inert={asks > 0.05} />
       {calm && !it.empty && id === 'calendar' && w > 470 && <Blocks it={it} world={world} w={w} h={h} k={stage.k} held={held} setHeld={setHeld} onDone={() => onLog('todos')} />}
       {calm && !it.empty && id === 'daily' && <Surface it={it} world={world} w={w} h={h} k={stage.k} held={held} setHeld={setHeld} onDone={() => onLog('daily')} />}
       {gone > 0.01 && (
         <div className="words" style={{ opacity: gone }} inert={!calm}>
-          {begins ? <button type="button" className="name" onClick={() => onOpen(id)}>{leads[id].name}</button> : !isName && <span className="name" style={{ opacity: named(w, h) }}>{leads[id].name}</span>}
+          {begins ? <button type="button" className="f-name" onClick={() => onOpen(id)}>{leads[id].name}</button> : !isName && <span className="f-name" style={{ opacity: named(w, h) }}>{leads[id].name}</span>}
           {writing ? <div className="adding" style={{ top: HEAD }}><AddLine todos={todos} onAdd={() => onLog('todos')} /></div> : seen > 0.01 && (
             <div className="said" style={{ opacity: seen }}>
-              {first && loud ? <div className="big" style={big}><Stroke rows={set.rows} className="strike-big" k={stage.k} label={`${first.todo!.text} is done`} onDone={() => { todos.finish(first.todo!); onLog('todos') }} onOpen={() => onGo(id)} /></div>
+              {first && loud ? <div className="big" style={big}><Stroke rows={set.rows} className="strike-big" k={stage.k} label={`${first.todo!.text} is done`} onDone={() => { finish(world, first.todo!); onLog('todos') }} onOpen={() => onGo(id)} /></div>
                 : <b className="big" style={big}>{set.rows.map((l, i) => <span key={i}>{l}</span>)}</b>}
               {set.line.tall > 0 && (
                 <p className="line" style={{ top: set.line.top, opacity: room.line, width: set.line.wide }}>

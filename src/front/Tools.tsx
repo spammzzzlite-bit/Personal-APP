@@ -10,7 +10,7 @@ import type { Place } from '../health/sides'
 import { clamp } from '../motion'
 import { wayOf } from '../outreach/leads'
 import type { Facts } from './facts'
-import { Stroke } from './Hands'
+import { finish, Stroke } from './Hands'
 import { ROW } from './setting'
 import type { FieldId } from './plan'
 
@@ -44,7 +44,7 @@ function Plan({ world, it, data, rows, w, k, saying, onLog, onWrite }: Hand) {
   const first = firstOf(data)
   const said = it.loud === 'calendar' && !onWrite && !saying && !it.lesson ? first : null
   const rest = openIn(data, said)
-  const done = (x: Live) => { todos.finish(x.todo!); onLog('todos') }
+  const done = (x: Live) => { finish(world, x.todo!); onLog('todos') }
   const across = w > 620 ? 2 : 1
   const shown = rest.slice(0, Math.max(0, rows - 1) * across)
   const more = rest.length - shown.length
@@ -95,7 +95,7 @@ function Keep({ world: { daily, today }, rows, onLog }: Hand) {
         {daily.list.length > 0 && left.length > 0 && <button type="button" className="do" onClick={() => { daily.tookAll(today); onLog('daily') }}>Took all</button>}
         {night && <button type="button" className="do" onClick={() => { daily.rest(night, { date: today }); onLog('daily') }}>{`Slept ~${shortAt(night.from)} to ${shortAt(night.to)}`}</button>}
       </div>
-      {rows > 1 && <form className="row write" onSubmit={(e) => { e.preventDefault(); if (good && daily.log(parts, today)) { daily.write(''); setText(''); onLog('daily') } }}>
+      {rows > 1 && <form className="row f-write" onSubmit={(e) => { e.preventDefault(); if (good && daily.log(parts, today)) { daily.write(''); setText(''); onLog('daily') } }}>
         <input value={text} autoComplete="off" spellCheck={false} aria-label="Steps, weight, sleep or water" placeholder="8200 steps, 72.4 kg" onChange={(e) => { setText(e.target.value); daily.write(e.target.value) }} />
         {text && <button type="submit" className="do" disabled={!good}>Log</button>}
       </form>}
@@ -106,7 +106,7 @@ function Spend({ world: { money }, onLog }: Hand) {
   const [text, setText] = useState('')
   const { reads } = money.readFor(text)
   return (
-    <form className="row write" onSubmit={(e) => { e.preventDefault(); if (money.logLine(text)) { setText(''); onLog('money') } }}>
+    <form className="row f-write" onSubmit={(e) => { e.preventDefault(); if (money.logLine(text)) { setText(''); onLog('money') } }}>
       <input value={text} autoComplete="off" spellCheck={false} aria-label="What you spent" placeholder="chai 20, auto 80" onChange={(e) => setText(e.target.value)} />
       {text && <button type="submit" className="do" disabled={!reads.length}>{reads.length ? `Log ${money.text(reads.reduce((n, r) => n + (r?.amount ?? 0), 0))}` : 'Log'}</button>}
     </form>

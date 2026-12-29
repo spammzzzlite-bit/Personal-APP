@@ -28,18 +28,18 @@ numbers yourself and use your saved meals.
 
 ## Using it
 
-- The main page is a room. Click yourself for the Gym, a niche beside you for the rest of Health, the walls behind the doorway for College
-  and Money, or the word Calendar on the floor. Scrolling walks you through the doors. `Esc`, the browser's Back button or "Today" returns.
-- Left and right arrows move between modules, up and down between the niches, `Enter` opens one.
-- **To-dos**: type anywhere on the main page or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Click
-  the circle on top when it is done. Click the thing itself to change or delete it, or slide it to another time.
-- The floor is your day: solid is done, dashed is to come. A gym to-do ticks itself off when you log a workout.
-- Point at a niche to log without leaving the page: your weight, your steps, your water, a usual meal or a supplement.
+- Home is the whole app at once: nine fields, one for each part. Go over a field and it opens up, click it and you are in it. The red one is what matters now. `Esc`, the browser's Back button or "Home" returns.
+- The arrow keys go from field to field, `Enter` opens one. Inside, left and right go from page to page.
+- **In the evening** Home offers "Write the day down": `Enter`, and one question after the other comes to you. `Enter` goes on, `Tab` skips, `Esc` stops, `Ctrl+Z` takes the last answer back. What isn't written down yet is pale.
+- **To-dos**: type anywhere on Home or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Draw a
+  stroke through its name when it is done, or click the circle. Click its name to change or delete it, or pull its block along the hours.
+- A gym to-do ticks itself off when you log a workout.
+- Most things can be logged right in their field: a usual meal, water (pull it up), steps and weight, what you spent, who you wrote to.
 - **Calendar**: the whole day from 6 AM to 6 AM, with your classes on top. Light colour is planned, full colour is done. Day, Week and Timetable are at the top. Use `‹ ›`,
   the arrow keys or two fingers for other days, or click the date to pick one from a month. Click a day in the week to open it.
   - **To add something**, click a button above the day (Study, Gym, Backchodi, To-do, Exam, Assignment, Class) or pull it to where it goes. A small box opens beside it:
     click the day, the time or the length only if you want another one, then "Add".
-  - **To write down what you did**, use "I did" in front of them. It is there by itself from 8 PM, and "What did you do today?" on the main page goes there.
+  - **To write down what you did**, use "I did" in front of them. It is there by itself from 8 PM,.
     Roughly is enough: Afternoon, 2 h. `~` means about that time.
   - The five small signs on the right are for how the day was. The one you click stays beside the date and in the week.
   - The day ends at 6 in the morning, so what you write down at 2 AM still belongs to the day before.
@@ -67,12 +67,12 @@ numbers yourself and use your saved meals.
   - Or take hold of it: pull the two ends of the night, the point on the weight, the water in the glass, the end of the coil of steps. Or click a number and type it.
   - Click a supplement, or throw it into the glass. `+` puts something on your list, the pencil changes it. "Took all" does the rest of the list.
   - "Set a target" is there for weight, water and steps, if you want one. Finished walks send a postcard to your wall. While you type a weight you can switch between kg and lb.
-  - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one. After 3 days without a weigh-in the main page asks; "Not today" puts it away.
+  - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one.
 - **Wall**: drop, paste or choose pictures, or type a line. One piece stands in front: throw it away (or scroll, or `← →`) and the next comes forward. Click it to turn it over and write on its back
-  or take it down. Click one behind it to bring it forward, or drag it to hang it elsewhere. Run along the small row at the bottom to go through all of them. A different one is today's each day, and hangs on the main page.
+  or take it down. Click one behind it to bring it forward, or drag it to hang it elsewhere. Run along the small row at the bottom to go through all of them. A different one is today's each day, and hangs on Home.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
 - `Ctrl+Z` takes back the last thing you did, in every place.
-- Colours and content follow the clock. Drag the sun, the moon or the light on the floor to peek at another time.
+- Colours and content follow the clock. In the Calendar, drag the line of now to peek at another time.
 
 ## Your data
 
@@ -92,8 +92,8 @@ it is one file with your pictures inside.
 | `server/claude.ts` | Asks Claude Code to estimate a meal. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
-| `src/data/derive.ts` | Every number on the main page and in the Calendar, from what you logged, your to-dos, and the time. |
-| `src/home/` | The main page: the room and its doors, walking in and out, the niches, the floor. |
+| `src/data/derive.ts` | Every number on Home and in the Calendar, from what you logged, your to-dos, and the time. |
+| `src/front/` | Home: how the window is divided, what each field says and draws, what moves, and writing the day down. |
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |
 | `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, the new look (`Desk`, `Bars`, `desk.css`), and what the six places share: the scene, the strip of days, notes, celebrations. |
@@ -113,5 +113,5 @@ it is one file with your pictures inside.
 
 1. Add it to the list in `src/modules.ts`.
 2. Give it a colour in each of the four palettes in `src/day/theme.ts`.
-3. Give it a wall or a niche in `src/home/doors.ts`, and draw what stands there in `src/home/Room.tsx` or `Niches.tsx`.
+3. Give it a field in `src/front/plan.ts`, what it says in `facts.ts`, and its drawing in `pictures.tsx`.
 4. Draw its opening view in `src/areas/`, and place it in `src/App.tsx`, next to the others.

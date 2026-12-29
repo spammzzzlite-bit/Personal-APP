@@ -26,7 +26,7 @@
 .front .f-money[data-pale] { --g: var(--f-money-pale); --i: var(--f-money-ink); --deep: var(--f-money-faint); }
 .front [data-pale] { --lit: color-mix(in oklab, var(--i) 62%, var(--g)); --mid: color-mix(in oklab, var(--i) 26%, var(--g)); }
 /* What matters now. There is only one of it. */
-.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: var(--f-loud-deep); }
+.front .field[data-loud] { --g: var(--f-loud-g); --i: var(--f-loud-i); --lit: var(--f-loud-lit); --mid: var(--f-loud-mid); --deep: var(--f-loud-deep); --do: color-mix(in oklab, var(--f-loud-deep) 74%, var(--f-patterns-g)); }
 
 .front .field {
   position: absolute;
@@ -54,7 +54,7 @@
   fill: var(--i);
   font: 600 14px/1 'Instrument Sans Variable', sans-serif;
 }
-.front .face {
+.front .f-face {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -63,7 +63,7 @@
   cursor: pointer;
 }
 /* A line inside the edge, so that it can't hide under the next field. */
-.front .face:focus-visible {
+.front .f-face:focus-visible {
   outline: 4px solid var(--i);
   outline-offset: -9px;
 }
@@ -82,16 +82,16 @@
 .front .words > .said {
   inset: 0;
 }
-.front .name {
+.front .f-name {
   top: 17px;
   height: 22px;
   font: 650 17px/22px 'Bricolage Grotesque Variable', sans-serif;
   white-space: nowrap;
 }
-.front button.name {
+.front button.f-name {
   pointer-events: auto;
 }
-.front button.name:hover {
+.front button.f-name:hover {
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
@@ -154,12 +154,12 @@
   background: color-mix(in oklab, var(--i) 26%, var(--g));
 }
 .front .do.main,
-.front .write .do {
+.front .f-write .do {
   background: var(--i);
   color: var(--g);
 }
 .front .do.main:hover,
-.front .write .do:hover {
+.front .f-write .do:hover {
   background: color-mix(in oklab, var(--i) 86%, var(--g));
 }
 .front .do:disabled {
@@ -176,7 +176,7 @@
   outline: 3px solid var(--i);
   outline-offset: 2px;
 }
-.front .write input {
+.front .f-write input {
   width: 200px;
   height: 34px;
   padding: 0;
@@ -347,7 +347,7 @@
 .f-calendar .gone {
   fill: var(--deep);
 }
-.f-calendar .ruler {
+.f-calendar .f-ruler {
   fill: var(--mid);
 }
 .f-calendar .now {
@@ -405,10 +405,10 @@
 .front .water {
   fill: color-mix(in oklab, var(--water) var(--go, 0%), var(--deep));
 }
-.f-wall .piece path {
+.f-wall .poster path {
   fill: var(--deep);
 }
-.front .f-wall .piece text {
+.front .f-wall .poster text {
   font: 650 40px/1 'Bricolage Grotesque Variable', sans-serif;
   font-size: inherit;
   letter-spacing: -0.02em;
@@ -416,7 +416,7 @@
 .f-wall .front-one path {
   fill: var(--g);
 }
-.f-wall .piece.other path {
+.f-wall .poster.other path {
   fill: color-mix(in oklab, var(--mid) 60%, var(--g));
 }
 .f-college .got { fill: color-mix(in oklab, var(--college-m0) var(--go, 0%), var(--lit)); }
@@ -426,7 +426,7 @@
 .f-money .flight { fill: color-mix(in oklab, var(--money-tint) var(--go, 0%), var(--lit)); }
 .f-money .later { fill: color-mix(in oklab, var(--desk) var(--go, 0%), var(--deep)); }
 .f-money .rise { fill: color-mix(in oklab, var(--money-m0) var(--go, 0%), var(--mid)); }
-.f-outreach .strand,
+.f-outreach .f-strand,
 .f-outreach .ahead,
 .f-outreach .today {
   fill: none;
@@ -443,7 +443,7 @@
 .f-outreach .next { fill: color-mix(in oklab, var(--outreach-m1) var(--go, 0%), var(--mid)); }
 .f-outreach .came,
 .f-outreach .waits { fill: color-mix(in oklab, var(--outreach-m0) var(--go, 0%), var(--lit)); }
-.f-outreach [data-waits] .strand { stroke: color-mix(in oklab, var(--outreach-m0) var(--go, 0%), var(--lit)); }
+.f-outreach [data-waits] .f-strand { stroke: color-mix(in oklab, var(--outreach-m0) var(--go, 0%), var(--lit)); }
 .f-patterns .none { fill: color-mix(in oklab, var(--edge) var(--go, 0%), var(--deep)); }
 .f-patterns .some { fill: color-mix(in oklab, var(--q, var(--edge)) var(--go, 0%), var(--p, var(--deep))); }
 .f-patterns .of-health { --p: var(--f-of-health); --q: var(--health-m0); }

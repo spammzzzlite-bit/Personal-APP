@@ -13,7 +13,7 @@ import { aboutTime, agoText, beforeText, durationText, musclesOf, nameFor, on, t
 /** Clicking with the mouse leaves the keyboard where it was, so Enter still logs. */
 const keep = (e: React.PointerEvent) => e.preventDefault()
 
-/** The gym: you from the front and from behind, the names of the muscles on both sides, and the days below. You from the front are in home/HealthLayer.tsx. */
+/** The gym: you from the front and from behind, the names of the muscles on both sides, and the days below. You from the front are in You.tsx. */
 export function GymWorld({ stage, gym }: { stage: Stage; gym: Gym }) {
   const { draft, near, day, today, last, times, seen, tones } = gym
   const { front, back: twin, labels } = bodyPlaces(stage)

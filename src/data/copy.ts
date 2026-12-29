@@ -1,5 +1,4 @@
-import { ago, clock, type Live, type Snapshot } from './derive'
-import { dayText } from './dates'
+import { clock, type Live, type Snapshot } from './derive'
 import { durationText } from '../health/workouts'
 import { sumText } from '../food/meals'
 import { doseText } from '../supplements/kinds'
@@ -32,17 +31,6 @@ export function headline(_page: 'home', s: Snapshot): { title: string; note: str
   const next = tomorrow ? `Tomorrow starts with ${cut(tomorrow.title, 26)}${tomorrow.loose ? '' : ` at ${clock(tomorrow.plan![0])}`}.` : ''
   if (s.plannedToday) return { title: 'That’s today done', note: [tally, next].join(' ').trim() }
   return { title: 'What’s today for?', note: [tally, 'Type something to do, like “Pay rent 8pm”.'].join(' ').trim() }
-}
-
-/** How each area is going, in a few words, beside its name on the main page. */
-export function status(area: 'health' | 'calendar', s: Snapshot): string {
-  if (area === 'health') {
-    const last = s.live.filter((x) => x.workout).sort((a, b) => a.day - b.day || a.did![0] - b.did![0]).at(-1)
-    const trained = last ? `${last.title}, ${last.day > -14 ? ago(-last.day) : dayText(last.workout!.date)}` : 'Log your first workout'
-    return trained
-  }
-  if (!s.plannedToday) return 'Nothing planned yet'
-  return s.doneToday ? `${s.doneToday} of ${s.plannedToday} done` : `${s.plannedToday} to do`
 }
 
 const span = ([a, b]: readonly [number, number]) => `${clock(a)} to ${clock(b)}`

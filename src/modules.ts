@@ -1,6 +1,6 @@
 export type AreaId = 'health' | 'college' | 'calendar' | 'money' | 'outreach' | 'patterns'
 
-/** Every module, in menu order. How each one stands on the main page is in home/doors.ts. */
+/** Every module, in menu order. How each one stands on Home is in front/plan.ts. */
 export const modules: { id: AreaId; name: string }[] = [
   { id: 'health', name: 'Health' },
   { id: 'college', name: 'College' },

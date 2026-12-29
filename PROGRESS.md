@@ -11,15 +11,12 @@ Goal: from a good personal app to something you would pay for, without rebuildin
 
 ## Where it stands (29 December, 2 AM)
 
-Done and joined: the shared look, the main page as a room, College, Money, Outreach, Patterns, the line for everything, small windows for every page, first run, loading, an unreachable server, a crash.
+Done and joined: the shared look, Home, College, Money, Outreach, Patterns, the line for everything, small windows for every page, first run, loading, an unreachable server, a crash.
 661 tests pass, types and build are clean. Taken out because nothing needs them any more: `src/data/sample.ts`, `src/areas/`, `src/art/Coins.tsx`, `src/day/Row.tsx`, `src/day/Ground.tsx` (invented samples and the old look).
 
 Stopped here because the free credit no longer covered all of the work. Next, in this order:
 
-0. **First: a wholly new home page** (asked for on 29 December, for after the reset at 2:30 PM). The user finds the present Today page weak in its theme, its motion and the way things are shown. What they want: a Home that opens
-   first and leads into each section, not the usual dashboard, with the most creativity and interactivity, ideas learned from well-known sites and apps (never copied), and own judgment rather than only what they said.
-   So the room with its doorways is not sacred any more. What the page does stays (to-dos, the day, quick logging), and old links keep working. Way: three clearly different working directions, scored in the running app, pictures of
-   all three to the user with a pick, then the best one built fully.
+0. **The new Home is there** (29 December, `src/front/`): nine fields, the one hot red, the evening from question to question. Three directions were built and this one was picked. The room with its doorways is gone, and what only it used. Not done: seeing it in a real browser, by hand.
 1. A separate critical reviewer uses the running app and scores design, originality, polish and function. Fix, then review again. **Not done yet, so there are no scores.**
 2. Known weak spots: the empty pages of Food (right half), Daily (its lines look like data), College (a large void), Calendar ("Nothing more planned today" is wrong for someone new) and Patterns (rows without names). In a small window the bars of Outreach have the colours of Food. "wifi" and "wi-fi" are two bills in Money. A bill can't be split.
 3. Then make Gym, Food, Daily, the Calendar and saving even better (the user asked for this as the last step, after the first round of fixes).

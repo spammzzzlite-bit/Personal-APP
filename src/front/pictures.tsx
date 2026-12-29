@@ -175,7 +175,7 @@ function Threads({ it, world: { today, outreach }, w, y0, y1, land }: Pic) {
   const free = land && deskPlaces(land.stage).free
   const row = free ? clamp((free.bottom - free.top - 100) / count, PAGE.least, PAGE.most) : 0
   const room = between(own, free && on(land, free.left + PAGE.names, free.top + PAGE.top, free.right - free.left - PAGE.names, row * count), t)
-  if (!it.threads.length) return <g data-faint="">{SAMPLE.threads.map((from, i) => <path key={i} className="strand" d={`M${w * from} ${y0 + (own.h * (i + 0.5)) / 5}H${w * 0.72}`} />)}</g>
+  if (!it.threads.length) return <g data-faint="">{SAMPLE.threads.map((from, i) => <path key={i} className="f-strand" d={`M${w * from} ${y0 + (own.h * (i + 0.5)) / 5}H${w * 0.72}`} />)}</g>
   const each = room.h / count
   const threads = threadsIn(room, lerp(clamp(each * 0.3, 3, 15), 5, t), it.threads, it.waiting, today)
   const named = t ? 0 : progress(w, 400, 480) * progress(each, 26, 34)
@@ -186,7 +186,7 @@ function Threads({ it, world: { today, outreach }, w, y0, y1, land }: Pic) {
         const lead = outreach.leads.find((l) => l.id === r.id)!
         return (
           <g key={r.id} transform={`translate(0 ${((i + 0.5) * each).toFixed(1)})`} data-waits={r.waits || undefined}>
-            <path className="strand" d={r.strands} />
+            <path className="f-strand" d={r.strands} />
             {r.next !== null && <><path className="ahead" d={`M${threads.now.toFixed(1)} 0H${r.next.toFixed(1)}`} /><circle className="next" cx={r.next} r={4.5} /></>}
             {r.knots.map((k, j) => <circle key={j} className={k.came ? 'came' : 'sent'} cx={k.x} r={k.came ? 6 : 4.5} />)}
             {r.waits && <circle className="waits" cx={threads.now} r={8} />}
@@ -248,7 +248,7 @@ function Hours({ it, world, w, h, land, held }: Pic) {
   return (
     <>
       <path className="gone" d={rect(-1, -1, x(hour) + 1, h + 2)} opacity={1 - t} />
-      {bare && <path className="ruler" d={Array.from({ length: HOURS[1] - HOURS[0] - 1 }, (_, i) => HOURS[0] + 1 + i).map((v) => { const high = v % 3 ? tall * 0.5 : tall * 1.35; return rect(x(v) - 1, foot - high, 2, high) }).join('')} />}
+      {bare && <path className="f-ruler" d={Array.from({ length: HOURS[1] - HOURS[0] - 1 }, (_, i) => HOURS[0] + 1 + i).map((v) => { const high = v % 3 ? tall * 0.5 : tall * 1.35; return rect(x(v) - 1, foot - high, 2, high) }).join('')} />}
       {all.map((b) => {
         const [l, r] = [x(b.at[0]), Math.max(x(b.at[1]), x(b.at[0]) + 8)]
         const title = b.title.length > 26 ? `${b.title.slice(0, 25).trimEnd()}…` : b.title
@@ -286,7 +286,7 @@ function Hung({ world: { wall }, w, h, y0, y1, land }: Pic) {
     const at = between({ x: 0, y: 0, w, h }, on(land, front.x - (box.w * k) / 2, front.y - (box.h * k) / 2, box.w * k, box.h * k), land.t)
     const { size, lines } = lettering(wall.lit.text)
     return (
-      <g className="piece front-one">
+      <g className="poster front-one">
         <path d={rect(at.x, at.y, at.w, at.h)} />
         {wall.lit.picture ? <image href={pictureUrl(wall.lit.picture)} x={at.x} y={at.y} width={at.w} height={at.h} preserveAspectRatio="xMidYMid slice" /> : lines.map((l, n) => <text key={n} x={at.x + 24 * k} y={at.y + at.h - (24 + (lines.length - 1 - n) * size * 1.08 + size * 0.22) * k} fontSize={size * k} opacity={progress(land.t, 0.45, 0.9)}>{l}</text>)}
       </g>
@@ -297,7 +297,7 @@ function Hung({ world: { wall }, w, h, y0, y1, land }: Pic) {
   const room = y1 - y0 - 20
   if (room < 34) return null
   // The only one hangs there itself, with the words on it.
-  if (wall.lit && !others.length) return <g className="piece"><path d={rect(11, y0 + 2, w - 22, h - y0 - 13)} /></g>
+  if (wall.lit && !others.length) return <g className="poster"><path d={rect(11, y0 + 2, w - 22, h - y0 - 13)} /></g>
   const boxes = others.length ? others.map(boxOf) : wall.lit ? [] : SAMPLE.pieces
   const gap = 12
   const wide = (n: number) => boxes.slice(0, n).reduce((sum, b) => sum + b.w, 0)
@@ -315,7 +315,7 @@ function Hung({ world: { wall }, w, h, y0, y1, land }: Pic) {
         const p = others[i]
         const { size, lines } = p?.kind === 'line' || p?.kind === 'postcard' ? lettering(p.text) : { size: 0, lines: [] }
         return (
-          <g key={i} className={i % 2 ? 'piece other' : 'piece'} transform={`translate(${at.toFixed(1)} ${y0 + 2}) scale(${k.toFixed(4)})`}>
+          <g key={i} className={i % 2 ? 'poster other' : 'poster'} transform={`translate(${at.toFixed(1)} ${y0 + 2}) scale(${k.toFixed(4)})`}>
             {p?.kind === 'picture' ? <image href={pictureUrl(p.picture!)} width={b.w} height={b.h} preserveAspectRatio="xMidYMid slice" /> : <path d={rect(0, 0, b.w, b.h)} />}
             {size * k > 10 && lines.map((l, n) => <text key={n} x={20} y={b.h - 22 - (lines.length - 1 - n) * size * 1.06} fontSize={size}>{l}</text>)}
           </g>

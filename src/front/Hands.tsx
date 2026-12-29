@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import type { World } from '../anything/world'
+import { musclesIn } from '../calendar/pieces'
 import type { Todo } from '../data/format'
 import { clock } from '../data/derive'
 import { clamp } from '../motion'
@@ -7,6 +8,12 @@ import { blocksOf, blockTall, FOOT, glassOf, glassTall, hourAcross, HOURS, level
 import type { Facts } from './facts'
 
 /* What is done by hand in the fields: a stroke through what is done, a block along the hours, the water in the glass. */
+
+/** It happened. What you did in the gym becomes the workout itself, as in the Calendar, if its name says what you trained. */
+export function finish({ todos, calendar, gym, today }: World, t: Todo) {
+  if (t.kind === 'gym' && !musclesIn(t.text, gym.store, today)) todos.finish(t)
+  else calendar.tick(t)
+}
 
 /** Follows the hand until it lets go. `move` gets how far it has come, in the units of the stage. */
 function follow(e: React.PointerEvent, k: number, move: (dx: number, dy: number) => void, end: (moved: boolean) => void) {
@@ -90,7 +97,7 @@ export function Blocks({ it, world, w, h, k, held, setHeld, onDone }: { it: Fact
           const by = { ArrowRight: 0.25, ArrowUp: 0.25, ArrowLeft: -0.25, ArrowDown: -0.25 }[e.key]
           if (by) { e.preventDefault(); move(b.todo!, at(b.at[0] + by)) }
           if (e.key === 'Enter') { e.stopPropagation(); world.todos.pick(b.todo!) }
-          if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); world.todos.finish(b.todo!); onDone() }
+          if (e.key === ' ') { e.preventDefault(); e.stopPropagation(); finish(world, b.todo!); onDone() }
         }}
       >
         {mine !== null && <b>{clock(from, true)}</b>}

@@ -19,7 +19,7 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 
 ## One system: the quiet ground
 
-Since December 28 every page stands on the same ground, by day and by night. Nothing on a page is drawn in a look of its own.
+Since December 28 every page but Home stands on the same ground, by day and by night. Nothing on a page is drawn in a look of its own. Only Home has one ("Home").
 
 **Ground.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more
 quietly. They come from `deskAt` in `src/day/theme.ts`: light by day, a little warmer towards evening, dark from 8 PM to 6 AM. Never write a colour into a component.
@@ -43,10 +43,20 @@ waits for an animation, and with "reduce motion" things are simply where they en
 
 **Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings, emoji, icons that only decorate, more than one accent.
 
-## The main page
-The same desk, folded into a room. A doorway in every wall, so all areas are in one picture and going into one is walking there: you yourself for Health, your subjects as books for College, a month of spending as stairs for
-Money, letters in a rack for Outreach, and a round window at the end, from which you look out over all your days, for Patterns. The rooms have a breath of their area's colour, and only the window shows the real light of the hour.
-The floor is the day, and the light from the window falls on what is now or next. It answers three questions at a glance: what now, what is done, and how each area is going. Anything that answers none of them doesn't belong there.
+## Home
+The one page that doesn't stand on the quiet ground. The whole window is one surface of nine fields that touch: Calendar, Gym, College, Daily, Wall, Food, Patterns, Money, Outreach, each with the live drawing of its page, edge to edge. No
+cards, no gaps, no frame. It answers three questions at a glance: what now, how the day stands, and how each area is going.
+
+**Colour.** Old pigments (`FRONT` in `src/day/theme.ts`): ink, oxblood, cobalt, ochre, forest, clay and bone. Dark, middle and pale ones take turns, so no two neighbours are of the same weight. And one hot red (`LOUD`), always in exactly one
+field: the one that matters now. By night everything sinks and stays rich. In the evening what isn't written down yet is pale, and takes its colour as you write.
+
+**Type.** One huge thing, in the red field. All other words and numbers have one of two sizes, and a third under your hand (`SIZES` in `setting.ts`). Every name is at the top left of its field, the words right under it or on its lower edge.
+
+**The layout says how the day stands** (`weightsFor` in `plan.ts`): the morning, a class, the gym, the evening and the day before an exam are different pictures. It changes only when you come back or write something down, never while you look.
+
+**Hands.** A field swells under the pointer and the others give way. A stroke through a name, and it is done. A block slides along the hours, the water in Daily is pulled. In the evening one unwritten field after the other comes forward with its one question.
+
+**Going in** is one movement: the field fills the window, and its drawing goes to exactly where the page has it, taking on the page's colours on the way. Back is the same in reverse.
 
 ## The Calendar
 The ground is neutral and flat, lines are hair-thin, and colour belongs only to
