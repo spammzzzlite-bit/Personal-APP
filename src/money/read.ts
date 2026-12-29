@@ -3,6 +3,7 @@ import type { Bill, Spend } from '../data/format'
 import { LIMITS } from '../data/format'
 import { clockText, timeOf } from '../health/workouts'
 import { DAYS, Rest, takeDate } from '../todos/words'
+import { isAsked } from '../words/ask'
 import { guessKind } from './kinds'
 import { addMonths, balancesOf, cents, daysIn, duesOf, evenPart, fold, monthOf, nameText, paidFor, type Balance } from './sums'
 
@@ -52,6 +53,8 @@ export interface Known {
   tell?: boolean
   /** Words you said are no one, folded: "auto 80 with luggage". */
   things?: Set<string>
+  /** The exercises you do, folded. */
+  lifts?: Set<string>
 }
 export const blank = (today: string): Known => ({ today, day: today, now: LAST * 60, sign: '₹', people: [], balances: balancesOf([], []), kindFor: guessKind, bills: [], spends: [] })
 
@@ -79,7 +82,7 @@ function called(text: string): string {
   let t = tidy(text)
   for (let last = ''; last !== t; ) {
     last = t
-    t = t.replace(/^(?:and|for|on|at|in|by|of|to|then|also|i|we|paid|spent|spend|bought|got|had|was|is|cost|costs|rs)(?:\s+|$)|(?:\s+|^)(?:and|for|on|at|in|by|of|to|with|from|the|a|was|is|cost|costs|paid|spent|each|total)$|^[\s,.:;–=-]+|[\s,.:;–=-]+$/gi, '').trim()
+    t = t.replace(/^(?:and|aur|for|on|at|in|by|of|to|then|also|i|we|paid|spent|spend|bought|got|had|was|is|cost|costs|rs)(?:\s+|$)|(?:\s+|^)(?:and|for|on|at|in|by|of|to|with|from|the|a|was|is|cost|costs|paid|spent|each|total)$|^[\s,.:;–=-]+|[\s,.:;–=-]+$/gi, '').trim()
   }
   return t && (t[0].toUpperCase() + t.slice(1)).slice(0, 120).trim()
 }
@@ -92,7 +95,7 @@ const BEFORE = '(?:₹|rs\\.?|inr|\\$|usd|€|eur|£|gbp|¥)'
 const AFTER = '(?:₹|rs\\.?(?![\\p{L}])|rupees?|inr|\\$|usd|dollars?|€|eur|euros?|£|gbp|pounds?|¥|/-)'
 const FIGURE = `(\\d+(?:\\.\\d+)?)(?:\\s*(k|lakhs?|lacs?|crores?|cr)(?![\\p{L}]))?`
 /** A number of these isn't money. */
-const UNIT = '(?:kgs?|gms?|g|ml|l|ltrs?|lit(?:re|er)s?|kms?|pcs|pieces|cups?|plates?|packets?|tickets?|people|persons|days?|hours?|hrs?|mins?|minutes|nights?)(?![\\p{L}])'
+const UNIT = '(?:kgs?|gms?|g|ml|l|ltrs?|lit(?:re|er)s?|kms?|pcs|pieces|cups?|plates?|packets?|tickets?|people|persons|days?|hours?|hrs?|mins?|minutes|nights?|steps?|kcal|calories|marks?|pages?|chapters?|reps?|sets?|mg|mcg|iu|lbs?)(?![\\p{L}])'
 const AMOUNT = new RegExp(`(?<![\\p{L}\\d.])([+-]\\s*)?(?:(${BEFORE})\\s*)?${FIGURE}(\\s*${AFTER})?(?![\\p{L}\\d%]|\\.\\d|\\s*${UNIT})`, 'giu')
 const TIMES: Record<string, number> = { k: 1e3, l: 1e5, c: 1e7 }
 
@@ -291,8 +294,12 @@ function namesAfter(text: string, known: Known, sure: (who: string) => boolean):
   return { who, long, me }
 }
 
+/** A set of an exercise is no price. */
+export const EXERCISE = /\b(?:bench|squats?|dead ?lifts?|rdls?|ohp|(?:overhead|shoulder|leg|chest|incline|military) press|press|rows?|curls?|pull-? ?ups?|chin-? ?ups?|push-? ?ups?|pull-? ?downs?|push-? ?downs?|dips|lunges?|(?:leg|calf|lateral|lat|front) raises?|flyes|flys?|shrugs?|(?:leg|triceps?) extensions?|hip thrusts?|crunch(?:es)?|skull ?crushers?)\b/i
 function readOne(words: string, known: Known, carried: string | null): Part & { lead?: string } {
   const puzzle = (why: string): Part => ({ is: 'puzzle', words, why })
+  if (isAsked(words)) return puzzle('That is a question, and nothing to write down.')
+  if (/\d\s*(?:kgs?|lbs?)?\s*[x×*]\s*\d/i.test(words) && !/[₹$€£¥]|\brs\b/i.test(words) && (EXERCISE.test(words) || [...(known.lifts ?? [])].some((l) => fold(words).startsWith(`${l} `)))) return puzzle('Weight and reps belong in the Gym.')
   if (EVERY.test(` ${words} `)) return readBill(words, words, known)
   const rest = new Rest(` ${words} `)
   const day = takeDay(rest, known.today)

@@ -1,7 +1,7 @@
 import type { Lead } from '../data/format'
 import { minutesNow } from '../data/dates'
 import { cutsOf, moveCut } from '../college/grades'
-import { num, own, readLine } from '../college/read'
+import { ABSENT, num, own, readLine } from '../college/read'
 import { sumOf, type Course, type Ifs } from '../college/sums'
 import { kindName } from '../money/kinds'
 import type { Part } from '../money/read'
@@ -23,7 +23,7 @@ const SIGNED = /[₹$€£¥]|\b(?:rs|inr|rupees?|usd|dollars?|euros?|pounds?)\b
 /** What begins like this is to be done, whatever number stands in it: "read chapter 4", "pay rent 4500". */
 const TASK = /^\s*(?:to\s+)?(?:pay|buy|order|book|get|send|call|text|email|mail|write|read|study|revise|learn|finish|start|do|make|submit|solve|practi[cs]e|watch|meet|ask|check|clean|wash|fix|plan|prepare|print|pack|pick|return|remind|transfer)\s/i
 /** A number with one of these counts something else than money. */
-const COUNTS = /\d\s*(?:steps?|kcal|calories|marks?|credits?|cr|%|percent|pages?|chapters?|reps?|sets?|glass(?:es)?|bottles?|tablets?|pills?|capsules?|scoops?|mg|mcg|iu|kgs?|lbs?|pounds?|ml|lit(?:re|er)s?|l|km|h|hrs?|hours?|m|mins?|minutes?)\b/i
+const COUNTS = /\d\s*(?:steps?|kcal|calories|marks?|credits?|cr|%|percent|pages?|chapters?|reps?|sets?|glass(?:es)?|tablets?|pills?|capsules?|scoops?|mg|mcg|iu|km|h|hrs?|hours?|m|mins?|minutes?)\b/i
 const EXAM = /\b(?:exams?|quiz(?:zes)?|mid-?\s?(?:sems?|terms?)|end-?\s?sems?|compres?|vivas?|finals?|deadline|due|assignment|submission)\b/i
 const RATIO = /(?<![\d.])(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?![\d/])/
 const bought = new WeakMap<object, Set<string>>()
@@ -125,6 +125,11 @@ export const college: Reader = {
     // An hour is never part of it. What has one is something to do.
     if (/\d\s*[ap]\.?m\b|\d:\d\d/i.test(text)) return []
     const got = readLine(text, known(world))
+    // "dbms quiz 1 9/10": read with the subject that was likely meant, and it says so.
+    if (got?.read.is === 'puzzle' && got.read.offer) {
+      const { offer } = got.read
+      return scoreIn(text) || ABSENT.test(text) ? offer.flatMap((o) => this.read(o.line, world).map((x) => ({ ...x, key: `${x.key}-${o.name}`, sure: offer.length > 1 ? 0.7 : 0.9, detail: `if you mean ${o.name}. ${x.detail}` }))) : []
+    }
     if (!got || got.read.is === 'puzzle' || got.read.is === 'open') return []
     const { read: r, lines } = got
     const reading = (x: Pick<Reading, 'sure' | 'title' | 'detail' | 'look'>): Reading[] => [{ key: 'college', area: 'college', ...x, does: () => { college.take(r); return `${x.title.replace(/\.$/, '')}.` } }]
@@ -136,7 +141,7 @@ export const college: Reader = {
       does: () => { links.subject(c.name); if (ifs) college.take(r); return '' },
     }]
     if (r.is === 'mark' || r.is === 'weigh') {
-      const scored = scoreIn(text)
+      const scored = scoreIn(text) || ABSENT.test(text)
       const { course, name } = r
       const rest = lines[0].slice(`${course.name}, ${name}, `.length).replace(/\.$/, '')
       if (r.is === 'weigh') {
@@ -181,7 +186,7 @@ export const college: Reader = {
 /** What you say you did with someone nobody here knows yet. */
 const WROTE = /^(?:i\s+)?(?:have\s+)?(?:applied\s+(?:to|at|for)|(?:wrote|written|e-?mailed|mailed|messaged|pinged|dm'?e?d|followed\s+up|sent)\b.*\s(?:to|with)\s)/i
 const FAMILY = /^(?:papa|dad|mum|mom|mummy|maa?|home|parents|bro(?:ther)?|sis(?:ter)?|didi|bhaiya?|uncle|aunty?|grand(?:pa|ma)|nan[ia]|dad[ia])\b/i
-const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}&+]+/u).filter(Boolean)
+const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}&+]+/u).filter(Boolean).map((w) => (w === '&' ? 'and' : w))
 /** The words are about the one they name in full, and not only about somebody with that first name. */
 const namesIt = (text: string, l: Lead) => { const [all, name] = [` ${words(text).join(' ')} `, words(l.name).join(' ')]; return all.includes(` ${name} `) }
 /** "wrote to kite labs", "kite labs replied, wants a call friday 4pm", "follow up fernway in 5 days" */
@@ -196,7 +201,7 @@ export const outreach: Reader = {
     let sure: number
     if (lead) {
       const full = namesIt(text, lead)
-      sure = r.change ? 0.93 : r.touch && r.touch.way !== 'note' ? (full ? 0.95 : 0.9) : r.next ? (full ? 0.92 : 0.8) : full ? 0.72 : 0.4
+      sure = r.change || (full && r.touch?.text?.startsWith('No answer yet')) ? 0.93 : r.touch && r.touch.way !== 'note' ? (full ? 0.95 : 0.9) : r.next ? (full ? 0.92 : 0.8) : full ? 0.72 : 0.4
       // Someone who is put away is rarely meant when only a part of the name is there.
       if (!isOpen(lead) && !full) sure = Math.min(sure, 0.4)
     } else {
@@ -217,6 +222,8 @@ export const outreach: Reader = {
 }
 
 const TEST = /\b(?:quiz(?:zes)?|mid-?\s?(?:sem|term)|end-?\s?sem|compre|tests?|exam|lab|assignment|viva|tut(?:orial)?|marks?|got)\b/i
+/** A test and how much of how much it gave. "maths test 14/1" is a day. */
+export const isMark = (text: string) => { const m = text.match(RATIO); return TEST.test(text) && scoreIn(text) && !(m && Number(m[1]) > Number(m[2]) && Number(m[2]) <= 12) }
 /** What a line for one of these still lacks. */
 export function lacking(text: string, world: World): string | null {
   if (scoreIn(text) && TEST.test(text) && !/\d\s*[ap]\.?m\b|\d:\d\d/i.test(text)) {

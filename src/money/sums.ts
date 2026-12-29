@@ -18,8 +18,8 @@ export const moneyText = (c: number, sign: string) => `${Math.round(c) < 0 ? 'âˆ
 
 /* ---------- people ---------- */
 
-/** The same person, or the same thing bought, however it was written. */
-export const fold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+/** The same person, or the same thing bought, however it was written. "Wi-Fi" is wifi, and "t-shirt" a tshirt. */
+export const fold = (text: string) => text.normalize('NFKC').toLowerCase().replace(/(?<!\p{L})(\p{L}{1,2})-(?=\p{L})/gu, '$1').replace(/(?<!\p{L})wi fi(?!\p{L})/gu, 'wifi').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
 /** Names are kept as they were typed. "raj" is shown as Raj. */
 export const nameText = (who: string) => (who === who.toLowerCase() ? who.replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()) : who)
 export function listText(names: string[]): string {

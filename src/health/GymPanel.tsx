@@ -1,6 +1,6 @@
 import { useMemo, useState, type Ref } from 'react'
 import { dayText, daysBetween, minutesNow } from '../data/dates'
-import type { Workout } from '../data/format'
+import type { Lift, Workout } from '../data/format'
 import type { Stage } from '../layout'
 import { Figure } from '../art/Figure'
 import { Choice, Exact, Fact, long } from '../calendar/Answers'
@@ -68,8 +68,10 @@ export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement>
   const wants = planned && !done.length ? planned : null
   /** Its time has come, so it may have happened. */
   const over = !!wants && (day !== today || !wants.time || minutesOf(wants.time) <= minutesNow())
-  const meant = typed?.part && !typed.why ? gym.meant(typed.part) : null
-  const [heading, note] = meant ? [named(meant.muscles), `${meant.date === today ? 'Today' : dayText(meant.date, today)}, ${aboutTime(meant.start, meant.rough)} for ${durationText(meant.minutes)}${meant.lifts.length ? `, ${meant.lifts.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`).join(', ')}` : ''}. Enter logs it.`]
+  const meant = typed?.part && !typed.why && !typed.to ? gym.meant(typed.part) : null
+  const lifted = (list: Lift[]) => list.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`).join(', ')
+  const [heading, note] = meant ? [named(meant.muscles), `${meant.date === today ? 'Today' : dayText(meant.date, today)}, ${aboutTime(meant.start, meant.rough)} for ${durationText(meant.minutes)}${meant.lifts.length ? `, ${lifted(meant.lifts)}` : ''}. Enter logs it.`]
+    : typed?.to ? [lifted(typed.part!.lifts), `Goes to ${lower(nameFor(musclesOf(typed.to)))}, ${typed.to.date === today ? 'today' : dayText(typed.to.date, today)}. Enter adds it.`]
     : typed?.why ? ['What did you train?', typed.why]
     : done.length === 1
       ? [named(musclesOf(done[0])), `${dayName}, ${whenText(done[0])}.`]
