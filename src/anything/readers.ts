@@ -2,6 +2,7 @@ import type { Dose, Meal, Sleep, Steps, Water, Weight, Workout } from '../data/f
 import { addDays, fromKey, minutesNow, type Span } from '../data/dates'
 import { aboutLesson, breakDates, daysText, join } from '../calendar/say'
 import { usualMinutes } from '../calendar/days'
+import { settle } from '../calendar/lay'
 import { usualPart } from '../calendar/pieces'
 import { skies, skyOf } from '../calendar/skies'
 import { readLine, type Part } from '../daily/line'
@@ -226,24 +227,24 @@ const todo: Reader = {
         return `${d.past ? 'Written down' : 'Added'}: ${d.text}, ${draftWhen(d, today)}.`
       },
     })
-    const plan = draftOf(read, today, now)
+    const plan = settle(draftOf(read, today, now), calendar.days, today, now)
     const words = text.trim().split(/\s+/).length
     const said = read.said.day || read.said.time
-    // "17 november" in December is the one that was, unless you say the year.
-    const far = !/20\d\d/.test(text) && plan.date > addDays(today, 200)
-    const out = [reading(plan, 'todo', plan.past ? 0.86 : far ? 0.3 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
+    // "17 november" in December is the one that was: that rather looks for something. A question does too.
+    const far = (!/20\d\d/.test(text) && (plan.date > addDays(today, 200) || (plan.past && plan.date < addDays(today, -13) && plan.kind === 'plain' && !read.said.time && !plan.minutes))) || /^(?:what|when|how|where|did i)\b/i.test(text.trim())
+    const out = [reading(plan, 'todo', far ? 0.3 : plan.past ? 0.86 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     // Late in the day, "study maths 2h" is what you did.
     const then = atNight(readTodo(text, today, now, { date: today, done: true }), text)
     if (!then || plan.past || then.date !== today || then.every || then.dates || then.role || then.kind === 'gym' || then.kind === 'meal') return out
-    if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study')) || (then.time && minutesOf(then.time) >= now)) return out
+    if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study')) || (then.time && !then.part && minutesOf(then.time) >= now)) return out
     const minutes = then.minutes ?? usualMinutes(store, then.kind)
     const busy = calendar.days.on(today).blocks.flatMap((b): Span[] => (b.did ? [b.did] : []))
     // Where it usually is, or if the day isn't that far yet, before now.
     const usual = usualPart(store, then.kind)
     const within = { before: now / 60 }
     const time = then.time ?? timeOf(Math.round(roughly(possible(usual, within) ? usual : partOf(Math.max(6, (now - minutes) / 60)), minutes, busy, within) * 60))
-    const did = draftOf({ ...then, time, ...(then.time ? {} : { minutes, rough: true }) }, today, now, { done: true })
+    const did = settle(draftOf({ ...then, time, ...(then.time && !then.part ? {} : { minutes, rough: true }) }, today, now, { done: true }), calendar.days, today, now)
     if (did.past) out.push(reading(did, 'did', DONE.has(did.kind) && world.hour >= EVENING ? 0.88 : 0.5))
     return out
   },

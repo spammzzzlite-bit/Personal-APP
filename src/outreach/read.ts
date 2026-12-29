@@ -1,9 +1,9 @@
-import { addDays, daysBetween } from '../data/dates'
 import type { Lead, Touch } from '../data/format'
 import { minutesOf } from '../health/workouts'
 import { readTodo } from '../todos/words'
 import { dayWords, FOLLOW, happen, isOpen, readLink, saidWay, siteOf, upper, WRITE } from './leads'
 import { stageOf, type KindId, type StageId } from './stages'
+import { datesIn, type Part } from '../words/when'
 
 /**
  * What one typed line means: "kite labs growth intern", "wrote to kite labs", "kite labs replied, wants a call friday 4pm".
@@ -41,9 +41,9 @@ const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/\s+([,.;:!?])/g, '$1
 const named = (s: string) => (s === s.toLowerCase() ? s.replace(/(^|[\s(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : s).slice(0, 120).trim()
 const quoted = (s: string) => `“${s.length > 90 ? `${s.slice(0, 88).trimEnd()}…` : s}”`
 
-interface Who { lead: Lead | null; many: Lead[]; used: number }
+interface Who { lead: Lead | null; many: Lead[]; used: number; near?: boolean }
 /** Words that go on after a name that was only begun, as in "wrote to kite the samples". */
-const GOES_ON = /^(?:the|a|an|my|our|again|and|about|that|with|for|on|via|by|to|some|two|new|it|them|asking|saying|calls?|meet|meeting|interview|demo|coffee|chat|lunch|visit|pays|https?|www)$/
+const GOES_ON = /^(?:the|a|an|my|our|again|and|about|that|with|for|on|via|by|to|some|two|new|it|them|asking|saying|calls?|meet|meeting|interview|demo|coffee|chat|lunch|visit|pays|follow|followup|ping|nudge|write|send|reply|https?|www)$/
 /** Finds who these words begin with: by the beginning of the name or the person, when only one fits. */
 function whoIn(words: string[], leads: Lead[], all: boolean): Who {
   let best: { lead: Lead; used: number; rank: number }[] = []
@@ -68,6 +68,38 @@ function whoIn(words: string[], leads: Lead[], all: boolean): Who {
   const list = open.length ? open : best
   return { lead: list.length === 1 ? list[0].lead : null, many: list.length > 1 ? list.map((b) => b.lead) : [], used: list[0]?.used ?? 0 }
 }
+/** Words that many names have, so that one alone says nobody. */
+const COMMON = /^(?:labs?|studios?|company|co|inc|ltd|the|and|of|group|media|digital|agency|design|tech|health|works?|global|solutions?|systems?|partners|ventures|capital|india)$/
+/** How many letters two words differ by, as long as it is few. */
+function apart(a: string, b: string): number {
+  if (Math.abs(a.length - b.length) > 2) return 3
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, up, j) => [...next, j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], [])
+  return row[b.length]
+}
+/**
+ * All of these words are who it is about, and no name begins like it: a word out of the middle of one, "lantern", or a slip,
+ * "splintr unit". It is only used where a sentence says that somebody is meant, and then it says so.
+ */
+function nearTo(words: string[], leads: Lead[]): Who {
+  const joined = words.join('')
+  const fit = leads.filter((lead) => [lead.name, lead.person ?? ''].some((name) => {
+    const own = tokens(name)
+    if (words.some((w) => w.length > 3 && !COMMON.test(w)) && words.every((w) => own.includes(w))) return true
+    const first = own.slice(0, words.length).join('')
+    return joined.length >= 5 && [first, own.join('')].some((x) => apart(joined, x) <= (joined.length >= 7 ? 2 : 1))
+  }))
+  const open = fit.filter(isOpen)
+  const list = open.length ? open : fit
+  return { lead: list.length === 1 ? list[0] : null, many: list.length > 1 ? list : [], used: list.length ? words.length : 0, near: true }
+}
+/** The one a sentence is about: by the beginning of the name, or else nearly. */
+function whoever(words: string[], leads: Lead[]): Who {
+  const who = whoIn(words, leads, true)
+  return who.used ? who : nearTo(words, leads)
+}
+const NEW = ' For someone new, begin with “new”.'
+const nobody = (name: string): Unread => ({ why: `Nobody here is called ${quoted(named(tidy(name)))}. Write “wrote to ${named(tidy(name))}” to begin with them.` })
 const which = (many: Lead[]): Unread => {
   const names = many.map((l) => (many.filter((m) => m.name === l.name).length > 1 ? [l.name, l.role ?? l.person].filter(Boolean).join(', ') : l.name)).slice(0, 3)
   return { why: `Which one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}?` }
@@ -90,45 +122,45 @@ export function hourText(time: string): string {
   const h = Math.floor(m / 60)
   return `${h % 12 || 12}${m % 60 ? `:${String(m % 60).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
-interface When { rest: string; date: string | null; time: string | null }
+interface When { rest: string; date: string | null; time: string | null; part?: Part; rough?: boolean; /** A day was said, and not only an hour. */ day?: boolean }
 /** Takes a day that is still to come out of the words, and an hour. */
 function ahead(text: string, today: string, now: number): When {
-  const read = readTodo(`X ${text.replace(/\?/g, ' ')}`, today, now)
+  const read = readTodo(`X ${text.replace(/\?/g, ' ')}`, today, now, { date: today, ahead: true })
   if (!read || read.every || (!read.said.day && !read.said.time)) return { rest: tidy(text), date: null, time: null }
-  return { rest: tidy(read.text.replace(/^X\b/, '')), date: read.dates?.[0] ?? read.date, time: read.said.time ? read.time : null }
+  return { rest: tidy(read.text.replace(/^X\b/, '')), date: read.dates?.[0] ?? read.date, time: read.said.time && !read.part ? read.time : null, part: read.part, rough: read.rough, day: read.said.day }
 }
-const NUMBER: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+/** " at 4 PM", " around 4 PM", " in the afternoon": saved in the words of a step. */
+const hourOf = ({ time, part, rough }: Pick<When, 'time' | 'part' | 'rough'>) => (time ? ` ${rough ? 'around' : 'at'} ${hourText(time)}` : part ? (part === 'late' ? ' late at night' : part === 'night' ? ' at night' : ` in the ${part}`) : '')
 /** Takes the day something was on out of the end or the beginning of the words: "yesterday", "on monday", "3 days ago", "12 dec". */
 function before(text: string, today: string): { rest: string; date: string | null } {
-  const ago = text.match(/(?:^|\s)(a|an|one|two|three|four|five|six|\d{1,3})\s+(days?|weeks?)\s+ago(?=$|[\s,.])/i)
-  if (ago) return { rest: tidy(text.replace(ago[0], ' ')), date: addDays(today, -(NUMBER[ago[1].toLowerCase()] ?? Number(ago[1])) * (/week/i.test(ago[2]) ? 7 : 1)) }
+  const ago = text.match(/(?:^|\s)((?:an?|one|two|three|four|five|six|\d{1,3})\s+(?:days?|weeks?)\s+ago)(?=$|[\s,.])/i)
+  if (ago) return { rest: tidy(text.replace(ago[0], ' ')), date: datesIn(ago[1], today)[0] }
   const DAY = '(?:last\\s+(?:night|evening)|yesterday|today|tonight|just now|(?:on\\s+|last\\s+)?(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|(?:on\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?\\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2}(?:st|nd|rd|th)?|\\d{4}-\\d\\d-\\d\\d))(?:\\s+(?:morning|afternoon|evening|night))?'
   const found = text.match(new RegExp(`^\\s*(${DAY})(?=$|[\\s,.:;])`, 'i')) ?? text.match(new RegExp(`\\s(${DAY})[\\s.!]*$`, 'i'))
   if (!found) return { rest: tidy(text), date: null }
-  const words = found[1].toLowerCase().replace(/\s+(?:morning|afternoon|evening|night)$/, '').replace(/^last\s+(?=[mtwfs])/, 'on ')
+  const words = found[1].toLowerCase().replace(/^last\s+(?:night|evening)$/, 'yesterday').replace(/\s+(?:morning|afternoon|evening|night)$/, '')
   const rest = tidy(text.replace(found[0], ' '))
   if (/^(?:today|tonight|just now)/.test(words)) return { rest, date: today }
-  if (/^(?:last|yesterday)/.test(words)) return { rest, date: addDays(today, -1) }
-  const read = readTodo(`X ${words}`, today, 0)
-  if (!read?.said.day) return { rest: tidy(text), date: null }
+  const dates = datesIn(words, today)
+  if (!dates.length) return { rest: tidy(text), date: null }
   // It has happened, so it is the last such day and not the next one.
-  let { date } = read
-  if (date > today) date = daysBetween(today, date) <= 7 ? addDays(date, -7) : `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`
-  return date > today ? { rest: tidy(text), date: null } : { rest, date }
+  const date = dates.find((d) => d <= today) ?? `${Number(dates[0].slice(0, 4)) - 1}${dates[0].slice(4)}`
+  return { rest, date }
 }
 
 /** What to do then, out of what they said: "wants a call" is Call. */
-function stepIn(words: string, time: string | null, otherwise = FOLLOW): string {
+function stepIn(when: When, otherwise = FOLLOW): string {
+  const words = when.rest
   const kind = words.match(/\b(interview|call|meeting|meet|demo|coffee|chat|lunch|visit|talk)\b/i)?.[1]
   const own = tidy(words.replace(/^(?:and\s+)?(?:they\s+)?(?:wants?|would like|asked|asks|asking|needs?|said|says)\b(?:\s+me)?(?:\s+(?:for|to))?(?:\s+(?:a|an|the|my))?\s*/i, '').replace(/^(?:until|till|by|due|before|on)\b\s*|\s+(?:until|till|by|due|before|on|at|for)$/gi, ''))
   const what = kind ? upper(kind.toLowerCase()) : own && own.length <= 48 ? upper(own) : otherwise
-  return `${what}${time ? ` at ${hourText(time)}` : ''}`.slice(0, 200)
+  return `${what}${hourOf(when)}`.slice(0, 200)
 }
 
 /** What an answer asks for, when it names a day: "could we talk on monday at 11". Only offered, never planned by itself. */
 export function stepFrom(text: string, today: string, now: number): { date: string; what: string } | null {
   const when = ahead(text.replace(/\s+/g, ' ').trim(), today, now)
-  return when.date && when.date >= today ? { date: when.date, what: stepIn(when.rest, when.time) } : null
+  return when.date && when.date >= today ? { date: when.date, what: stepIn(when) } : null
 }
 
 const PER = '(?:\\s*(?:/|per\\b|an?\\b|each\\b)\\s*(?:h|hr|hour|day|week|wk|month|mo|year|yr|project|piece|page|post|video|article)\\b|\\s*(?:lpa|p\\.?m\\.?|monthly|hourly)(?=$|[\\s,]))'
@@ -201,7 +233,7 @@ const TURNS: [RegExp, StageId][] = [
   [/^(.+?)[\s,]+(?:gave\s+me\s+|is\s+|on\s+)?(?:a\s+|the\s+)?(?:trial|test|task)(?:\s+task)?(?=$|[\s,:.])[\s:,]*(.*)$/i, 'trial'],
   [/^(.+?)[\s,]+(?:said\s+|says\s+|a\s+)?(?:yes|accepted|signed|hired(?:\s+me)?|got\s+it|won)(?=$|[,:.])[\s:,]*(.*)$/i, 'yes'],
   [/^(.+?)[\s,]+(?:said\s+|says\s+|a\s+)?(?:no|nope|rejected(?:\s+me)?|declined|passed|turned\s+me\s+down|not\s+now)(?=$|[,:.])[\s:,]*(.*)$/i, 'no'],
-  [/^(.+?)[\s,]+(?:went\s+|is\s+|has\s+gone\s+)?(?:quiet|silent|ghosted(?:\s+me)?|no\s+answer)(?=$|[,:.])[\s:,]*(.*)$/i, 'quiet'],
+  [/^(.+?)[\s,]+(?:went\s+|is\s+|has\s+gone\s+)?(?:quiet|silent|ghosted(?:\s+me)?)(?=$|[,:.])[\s:,]*(.*)$/i, 'quiet'],
 ]
 
 /** `on` is the day something was when its words don't say: today, or the day you are looking at. */
@@ -212,6 +244,22 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
   if (turnedRound) return read(`${turnedRound[1]} offer ${turnedRound[2]}`, leads, today, now, on)
   const forced = text.match(/^(?:new|add)\s+(.+)$/i)
   if (forced) return start(forced[1], leads, today, now)
+
+  // "wrote to kite, follow up in 5 days": what comes after it is the next step.
+  const then = tail(text, today, now)
+  if (then) {
+    const swapped = then.rest.match(/^(.+?)[\s,]+(?:wrote|written|sent|e-?mailed|mailed|messaged|pinged|applied)(?=$|\s)(.*)$/i)
+    const r = read(swapped && !SENT.test(then.rest) ? `wrote to ${swapped[1]}${swapped[2]}` : then.rest, leads, today, now, on)
+    if (r && !isRead(r)) return r
+    if (r?.touch && !r.next && !r.change) {
+      if (then.next) return { ...r, next: then.next, says: `${r.says} Next: ${stepText(then.next, today)}.${r.lead && apply(r, today, '', '').next ? instead(r.lead, today) : ''}` }
+      // Without a day it is asked for, right after the letter.
+      const { next } = apply(r, today, '', '')
+      if (r.touch.way === 'sent' && r.touch.date === today) return { ...r, says: next ? `${r.says} Next stays ${stepText(next, today)}.` : `${r.says} Then it asks when to follow up.` }
+    }
+  }
+  const other = moved(text, leads, today, now)
+  if (other) return other
 
   // What you did: "wrote to kite labs", "sent the samples to kite labs yesterday", "talked with mira"
   for (const [verb, way] of [[SENT, 'sent'], [MET, 'met']] as const) {
@@ -245,7 +293,7 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
       const start = when.rest.slice(0, when.rest.length - after(when.rest, best.at).length)
       const own = tidy(`${start.replace(/\s+(?:with|to|for|at)\s*$/i, '')} ${after(when.rest, best.at + best.who.used).replace(/^\s*(?:about|regarding)?/i, '')}`)
       const what = /^(?:write|mail|e-?mail|message)$/i.test(own) ? WRITE : /^follow(?:\s+|-)up$/i.test(own) ? FOLLOW : upper(own)
-      const next = { date: when.date, what: `${what}${when.time ? ` at ${hourText(when.time)}` : ''}`.slice(0, 200) }
+      const next = { date: when.date, what: `${what}${hourOf(when)}`.slice(0, 200) }
       return { lead, next, who: lead!.name, says: `${stepText(next, today)}.${instead(lead!, today)}` }
     }
     const named = tidy(when.rest.replace(PLAN, '').replace(/^\s*(?:with|to|for|at)(?:\s+|$)/i, ''))
@@ -254,10 +302,26 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
     if (!ROLE.test(named.split(/\s+/).at(-1)!)) return { why: `Nobody here is called ${quoted(named)}. Write only the name first, to begin with them.` }
   }
 
+  // What you did, said the other way round: "moss followed up". And that nothing came yet.
+  const round = text.match(ROUND)
+  if (round) {
+    const { rest, date } = before(round[2], today)
+    const who = whoever(tokens(round[1]), leads)
+    return who.used ? happened(round[1], 'sent', date ?? on, rest, leads, today) : nobody(round[1])
+  }
+  const silent = text.match(SILENT)
+  if (silent) {
+    const who = whoever(tokens(silent[1]), leads)
+    if (who.many.length) return which(who.many)
+    if (!who.lead) return nobody(silent[1])
+    const text = `No answer yet${tidy(silent[2]) ? `: ${tidy(silent[2])}` : ''}`
+    return { lead: who.lead, touch: { date: on, way: 'note', text }, who: who.lead.name, says: `A note: ${quoted(text)}. To put it away, write “went quiet”.${who.near ? NEW : ''}` }
+  }
+
   // How it is going: "kite labs offer 15k a month", "kite labs no"
   for (const [turn, stage] of TURNS) {
     const found = text.match(turn)
-    const who = found && whoIn(tokens(found[1]), leads, true)
+    const who = found && whoever(tokens(found[1]), leads)
     if (!who || (!who.lead && !who.many.length)) continue
     if (!who.lead) return which(who.many)
     return turned(who.lead, stage, tidy(found[2]), today, now, on)
@@ -265,13 +329,13 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
 
   // What they did: "kite labs replied, wants a call friday 4pm"
   const talked = text.match(TALKED)
-  if (talked && whoIn(tokens(talked[1]), leads, true).used) {
+  if (talked && whoever(tokens(talked[1]), leads).used) {
     const { rest, date } = before(talked[2], today)
     return happened(talked[1], 'met', date ?? on, rest, leads, today)
   }
   const answer = text.match(ANSWER)
   if (answer) {
-    const who = whoIn(tokens(answer[1]), leads, true)
+    const who = whoever(tokens(answer[1]), leads)
     if (who.many.length) return which(who.many)
     const bare = /^(?:replied|answered|responded|reply|wrote|got|came|said|says|called)/i.test(answer[2])
     // Somebody new has to have answered in so many words. "Nova Sent" may be a name.
@@ -289,12 +353,12 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
       const f = lead ? null : fresh(answer[1])
       if (!lead && !f) return null
       const touch: Touch = { date, way: called ? 'met' : 'reply', ...(said ? { text: said } : {}) }
-      const next = when.date && when.date >= today ? { date: when.date, what: stepIn(when.rest, when.time) } : undefined
+      const next = when.date && when.date >= today ? { date: when.date, what: stepIn(when) } : undefined
       const off = lead && !next ? happen(lead, touch, today).off : null
       const says = [
         !lead && `New${f!.role ? `, ${aboutFresh(f!)}` : ''}.`, `${called ? 'You talked' : 'Answered'} ${dayWords(date, today)}${said ? `: ${quoted(said)}` : ''}.`,
         next && `Next: ${stepText(next, today)}.${lead ? instead(lead, today) : ''}`, off && `${off.what} for ${dayWords(off.date, today).replace(/^on /, '')} goes.`,
-      ].filter(Boolean).join(' ')
+      ].filter(Boolean).join(' ') + (who.near && lead ? NEW : '')
       return { lead, ...(f ? { fresh: f } : {}), touch, ...(next ? { next } : {}), who: lead?.name ?? f!.name, says }
     }
   }
@@ -308,12 +372,72 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
   if (who.lead && whole && !more) return { lead: who.lead, open: true, who: who.lead.name, says: 'Open it, or go on: replied, talked, call friday 4pm.' }
   // "nova: they moved offices" is about whoever begins with it.
   const colon = text.match(/^([^:]+):\s+(.+)$/)
-  const noted = colon && whoIn(tokens(colon[1]), leads, true)
+  const noted = colon && whoever(tokens(colon[1]), leads)
   if (noted?.lead) return told(noted.lead, colon![2], true, today, now, on)
   if (noted?.many.length) return which(noted.many)
   if (who.lead && more && who.used < words.length) return told(who.lead, more, false, today, now, on)
   if (who.many.length) return which(who.many)
+  // Nearly one who is there, or a sentence about somebody: no new name is made of either.
+  const near = nearTo(words, leads)
+  if (near.many.length) return which(near.many)
+  if (near.lead) return { lead: near.lead, open: true, who: near.lead.name, says: `Open it, or go on: replied, talked, call friday 4pm.${NEW}` }
+  const verb = words.findIndex((w, k) => k > 0 && PROSE.test(w))
+  if (verb > 0) {
+    const about = whoever(words.slice(0, verb), leads)
+    if (about.many.length) return which(about.many)
+    if (about.lead) return told(about.lead, tidy(after(text, verb)), false, today, now, on)
+    if (!text.split(/\s+/).some((w) => ROLE.test(w))) return { why: `Nobody here is called that. Is ${quoted(text)} a name? Then begin with “new”.` }
+  }
   return start(text, leads, today, now)
+}
+/** What sentences have and names seldom. */
+const PROSE = /^(?:is|are|was|were|will|has|have|had|hasnt|havent|isnt|arent|wont|didnt|doesnt|cant|not|no|yet|until|till|but|because|they|them|said|says|moved|rescheduled|postponed|cancell?ed|followed|replied|busy|waiting|asked|wants|still|again|back)$/
+const ROUND = /^(.+?)[\s,]+(?:i\s+)?(?:followed\s+up|nudged|pinged|e-?mailed|mailed|messaged)(?=$|[\s,.])[\s,.]*(?:with\s+them|them|again)?(.*)$/i
+const SILENT = /^(.+?)[\s,]+(?:still\s+)?(?:(?:has|have|did)(?:\s+not|n['’]?t)\s+(?:replied|answered|responded|reply|answer|respond)|not\s+(?:replied|answered|responded)|no\s+(?:reply|answer|response)|nothing)(?:\s+(?:yet|so\s+far|till\s+now))?(?=$|[\s,:.])[\s,:.]*(.*)$/i
+
+const AGAIN = 'follow(?:\\s+|-)?up|write(?:\\s+to\\s+them)?\\s+again|ping(?:\\s+them)?|nudge(?:\\s+them)?|check\\s+(?:back|in)|remind\\s+(?:them|me)'
+const TAIL = new RegExp(`^(.+?)(?:[\\s,;.]+(?:and|then|will|i['’]?ll|to))*(?:[\\s,;.]+(${AGAIN})|(?:\\s*[,;.]|\\s+(?:and|then))\\s+(?:then\\s+)?((?:a\\s+)?(?:call|meeting|meet|interview|demo|coffee|chat|lunch|talk)))\\b(.*)$`, 'i')
+/** The next step at the end of what happened. Without a day it is only known that there is one. */
+function tail(text: string, today: string, now: number): { rest: string; next: Read['next'] | null } | null {
+  const m = text.match(TAIL)
+  if (!m) return null
+  const [, rest, , talk, end] = m
+  const when = ahead(end.replace(/\bif\s+(?:there(?:['’]s|\s+is)\s+)?(?:no|they\s+(?:don['’]?t|do\s+not))\s+(?:reply|answer|response|respond)\b/i, ' '), today, now)
+  const left = when.rest.replace(/\b(?:again|with|them|on|in|by)\b/gi, '').trim()
+  if (left || (!when.date && talk)) return null
+  if (!when.date) return { rest, next: null }
+  return { rest, next: { date: when.date, what: `${talk ? upper(talk.replace(/^a\s+/i, '').toLowerCase()) : FOLLOW}${hourOf(when)}` } }
+}
+
+const STEP = /\b(?:follow(?:\s+|-)?up|interview|call|meeting|meet|demo|coffee|chat|lunch|visit|talk|trial|task|step)\b/i
+const SHIFT = /^(?:(?:move|push|postpone|reschedule|shift)\s+(.+?)|(.+?)[\s,]+(?:(?:is|was|got|has\s+been|has)\s+)?(?:moved|pushed|postponed|rescheduled|shifted))(?:\s+back)?(?:\s+(?:to|until|till|for|on)\s+(.+)|\s+by\s+(.+)|\s*)$/i
+/** A step on another day: "call with kite moved to sat 5pm", "push nova by a week". It keeps what it was, and its hour if none is said. */
+function moved(text: string, leads: Lead[], today: string, now: number): Read | Unread | null {
+  const m = text.match(SHIFT)
+  if (!m) return null
+  const [subject, to, by] = [m[1] ?? m[2], m[3], m[4]]
+  const kind = subject.match(STEP)?.[0].toLowerCase()
+  const name = tidy(subject.replace(STEP, ' ').replace(/^\s*(?:the|my|our)\b|\b(?:with|for|to)\b/gi, ' '))
+  // "call moved to friday" is about the only call there is.
+  const those = name ? [] : leads.filter((l) => isOpen(l) && l.next && kind && l.next.what.toLowerCase().includes(kind))
+  if (!name && !those.length) return { why: 'With whom?' }
+  const whole = whoever(tokens(subject), leads)
+  const who: Who = !name ? { lead: those.length === 1 ? those[0] : null, many: those.length > 1 ? those : [], used: 0 } : whole.used ? whole : whoever(tokens(name), leads)
+  if (who.many.length) return which(who.many)
+  // "orbit moved to Berlin" is no step.
+  const when = to ? ahead(to, today, now) : null
+  const clear = by ? /^(?:\d{1,3}|an?|one|two|three|four|five|six)\s+(?:days?|weeks?)$/i.test(by) : !!when?.date && !when.rest
+  if (!who.lead) return name && (clear || (kind && m[1])) ? nobody(name) : null
+  const { next } = who.lead
+  if (!clear) return !to && !by ? { why: 'To when? Add a day, like “to friday 5pm”.' } : null
+  if (!next && (!kind || by)) return { why: `Nothing is planned with ${who.lead.name} yet. Write what it is behind the name, like “call friday 4pm”.` }
+  const [, base, hour] = next?.what.match(/^(.*?)( (?:at|around) \d{1,2}(?::\d\d)? [AP]M| in the (?:morning|afternoon|evening)|(?: late)? at night)?$/) ?? []
+  const word = (w: string) => w.toLowerCase().replace(/^follow.?up$/, 'follow up').replace('meeting', 'meet')
+  const same = !!next && (!kind || word(base).includes(word(kind)))
+  const date = by ? ahead(`in ${by}`, next!.date, 0).date! : when!.day || !next || next.date < today ? when!.date! : next.date
+  const is = { date, what: `${same ? base : upper(kind!.replace(/^follow.?up$/, 'follow up'))}${(when && hourOf(when)) || (same ? hour ?? '' : '')}`.slice(0, 200) }
+  const was = same && next.date === is.date && next.what === is.what ? ' It is there already.' : same ? ` It was ${dayWords(next.date, today)}${hour && !is.what.endsWith(hour) ? hour : ''}.` : instead(who.lead, today)
+  return { lead: who.lead, next: is, who: who.lead.name, says: `${stepText(is, today)}.${was}${who.near ? NEW : ''}` }
 }
 const instead = (l: Lead, today: string) => (l.next ? ` Instead of ${l.next.what === FOLLOW ? 'the follow-up' : quoted(l.next.what)} ${l.next.date < today ? `planned ${dayWords(l.next.date, today)}` : dayWords(l.next.date, today)}.` : '')
 
@@ -321,7 +445,7 @@ const instead = (l: Lead, today: string) => (l.next ? ` Instead of ${l.next.what
 function happened(words: string, way: 'sent' | 'met', date: string, object: string, leads: Lead[], today: string): Read | Unread | null {
   if (/^(?:to|with|at)?$/i.test(words.trim())) return { why: way === 'sent' ? 'To whom?' : 'With whom?' }
   const [name, ...rest] = words.split(/\s+(?=(?:about|regarding|that|saying|asking|again)\s)|\s*[,:;]\s*/i)
-  const cut = whoIn(tokens(name), leads, true)
+  const cut = whoever(tokens(name), leads)
   const who = cut.used ? cut : whoIn(tokens(words), leads, false)
   if (who.many.length) return which(who.many)
   const left = cut.used ? rest.join(', ') : who.lead ? after(words, who.used) : rest.join(', ')
@@ -330,7 +454,7 @@ function happened(words: string, way: 'sent' | 'met', date: string, object: stri
   const did = `${saidWay[way]} ${dayWords(date, today)}${text ? `: ${quoted(text)}` : ''}.`
   if (who.lead) {
     const { off } = happen(who.lead, touch, today)
-    return { lead: who.lead, touch, who: who.lead.name, says: `${did}${off ? ` ${off.what} for ${dayWords(off.date, today).replace(/^on /, '')} goes.` : ''}` }
+    return { lead: who.lead, touch, who: who.lead.name, says: `${did}${off ? ` ${off.what} for ${dayWords(off.date, today).replace(/^on /, '')} goes.` : ''}${who.near ? NEW : ''}` }
   }
   const f = fresh(name)
   if (!f) return null
@@ -342,7 +466,7 @@ function turned(lead: Lead, stage: StageId, rest: string, today: string, now: nu
   const pay = stage === 'offer' && rest ? (paid.pay ?? (/\d/.test(rest) && !/[,]/.test(rest) ? rest.replace(/^of\s+/i, '') : undefined)) : undefined
   const left = tidy((pay ? (paid.pay ? paid.rest : '') : rest).replace(/^\s*(?:of|for)(?=$|\s)/i, ''))
   const when = ahead(left, today, now)
-  const next = when.date && when.date >= today && !stageOf(stage).closed ? { date: when.date, what: stepIn(when.rest, when.time, stage === 'trial' ? 'Hand it in' : FOLLOW) } : undefined
+  const next = when.date && when.date >= today && !stageOf(stage).closed ? { date: when.date, what: stepIn(when, stage === 'trial' ? 'Hand it in' : FOLLOW) } : undefined
   const name = stage === 'trial' ? 'A trial or task' : stage === 'offer' ? 'An offer' : { yes: 'A yes', no: 'A no', quiet: 'Went quiet' }[stage as string]!
   const text = `${name}${pay ? `, ${pay}` : ''}${left ? `: ${left}` : ''}`
   const goes = stageOf(stage).closed && lead.next ? ` ${lead.next.what} goes.` : ''
@@ -360,7 +484,7 @@ function told(lead: Lead, more: string, note: boolean, today: string, now: numbe
   if (paid.pay && !tidy(paid.rest)) return { ...base, change: { pay: paid.pay }, says: `It pays ${paid.pay}.` }
   const when = note ? null : ahead(more, today, now)
   if (when?.date && when.date >= today) {
-    const next = { date: when.date, what: stepIn(when.rest, when.time) }
+    const next = { date: when.date, what: stepIn(when) }
     return { ...base, next, says: `${stepText(next, today)}.${instead(lead, today)}` }
   }
   const text = upper(more.replace(/^note[\s:]+/i, ''))
@@ -371,7 +495,7 @@ function start(text: string, leads: Lead[], today: string, now: number): Read | 
   // Only a day that is said makes a day. "Studio 54" is a name.
   const f = fresh(when.date ? when.rest : text)
   if (!f) return null
-  const next = when.date && when.date >= today ? { date: when.date, what: `${WRITE}${when.time ? ` at ${hourText(when.time)}` : ''}` } : undefined
+  const next = when.date && when.date >= today ? { date: when.date, what: `${WRITE}${hourOf(when)}` } : undefined
   const twin = leads.some((l) => tokens(l.name).join() === tokens(f.name).join())
   const about = aboutFresh(f)
   return { lead: null, fresh: f, ...(next ? { next } : {}), who: f.name, says: `${twin ? 'Another one' : 'New'}, to write to${next ? ` ${dayWords(next.date, today)}` : ''}${about ? `. ${upper(about)}` : ''}.` }

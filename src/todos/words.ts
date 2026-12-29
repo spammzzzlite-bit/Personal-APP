@@ -1,6 +1,9 @@
 import type { AreaId } from '../modules'
-import { addDays, EARLY, fromKey } from '../data/dates'
+import { addDays } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
+import { AND, COUNTED, DAYLIST, DAYS, daysIn, endOfPart, hourOf, likely, meanings, MONTH, ONEDAY, Rest, SMALL, takeDate, takeHours, takeLong, takeNear, takeNth, takePart, weekdayOf, type Part, type Sense } from '../words/when'
+
+export { DAYS, Rest, takeDate }
 
 /** What a to-do can be. The ids are saved, so they are permanent. The first word that fits decides. */
 export const kinds = [
@@ -58,185 +61,18 @@ export interface Read {
   every?: number[]
   /** Its time is only roughly so. */
   rough?: boolean
+  /** Only the part of the day was said: it goes where that is free (`settle` in calendar/lay.ts). Never saved. */
+  part?: Part
   /** What was said in words, and not filled in. */
   said: { day: boolean; time: boolean }
 }
 
-export const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const ONEDAY = `(?:${DAYS.map((d) => `${d}s?`).join('|')}|sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)`
-const AND = '(?:\\s*(?:,|/|&|\\+|\\band\\b)\\s*|\\s+)'
-const DAYLIST = `${ONEDAY}(?:${AND}${ONEDAY})*`
-const MONTH = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
-const YEAR = '(?:,?\\s*(20\\d\\d)\\b)?'
-const CLOCK = '(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s*([ap])\\.?m\\b\\.?)?'
-const TO = '\\s*(?:-|–|to|until|till)\\s*'
-const BETWEEN = new RegExp(`(?:\\b(from|at)\\s+)?(?<![\\w:/.])${CLOCK}${TO}${CLOCK}(?![\\w:/])`, 'i')
-const ONE = new RegExp(`(?:\\b(at|by)\\s+|@\\s*)?(?<![\\w:/.-])${CLOCK}(?![\\w:/])`, 'gi')
-/** Numbers after these count something else than hours. */
-const COUNTED = /\b(?:ch|chap|chapters?|pages?|pp?|units?|ex|exercises?|sections?|parts?|lectures?|weeks?|levels?|rooms?|no|nr|questions?|q|problems?|sets?|slides?|verses?|topics?|modules?|lessons?|episodes?|ep|seasons?|numbers?|size|grade|labs?)\.?\s*$/i
-const LONG = new RegExp(
-  '(?:\\b(for)\\s+)?(?:(?<![\\w:.])(\\d+(?:[.,]\\d+)?)\\s*(?:h|hrs?|hours?)\\b(?:\\s*(\\d{1,2})\\b\\s*(?:m|mins?|minutes?)?\\b)?|(?<![\\w:.])(\\d+)\\s*(?:m|mins?|minutes?)\\b|\\b(half an hour)\\b|\\b(an hour(?: and a half)?)\\b)', 'i')
-
-const dayNumber = (name: string) => DAYS.findIndex((d) => d.startsWith(name.slice(0, 3).toLowerCase()))
-export const daysIn = (list: string) => [...new Set([...list.matchAll(new RegExp(`\\b${ONEDAY}\\b`, 'gi'))].map((m) => dayNumber(m[0])))]
-const weekdayOf = (date: string) => fromKey(date).getDay()
-
-/** The words that are still unread. */
-export class Rest {
-  constructor(public text: string) {}
-  /** Finds and takes out. */
-  take(what: RegExp): RegExpMatchArray | null {
-    const found = this.text.match(what)
-    if (found) this.cut(found)
-    return found
-  }
-  cut(found: RegExpMatchArray) {
-    this.text = `${this.text.slice(0, found.index)} ${this.text.slice(found.index! + found[0].length)}`.replace(/\s+/g, ' ')
-    if (!this.text.startsWith(' ')) this.text = ` ${this.text}`
-    if (!this.text.endsWith(' ')) this.text += ' '
-  }
-}
-
-const isReal = (y: number, m: number, d: number) => {
-  const at = new Date(y, m, d)
-  return at.getMonth() === m && at.getDate() === d
-}
-const keyOf = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-/** Without a year it is the next time that date comes. */
-function dateFrom(d: number, m: number, year: string | undefined, today: string): string | null {
-  let y = year ? Number(year.length === 2 ? `20${year}` : year) : Number(today.slice(0, 4))
-  if (!year && keyOf(y, m, d) < today) y++
-  // The 29th of February waits for its year.
-  for (let i = 0; !year && i < 8 && !isReal(y, m, d) && m === 1 && d === 29; i++) y++
-  return isReal(y, m, d) ? keyOf(y, m, d) : null
-}
-
-/** "14 jan", "Jan 14th", "14/1", "2027-01-14": takes the first date out of the words. */
-export function takeDate(rest: Rest, today: string, plainly = false): string | null {
-  const lead = '(?:\\b(?:on|by|due|for|until|till|from)\\s+)?(?:the\\s+)?'
-  const tries: [RegExp, (m: RegExpMatchArray) => string | null][] = [
-    [/\b(20\d\d)-(\d\d)-(\d\d)\b/, (m) => (isReal(+m[1], +m[2] - 1, +m[3]) ? m[0] : null)],
-    [new RegExp(`${lead}(?<![\\w:/.])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH}\\b\\.?${YEAR}`, 'i'), (m) => dateFrom(+m[1], MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()), m[3], today)],
-    [new RegExp(`${lead}\\b${MONTH}\\b\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\w:.]|\\s*[ap]m\\b)${YEAR}`, 'i'), (m) => dateFrom(+m[2], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()), m[3], today)],
-    // The day comes first, unless only the other way round makes a date. "1/2 a cup" is not one.
-    [
-      new RegExp(`(\\b(?:on|by|due|for|until|till|from)\\s+)?(?<![\\w:/.])(\\d{1,2})/(\\d{1,2})(?:/(\\d{2}|20\\d\\d))?(?![\\w:/])(?=(\\s*$|\\s+(?:at|from|@|\\d)|\\s*(?:-|–|to|until|till)\\s*\\d|\\s*[,.])?)`, 'i'),
-      (m) => {
-        if (!m[1] && !m[4] && m[5] === undefined && !plainly) return null
-        const [a, b] = [+m[2], +m[3]]
-        return b <= 12 ? dateFrom(a, b - 1, m[4], today) : a <= 12 ? dateFrom(b, a - 1, m[4], today) : null
-      },
-    ],
-  ]
-  for (const [what, read] of tries) {
-    const found = rest.text.match(what)
-    const date = found && read(found)
-    if (!date) continue
-    rest.cut(found)
-    return date
-  }
-  return null
-}
-
-type Half = 'a' | 'p' | undefined
-const half = (x: string | undefined): Half => x?.toLowerCase() as Half
-/** The minutes a clock can mean: one, or both halves of the day. */
-function meanings(h: number, m: number, a: Half): number[] {
-  if (m > 59 || h > 24 || (h === 24 && m) || (a && (h < 1 || h > 12))) return []
-  if (h > 12 || h === 0) return [(h % 24) * 60 + m]
-  const base = (h % 12) * 60 + m
-  return a === 'a' ? [base] : a === 'p' ? [base + 720] : [base, base + 720]
-}
-const SMALL = EARLY * 60
-/** How a clock without am or pm is meant. */
-interface Sense {
-  /** The hour now, when it is for today. */
-  now: number | null
-  /** "tonight", "in the morning" */
-  part?: 'a' | 'p'
-  /** "tonight at 1" is after midnight. */
-  night?: boolean
-  /** Classes start at 7 at the earliest and rarely in the evening. */
-  school?: boolean
-}
-function likely(options: number[], h: number, sense: Sense): number | null {
-  if (!options.length) return null
-  if (options.length === 1) return options[0]
-  const [am, pm] = options
-  // In the evening the next one o'clock is the one at night.
-  if (am < SMALL && (sense.night || (!sense.part && !sense.school && sense.now !== null && sense.now >= 1200))) return am
-  if (sense.part) return sense.part === 'a' ? am : pm
-  // "at 8" is the next eight o'clock today, and on another day the likelier one.
-  if (sense.now !== null && !sense.school) return am >= sense.now ? am : pm
-  return h >= 7 && h < 12 ? am : pm
-}
-
-export interface Hours {
-  start: number
-  long?: number
-}
-/** "2-3:30pm", "11am-12:20", "9-10": the end is the first time that comes after the start. */
-function between([, , h1, m1, a1, h2, m2, a2]: RegExpMatchArray, sense: Sense): Hours | null {
-  const starts = meanings(+h1, +(m1 ?? 0), half(a1))
-  const ends = meanings(+h2, +(m2 ?? 0), half(a2))
-  if (!starts.length || !ends.length) return null
-  const apart = (a: number, b: number) => (b - a + 1440) % 1440 || 1440
-  let start: number
-  if (starts.length > 1 && ends.length === 1) start = starts.reduce((a, b) => (apart(b, ends[0]) < apart(a, ends[0]) ? b : a))
-  else start = likely(starts, +h1, sense)!
-  const long = Math.min(...ends.map((e) => apart(start, e)))
-  return long < 1440 ? { start, long } : null
-}
-
-/** Takes the hours out of the words, and how long it is. */
-function takeHours(rest: Rest, sense: Sense, loose: boolean): Hours | null {
-  const range = rest.text.match(BETWEEN)
-  if (range) {
-    const before = rest.text.slice(0, range.index)
-    const after = rest.text.slice(range.index! + range[0].length)
-    const clear = range[1] || range[3] || range[4] || range[6] || range[7]
-    // "5-6" is a time at the end of the words. "Read ch 4-6" and "2-3 apples" are not.
-    if (clear || (!COUNTED.test(before) && (loose || (!after.trim() && +range[2] <= 12 && +range[5] <= 12)))) {
-      const got = between(range, sense)
-      if (got) {
-        rest.cut(range)
-        return got
-      }
-    }
-  }
-  for (const one of rest.text.matchAll(ONE)) {
-    const [, word, h, m, a] = one
-    const at = one[0].includes('@') || word
-    // "12.50" may be a price. "12:50" is a time.
-    if (!at && !a && !one[0].includes(':')) continue
-    const start = likely(meanings(+h, +(m ?? 0), half(a)), +h, sense)
-    if (start === null) continue
-    rest.cut(one)
-    return { start }
-  }
-  if (rest.take(/\s(?:at\s+)?(?:noon|midday)(?=[\s,.!])/i)) return { start: 720 }
-  if (rest.take(/\s(?:at\s+)?midnight(?=[\s,.!])/i)) return { start: 0 }
-  return null
-}
-function takeLong(rest: Rest): number | undefined {
-  const found = rest.text.match(LONG)
-  if (!found) return
-  const [, said, h, extra, m, half, one] = found
-  // Without "for" it only counts at the end: "Watch 2 hours of video" keeps its words.
-  if (!said && rest.text.slice(found.index! + found[0].length).trim()) return
-  if (!said && (half || one)) return
-  const minutes = h ? Math.round(Number(h.replace(',', '.')) * 60) + Number(extra ?? 0) : m ? Number(m) : half ? 30 : one.includes('half') ? 90 : 60
-  if (minutes < 1 || minutes > 1440) return
-  rest.cut(found)
-  return minutes
-}
-
+/** Leaves the small words out that only led to a day, an hour or a length. */
 const clean = (text: string) => {
   let t = text.replace(/\s+/g, ' ').trim()
   for (let last = ''; last !== t; ) {
     last = t
-    t = t.replace(/^(?:at|on|by|from|every|and|for)\s+|[\s,]+(?:at|on|by|from|every|and|for|the|in|next|this)$|^[\s,–-]+|[\s,–-]+$/gi, '').trim()
+    t = t.replace(/^(?:at|on|by|from|every|and|for)\s+|[\s,]+(?:at|on|by|from|every|and|for|the|in|next|this|around|about)$|^[\s,:–-]+|[\s,:–-]+$/gi, '').trim()
   }
   return t
 }
@@ -253,6 +89,8 @@ export interface Aim {
   rough?: boolean
   /** The days of the week it comes back on. */
   every?: number[]
+  /** It can only be still to come, like a next step. */
+  ahead?: boolean
 }
 
 /**
@@ -264,9 +102,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   let day: string | null = null
   let list: number[] | null = null
   let every: number[] | undefined
-  let part: 'a' | 'p' | undefined
-  /** An hour for "tomorrow evening", when no clock is named. */
-  let around: number | null = null
+  let part: Part | null = null
 
   // How often
   const often =
@@ -282,23 +118,20 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
       const daily = rest.take(/\s(?:every|each)\s+(morning|afternoon|evening|night)(?=[\s,.!])/i)
       if (daily) {
         every = [0, 1, 2, 3, 4, 5, 6]
-        part = /morning/i.test(daily[1]) ? 'a' : 'p'
+        part = daily[1].toLowerCase() as Part
       }
     }
   }
 
   // Which day
-  const near = rest.take(/\s(?:the\s+)?(day after tomorrow|today|tonight|tomorrow|tmrw?|yesterday)(?=[\s,.!])/i)
+  const near = takeNear(rest, today)
   if (near) {
-    const word = near[1].toLowerCase()
-    day = word.startsWith('day after') ? addDays(today, 2) : /^(?:tom|tmr)/.test(word) ? addDays(today, 1) : word === 'yesterday' ? addDays(today, -1) : today
-    if (word === 'tonight') part = 'p'
+    day = near.date
+    if (/night/.test(near.word)) part = 'night'
   } else {
-    const ahead = rest.take(/\sin\s+(a|an|one|two|three|\d{1,3})\s+(days?|weeks?)(?=[\s,.!])/i)
-    if (ahead) {
-      const n = { a: 1, an: 1, one: 1, two: 2, three: 3 }[ahead[1].toLowerCase()] ?? Number(ahead[1])
-      day = addDays(today, n * (/week/i.test(ahead[2]) ? 7 : 1))
-    } else day = takeDate(rest, today)
+    // What happened was mostly not long ago, and what is planned hardly ever a year from now.
+    const which = aim.ahead ? 'next' : aim.done ? 'near' : 'plan'
+    day = takeDate(rest, today, false, which) ?? (every ? null : takeNth(rest, today, which))
   }
   if (!day && !every) {
     if (rest.take(/\snext week(?=[\s,.!])/i)) day = addDays(today, ((8 - weekdayOf(today)) % 7) || 7)
@@ -320,21 +153,22 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
       rest.cut(found)
     }
   }
-  const moment = rest.take(day || every ? /\s(?:in the\s+|this\s+)?(morning|afternoon|evening|night)(?=[\s,.!])/i : /\s(?:in the|this)\s+(morning|afternoon|evening)(?=[\s,.!])/i)
-  if (moment) {
-    const word = moment[1].toLowerCase()
-    part = word === 'morning' ? 'a' : 'p'
-    around = { morning: 540, afternoon: 840, evening: 1140, night: 1260 }[word]!
-    if (!day && /this/i.test(moment[0])) day = today
-  }
+  // "gym 6 evening" is at six.
+  const hour = rest.text.match(/\s(\d{1,2})(?=\s+(?:in the\s+)?(?:morning|afternoon|evening|night)\b)/i)
+  const six = hour && +hour[1] >= 1 && +hour[1] <= 12 && !COUNTED.test(rest.text.slice(0, hour.index)) && !/(?:\bto|-|–|till|until)$/i.test(rest.text.slice(0, hour.index).trim()) ? hour : null
+  if (six) rest.cut(six)
+  const isThis = /\sthis\s+(?:morning|afternoon|evening)\b/i.test(rest.text)
+  part = takePart(rest, !!day || !!every) ?? part
+  if (isThis && part && !day) day = today
 
   // At what time
   const first = list ? addDays(day!, list[0]) : day ?? aim.date
   const isToday = first === today && !every
   // A bare number right after the day is the hour: "Dentist tomorrow 10".
-  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, part, night: /^tonight$/i.test(near?.[1] ?? '') }
+  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, ...(part ? { part: part === 'morning' ? 'a' : 'p' } : {}), night: /^(?:to|last )night$/.test(near?.word ?? '') || part === 'late', ...(isToday && aim.done && !/breakfast/i.test(typed) ? { past: now } : {}) }
   const before = rest.text
   let found = takeHours(rest, sense, false)
+  if (!found && six) found = { start: likely(meanings(+six[1], 0, undefined), +six[1], sense)! }
   if (!found && (day || every) && !COUNTED.test(rest.text.replace(/\d+\s*$/, ''))) {
     const bare = rest.text.match(/\s(\d{1,2})\s*$/)
     const after = new RegExp(`(?:${ONEDAY}|tomorrow|tmrw?|today|tonight|\\d{1,2}(?:st|nd|rd|th)?|${MONTH}|day|week|morning|afternoon|evening|night|weekdays?|weekends?)\\s+\\d{1,2}\\s*$`, 'i')
@@ -344,35 +178,38 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
     }
   }
   let long = found?.long ?? takeLong(rest)
-  const saidTime = !!found || around !== null
-  if (!found && around !== null) found = { start: around }
+  const saidTime = !!found || !!part
+  /** Only the part of the day is known. */
+  const around = !found && part
+  if (around) found = { start: hourOf(around), rough: true }
 
   let date = first
   let dates = list && list.length > 1 ? list.map((n) => addDays(day!, n)) : undefined
   // After midnight is still the same day: "1am" is later tonight. A day that was named is the one on the wall, so "fri 1am" is Thursday's night.
   if (found && found.start < SMALL) {
     found = { ...found, start: found.start + 1440 }
-    if (day && !every && !/^(?:today|tonight|yesterday)$/i.test(near?.[1] ?? '')) {
+    if (day && !every && !around && !/^(?:today|tonight|yesterday|last night)$/.test(near?.word ?? '')) {
       date = addDays(date, -1)
       dates = dates?.map((d) => addDays(d, -1))
     }
   }
-  // A time that is well over can only be tomorrow's, unless you said today or are looking at that spot.
-  if (found && isToday && !near && !aim.done && !(aim.time && !saidTime) && found.start + (long ?? 60) <= now) {
+  // A time that is well over can only be tomorrow's, unless you said today or are looking at that spot. An evening with a length, late at night, is what you did.
+  const over = !!found && (around ? endOfPart(around) <= now && !(long && around !== 'morning' && now >= 1200) : found.start + (long ?? 60) <= now)
+  if (found && over && isToday && day !== today && !aim.done && !(aim.time && !saidTime)) {
     if (dates) {
       dates = [...dates.slice(1), addDays(dates[0], 7)]
       date = dates[0]
     } else if (!list) {
       date = addDays(today, 1)
       rest.text = before
-      const again = takeHours(rest, { now: null, part }, false) ?? found
+      const again = takeHours(rest, { ...sense, now: null }, false) ?? found
       long = again.long ?? takeLong(rest) ?? long
       found = again
     }
   }
   const time = found ? timeOf(found.start) : aim.time ?? null
   const minutes = long ?? (found && !aim.rough ? undefined : aim.minutes)
-  const rough = !found && !!time && aim.rough
+  const rough = found ? !!found.rough : !!time && !!aim.rough
   every ??= day ? undefined : aim.every
 
   let words = clean(rest.text)
@@ -381,7 +218,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   if (role === 'due') words = clean(words.replace(new RegExp(`\\s+(?:is\\s+)?(?:${DUE})$|^(?:${DUE})(?:\\s+(?:for|of))?\\s+`, 'i'), '')) || words
   if (!words) return null
   return {
-    text: title(words, 200), date, time, ...(minutes ? { minutes } : {}), kind: kindOf(words), ...(role ? { role } : {}), ...(rough ? { rough } : {}),
+    text: title(words, 200), date, time, ...(minutes ? { minutes } : {}), kind: kindOf(words), ...(role ? { role } : {}), ...(rough ? { rough } : {}), ...(around ? { part: around } : {}),
     ...(dates ? { dates } : {}), ...(every ? { every: [...every].sort() } : {}), said: { day: !!day || !!every, time: saidTime },
   }
 }
@@ -445,7 +282,7 @@ export function readLesson(typed: string, today: string): LessonRead | null {
   const days = new Rest(` ${line} `)
   // "24-31 dec" says the month once.
   days.text = days.text.replace(new RegExp(`\\b(\\d{1,2})\\s*(?:-|–|to)\\s*(\\d{1,2}\\s+${MONTH})\\b`, 'i'), '$1 $3 - $2').replace(new RegExp(`\\b${MONTH}\\s+(\\d{1,2})\\s*(?:-|–|to)\\s*(\\d{1,2})(?!\\s*${MONTH})\\b`, 'i'), '$1 $2 - $1 $3')
-  const from = takeDate(days, today, true)
+  const from = takeDate(days, today, true, 'plan')
   if (!from) return null
   const until = takeDate(days, from, true) ?? from
   const text = clean(days.text.replace(/\s(?:-|–|to|until|till)\s/gi, ' '))

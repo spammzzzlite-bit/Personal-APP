@@ -14,7 +14,7 @@ import { useSwipe } from '../useSwipe'
 import { AWAKE, sessionName, usualMinutes, weekOf, without, type Block, type Day, type Exam, type Offer, type Slot } from './days'
 import { Check, Icon } from './Icon'
 import { dayText, examNote, examWhen, long as longText, monthDay, nameOf, range } from './say'
-import { calendarStage, dayPlaces, LEFT, RULER_Y, TRAY_Y, weekPlaces, wide } from './shapes'
+import { calendarStage, dayPlaces, LEFT, ROWS, RULER_Y, TRAY_Y, weekPlaces, wide } from './shapes'
 import { SkyIcon, skyOf } from './skies'
 import { sumsOf, type Sum } from './Sum'
 import { Tasks } from './Tasks'
@@ -93,6 +93,8 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const [drag, setDrag] = useState<Drag | null>(null)
   /** What was just let go. It is in its new place at once. */
   const [landed, setLanded] = useState<string | null>(null)
+  /** The one of several things in a line that is in your hand. */
+  const [sliding, setSliding] = useState<{ key: string; x: number; y: number } | null>(null)
   /** Letting go after a pull is also a click, which must not open anything. */
   const pulled = useRef(false)
   const D = dayPlaces(stage)
@@ -239,6 +241,35 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     window.addEventListener('pointercancel', end)
   }
 
+  /** Pulls one along the day. What follows it in the line comes along by itself. */
+  const slide: Hands['slide'] = (e, s) => {
+    if (e.button) return
+    // The line keeps its cursor.
+    e.preventDefault()
+    e.stopPropagation()
+    const [from, long] = [minutesOf(s.time) / 60, s.minutes / 60]
+    const off = hourAt(stage, e.clientX / stage.k) - from
+    const start = e.clientX
+    let on = false
+    const move = (ev: PointerEvent) => {
+      if (!on && Math.abs(ev.clientX - start) < 5) return
+      on = true
+      document.documentElement.classList.add('grabbing')
+      setSliding({ key: s.key, x: ev.clientX / stage.k, y: ev.clientY / stage.k })
+      cal.slide(s.key, clamp(Math.round((hourAt(stage, ev.clientX / stage.k) - off) * 4) / 4, 0, (s.past && s.date === today ? Math.max(long, hour) : LAST) - long))
+    }
+    const end = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      document.documentElement.classList.remove('grabbing')
+      setSliding(null)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
   /** A piece from above: pulled onto a day it lands there, and a click puts it where it usually is. */
   const take = (piece: Piece) => {
     if (pulled.current) return void (pulled.current = false)
@@ -278,7 +309,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
 
   const latest = useRef({} as Hands)
   latest.current = {
-    air, grab,
+    air, grab, slide,
     gone: () => setHover(null),
     point: (words) => cal.point(words),
     open: (d) => cal.look(d, 'day'),
@@ -303,7 +334,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   }
   const hands = useMemo((): Hands => {
     const pass = <K extends keyof Hands>(k: K) => ((...a: unknown[]) => (latest.current[k] as (...a: unknown[]) => void)(...a)) as Hands[K]
-    return { tick: pass('tick'), pick: pass('pick'), keep: pass('keep'), open: pass('open'), grab: pass('grab'), nudge: pass('nudge'), toss: pass('toss'), point: pass('point'), air: pass('air'), gone: pass('gone') }
+    return { tick: pass('tick'), pick: pass('pick'), keep: pass('keep'), open: pass('open'), grab: pass('grab'), nudge: pass('nudge'), toss: pass('toss'), point: pass('point'), slide: pass('slide'), air: pass('air'), gone: pass('gone') }
   }, [])
 
   /** What would be there: in your hand, being typed, or just pointed at. */
@@ -320,6 +351,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       return out
     }
     const { picked } = todos
+    if (cal.laid) return out
     if (text !== null && !finding) {
       const same = picked && draft && draft.text === picked.text && draft.date === picked.date && draft.time === (picked.did?.start ?? picked.time) && draft.minutes === (picked.did?.minutes ?? picked.minutes) && !draft.every && !draft.dates
       if (draft && !same) {
@@ -335,6 +367,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     }
     return out
   }, [drag, drawn, draft, text, aim, hover, finding, cal, todos, shown])
+  const strokes = useMemo(() => new Map(shown.map((d) => [d, cal.laid?.strokes.filter((s) => s.date === d) ?? null])), [shown, cal.laid])
   // Only what changed gives a day something new to draw.
   const steady = useRef(new Map<string, Ghost>())
   const ghostOn = (d: string) => {
@@ -374,14 +407,20 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const sums = useMemo(() => new Map(shown.map((d) => [d, sumsOf(days.on(d), todos.store.supplements)])), [shown, days, todos.store.supplements])
   const often = (t: Todo) => todos.routineOf(t)?.days ?? null
   const doneTasks = day.tasks.filter((t) => t.done).length
-  const empty = big && !day.blocks.length && !day.slots.length && !day.exams.some((t) => t.time) && !ghosts.size && !cal.hold
+  const empty = big && !day.blocks.length && !day.slots.length && !day.exams.some((t) => t.time) && !ghosts.size && !cal.laid && !cal.hold
   const seesToday = big ? date === today : week.includes(today)
   /** The hours that are meant right now, on the ruler and down to the days. */
-  const mark = [...ghosts.values()].find((g) => g.from !== null && visible.some((v) => v.d === g.date))
+  const mark = ((): Ghost | undefined => {
+    if (!cal.laid) return [...ghosts.values()].find((g) => g.from !== null && visible.some((v) => v.d === g.date))
+    // Of several each says its own time, and the hours only that of the one in your hand.
+    const s = sliding && cal.laid.strokes.find((x) => x.key === sliding.key)
+    return s ? { date: s.date, from: minutesOf(s.time) / 60, long: s.minutes / 60, kind: s.kind, title: s.text, sure: true } : undefined
+  })()
   const foot = big ? D.foot : W.top + 7 * W.pitch
 
   /** What is said right at the hand. */
   const hand = (() => {
+    if (sliding && mark) return { x: sliding.x, y: sliding.y, title: mark.title, when: range(mark.from!, mark.from! + mark.long) }
     const it = drag ?? (drawn && { ...drawn, part: 'end', title: '', to: drawn })
     if (!it) return null
     const { to } = it
@@ -400,7 +439,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       {seesToday && <Marker stage={stage} now={now} hour={hour} top={RULER_Y} foot={foot} quiet={!!mark && mark.from !== null && Math.abs(hourX(stage, hour) - hourX(stage, mark.from + mark.long / 2)) < (mark.sure ? 112 : 78)} onGrab={onGrab} onNudge={onNudge} />}
       {big && day.slots.length > 0 && <span className="gutter" style={{ top: D.top + 14 }}>Classes</span>}
       {big && <span className="gutter" style={{ top: D.top + (day.slots.length ? 74 : 16) }}>Schedule</span>}
-      {empty && <p className="empty-day" style={{ left: x0, width: x1 - x0, top: (D.top + D.foot) / 2 - 24 }}>{day.holiday ? `${day.holiday.text}, no classes.` : day.off < 0 ? 'Nothing written down.' : 'Nothing here yet.'} Click a time, or drag across it.</p>}
+      {empty && <p className="empty-day" style={{ left: x0, width: x1 - x0, top: (D.top + D.foot) / 2 - 24 }}><span>{day.holiday ? `${day.holiday.text}, no classes.` : day.off < 0 ? 'Nothing written down.' : 'Nothing here yet.'} Click a time, or drag across it.</span><span><small>Or write it in one line: {cal.mode === 'did' ? '“study physics 2h evening, gaming 1h, gym 45 min”' : date === today ? '“call home 6pm, study physics 2h evening”' : '“gym 8am, study physics 2h afternoon”'}.</small></span></p>}
 
       {shown.map((d) => {
         const at = placeOf(d)
@@ -408,7 +447,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         return (
           <div key={d} className="day-layer" data-kept={d === date || undefined} style={{ '--way': step.current.way } as React.CSSProperties}>
             <DayRow
-              stage={stage} day={days.on(d)} today={today} {...at} hands={hands} ghost={ghostOn(d)} held={own} landed={landed} picked={pickedId} burst={poured}
+              stage={stage} day={days.on(d)} today={today} {...at} hands={hands} ghost={ghostOn(d)} strokes={strokes.get(d) ?? null} held={own} landed={landed} picked={pickedId} burst={poured}
               lit={litOn.get(d) ?? null} offers={offersOn.get(d) ?? null} exams={examsOn.get(d)!}
             />
             {!big && at.shown && (
@@ -481,21 +520,30 @@ function RulerMark({ stage, mark, top, foot }: { stage: Stage; mark: Ghost; top:
   )
 }
 
-/** Exams and deadlines, with the days left. */
+/** Exams and deadlines, with the days left. Up to three stand there large, more become a list. Each has its name. */
 function Exams({ cal, picked }: { cal: Calendar; picked: string | null }) {
   const { exams, today } = cal
   const many = exams.length > 3
+  // When there is no room for all, exams come before deadlines.
+  const first = exams.length > ROWS * 2 ? [...exams].sort((a, b) => Number(a.role === 'due') - Number(b.role === 'due')).slice(0, ROWS * 2 - 1) : exams
+  const shown = exams.filter((e) => first.includes(e))
+  const rest = exams.filter((e) => !first.includes(e))
   return (
-    <div className="exams on-field">
-      {exams.slice(0, many ? 6 : 3).map((e: Exam, i) => {
-        const named = !many || i < 2
+    <div className="exams on-field" data-many={many || undefined}>
+      {shown.map((e: Exam) => {
+        const { id, text } = e.todo
+        const about = `${text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`
+        // A long name takes the line of the note, which is said when you point at it.
+        const long = wide(text, 15.5, 600) > 180
         return (
-          <button key={e.todo.id} type="button" className="exam" data-id={e.todo.id} data-picked={picked === e.todo.id || undefined} aria-label={`${e.todo.text}, ${examWhen(e.todo, today)}. ${examNote(e)}. Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => !named && cal.point(`${e.todo.text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`)} onPointerLeave={() => cal.point(null)}>
-            <span className="exam-days"><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></span>
-            {named && <span className="exam-words"><b>{e.todo.text}</b><small>{examWhen(e.todo, today)}</small><small>{examNote(e)}</small></span>}
+          <button key={id} type="button" className="exam" data-id={id} data-role={e.role} data-picked={picked === id || undefined} aria-label={`${about} Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => (many || long) && cal.point(about)} onPointerLeave={() => cal.point(null)}>
+            {many
+              ? <><span className="exam-in"><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</span><b className="exam-name">{text}</b></>
+              : <><span className="exam-days"><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></span><span className="exam-words" data-long={long || undefined}><b>{text}</b><small>{examWhen(e.todo, today)}</small>{!long && <small>{examNote(e)}</small>}</span></>}
           </button>
         )
       })}
+      {rest.length > 0 && <button type="button" className="exam" onClick={() => cal.look(rest[0].todo.date, 'week')} aria-label={`${rest.length} more. The next is ${rest[0].todo.text}, ${examWhen(rest[0].todo, today)}. Go there`}><span className="exam-in">and</span><span className="exam-name">{rest.length} more, the next in {rest[0].days} days</span></button>}
     </div>
   )
 }

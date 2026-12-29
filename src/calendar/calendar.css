@@ -487,6 +487,51 @@
 .bar.ghost[data-side='none'] .bar-words {
   display: none;
 }
+/* Several things in one line: each is painted on where it lies, and can be pulled along */
+.bar.stroke {
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.22s var(--ease), width 0.22s var(--ease);
+}
+.grabbing .bar.stroke {
+  transition: transform 0.12s var(--ease);
+}
+.bar.stroke .bar-fill {
+  animation: paint-on 0.34s var(--ease);
+  transform-origin: 0 50%;
+}
+@keyframes paint-on {
+  from {
+    transform: scaleX(0);
+  }
+}
+.laid-frame {
+  position: absolute;
+  pointer-events: none;
+}
+.bubble:has(.box[data-laid]) {
+  width: min(560px, 100%);
+}
+.s-sheet .laid-pull {
+  display: none;
+}
+.box[data-laid] .box-name input {
+  font-size: 17.5px;
+}
+.box[data-laid] p b {
+  color: var(--on-desk);
+}
+/* The line of now runs behind the words. */
+.empty-day span {
+  display: table;
+  margin: 0 auto 4px;
+  padding: 0 10px;
+  background: var(--desk);
+}
+.empty-day small {
+  font-size: 15px;
+}
 .pull {
   position: absolute;
   top: 0;
@@ -872,7 +917,7 @@ button.mini-task:hover {
   line-height: 15px;
 }
 .exam-words {
-  width: 146px;
+  width: 180px;
 }
 .exam-words > * {
   display: block;
@@ -882,6 +927,50 @@ button.mini-task:hover {
 }
 .exam-words b {
   font-size: 15.5px;
+}
+.exam-words[data-long] b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 19px;
+  white-space: normal;
+}
+/* More than three: one list, each with its name */
+.exams[data-many] {
+  display: grid;
+  grid-template-rows: repeat(3, 28px);
+  grid-template-columns: 300px 300px;
+  grid-auto-flow: column;
+  gap: 0 16px;
+  width: 616px;
+}
+.exams[data-many] .exam {
+  gap: 12px;
+  height: 28px;
+  border-radius: 8px;
+  line-height: 28px;
+}
+.exam-in {
+  flex: none;
+  width: 58px;
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.exam-in b {
+  color: var(--on-desk);
+  font-size: 16px;
+}
+.exam-name {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.exam[data-role='exam'] .exam-name {
+  font-weight: 650;
 }
 
 /* The pieces above the day: everything that can be put up */

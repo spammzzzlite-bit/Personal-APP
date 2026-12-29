@@ -193,6 +193,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Typing anywhere on Home or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
   Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
   `every` makes a daily task. `tonight at 1` and `fri 1am` belong to the night before. Kinds are permanent ids (`fun` is Backchodi); a kind the app doesn't know belongs to the Calendar.
+- **One reader for days, hours and lengths**, `src/words/when.ts`, for every line of the app: never a second one. A bare "evening" or "2h" counts without a day. A part of the day (`part`, never saved) goes where that is free (`settle` in `calendar/lay.ts`).
+  Without a year, a date is the nearest under "I did", also a past one up to 60 days back when you plan, and otherwise the next. Days of the week without "last" stay ahead. An evening with a length, typed when it is over, is what you did.
 - On Home a click on a name or a block opens the box, the circle or a stroke through the name says it is done, and a block is pulled along the hours. All of it can be undone.
 - **What isn't done** (`placeOf` in `when.ts`, worked out and never saved): a task goes on to the next day until it is done, without its hour if it
   had one. Study, gym and walks stay on their day as an outline, and are offered again when planning tomorrow. Meetings, appointments, meals, exams and
@@ -208,6 +210,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **It looks professional.** The look before this one was called childish. A neutral ground, hairlines, and colour only on what is on the day (`deskAt` in
   `theme.ts`: `--desk`, `--panel`, `--slot`, `--rule`, `--on-desk`, `--mute`, `--accent`, and `tint`, `line`, `full` per area). Light by day, dark from 8 PM to 6 AM. No drawings, no confetti,
   no gradients, no green floor here. The rest of the app keeps its own look. Internships and freelancing have their own page, Outreach: the user asked for it on 28 December 2026. Its next steps come into the Calendar only when asked.
+  There, "follow up in 5 days" behind a letter is the next step, a sentence never makes somebody new (the nearest name is offered, "new …" gets round it), "no reply" is a note and closes nothing, and a step can be moved in words.
 - **The whole day is always there**, 6 AM to 6 AM, left to right, in the day and in the week (`calendarStage` in `shapes.ts`). No start or end of the day to set: `day-starts` and `day-ends`
   in old settings are kept in the file and not read. **Never write how many hours are free.**
 - A day (`DayRow.tsx`): classes in a grey row of their own, below it everything with an hour as bars, below that what has no hour (`Tasks.tsx`), and at the bottom a line of Health's numbers, which open
@@ -230,6 +233,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   clicked. The drawing beside the name changes what it is.
 - **Plan and I did** is one switch in front of them. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
 - A rough answer finds a free place in that part of the day by itself (`freeIn`), never in the future for what you did. Plans that didn't happen take no room there.
+- **A line of several things lies along the day** while you write it (`lay.ts`): "study physics 2h evening, gaming 1h, gym 45 min". What says nothing about when goes behind the one before it. Pull one, and what follows comes along. Enter saves all, one undo.
+  It is only such a line when its parts say how long or when: "buy milk, eggs" stays one thing. More than three exams and deadlines are a list, each with its name.
 - Gym under "I did", with what you trained, is a real workout in Health. Without it, it is only a done to-do. Ticking a plan for the gym asks the same.
 - **Click a thing to open it; the circle beside its name says it happened.** The two are never the same click. Changes to what is there count at once, with undo.
 - **Plan tomorrow** is tomorrow's own day, at any hour, with one row of suggestions under it (`ideas`): what is left from today, then what was done on that weekday last week and isn't planned yet.

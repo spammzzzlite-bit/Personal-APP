@@ -1,6 +1,8 @@
 import type { Routine, Todo } from '../data/format'
 import { addDays, dayText, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
 import { clockText, durationText, minutesOf, timeOf } from '../health/workouts'
+import { possible } from '../day/parts'
+import { endOfPart } from '../words/when'
 import { endOf, roleOf, type Read } from './words'
 import type { Span } from '../data/dates'
 
@@ -88,8 +90,9 @@ export function draftOf(read: Read, today: string, now: number, { kind, role, do
   // A daily task first comes on the first of its days.
   if (read.every) while (!read.every.includes(fromKey(date).getDay())) date = addDays(date, 1)
   const isRole = role ?? read.role
-  const over = date < today || (date === today && !!read.minutes && !!read.time && minutesOf(read.time) + read.minutes <= now)
-  const was = !!done && (date < today || (date === today && (!read.time || minutesOf(read.time) < now)))
+  // A part of the day is over with its last hour, and can have been it from its first quarter on.
+  const over = date < today || (date === today && !!read.minutes && !!read.time && (read.part ? endOfPart(read.part) <= now : minutesOf(read.time) + read.minutes <= now))
+  const was = !!done && (date < today || (date === today && (!read.time || (read.part ? possible(read.part, { before: now / 60 }) : minutesOf(read.time) < now))))
   const past = (over || was) && !held && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
   const { role: _, ...rest } = read
   return { ...rest, date, kind: kind ?? read.kind, ...(isRole ? { role: isRole } : {}), ...(past ? { past } : {}) }
