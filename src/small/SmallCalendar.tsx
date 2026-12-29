@@ -60,7 +60,7 @@ function Top({ cal, hour }: { cal: Calendar; hour: number }) {
   const sees = big ? week.includes(today) : date === today
   const note = big ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
   return (
-    <div className="s-date">
+    <div className="s-date s-crest on-field">
       <div className="s-date-row">
         {planning ? <h1 tabIndex={-1}>Plan tomorrow</h1> : (
           <>

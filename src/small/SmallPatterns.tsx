@@ -21,6 +21,7 @@ import { bodyOf, lineDown, padOf, scaleOf } from '../patterns/places'
 import { dateAt, dayNumber, isRow, rowOf, type RowId } from '../patterns/rows'
 import { days, dayValue, nameOfQuestion, rangeText, restText, sentence, shortDate } from '../patterns/say'
 import { BEGINS, type Edge, type Patterns } from '../patterns/usePatterns'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { DATES, inOrder, inShort, KNOB, narrowPlaces, runsOf, SLIM } from './lanes'
 import { Sheet } from './Sheet'
@@ -112,7 +113,7 @@ function Asking({ it, links, hour }: { it: Patterns; links: Links; hour: number 
   const choose = useCallback((id: Pick) => { pick(id); live.set({ about: null }); topOf(root.current) }, [live])
   return (
     <div className="s-page headline desk-words s-pat" onPointerDownCapture={grab}>
-      <Words it={it} q={q} answer={q.rules.length ? it.answerTo(table, q, { from, n }, shown) : null} />
+      <Crest><Words it={it} q={q} answer={q.rules.length ? it.answerTo(table, q, { from, n }, shown) : null} /></Crest>
       <Picks it={it} picked={picked} q={asking} onPick={pick} />
       {picked === 'sky' && <div className="s-pat-five" role="group" aria-label="Only days like this">{skies.map((s, i) => <button key={s.id} type="button" aria-pressed={q.rules.some((r) => r.row === 'sky' && (r.from ?? 1) <= i + 1 && (r.to ?? 5) >= i + 1)} aria-label={s.name} {...still} onClick={() => it.toggle('sky', i + 1)}><SkyIcon sky={s.id} size={24} /></button>)}</div>}
       {picked === 'weekday' && <div className="s-pat-five" role="group" aria-label="Only on these days of the week">{[1, 2, 3, 4, 5, 6, 0].map((d) => <button key={d} type="button" aria-pressed={q.rules.some((r) => r.row === 'weekday' && r.from === d)} aria-label={`Only ${dayName(d, 'long')}`} {...still} onClick={() => it.toggle('weekday', d)}>{dayName(d).slice(0, 2)}</button>)}</div>}
@@ -386,8 +387,8 @@ function Beginning({ it, links }: { it: Patterns; links: Links }) {
   const left = BEGINS - table.written
   return (
     <div className="s-page headline desk-words s-pat">
-      <h1 tabIndex={-1}>What goes together?</h1>
-      <p>{table.written ? `It begins with ${BEGINS} days. ${table.written === 1 ? 'One is' : `${table.written} are`} written down, so ${left === 1 ? 'one more is' : `${left} more are`} needed.` : `Here you ask your days a question. It begins once you have written something down on ${BEGINS} of them.`}</p>
+      <Crest><h1 tabIndex={-1}>What goes together?</h1>
+        <p>{table.written ? `It begins with ${BEGINS} days. ${table.written === 1 ? 'One is' : `${table.written} are`} written down, so ${left === 1 ? 'one more is' : `${left} more are`} needed.` : `Here you ask your days a question. It begins once you have written something down on ${BEGINS} of them.`}</p></Crest>
       <div className="s-pat-first" aria-hidden="true">{Array.from({ length: BEGINS }, (_, i) => <i key={i} data-there={i < table.written || undefined} />)}</div>
       <div className="empty">
         <h2>Begin with tonight</h2>

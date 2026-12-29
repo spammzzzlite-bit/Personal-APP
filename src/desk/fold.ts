@@ -14,11 +14,10 @@ export const WORDS = 460
 
 export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   const { base, free } = deskPlaces(s)
-  // The Calendar reads across, so do the weeks of Daily. The Wall is a wall: it is the pigment itself.
+  // The Calendar reads across, and so do the weeks of Daily.
   if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
-  if (id === 'wall') return { band: s.h, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
-  return { band: HEAD, wide: WORDS, tall: id === 'patterns' ? base : free.bottom + 6 }
+  return { band: HEAD, wide: WORDS, tall: id === 'patterns' ? base : id === 'wall' ? 292 : free.bottom + 6 }
 }
 /** On the way: `t` is 0 while it fills the box and 1 once it is folded. */
 export const folding = (f: Fold, w: number, h: number, t: number): Fold => ({ band: lerp(h, f.band, t), wide: lerp(w, f.wide, t), tall: lerp(h, f.tall, t) })

@@ -16,6 +16,7 @@ import { useNudge } from '../college/useNudge'
 import { Empty, Plus, Way } from '../desk/kit'
 import { clamp } from '../motion'
 import { along } from './along'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { grasp, roomFor } from './narrow'
 import { Sheet } from './Sheet'
@@ -60,9 +61,9 @@ export function SmallCollege({ world }: { world: World }) {
   const all = view === 'all'
   return (
     <div ref={page} className="s-page headline desk-words s-college" data-list={(!all && !shown && courses.length > 0) || undefined}>
-      {!all && shown ? <OneTop it={it} course={shown} title={title} />
-        : <div className="s-top">{all ? <Overall it={it} title={title} /> : courses.length ? <About it={it} title={title} /> : <><h1 ref={title} tabIndex={-1}>College</h1><p>No subjects yet. They come with your timetable.</p></>}</div>}
-      <Write it={it} />
+      <Crest>{!all && shown ? <OneTop it={it} course={shown} title={title} />
+          : <div className="s-top">{all ? <Overall it={it} title={title} /> : courses.length ? <About it={it} title={title} /> : <><h1 ref={title} tabIndex={-1}>College</h1><p>No subjects yet. They come with your timetable.</p></>}</div>}
+        <Write it={it} /></Crest>
       {all ? <><SmallSemesters it={it} /><Older it={it} /></> : shown ? <One key={shown.key} world={world} course={shown} /> : <Every world={world} />}
       {(Object.keys(it.ifs).length > 0 || it.wish !== null) && <Dock><Supposing it={it} /></Dock>}
       <Picked it={it} />

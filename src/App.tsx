@@ -31,6 +31,7 @@ import { Still } from './Still'
 import { Words } from './Words'
 import { pageStyle, type PageId } from './day/theme'
 import { foldOf } from './desk/fold'
+import { JustDone } from './desk/JustDone'
 import { BackupPanel } from './BackupPanel'
 import { minutesNow } from './data/dates'
 import { isMoment, type Live } from './data/derive'
@@ -417,6 +418,7 @@ export function App() {
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => (on ? pageStyle(on, day.hour) : undefined), [on, day.hour])
+  const fold = on && foldOf(on, stage, daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
   const line = asking && <Anything world={world} onClose={() => setAsking(false)} />
   if (isSmall(size[0], size[1])) {
@@ -456,10 +458,10 @@ export function App() {
   ]
 
   return (
-    <div className="stage" data-on={on ?? undefined} style={{ ...colours, width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
+    <div className="stage" style={{ ...colours, width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
       <FigureCuts />
       <main>
-        <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} fold={on && foldOf(on, stage, daily.weeks)} w={stage.w} h={stage.h} />
+        <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} fold={fold} w={stage.w} h={stage.h} />
         {!problem && <Front world={world} data={data} stage={stage} page={page} place={place} open={open} reduced={reduced} go={go} onLog={onLog} logged={justLogged} onAsk={ask} backups={backups} onBackups={toggleBackups} laid={daily.weeks} keys={front} />}
         <You
           stage={stage} open={open.health} at={at} inside={page === 'health'} tones={inGym ? gym.tones : tonesToday} near={near}
@@ -515,6 +517,7 @@ export function App() {
         </Words>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </Top>
+      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
       {line}
     </div>
   )

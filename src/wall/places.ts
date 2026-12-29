@@ -15,7 +15,7 @@ export function wallPlaces(s: Stage) {
     /** Where the middle of a piece can hang. */
     area: { x: 90, y: top + 30, w: s.w - 180, h: bottom - top - 90 },
     /** The words at the top left. No piece hangs behind them. */
-    words: { right: MARGIN + COLUMN - 6, bottom: 300 },
+    words: { right: MARGIN + COLUMN + 24, bottom: 312 },
     row,
   }
 }

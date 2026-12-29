@@ -211,7 +211,7 @@ nav button:not([aria-current]):hover,
 
 /* The sentence at the top of every page */
 .headline {
-  padding: 8px 48px 0;
+  padding: 8px 36px 0;
   animation: arrive 0.45s 0.18s backwards;
 }
 .headline.leaving {

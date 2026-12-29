@@ -4,7 +4,7 @@ import { clamp } from '../motion'
 
 export type Shows = 'day' | 'week'
 /** Where the names on the left stand. */
-export const LEFT = 48
+export const LEFT = 36
 /** The Calendar always shows the whole day, from the hour it begins to the hour the next one does. */
 export const calendarStage = (s: Stage, view: Shows): Stage => ({ ...s, from: Math.min(TURN, s.from), to: LAST, x0: view === 'day' ? 172 : 292, x1: view === 'day' ? s.w - 56 : s.w - 158 })
 

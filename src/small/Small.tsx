@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, motionValue } from 'motion/react'
 import type { World } from '../anything/world'
 import { views as calendarViews } from '../calendar/useCalendar'
 import { addDays, dayText } from '../data/dates'
+import { pageStyle } from '../day/theme'
 import { Catch } from '../desk/Catch'
+import { useSaid } from '../desk/saying'
 import { Switch } from '../desk/kit'
 import type { FieldId } from '../front/plan'
 import { leads } from '../front/facts'
@@ -44,8 +46,6 @@ export interface SmallProps {
 const TABS: Page[] = ['home', 'health', 'calendar', 'college', 'money']
 const MORE: Page[] = ['outreach', 'patterns']
 const nameOf = (id: Page) => modules.find((m) => m.id === id)?.name ?? 'Home'
-/** How long what was just done is said. Ctrl+Z, and Undo under More, work longer. */
-const SAYS = 9000
 
 /** The field a page grows out of. The day is the Calendar's, on Home. */
 const fieldOf = (at: string): FieldId => (at.startsWith('health/') ? at.slice(7) as FieldId : at.startsWith('home') ? 'calendar' : at.slice(0, -1) as FieldId)
@@ -155,6 +155,16 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
     main.current!.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
   }, [there, turn])
 
+  /** The window has the colours of the page in it, and so has whatever comes up over it. */
+  const wears = shown && fieldOf(shown)
+  useLayoutEffect(() => {
+    if (!wears) return
+    const { style } = document.body
+    const colours = Object.entries(pageStyle(wears, world.hour))
+    for (const [name, colour] of colours) style.setProperty(name, colour)
+    return () => { for (const [name] of colours) style.removeProperty(name) }
+  }, [wears, world.hour])
+
   /** What a phone keeps free at its top and its foot. */
   const [inset, setInset] = useState(0)
   const { innerWidth: wide, innerHeight: high } = window
@@ -180,8 +190,8 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
   // The bar of the browser takes the ground of the hour.
   useEffect(() => {
     const el = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    if (el) el.content = getComputedStyle(document.documentElement).getPropertyValue(there ? '--desk' : '--f-calendar-g').trim()
-  }, [world.hour, there])
+    if (el) el.content = getComputedStyle(document.body).getPropertyValue(there ? '--field-desk' : '--f-loud-g').trim()
+  }, [world.hour, there, wears])
 
   const said = useSaid(world)
   const { undo } = said
@@ -223,7 +233,7 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
   return (
     <div className="small-app on-desk" data-shell data-page={page} data-home={!there || undefined}>
       <div ref={under} className="s-under" data-empty={!shown && !problem || undefined} inert={!there && !problem}>
-        <header className="s-head">
+        <header className={shown ? 's-head on-field' : 's-head'}>
           {heading}
           {on === 'home' && <button type="button" className="s-fold" aria-label="Back to Home" onClick={toHome}><Fold /></button>}
           <button type="button" className="s-ask" aria-label="Find or log anything" onClick={onAsk}><Glass /></button>
@@ -266,35 +276,4 @@ export function Small({ world, page, place, onAsk }: SmallProps) {
       )}
     </div>
   )
-}
-
-/** What was done last, wherever that was, and the way back. Every part of the app keeps its own steps; the latest one speaks. */
-function useSaid(world: World) {
-  const { gym, food, daily, wall, todos, college, money, outreach, patterns } = world
-  const all = [gym, food, daily, wall, todos, college, money, outreach, patterns]
-  const signs = all.map((x) => `${x.undoable} ${x.said ?? ''}`)
-  const known = useRef(signs)
-  const [last, setLast] = useState<{ i: number; key: number; fresh: boolean } | null>(null)
-  useEffect(() => {
-    const i = signs.findIndex((s, i) => s !== known.current[i] && all[i].said)
-    const gone = signs.some((s, i) => s !== known.current[i] && !all[i].said)
-    known.current = signs
-    if (i >= 0) setLast({ i, key: performance.now(), fresh: true })
-    else if (gone) setLast((l) => l && !all[l.i].said ? { ...l, fresh: false } : l)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signs.join('|')])
-  useEffect(() => {
-    if (!last?.fresh) return
-    const timer = setTimeout(() => setLast((l) => l && { ...l, fresh: false }), SAYS)
-    return () => clearTimeout(timer)
-  }, [last])
-  const it = last && all[last.i]
-  const latest = useRef(it)
-  latest.current = it
-  const undoable = it?.undoable ?? 0
-  const back = useCallback(() => latest.current?.undo(), [])
-  const { store } = gym
-  return useMemo(() => ({
-    words: it?.said ?? null, undoable, undo: undoable ? back : null, shown: !!(last?.fresh && it?.said) || store.waiting > 0 || !!store.refused,
-  }), [it?.said, undoable, back, last?.fresh, store.waiting, store.refused])
 }

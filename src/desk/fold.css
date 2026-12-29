@@ -50,3 +50,79 @@
 .front .fold > i {
   background: color-mix(in oklab, var(--field-desk) var(--go, 0%), var(--g));
 }
+
+/* What was just done, at the foot of the pigment */
+.just-done {
+  position: absolute;
+  left: 0;
+  z-index: 6;
+  height: 0;
+  pointer-events: none;
+}
+.just-done p {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 8px 24px 8px 36px;
+  background: var(--field-on-desk);
+  color: var(--field-desk);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 20px;
+  pointer-events: auto;
+  animation: just-up 0.28s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.just-done[data-under] p {
+  top: 0;
+  bottom: auto;
+}
+.just-done .quiet {
+  flex: none;
+}
+.just-done[data-over] {
+  right: 36px;
+  left: auto;
+  width: 440px;
+}
+@keyframes just-up {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* The panels keep their own sentence, which the strip says now. */
+.top .desk-words .said:has(> span),
+.top .desk-words .said:empty {
+  display: none;
+}
+
+/* Nothing is kept free for it, so the heads are as tall as what they say. */
+.top .college-column .desk-head {
+  min-height: 150px;
+}
+.top .daily-column:not([data-weeks]) .desk-head {
+  min-height: 112px;
+}
+.top .pat-column .desk-head {
+  min-height: 172px;
+}
+
+/* Headlines are set as large as their words allow (Words.tsx). */
+.top .desk-words h1[data-set] {
+  overflow: visible;
+  font-size: var(--set);
+  font-weight: 700;
+  font-stretch: 94%;
+  letter-spacing: -0.03em;
+  line-height: 0.98;
+  text-wrap: balance;
+  white-space: normal;
+}

@@ -90,7 +90,7 @@
   position: absolute;
   width: 2px;
   margin-left: -1px;
-  background: var(--accent);
+  background: var(--now);
   pointer-events: none;
   outline: none;
   animation: fade 0.3s 0.15s backwards;
@@ -109,7 +109,7 @@
   position: absolute;
   inset: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--now);
   transition: transform 0.18s var(--ease);
 }
 .now-mark i:hover::after,
@@ -124,8 +124,8 @@
   left: 1px;
   padding: 0 8px;
   border-radius: 7px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--now);
+  color: var(--on-now);
   font-size: 13px;
   font-weight: 650;
   line-height: 23px;
@@ -836,7 +836,7 @@ button.mini-task:hover {
 .exams {
   position: absolute;
   top: 84px;
-  right: 48px;
+  right: 36px;
   display: flex;
   gap: 10px;
 }
@@ -887,8 +887,8 @@ button.mini-task:hover {
 /* The pieces above the day: everything that can be put up */
 .tray {
   position: absolute;
-  right: 48px;
-  left: 48px;
+  right: 36px;
+  left: 36px;
   display: flex;
   align-items: center;
   gap: 8px;

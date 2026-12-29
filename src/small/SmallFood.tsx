@@ -11,6 +11,7 @@ import { Viewfinder } from '../food/Viewfinder'
 import type { Food, Meal } from '../data/format'
 import { aboutTime } from '../health/workouts'
 import { clamp } from '../motion'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { addUp, marksTo } from './rows'
 import { Strip } from './Strip'
@@ -32,7 +33,7 @@ export function SmallFood({ world: { food } }: { world: World }) {
   if (checking || draft) {
     return (
       <div className="s-page headline desk-words s-food s-open">
-        {checking ? <Composer food={food} title={title} /> : <Waiting food={food} title={title} />}
+        <Crest>{checking ? <Composer food={food} title={title} /> : <Waiting food={food} title={title} />}</Crest>
         {picture}
         {checking && <Table food={food} />}
       </div>
@@ -40,7 +41,7 @@ export function SmallFood({ world: { food } }: { world: World }) {
   }
   return (
     <div className="s-page headline desk-words s-food">
-      <About food={food} title={title} />
+      <Crest><About food={food} title={title} /></Crest>
       <Measured food={food} />
       <Box food={food} />
       {camera && <Viewfinder stage={plainStage()} food={food} />}

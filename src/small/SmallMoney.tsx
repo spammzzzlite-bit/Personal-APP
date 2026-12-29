@@ -17,6 +17,7 @@ import type { Money } from '../money/useMoney'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { along } from './along'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { daysToSay, shortMoney } from './narrow'
 import { Sheet } from './Sheet'
@@ -60,9 +61,9 @@ export function SmallMoney({ world: { money: it } }: { world: World }) {
   return (
     <div ref={root} className="s-page headline desk-words s-money money money-column" data-day={!!pinned || undefined}>
       <div>
-        <Head it={it} title={title} />
-        <Write it={it} />
-        {parts.length > 0 && <Reads it={it} />}
+        <Crest><Head it={it} title={title} />
+          <Write it={it} />
+          {parts.length > 0 && <Reads it={it} />}</Crest>
         {query !== null && query && <Found it={it} />}
         {none ? <First it={it} /> : (
           <>

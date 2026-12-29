@@ -9,6 +9,7 @@ import { useGymBars } from '../health/GymWorld'
 import { muscleName, type Muscle } from '../health/muscles'
 import type { Gym } from '../health/useGym'
 import { agoText, beforeText } from '../health/workouts'
+import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
 import { Strip } from './Strip'
 
@@ -25,7 +26,7 @@ export function SmallGym({ world: { gym } }: { world: World }) {
   const past = day !== today
   return (
     <div className="s-page headline desk-words s-gym">
-      <About gym={gym} title={title} />
+      <Crest><About gym={gym} title={title} /></Crest>
       <Picks gym={gym} />
       <div className="s-gym-look">
         <Switch label="What the colours show" at={seen} all={[{ id: 'recent', name: 'Recent' }, { id: 'weeks', name: '4 weeks' }]} onPick={gym.setSeen} />
