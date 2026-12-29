@@ -19,6 +19,8 @@ vi.mock('../src/data/store', () => ({
   saveWorkout: () => undefined, removeWorkout: () => undefined, saveMeal: () => undefined, removeMeal: () => undefined, saveUsual: () => undefined, removeUsual: () => undefined,
 }))
 
+import { answerTo, cantAnswer } from '../src/anything/answers'
+import { elsewhere, lineOn } from '../src/anything/belongs'
 import { apart, find, indexOf, likeness, marksIn } from '../src/anything/match'
 import { datesIn, dayAside } from '../src/anything/dated'
 import { fold, thingsOf } from '../src/anything/things'
@@ -26,6 +28,7 @@ import { missingIn, readAll } from '../src/anything/readers'
 import { atRest, knownFrom, rowsFor } from '../src/anything/rows'
 import { likely } from '../src/anything/likely'
 import { goTo } from '../src/anything/ways'
+import { readLine as readDay } from '../src/daily/line'
 import { atNight, readTodo } from '../src/todos/words'
 import { shortcutsFor } from '../src/anything/shortcuts'
 import { useCalendar } from '../src/calendar/useCalendar'
@@ -54,6 +57,7 @@ function worldAt(time: string, health: typeof saved = saved): World {
     world = {
       today, hour, gym: useGym(), food: useFood(), daily: useHabits(), wall: useWall(), todos, calendar: useCalendar(todos, hour, false), college: useCollege(), money: useMoney(), outreach: useOutreach(), patterns: usePatterns(),
       links: { go: vi.fn(), day: vi.fn(), health: vi.fn(), money: vi.fn(), subject: vi.fn() }, openBackups: vi.fn(),
+      history: { undo: () => 'Taken back in Money: Chai, ₹20.', redo: () => 'There is nothing to do again.', next: () => ({ by: ['money'], what: 'Chai, ₹20', where: 'Money' }), again: () => null },
     }
     return null
   }
@@ -274,7 +278,7 @@ describe('what a line can mean', () => {
 const LINES: [line: string, area: string | null, title: string][] = [
   // Money
   ['chai 20', 'money', 'Chai, ₹20'], ['lunch 90', 'money', 'Lunch, ₹90'], ['kal chai 20', 'money', 'Chai, ₹20'], ['dinner 900 with raj', 'money', 'Dinner, ₹900'], ['auto 60 yesterday', 'money', 'Auto, ₹60'], ['raj gave back 450', 'money', 'From Raj, ₹450'], ['raj paid me back', 'money', 'From Raj, ₹535'],
-  ['gave dev 200', 'money', 'To Dev, ₹200'], ['sent raj 500', 'money', 'To Raj, ₹500'], ['got 5000 from papa', 'money', 'From papa, ₹5,000'], ['stipend 12000', 'money', 'Stipend, ₹12,000'], ['wifi 450 every month on the 22nd', 'money', 'Bill: Wifi, ₹450'], ['₹340 swiggy', 'money', 'Swiggy, ₹340'],
+  ['gave dev 200', 'money', 'To Dev, ₹200'], ['sent raj 500', 'money', 'To Raj, ₹500'], ['got 5000 from papa', 'money', 'From papa, ₹5,000'], ['stipend 12000', 'money', 'Stipend, ₹12,000'], ['wifi 450 every month on the 22nd', 'money', 'Bill: Wi-Fi, ₹450'], ['₹340 swiggy', 'money', 'Swiggy, ₹340'],
   ['notebook 60', 'money', 'Notebook, ₹60'], ['paid rent 4500', 'money', 'Rent, ₹4,500'], ['3 chai 20 each', 'money', 'Chai, ₹60'], ['chai 20, lunch 90, auto 60', 'money', '3 things for Money'], ['physics book 450', 'money', 'Physics book, ₹450'], ['coffee with dev 180', 'money', 'Coffee, ₹180'], ['dal rice 80', 'money', 'Dal rice, ₹80'],
   ['haircut 200', 'money', 'Haircut, ₹200'], ['500 petrol', 'money', 'Petrol, ₹500'], ['chai 20, raj', 'money', 'Go on in Money'],
   // What has a number and is no money
@@ -413,5 +417,83 @@ it('with a file that can’t be read nothing can be written down', () => {
   expect(rowsFor('8200 steps', known, world, none).every((s) => s.id === 'go')).toBe(true)
 })
 
-it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Today', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
+it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Home', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
 it('the keys can be looked through', () => expect(shortcutsFor('wall delete').map((g) => [g.name, g.keys.length])).toEqual([['Wall', 1]]))
+
+describe('what belongs to another page', () => {
+  /** Whose the words are, when they are written into the line of a page. */
+  const from = (by: 'todos' | 'money' | 'daily' | 'food' | 'college' | 'outreach', text: string, at = '14:05') => {
+    const w = worldAt(at)
+    const is = { ...w, todos: { ...w.todos, ...(by === 'todos' ? { text } : {}) }, money: { ...w.money, words: by === 'money' ? text : '', parts: w.money.readFor(text).parts }, daily: { ...w.daily, text, parts: readDay(text, w.daily.knownOn(today)) }, food: { ...w.food, words: text }, college: { ...w.college, text }, outreach: { ...w.outreach, text } } as World
+    const line = lineOn(by, is)
+    const r = line && elsewhere(line, is)
+    return r ? `${r.by.join('+')}: ${r.title}` : null
+  }
+  it.each([
+    ['todos', 'chai 20', 'money: Chai, ₹20'], ['todos', 'slept 2 to 8', 'daily: 6 h of sleep'], ['todos', '8200 steps', 'daily: 8,200 steps'], ['todos', 'physics midsem 34/50 30%', 'college: Physics, Midsem: 34 of 50'], ['todos', 'spent 80 on auto', 'money: Auto, ₹80'],
+    ['daily', 'spent 80 on auto', 'money: Auto, ₹80'], ['daily', 'chai 20', 'money: Chai, ₹20'], ['daily', 'pay rent 8pm', 'todos: To-do: Pay rent'], ['daily', 'wrote to kite labs', 'outreach: Kite Labs'], ['daily', '8200 steps, auto 80', 'daily+money: 2 things at once'],
+    ['money', '8200 steps', 'daily: 8,200 steps'], ['money', 'physics exam 14 jan 9am', 'todos: Exam: Physics exam'], ['food', 'spent 80 on auto', 'money: Auto, ₹80'], ['college', 'chai 20', 'money: Chai, ₹20'], ['outreach', 'auto 80', 'money: Auto, ₹80'],
+  ] as const)('on %s: %s', (by, text, is) => expect(from(by, text)).toBe(is))
+  it.each([
+    ['todos', 'call kite labs friday 4pm'], ['todos', 'leg day 6pm'], ['todos', 'pay rent 4500'], ['todos', 'read chapter 4'], ['todos', 'creatine'], ['todos', 'dinner with raj 8pm'], ['todos', 'buy milk 2'], ['daily', 'dal rice'], ['daily', 'chicken roll'], ['daily', 'steps'], ['daily', '72.4 kg'],
+    ['money', 'chai 20'], ['money', 'rent 6000 every month on the 5th'], ['food', 'chai 20'], ['food', 'dal rice'], ['college', 'physics quiz 8/10 5%'], ['college', 'chemistry 4 credits'], ['outreach', 'wrote to kite labs'],
+  ] as const)('%s keeps: %s', (by, text) => expect(from(by, text)).toBeNull())
+  it('says nothing about what is open, or a spot you clicked', () => {
+    const w = worldAt('14:05')
+    expect(lineOn('todos', { ...w, todos: { ...w.todos, text: 'chai 20', aim: { date: today, time: '15:00' } } } as World)).toBeNull()
+    expect(lineOn('college', { ...w, college: { ...w.college, open: 'physics', text: 'chai 20' } } as World)).toBeNull()
+  })
+  it('on a day that is over it goes to that day', () => {
+    const w = worldAt('14:05')
+    expect(elsewhere({ by: 'todos', text: 'chai 20', day: '2026-12-15', clear: () => {} }, w)?.detail).toContain('Dec 15')
+    expect(elsewhere({ by: 'todos', text: 'chai 20', day: '2026-12-19', clear: () => {} }, w)).toBeNull()
+  })
+})
+
+describe('questions', () => {
+  const w = () => worldAt('14:05')
+  it.each([
+    ['what do i need in physics', 'Physics: A takes 88 % of what is left'], ['need for a b in physics', 'Physics: B takes 51 % of what is left'], ['what do I need to pass economics?', 'Economics: D takes 30 of the 100 not said yet'], ['whats my sgpa', '9.00 so far this semester'],
+    ['how much did i spend on food', '₹3,035 on food this month'], ['how much did i spend this week', '₹1,215 this week'], ['spent on swiggy last month', '₹1,400 on Swiggy in November'], ['spending vs last month', '₹11,329 so far, ₹145 more than by the 17th of November'], ['how much did i spend on rockets', 'Nothing in Money is called Rockets'],
+    ['who owes me', 'Dev and Raj owe you ₹1,375'], ['how much does raj owe me', 'Raj owes you ₹535'], ['do i owe anyone', 'You owe nobody anything'],
+    ['when did i last train legs', 'Leg day: 5 days ago'], ['when did i last bench', 'Bench: 3 days ago'], ['when did i last write to kite labs', 'Kite Labs: Thu, Dec 3'], ['last time i ate paneer', 'Paneer: yesterday'], ['when did i last eat sushi', 'Nothing about sushi is written down'],
+    ['how did i sleep last night', '7 h 01 last night'], ['how did i sleep this week', 'Usually 7 h 19 a night in the last 7 days'], ['how much do i weigh', '72.1 kg, yesterday'],
+    ['what is due', '7 things due in the next 30 days. First: Databases report due'], ['whats due tomorrow', 'Nothing is due tomorrow'], ['when is my physics exam', 'Physics exam: Sat, Dec 26, 9:30 AM to 12:30 PM'],
+    ['free time tomorrow', 'Tomorrow: 8:00 AM to 10:00 AM, 11:00 AM to 12:15 PM, 1:15 PM to 5:00 PM and more'], ['best bench', 'Bench: 75 kg × 8'],
+  ])('%s', (text, is) => expect(answerTo(text, w())?.title.replace(/\u202f/g, ' ')).toBe(is))
+  it('says what it is based on', () => {
+    expect(answerTo('how much did i spend on food', w())!.note).toBe('32 payments in Money, your own part of each')
+    expect(answerTo('what do i need in physics', w())!.note).toBe('You have 32.1 of 100 for sure, and 55 are still open. Where the grades begin is a guess until you set it in College')
+  })
+  it.each(['spent 80 on auto', 'raj owes me 200', 'call mom', 'dinner with raj tomorrow 8pm', 'gym free weights', 'best of luck card for dev', 'sleep early', 'due diligence call friday', 'slept 1 to 9', 'free trial ends friday', 'what to buy for dev'])('is none: %s', (text) => expect([answerTo(text, w()), cantAnswer(text, w())]).toEqual([null, null]))
+  it('one it doesn’t know is said, with three it does', () => {
+    expect(cantAnswer('what is the meaning of life', w())).toBe('That question isn’t known here. Try “what do I need in Data Structures”, “how much did I spend on food this month” or “when did I last train legs”.')
+    for (const t of cantAnswer('how do i cook rice', w())!.matchAll(/“(.+?)”/g)) expect(answerTo(t[1], w())).not.toBeNull()
+  })
+  it('an empty app says what is missing', () => {
+    const empty = worldAt('14:05', emptyLists())
+    for (const t of ['what do i need in physics', 'how much did i spend on food', 'who owes me', 'how did i sleep this week', 'what is due', 'best lift', 'free time tomorrow', 'when did i last go to the gym']) expect(answerTo(t, empty), t).not.toBeNull()
+  })
+  it('stands first in the list, and nothing is offered to write down', () => {
+    const world = w()
+    const all = rowsFor('how much did i spend on food', knownFrom(thingsOf(saved, today), world), world, none)
+    expect([all[0].id, all[0].rows[0].verb, all.some((s) => s.id === 'write')]).toEqual(['answer', 'Open Money', false])
+  })
+})
+
+describe('a number is not always money', () => {
+  it.each([['31 feb exam', 'February has no 31st.'], ['feb 30 chai 20', 'February has no 30th.'], ['-50 chai', 'Did 50 come back to you? Then write refund 50 chai. If you paid it, leave the minus out.']])('%s is said', (text, why) => {
+    expect([readAll(text, worldAt('14:05')).filter((r) => r.by[0] === 'money'), missingIn(text, worldAt('14:05'))]).toEqual([[], why])
+  })
+  it('an exam word beats money, and its fee is money', () => {
+    expect(readAll('physics exam 14', worldAt('14:05')).some((r) => r.by[0] === 'money')).toBe(false)
+    expect(readAll('exam fee 500', worldAt('14:05'))[0].title).toBe('Exam fee, ₹500')
+  })
+  it('a bill by its name alone', () => expect(readAll('paid wifi', worldAt('14:05'))[0].title).toBe('Wi-Fi, ₹450'))
+})
+
+it('undo and backup mean just that', () => {
+  const world = worldAt('14:05')
+  const first = (t: string) => rowsFor(t, knownFrom(thingsOf(saved, today), world), world, none)[0].rows.map((r) => r.title)
+  expect([first('undo')[0], first('redo')[0], first('backup').slice(0, 2)]).toEqual(['Undo', 'Redo', ['Back up now', 'Restore a backup']])
+})

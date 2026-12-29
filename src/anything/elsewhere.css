@@ -1,0 +1,63 @@
+/* Whose words they are, under the line of a page. It covers what the page itself read. */
+.any-else {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 1500;
+  padding: 11px 14px 10px 16px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow:
+    inset 3px 0 0 var(--bar, var(--rule)),
+    0 0 0 1px var(--edge),
+    0 12px 32px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+.any-else p {
+  margin: 0;
+}
+.any-else p b {
+  font-weight: 600;
+}
+.any-else p span {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+}
+.any-else div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-top: 8px;
+}
+.any-else button {
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.any-else button:hover {
+  color: var(--on-desk);
+}
+.any-else .any-else-put {
+  padding: 0 11px;
+  border-radius: 7px;
+  background: var(--on-desk);
+  color: var(--panel);
+  font-weight: 600;
+}
+.any-else .any-else-put:hover {
+  color: var(--panel);
+  opacity: 0.88;
+}
+.any-else kbd {
+  margin-left: 8px;
+  font: inherit;
+  font-weight: 400;
+  opacity: 0.65;
+}

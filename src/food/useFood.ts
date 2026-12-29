@@ -80,7 +80,7 @@ export function useFood() {
   const today = useToday()
   const [draft, showDraft] = useState<Draft | null>(null)
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date)
-  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo('food')
 
   const [words, setWords] = useState('')
   /** The time of day you are typing for, if you said so. */

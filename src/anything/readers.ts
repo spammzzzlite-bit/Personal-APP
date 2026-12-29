@@ -12,13 +12,14 @@ import { partOf, possible, roughly } from '../day/parts'
 import { kindOf as foodOf } from '../food/kinds'
 import { kcalText } from '../food/meals'
 import { setText } from '../health/lifts'
-import { step, type Step } from '../health/useUndo'
+import { asOne, step, type Step, type Undoer } from '../health/useUndo'
 import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime, timeOf } from '../health/workouts'
 import type { AreaId } from '../modules'
 import { doseText } from '../supplements/kinds'
 import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
 import { areaOf, atNight, kindOf, readLesson, readTodo } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
+import { noSuchDay } from '../money/read'
 import { college, lacking, money, outreach } from './areas'
 import { dayAside } from './dated'
 import type { Look } from './look'
@@ -46,7 +47,7 @@ export interface Reading {
   verb?: string
 }
 /** Whose undo takes it back. */
-export type Undoer = 'daily' | 'todos' | 'wall' | 'college' | 'money' | 'outreach'
+export type { Undoer }
 export interface Reader {
   id: string
   area: AreaId
@@ -98,7 +99,7 @@ export function sayChange(s: Step, world: World, date: string): { title: string;
 }
 
 /** Sentences of the day line that say it belongs somewhere else, which is no help here: this line is for everything. */
-const ELSEWHERE = /Calendar|can’t be read|isn’t written down/
+const ELSEWHERE = /Calendar|in Money|can’t be read|isn’t written down/
 /** What a number without a unit can be. The numbers of a day are all of very different sizes. */
 function bare(text: string, { daily }: World): { line: string; sure: number }[] {
   if (!/^\+?\s*\d[\d.,]*\s*k?$/i.test(text)) return []
@@ -189,7 +190,7 @@ const day: Reader = {
 }
 /** What is missing before a line can be logged, like when a night ended. Said under the line, and nothing is done. */
 export function missingIn(text: string, world: World): string | null {
-  const why = missingToday(text, world) ?? lacking(text, world)
+  const why = noSuchDay(text) ?? missingToday(text, world) ?? lacking(text, world)
   return why && !(readAll(text, world)[0]?.sure >= 0.85) ? why : null
 }
 function missingToday(text: string, world: World): string | null {
@@ -368,7 +369,7 @@ function readSeveral(text: string, world: World): Read | null {
   return {
     key: 'several', area: null, by: all.flatMap((r) => r.by), sure: 0.96, title: `${n} things at once`, detail: all.map((r) => `${countOf(r) > 1 ? r.detail : `${r.title} (${r.detail})`}`).join(', '), look: { is: 'several', all },
     does: () => {
-      for (const r of all) r.does()
+      asOne(() => { for (const r of all) r.does() })
       return `${n} things written down.`
     },
   }
@@ -377,7 +378,8 @@ function readSeveral(text: string, world: World): Read | null {
 let latest: { text: string; world: World; got: Read[] } | null = null
 /** Everything the words can mean, the likeliest first. */
 export function readAll(text: string, world: World): Read[] {
-  if (text.trim().length < 2) return []
+  // The 31st of February is no day, and a guess about the rest would hide that.
+  if (text.trim().length < 2 || noSuchDay(text)) return []
   if (latest?.text !== text || latest.world !== world) {
     const several = readSeveral(text, world)
     latest = { text, world, got: several ? [several] : readWhole(text, world).slice(0, 4) }

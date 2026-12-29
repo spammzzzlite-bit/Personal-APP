@@ -35,7 +35,7 @@ export function useCollege() {
   const store = useStore()
   const { subjects, marks, topics, terms, classes, semesters, settings } = store
   const today = useToday()
-  const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo('college')
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
   const [view, setView] = useState<View>('now')
   /** An earlier semester you look into. */

@@ -4,7 +4,8 @@ import { Cross } from '../desk/kit'
 import { isSmall } from '../small/Small'
 import { marksIn } from './match'
 import { Pane } from './Pane'
-import { missingIn, type Undoer } from './readers'
+import { cantAnswer } from './answers'
+import { missingIn } from './readers'
 import { atRest, knownFrom, rowsFor, type Known, type Outcome, type Row } from './rows'
 import { shortcutsFor } from './shortcuts'
 import { thingsOf } from './things'
@@ -38,8 +39,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const [went, setAt] = useState<number | null>(null)
   const [wide, setWide] = useState<ReadonlySet<string>>(new Set())
   const [keys, setKeys] = useState(false)
-  /** What was saved from here, the latest last, and what the line says about it. */
-  const done = useRef<Undoer[][]>([])
+  /** What the line says about what was just saved or taken back. */
   const [said, setSaid] = useState<{ words: string; undo: boolean; key: number } | null>(null)
   /** Something was saved and nothing is typed: only the line and that sentence are left. */
   const [slim, setSlim] = useState(false)
@@ -56,7 +56,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections])
   // What is there under these very words is rather looked for than half written.
   const there = !!sections[0] && sections[0].id !== 'write' && sections[0].sure >= 0.75
-  const missing = useMemo(() => (typed && !keys && !problem && !there ? missingIn(text, world) : null), [text, typed, keys, problem, store, there])
+  const missing = useMemo(() => (typed && !keys && !problem && !there ? cantAnswer(text, world) ?? missingIn(text, world) : null), [text, typed, keys, problem, store, there])
   const at = Math.min(went ?? (typed && !missing ? 0 : -1), rows.length - 1)
   const row = rows[at] ?? null
 
@@ -107,7 +107,6 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
       return setKeys(true)
     }
     if (!o.said) return close.current()
-    if (o.by) done.current.push(o.by)
     write('')
     setSaid({ words: o.said, undo: !!o.by, key: Date.now() })
     setSlim(!stay)
@@ -117,23 +116,22 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
     if (got instanceof Promise) void got.then((o) => come(o, stay))
     else come(got, stay)
   }, [come])
-  const undo = useCallback(() => {
-    const by = done.current.pop()
-    if (!by) return
-    for (const one of [...by].reverse()) world[one].undo()
+  const undo = useCallback((again = false) => {
+    if (problem) return
+    const words = again ? world.history.redo() : world.history.undo()
     // Its button may be gone now.
     field.current?.focus({ preventScroll: true })
-    setSaid({ words: 'Taken back.', undo: done.current.length > 0, key: Date.now() })
-  }, [world])
+    setSaid({ words, undo: !!world.history.next(), key: Date.now() })
+  }, [world, problem])
 
   const onKey = (e: React.KeyboardEvent) => {
     // The key that opened it also closes it, and App knows that one.
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') return
     // Nothing typed here is for the page behind it.
     e.stopPropagation()
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !text) {
+    if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase()) && !text) {
       e.preventDefault()
-      return undo()
+      return undo(e.shiftKey || e.key.toLowerCase() === 'y')
     }
     if (e.key === 'Escape') {
       e.preventDefault()
@@ -196,7 +194,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
           {text || small ? <button type="button" className="any-clear" aria-label={text ? 'Empty the line' : 'Close'} tabIndex={small ? 0 : -1} onClick={() => (text ? write('') : close.current())}><Cross /></button> : <kbd className="keycap">Esc</kbd>}
         </div>
         {said && !text && (
-          <p className="any-said" role="status" key={said.key}><span>{trouble ?? said.words}</span>{said.undo && !store.waiting && <button type="button" className="quiet" onClick={undo}>Undo</button>}</p>
+          <p className="any-said" role="status" key={said.key}><span>{trouble ?? said.words}</span>{said.undo && !store.waiting && <button type="button" className="quiet" onClick={() => undo()}>Undo</button>}</p>
         )}
         {missing && <p className="any-missing" role="status">{missing}</p>}
         {!slim && (keys ? (
@@ -221,13 +219,14 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
                     const i = n++
                     return (
                       <div
-                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined} data-read={r.key.startsWith('read/') || undefined}
+                        key={r.key} id={`any-${i}`} role="option" aria-selected={r === row} className="any-row" data-more={r.key.startsWith('more/') || undefined} data-read={r.key.startsWith('read/') || undefined} data-answer={r.key === 'answer' || undefined}
                         style={(r.area ? { '--bar': `var(--${r.area}-line)`, '--ink': `var(--${r.area}-accent)` } : {}) as CSSProperties}
                         // Only when the hand moves, not when the list moves under it.
                         onPointerMove={(e) => { if (i !== at && (e.movementX || e.movementY)) setAt(i) }} onClick={(e) => run(r, e.shiftKey)}
                       >
                         <i />
-                        <span className="any-words"><b><Marked text={r.title} typed={r.marks ? typed : ''} /></b>{r.detail && <span><Marked text={r.detail} typed={r.marks ? typed : ''} /></span>}</span>
+                        <span className="any-words"><b><Marked text={r.title} typed={r.marks ? typed : ''} /></b>{r.detail && <span><Marked text={r.detail} typed={r.marks ? typed : ''} /></span>}
+                          {small && r.key === 'answer' && r.look.is === 'words' && r.look.lines?.map(([a, b], j) => <span key={j} className="any-line-of"><span>{a}</span><b>{b}</b></span>)}</span>
                         {(r.aside || r.times) && <span className="any-aside">{r.times && <em aria-label={`${r.times} times`}>{r.times} ×</em>}{r.aside}</span>}
                       </div>
                     )

@@ -63,7 +63,7 @@ export function useHabits() {
   const { steps, water, sleeps, supplements, doses, targets, wall, meals, usuals, workouts, weights, settings } = store
   const today = useToday()
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
-  const { said, setSaid, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('daily')
   const [show, setShow] = useState<Show>('steps')
   /** A number that is being pulled, and not saved yet. */
   const [pulling, setPulling] = useState<{ what: Number_; date: string; value: number } | null>(null)

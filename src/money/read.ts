@@ -29,6 +29,8 @@ export interface Paid {
   paidBy?: string
   /** Others were there, but not who. All of it counts as yours. */
   nameless?: string
+  /** "split 3 ways" without names: how many, and all of it. `amount` is only your part. */
+  ways?: { n: number; all: number }
   /** "3 at 20 each" */
   times?: [number, number]
   bill?: { bill: Bill; due: string }
@@ -94,13 +96,13 @@ const UNIT = '(?:kgs?|gms?|g|ml|l|ltrs?|lit(?:re|er)s?|kms?|pcs|pieces|cups?|pla
 const AMOUNT = new RegExp(`(?<![\\p{L}\\d.])([+-]\\s*)?(?:(${BEFORE})\\s*)?${FIGURE}(\\s*${AFTER})?(?![\\p{L}\\d%]|\\.\\d|\\s*${UNIT})`, 'giu')
 const TIMES: Record<string, number> = { k: 1e3, l: 1e5, c: 1e7 }
 
-interface Figure { value: number; sign: string | null; plus: boolean; fine: boolean; whole: string; big: boolean }
+interface Figure { value: number; sign: string | null; plus: boolean; minus: boolean; fine: boolean; whole: string; big: boolean }
 /** Takes every number that can be an amount out of the words and leaves "#0", "#1" where it stood. */
 function figuresIn(text: string): { text: string; found: Figure[] } {
   const found: Figure[] = []
   const out = text.replace(AMOUNT, (whole, lead: string | undefined, before: string | undefined, n: string, size: string | undefined, after: string | undefined) => {
     const value = cents(Number(n) * (size ? TIMES[size[0].toLowerCase()] : 1))
-    found.push({ value, sign: signOf(before) ?? signOf(after), plus: !!lead?.startsWith('+'), fine: !!size || !/\.\d{3}/.test(n), whole: whole.trim(), big: !!size })
+    found.push({ value, sign: signOf(before) ?? signOf(after), plus: !!lead?.startsWith('+'), minus: lead === '-', fine: !!size || !/\.\d{3}/.test(n), whole: whole.trim(), big: !!size })
     return ` #${found.length - 1} `
   })
   return { text: ` ${tidy(out)} `, found }
@@ -113,6 +115,20 @@ const plainNumbers = (text: string) =>
 
 type Day = { date: string; lead: boolean } | { why: string } | null
 const ABBR = 'sun|mon|tues?|wed|thu(?:rs?)?|fri|sat'
+const LONGEST = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+const MONTH = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
+/** "31 feb" is no day, and no amount either. Says so, or null. */
+export function noSuchDay(text: string): string | null {
+  const m = text.match(new RegExp(`(?<![\\d.,₹$€£¥])(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${MONTH})(?![\\p{L}])`, 'iu')) ?? text.match(new RegExp(`(?<![\\p{L}])(${MONTH})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d.,:]|\\s*[ap]m)`, 'iu'))
+  if (!m) return null
+  const [d, name] = /^\d/.test(m[1]) ? [Number(m[1]), m[2]] : [Number(m[2]), m[1]]
+  const at = 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(name.slice(0, 3).toLowerCase()) / 3
+  // Higher than any day it is rather an amount, like "mar 80".
+  if (d > 31 || (d && d <= LONGEST[at])) return null
+  const month = new Date(2024, at, 1).toLocaleDateString(undefined, { month: 'long' })
+  return `${month} has no ${d}${{ 1: 'st', 2: 'nd', 3: 'rd' }[d % 10 as 1] && (d < 11 || d > 13) ? { 1: 'st', 2: 'nd', 3: 'rd' }[d % 10 as 1] : 'th'}.`
+}
+
 /** Which day it was. Money you wrote down is gone already, so a day is always the last one of that name. */
 export function takeDay(rest: Rest, today: string): Day {
   const take = (what: RegExp) => {
@@ -133,6 +149,8 @@ export function takeDay(rest: Rest, today: string): Day {
   const before = rest.text
   const year = /\b20\d\d\b/.test(before)
   const date = takeDate(rest, addDays(today, -364))
+  const none = noSuchDay(rest.text)
+  if (none) return { why: none }
   if (date) {
     const lead = !before.startsWith(rest.text.slice(0, 3))
     const ahead = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`
@@ -217,7 +235,7 @@ function readBill(words: string, text: string, known: Known): Part {
   if (/\swith\s+\p{L}/iu.test(left)) return { is: 'puzzle', words, why: 'Write the bill down whole. It is shared when you pay it.' }
   const what = called(back(left, found, one.at))
   if (!what) return { is: 'puzzle', words, why: 'What is it for? Like rent 6000 every month on the 5th.' }
-  const instead = known.bills.find((b) => fold(b.what) === fold(what) && (!b.until || b.until >= today))
+  const instead = known.bills.find((b) => billKey(b.what) === billKey(what) && (!b.until || b.until >= today))
   return { is: 'bill', words, what: instead?.what ?? what, amount: one.value, kind: instead?.kind ?? known.kindFor(what, 'out'), every, from: from ?? (instead?.every === every ? instead.from : today), next: from ?? (instead?.every === every ? duesOf({ ...instead, until: null }, today, addDays(today, 400))[0] : null) ?? today, said: !!from, ...(instead ? { instead } : {}) }
 }
 
@@ -295,6 +313,11 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
     line = ` ${each[2] ?? each[4] ?? ''} ${(times[0] * times[1]) / 100} ${line.slice(each[0].length)} `
   }
   const { text, found } = figuresIn(line)
+  const less = found.find((f) => f.minus)
+  if (less) {
+    const [n, on] = [less.whole.replace(/^-\s*/, ''), called(back(text, found, found.indexOf(less))).toLowerCase() || 'chai']
+    return puzzle(`Did ${n} come back to you? Then write refund ${n} ${on}. If you paid it, leave the minus out.`)
+  }
   const name = nameIn(known)
   const is = (what: string) => text.match(new RegExp(`^\\s*${what.replaceAll('NAME', `(${name})`)}\\s*[.!]?\\s*$`, 'iu'))
   const amountOf = (i: string) => theAmount([found[Number(i)]], known.sign)
@@ -335,6 +358,14 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
     return settle(m[2], open.sum > 0 && !/paid\s+back/i.test(text) ? 'got' : 'gave', m[1] ?? m[3])
   }
 
+  /* "paid wifi": the bill knows how much */
+  if (!found.length) {
+    const name = text.match(/^\s*(?:i\s+)?paid\s+(.+?)\s*[.!]?\s*$/i)?.[1] ?? text.match(/^\s*(.+?)\s+(?:is\s+)?paid\s*[.!]?\s*$/i)?.[1]
+    const bill = name ? billFor(name, date, known) : null
+    if (bill) return done({ is: 'spend', words, date, time, what: bill.bill.what, amount: cents(bill.bill.amount), kind: bill.bill.kind, split: [], shared: null, bill })
+    const paid = name && known.bills.find((b) => billKey(b.what) === billKey(name) && (!b.until || b.until >= date))
+    if (paid) return puzzle(`${paid.what} is paid already. If you paid it again, write how much.`)
+  }
   if (!found.length) return puzzle(/^\s*(?:with|and)?\s*$/i.test(text) ? 'This can’t be read.' : 'How much was it?')
 
   /* What came in */
@@ -348,8 +379,27 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
     return done({ is: 'income', words, date, time, what, amount: one.value, kind: known.kindFor(what, 'in') })
   }
 
+  /* Two paid, each a part of it */
+  const both = text.match(new RegExp(`^(.*?)\\s(?:i|me)\\s+paid\\s+#(\\d+)\\s+(?:and\\s+)?(${name})\\s+(?:paid\\s+)?(?:the\\s+)?(?:rest|remaining|other half|#\\d+)(?:\\s+paid)?\\s*$`, 'iu')) ?? text.match(new RegExp(`^(.*?)\\s(?:i|me)\\s+paid\\s+#(\\d+)\\s+(?:and\\s+)?(?:the\\s+)?rest\\s+(?:was\\s+)?(?:paid\\s+)?(?:by\\s+)?(${name})(?:\\s+paid)?\\s*$`, 'iu'))
+  if (both && !NOT_A_NAME.test(both[3])) {
+    const [mine, what] = [found[Number(both[2])].whole, called(both[1].replace(/#\d+/g, ' ')).toLowerCase() || 'dinner']
+    return puzzle(`Two of you paid, so only you know who owes what. If ${mine} was your part, write ${what} ${mine}. If you still owe ${nameText(both[3])} something, add: owe ${fold(both[3])} 200.`)
+  }
+
   /* Someone else paid */
-  let body = text.replace(/^\s*(?:i|we)\s+(?=(?:paid|spent|bought|had)\s)/i, ' ')
+  let body = text.replace(/^\s*(?:i|we)\s+(?=(?:paid|spent|bought|had)\s)/i, ' ').replace(/\s(?:and\s+)?(?:(?:it\s+was\s+)?paid\s+by\s+me|i\s+paid(?:\s+(?:it|all|everything|all\s+of\s+it|the\s+bill|for\s+(?:all|everyone|us)))?)\s*[.!]?\s*$/i, ' ')
+  /* "split 3 ways": how many you were, said with or without who */
+  const HOW = '(#\\d+|\\d{1,2}|two|three|four|five|six|seven|eight)'
+  const cut = [`\\s(?:(?:split|shared|divided)\\s+(?:it\\s+)?)?(?:in|into|by)?\\s*${HOW}[\\s-]+ways?\\s+split(?=\\s|$)`, `\\s(?:(?:split|shared|divided)\\s+(?:it\\s+)?)?(?:(?:in|into|by|between|among)\\s+)?${HOW}\\s+(?:ways|of\\s+us)(?=\\s|$)`,
+    `\\s(?:split|shared|divided)\\s+(?:it\\s+)?(?:evenly\\s+)?(?:(?:in|into|by|between|among)\\s+)?${HOW}(?:\\s+(?:parts|people|persons|friends)(?=\\s|$)|(?=\\s*$))`].map((r) => body.match(new RegExp(r, 'i'))).find(Boolean)
+  let ways = 0
+  if (cut) {
+    const at = cut[1][0] === '#' ? Number(cut[1].slice(1)) : null
+    ways = at !== null ? found[at].value / 100 : Number(cut[1]) || ['two', 'three', 'four', 'five', 'six', 'seven', 'eight'].indexOf(cut[1].toLowerCase()) + 2
+    if (!Number.isInteger(ways) || ways < 2 || ways > 50) return puzzle('Split how many ways? Like dinner 900 split 3 ways.')
+    if (at !== null) found[at].value = 0
+    body = ` ${tidy(`${body.slice(0, cut.index)} ${body.slice(cut.index! + cut[0].length)}`)} `
+  }
   let paidBy: string | undefined
   let mine = false
   const theirs = body.match(new RegExp(`^\\s*(${name})\\s+(?:paid|spent|covered|got|bought)\\s+(?=#|for\\s|the\\s|\\p{L})`, 'iu')) ?? body.match(new RegExp(`\\s(?:paid\\s+)?by\\s+(${name})(?=\\s|$)`, 'iu')) ?? body.match(new RegExp(`(?<=#\\d+)\\s+(${name})\\s+paid(?=\\s|$)`, 'iu'))
@@ -427,11 +477,20 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   const one = theAmount(again, known.sign, shape)
   if ('why' in one) return puzzle(one.why)
   const amount = one.value
-  const what = called(back(body, found, open[one.at]).replace(shared ? /^\s*(?:split|shared)\s|\s(?:split|shared)(?=\s*$)/i : /$^/, ' ')) || (shared === 'theirs' ? `For ${who.map((w) => nameText(w.who)).join(' and ')}` : '')
+  const what = called(back(body, found, open[one.at]).replace(shared ? /^\s*(?:split|shared)\s|\s(?:(?:split|shared)(?:\s+(?:evenly|equally))?|evenly|equally)(?=\s*$)/i : /$^/, ' ')) || (shared === 'theirs' ? `For ${who.map((w) => nameText(w.who)).join(' and ')}` : '')
   if (!what) return puzzle(paidBy ? `Was it paid back to you, or for something? Like ${fold(paidBy)} gave back ${found[open[one.at]].whole}, or ${fold(paidBy)} paid ${found[open[one.at]].whole} for a cab.` : who.length ? 'What was it for? Like dinner 900 with raj.' : `${found[open[one.at]].whole} for what?`)
 
   // "raj 200" could be anything between the two of you.
   if (!paidBy && !who.length && isPerson(what, known)) return puzzle(`Which way did it go? Like gave ${fold(what)} ${found[open[one.at]].whole}, ${fold(what)} gave back ${found[open[one.at]].whole}, or lunch ${found[open[one.at]].whole} with ${fold(what)}.`)
+
+  // You, whoever paid, and everyone named.
+  const there = 1 + new Set([...who.map((w) => fold(w.who)), ...(paidBy ? [fold(paidBy)] : [])]).size
+  if (ways && ways < there) return puzzle(`That is ${there} with you, not ${ways}.`)
+  if (ways && who.length && ways > there) return puzzle(`Split ${ways} ways is you and ${ways - 1} more. Who else was there?`)
+  if (ways && !who.length && ways > there) {
+    const mine = amount - evenPart(amount, ways - 1) * (ways - 1)
+    return done({ is: 'spend', words, date, time, what, amount: mine, kind: known.kindFor(what, 'out'), split: [], shared: paidBy ? 'yours' : null, ways: { n: ways, all: amount }, ...(paidBy ? { paidBy } : {}) })
+  }
 
   let split: Paid['split'] = []
   if (paidBy) {
@@ -459,11 +518,13 @@ function readOne(words: string, known: Known, carried: string | null): Part & { 
   return done({ is: 'spend', words, date, time, what: bill?.bill.what ?? what, amount, kind: bill?.bill.kind ?? kind, split, shared: split.length || mine ? shared : null, ...(paidBy ? { paidBy } : {}), ...(nameless ? { nameless } : {}), ...(times ? { times } : {}), ...(bill ? { bill } : {}) })
 }
 
+/** "wifi" and "the Wi-Fi bill" are the same bill. */
+const billKey = (what: string) => fold(what).replace(/^the\s+|\s+bill$/g, '').replace(/\s/g, '')
 /** A bill of that name that is open around that day: this pays it. */
 function billFor(what: string, date: string, known: Known): { bill: Bill; due: string } | null {
   const paid = paidFor(known.spends)
   for (const bill of known.bills) {
-    if (fold(bill.what) !== fold(what)) continue
+    if (billKey(bill.what) !== billKey(what)) continue
     const near = bill.every === 'week' ? 3 : 15
     const due = duesOf(bill, addDays(date, -25), addDays(date, near)).find((d) => !paid.has(`${bill.id} ${d}`))
     if (due) return { bill, due }
@@ -477,6 +538,8 @@ function billFor(what: string, date: string, known: Known): { bill: Bill; due: s
 function priced(piece: string, today: string): boolean {
   const rest = new Rest(` ${piece} `)
   takeDay(rest, today)
+  // How many you were is no amount.
+  rest.take(/\s\d{1,2}[\s-]+(?:ways?|of us)(?=\s|$)/i)
   rest.take(/\s(?:at\s+|@\s*)?\d{1,2}(?::[0-5]\d)?\s*[ap]\.?m\b/i)
   return /#\d/.test(figuresIn(rest.text).text) || /\d\s*[x×*]\s*\d/.test(piece)
 }

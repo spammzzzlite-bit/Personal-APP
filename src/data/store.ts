@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { emptyLists, lists, type Backup, type List, type Lists, type Meal, type Saved, type Snapshot, type Usual, type Workout } from './format'
+import { wrote } from './writes'
 
 /**
  * The page's copy of your data. A change shows at once and is written to the file behind it.
@@ -115,6 +116,8 @@ async function send() {
 }
 
 function change(at: string, x: Item | null) {
+  const [list, id] = [at.slice(0, at.indexOf('/')) as List, at.slice(at.indexOf('/') + 1)]
+  wrote({ list, was: (state[list] as Item[]).find((y) => y.id === id) ?? null, is: x })
   hold(at, x)
   set({ ...withWaiting(state), refused: null })
   void send()

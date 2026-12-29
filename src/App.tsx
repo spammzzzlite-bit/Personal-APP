@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { animate, motionValue, useReducedMotion, type MotionValue } from 'motion/react'
 import { FigureCuts } from './art/Figure'
 import { Anything } from './anything/Anything'
+import { Elsewhere } from './anything/Elsewhere'
 import type { World } from './anything/world'
 import { CollegePanel } from './college/CollegePanel'
 import { CollegeWorld } from './college/CollegeWorld'
@@ -50,6 +51,7 @@ import { Party } from './health/party'
 import { Sides } from './health/SideBySide'
 import { placeCalled, placeIds, type At, type Place } from './health/sides'
 import { useGym } from './health/useGym'
+import { doAgain, hush, nextAgain, nextBack, takeBackLast, tellOn, type Undoer } from './health/useUndo'
 import { You } from './health/You'
 import { tones as tonesOf, trained } from './health/workouts'
 import { axis, stageFor } from './layout'
@@ -75,7 +77,7 @@ const fromHash = (): { page: Page; place: Place | null } => {
 const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gym' ? `#health/${place}` : `#${page}`)
 /** What leads to an area from the main page. */
 const doorTo = (id: Page) => document.querySelector<HTMLElement>(`.front [data-door="${id}"]`)
-type Logged = Place | 'todos' | 'money' | 'outreach'
+type Logged = Undoer
 /** The pages that stand on the quiet ground and bring their own keys, words and undo. */
 const desks = ['college', 'money', 'outreach', 'patterns'] as const
 type DeskId = (typeof desks)[number]
@@ -124,7 +126,7 @@ export function App() {
   const health = { gym, food, daily, wall }
   const desk = { college, money, outreach, patterns }
   /** What can be undone from the main page. */
-  const undoes = { ...health, todos, money, outreach }
+  const undoes = { ...health, ...desk, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
   const inside = page === 'health' ? place : null
   const inGym = inside === 'gym'
@@ -249,6 +251,31 @@ export function App() {
   }, [page, place])
 
   const { problem } = gym.store
+  const small = isSmall(size[0], size[1])
+  /** What the page you are on does. */
+  const hereNow: Undoer = page === 'health' ? place : isDesk(page) ? page : 'todos'
+  /** Takes back what was done last anywhere, or does it again. It is said on the page you are on, and which one it was done on. */
+  const stepBack = useCallback((ahead: boolean): string => {
+    const own = [hereNow] as const
+    const next = ahead ? nextAgain() : nextBack(own)
+    const now = latest.current
+    const said = !next ? `There is nothing to ${ahead ? 'do again' : 'take back'}.` : `${ahead ? 'Done again' : 'Taken back'} in ${next.where}: ${next.what}.`
+    const mine = next?.by.length === 1 && next.by[0] === hereNow
+    // The page itself first closes what it has open, but not what you are writing.
+    if (mine && !ahead && !((hereNow === 'gym' || hereNow === 'food') && now[hereNow].draft)) now[hereNow].undo()
+    else {
+      now.todos.cancel()
+      if (ahead) doAgain()
+      else takeBackLast(own)
+    }
+    const field = page === 'home' && !small
+    if (!mine && !(next && field)) {
+      next?.by.forEach(hush)
+      tellOn(hereNow, said)
+    }
+    if (page === 'home' || page === 'calendar') setLogged({ place: next && field ? next.by[0] : 'todos', key: Date.now(), fresh: true })
+    return said
+  }, [hereNow, page, small])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       keys.current = true
@@ -259,6 +286,19 @@ export function App() {
       // It has keys of its own.
       if (asking) return
       if (backups && e.key === 'Escape') return setBackups(false)
+      const [mod, letter] = [(e.ctrlKey || e.metaKey) && !e.altKey, e.key.toLowerCase()]
+      if (mod && !problem && (letter === 'z' || (letter === 'y' && !e.shiftKey))) {
+        const field = e.target as HTMLInputElement
+        // In a field with something in it the browser takes back what you typed, and what you are writing in Health has its own steps.
+        if (field.matches('input:not([type="checkbox"], [type="radio"], [type="range"]), textarea') && field.value) return
+        const ahead = letter === 'y' || e.shiftKey
+        if (!(page === 'health' && (place === 'gym' || place === 'food') && latest.current[place].draft)) {
+          e.preventDefault()
+          if (page === 'calendar') planner.current.timetable.cancel()
+          return void stepBack(ahead)
+        }
+        if (ahead) return e.preventDefault()
+      }
       // With a file that can't be read there is nothing to write to.
       if (page === 'health' && !problem && latest.current[place].key(e)) {
         if (e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
@@ -275,11 +315,6 @@ export function App() {
         const inside = (e.target as HTMLElement).tagName === 'INPUT'
         if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
-      }
-      if (page === 'home' && logged && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(e.target as HTMLInputElement).value) {
-        e.preventDefault()
-        latest.current[logged.place].undo()
-        return setLogged({ ...logged, key: Date.now(), fresh: true })
       }
       if (plans && !problem && latest.current.todos.key(e)) {
         if (e.key === 'Enter' && page === 'home') setLogged({ place: 'todos', key: Date.now(), fresh: true })
@@ -316,7 +351,7 @@ export function App() {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('pointerdown', onPointer)
     }
-  }, [page, place, go, backups, logged, problem, asking])
+  }, [page, place, go, backups, problem, asking, stepBack])
 
   // The words make room again; undo stays.
   useEffect(() => {
@@ -418,7 +453,7 @@ export function App() {
     money: (date) => { go('money'); onDesk.current.money.look(date) },
     subject: (name) => { go('college'); onDesk.current.college.look(name) },
   }), [go])
-  const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, links, openBackups: () => setBackups(true) }
+  const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, links, openBackups: () => setBackups(true), history: { undo: () => stepBack(false), redo: () => stepBack(true), next: () => nextBack([hereNow]), again: nextAgain } }
 
   /** The page whose colours the window has. On the way home it keeps them until its field has unfolded. */
   const lastPage = useRef<PageId>('calendar')
@@ -427,13 +462,22 @@ export function App() {
   const colours = useMemo(() => (on ? pageStyle(on, day.hour) : undefined), [on, day.hour])
   const fold = on && foldOf(on, stage, daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
+  /** What was put on another page from here is said here. On Home it is said in its field. */
+  const putElsewhere = (by: Undoer[], said: string) => {
+    if (page === 'home' && !small) return onLog(by[0])
+    by.forEach(hush)
+    tellOn(hereNow, said)
+    if (page === 'calendar') onLog('todos')
+  }
+  const belongs = !asking && !backups && <Elsewhere world={world} here={hereNow} k={small ? 1 : stage.k} onDone={putElsewhere} />
   const line = asking && <Anything world={world} onClose={() => setAsking(false)} />
-  if (isSmall(size[0], size[1])) {
+  if (small) {
     return (
       <>
         <FigureCuts />
         <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} />
         {backups && <Sheet label="Backups" onClose={closeBackups}><BackupPanel onClose={closeBackups} onRestored={restored} /></Sheet>}
+        {belongs}
         {line}
       </>
     )
@@ -515,6 +559,7 @@ export function App() {
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </Top>
       {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
+      {belongs}
       {line}
     </div>
   )

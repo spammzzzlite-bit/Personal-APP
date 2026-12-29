@@ -194,6 +194,37 @@
   align-self: stretch;
   height: auto;
 }
+.any-row[data-answer] {
+  align-items: stretch;
+  height: auto;
+  padding: 10px 14px 11px 12px;
+}
+.any-row[data-answer] > i {
+  height: auto;
+}
+.any-row[data-answer] .any-words {
+  line-height: 20px;
+  text-wrap: pretty;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.any-row[data-answer] .any-words > b {
+  display: block;
+  margin: 0 0 3px;
+  font: 650 19px/1.25 'Bricolage Grotesque Variable', sans-serif;
+}
+/* Without the pane beside it everything stands here. */
+.anything .any-row[data-answer] .any-line-of {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+.anything .any-row[data-answer] .any-line-of b {
+  margin: 0;
+  font-size: 14px;
+  text-align: right;
+}
 .any-aside {
   flex: none;
   color: var(--mute);

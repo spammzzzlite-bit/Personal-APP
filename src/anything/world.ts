@@ -1,3 +1,4 @@
+import type { Taken } from '../health/useUndo'
 import type { useCalendar } from '../calendar/useCalendar'
 import type { College } from '../college/useCollege'
 import type { Habits } from '../daily/useHabits'
@@ -26,4 +27,11 @@ export interface World {
   patterns: Patterns
   links: Links
   openBackups: () => void
+  /** The one history of the app. Both say what they did, and where. */
+  history: {
+    undo: () => string
+    redo: () => string
+    next: () => Taken | null
+    again: () => Taken | null
+  }
 }

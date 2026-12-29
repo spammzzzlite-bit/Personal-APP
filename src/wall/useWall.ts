@@ -24,7 +24,7 @@ export function useWall() {
   /** The line you are typing. */
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
-  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo('wall')
 
   const lit = useMemo(() => pieceOn(wall, today), [wall, today])
   const pieces = useMemo(() => inOrder(wall), [wall])

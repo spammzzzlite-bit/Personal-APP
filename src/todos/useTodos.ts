@@ -37,7 +37,7 @@ export function useTodos() {
   const face = useCallback((date: string | null, done = false) => setFacing((was) => (!date ? null : was?.date === date && was.done === done ? was : { date, done })), [])
   /** The one you picked up to change. */
   const [held, setPicked] = useState<Todo | null>(null)
-  const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo('todos')
   /** The one that was ticked last. */
   const [burst, setBurst] = useState<{ key: number; id: string } | null>(null)
 

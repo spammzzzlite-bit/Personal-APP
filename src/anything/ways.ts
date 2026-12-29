@@ -6,6 +6,7 @@ import { shows } from '../daily/useHabits'
 import { kcalText, macros, mealsOn, readyFrom } from '../food/meals'
 import { agoText, lastOf, musclesOf, nameFor } from '../health/workouts'
 import { daysBetween } from '../data/dates'
+import type { Taken } from '../health/useUndo'
 import type { AreaId } from '../modules'
 import { isOn, placeOf, routinesOn, standing } from '../todos/when'
 import type { Look } from './look'
@@ -24,6 +25,8 @@ export interface Way extends Fields {
   /** A sentence when it says something here instead of taking you somewhere. */
   run: (world: World) => string | void | Promise<string>
   look?: (world: World) => Look
+  /** What means just this and nothing else, whatever else has the word in it. */
+  names?: string[]
 }
 
 const page = (id: AreaId, title: string, more: string, about: Way['about']): Way => ({ key: `page-${id}`, area: id, title, more, about, run: (w) => w.links.go(id) })
@@ -35,6 +38,8 @@ const eatenToday = ({ food, today }: World) => {
   const foods = mealsOn(food.meals, today).flatMap((m) => m.foods)
   return foods.length ? `${kcalText(foods)} today` : 'what you ate, day by day'
 }
+
+const taken = (t: Taken | null, none: string) => (t ? `${t.what}, in ${t.where}` : none)
 
 const fixed: Way[] = [
   { key: 'page-home', area: null, title: 'Home', more: 'today main page start all', about: () => 'all of it at once', run: (w) => w.links.go('home') },
@@ -58,11 +63,19 @@ const fixed: Way[] = [
   ...macros.map((m): Way => ({ key: `lens-${m.id}`, area: 'health', title: `${m.name} by day`, more: 'food grams macros', about: () => 'Food, about this one', run: (w) => { w.links.go('health', 'food'); w.food.setLens(m.id) } })),
   { key: 'list', area: 'health', title: 'Add a supplement', more: 'daily pills list new', about: () => 'to your own list in Daily', run: (w) => { w.links.go('health', 'daily'); w.daily.edit(null) } },
   {
-    key: 'back-up', area: null, title: 'Back up now', more: 'backup save copy data', verb: 'Do it', about: () => 'a copy of everything, on this laptop',
+    key: 'undo', area: null, title: 'Undo', more: 'take that back ctrl z', names: ['undo', 'take back', 'take that back', 'undo that'], verb: 'Take it back', about: ({ history }) => taken(history.next(), 'nothing to take back'),
+    look: ({ history }) => ({ is: 'words', title: 'Undo', note: taken(history.next(), 'There is nothing to take back since the app was opened'), lines: [['Anywhere', 'Ctrl Z']] }), run: ({ history }) => history.undo(),
+  },
+  {
+    key: 'redo', area: null, title: 'Redo', more: 'do again ctrl y', names: ['redo', 'do again'], verb: 'Do it again', about: ({ history }) => taken(history.again(), 'nothing was taken back'),
+    look: ({ history }) => ({ is: 'words', title: 'Redo', note: taken(history.again(), 'Nothing was taken back that could be done again'), lines: [['Anywhere', 'Ctrl Y']] }), run: ({ history }) => history.redo(),
+  },
+  {
+    key: 'back-up', area: null, title: 'Back up now', more: 'backup save copy data', names: ['backup', 'back up', 'back-up'], verb: 'Do it', about: () => 'a copy of everything, on this laptop',
     look: ({ gym: { store } }) => ({ is: 'words', title: 'Back up now', note: 'A copy of all your data, in the backups folder on this laptop. Yours are never cleared away.', lines: [['Copies there', String(store.backups.length)], ['Your data', store.file]] }),
     run: async () => (await backUp()) ?? 'Backed up.',
   },
-  { key: 'restore', area: null, title: 'Restore a backup', more: 'backups undo download copy file data', about: ({ gym: { store } }) => (store.backups.length ? `${store.backups.length} to choose from` : 'none yet'), verb: 'Open', run: (w) => w.openBackups() },
+  { key: 'restore', area: null, title: 'Restore a backup', more: 'backups download copy file data', about: ({ gym: { store } }) => (store.backups.length ? `${store.backups.length} to choose from` : 'none yet'), verb: 'Open', run: (w) => w.openBackups() },
 ]
 /** Every place, and the parts of a page that it names itself. */
 export function waysOf(world: World): Way[] {

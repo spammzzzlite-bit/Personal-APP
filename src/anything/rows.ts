@@ -7,6 +7,7 @@ import { durationText } from '../health/workouts'
 import type { AreaId } from '../modules'
 import { cents } from '../money/sums'
 import { dayIn, standing, whenText } from '../todos/when'
+import { answerTo, isAsked } from './answers'
 import { datesIn, dayAside } from './dated'
 import { likely, TRIES } from './likely'
 import type { Look } from './look'
@@ -152,13 +153,19 @@ export function atRest(known: Known, world: World): Section[] {
 export function rowsFor(text: string, known: Known, world: World, wide: ReadonlySet<string>): Section[] {
   const { today, gym: { store: { problem } } } = world
   const out: Section[] = []
-  const reads = problem ? [] : readAll(text, world)
+  const answer = answerTo(text, world)
+  if (answer) {
+    const { area, title, note, lines, days, look, where, go } = answer
+    out.push({ id: 'answer', name: 'Answer', sure: 0.99, rows: [{ key: 'answer', area, title, detail: note, aside: '', verb: `Open ${where}`, look: look ?? { is: 'words', title, note, ...(lines ? { lines } : {}), ...(days ? { days } : {}) }, run: () => { go(world); return {} } }] })
+  }
+  // A question nobody here knows is no meal either.
+  const reads = problem || answer ? [] : readAll(text, world).filter((r) => r.key !== 'to-food' || !isAsked(text))
 
   const dates = problem ? [] : datesIn(text, today)
   if (dates.length) out.push({ id: 'day', name: dates.length > 1 ? 'Days' : 'Day', sure: text.trim().length > 4 ? 0.94 : 0.7, rows: dates.map((d) => dated(d, world)) })
 
   const whole = text.trim().toLowerCase()
-  const ways = find(known.ways, text).map(({ of, score }) => ({ of, sure: score === 1 ? 0.96 : /^(?:page-|gym$|food$|daily$|wall$)/.test(of.key) && score > 0.73 ? score * 0.96 : score * 0.78 })).filter((w) => w.sure >= 0.46).sort((a, b) => b.sure - a.sure)
+  const ways = find(known.ways, text).map(({ of, score }) => ({ of, sure: score === 1 || of.names?.includes(whole) ? 0.97 : /^(?:page-|gym$|food$|daily$|wall$)/.test(of.key) && score > 0.73 ? score * 0.96 : score * 0.78 })).filter((w) => w.sure >= 0.46).sort((a, b) => b.sure - a.sure)
   const help = 'keys keyboard shortcuts help'.split(' ').some((w) => whole.length > 2 && w.startsWith(whole))
   const paths = [...(help ? [keys] : []), ...ways.slice(0, wide.has('go') ? 12 : help ? 2 : 3).map((w) => gone(w.of, world))]
   if (paths.length) out.push({ id: 'go', name: 'Go to', sure: help ? 0.9 : ways[0].sure, rows: paths })
@@ -184,7 +191,8 @@ export function rowsFor(text: string, known: Known, world: World, wide: Readonly
   }
 
   // Without a better idea it can still be a meal for Food to look at.
-  const useful = reads.filter((r) => r.sure >= 0.25 || !out.length)
+  const named = ways.some((w) => w.of.names?.includes(whole))
+  const useful = reads.filter((r) => r.sure >= (named ? 0.5 : 0.25) || !out.length)
   if (useful.length) out.push({ id: 'write', name: 'Write down', sure: useful[0].sure, rows: useful.map(reading) })
   return out.sort((a, b) => b.sure - a.sure)
 }

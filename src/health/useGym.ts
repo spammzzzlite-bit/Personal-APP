@@ -66,7 +66,7 @@ export function useGym() {
   /** The best lift being typed, and what is wrong with it. */
   const [lift, setLift] = useState('')
   const [puzzled, setPuzzled] = useState<string | null>(null)
-  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo()
+  const { said, setSaid, undoable, did, undo: takeBack, forget: forgetSteps } = useUndo('gym')
   /** The day something was logged on last, so that its bar shows it. */
   const [burst, setBurst] = useState<{ key: number; date: string } | null>(null)
   const unit: Unit = settings.find((s) => s.id === 'unit')?.value === 'lb' ? 'lb' : 'kg'
