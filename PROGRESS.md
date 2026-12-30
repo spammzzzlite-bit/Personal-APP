@@ -2,14 +2,17 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
-## Next (30 December): start here
+## Next (30 December, evening): start here
 
-The Dial is Home in large and small windows, all pages stand on its ground, and Patterns is one grid of days that can sort itself into piles. All of it is on `main`.
+Everything below is on `main`: the Dial as Home, Patterns as one grid of days with the days once more on their scale beside it, Later for links, and the third and fourth review's fixes.
 
-1. A quick place for links and things to look at one day, apart from the Calendar: saved in a second, no date, no sorting.
-2. Pictures of one or two other professional home pages beside the Dial, to compare: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
-3. A third review that judges every page against "professional", its fixes, then the last polish of what already works.
-4. Look at everything in a real browser: motion, touch and speed could not be seen here.
+Reviews of the whole app (design, originality, polish, function): 7, 8, 6, 6, then 8, 9, 7, 7, then 8.5, 9, 7, 7. A short fourth one, without Patterns, gave 8.5, 9, 7, 7 again and found lines read wrongly ("didn't study today" was saved as done). Those are fixed and have about 145 lines in `tests/said.test.ts`, but nobody has scored the app since.
+
+1. Look at everything in a real browser: motion, touch, speed, the box of a day at the right edge of Patterns. In the drawings the bars of Food are missing on large windows. They are in the page with their heights, so it is most likely the drawing.
+2. The second backup folder on Windows itself: drive letters, a slow stick. Copies made by hand are all kept there, each with its pictures.
+3. Known gaps: "met priya at 5, paid 60" stays one to-do. Sets alone in the Gym ask which day it was. Daily's line can't keep a meal without numbers yet, Food and Home can. In the Calendar's "I did", a bare word counts as done.
+4. `tests/anything.test.ts` has a speed limit (16 ms a letter) that fails when all files run side by side on a slow machine. Run that file alone.
+5. Set aside until the user has a plan: joining Outreach with other tools.
 
 ## Bugs put right (saved outputs that changed on purpose)
 
