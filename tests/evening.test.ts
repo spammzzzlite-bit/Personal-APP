@@ -20,8 +20,12 @@ vi.mock('../src/data/store', () => ({
 
 import { askedIn, elsewhere, whereOf } from '../src/anything/belongs'
 import { dayAside } from '../src/words/when'
-import { draftWhen, readAll } from '../src/anything/readers'
+import { draftWhen, readAll, waysOf } from '../src/anything/readers'
 import { readLine as readDay } from '../src/daily/line'
+import { layLine } from '../src/calendar/line'
+import { examWhen } from '../src/calendar/say'
+import { NONE, nonesOn, withNone } from '../src/front/evening'
+import { under, type Thing } from '../src/front/things'
 import { draftOf } from '../src/todos/when'
 import { atNight, readTodo } from '../src/todos/words'
 import { minutesNow } from '../src/data/dates'
@@ -46,7 +50,9 @@ const saved = readSaved(JSON.parse(JSON.stringify(seed(today)))).health
 
 /** All hooks of the app, drawn once at an hour of the day. */
 function worldAt(time: string, health: typeof saved = saved): World {
-  vi.setSystemTime(new Date(`${today}T${time}:00`))
+  // "25:30" is half past one of that night.
+  const late = Number(time.slice(0, 2)) >= 24
+  vi.setSystemTime(new Date(late ? `2026-12-18T0${Number(time.slice(0, 2)) - 24}${time.slice(2)}:00` : `${today}T${time}:00`))
   caught.store = { ...emptyLists(), ...health, ready: true, backups: [], file: 'data.json', problem: null, waiting: 0, refused: null } as never
   const hour = Number(time.slice(0, 2)) + Number(time.slice(3)) / 60
   let world: World | null = null
@@ -342,7 +348,7 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['call mom 9pm', 'the Calendar: Done: Call mom | today at 9:00 PM'],
     ['wrote to kite labs, ping again next week', 'Outreach: Kite Labs | You wrote today. Next: Follow up, Mon, Dec 21. Instead of “Call at 4 PM” tomorrow'],
     ['push day 6 to 7:30, chai 20, 9k steps', 'Daily and Money: 3 things at once | Push day, 9,000 steps, Chai, ₹20 (food, today)'],
-    ['gym 1h, chai 20', 'the Calendar and Money: 2 things at once | To-do: Gym (any time today, 1 h), Chai, ₹20 (food, today)'],
+    ['gym 1h, chai 20', 'the Calendar and Money: 2 things at once | Done: Gym (today around 6:00 PM, 1 h), Chai, ₹20 (food, today)'],
     ['cardio 30 min', 'the Calendar: Done: Cardio | today around 6:00 PM, 30 min'],
   ],
 }
@@ -366,3 +372,111 @@ it('a lift goes to the workout of its day', () => {
   expect(first('gym', 'bench 82x5 on tuesday', w)).toMatch(/^to .*2026-12-15, Bench 82x5$/)
 })
 it('“Wi-Fi”, “wi-fi” and “wifi” are one thing', () => expect(new Set(['Wi-Fi', 'wi-fi', 'wifi', 'wi fi'].map(fold)).size).toBe(1))
+
+/** What the line of Home saves, as it is said before Enter: another page, an answer, several things, or one with the other way it can be meant. */
+function home(text: string, w: World): string {
+  const plain = (t: string) => t.replace(/[\u202f\u00a0]/g, ' ')
+  const line = { by: 'todos' as const, text, day: null, clear: () => {}, home: true }
+  const there = elsewhere(line, w)
+  if (there) return plain(`→ ${whereOf(there)}: ${there.title}`)
+  const asked = askedIn(line, w)
+  if (asked) return plain(typeof asked === 'string' ? '! not known' : `= ${asked.title}`)
+  const laid = layLine(text, { today, now: minutesNow(), evening: w.hour >= 20 }, w.gym.store, w.calendar.days)
+  if (laid) return plain(laid.strokes.map((s) => `${s.past ? 'Done' : 'To do'}: ${s.text}, ${draftWhen({ ...s, said: { day: true, time: true }, ...(s.rough ? { rough: true } : {}) } as never, today)}`).join(' + '))
+  const [d, other] = waysOf(text, w)
+  return d ? plain(`${d.past ? 'Done' : d.role === 'due' ? 'Due' : d.role === 'exam' ? 'Exam' : 'To do'}: ${d.text}, ${draftWhen(d, today)}${other ? ' (or the other)' : ''}`) : '?'
+}
+/* What the line of Home saves, at half past ten, at half past one that night, the morning after at half past eight, and at five past two. “(or the other)”: one press makes it done, or still to do. */
+const HOME: Record<string, [typed: string, is: string][]> = {
+  '22:30': [
+    ['played cricket 5 to 7', 'Done: Played cricket, today, 5:00 PM to 7:00 PM (or the other)'],
+    ['met rahul at 4pm', 'Done: Met rahul, today at 4:00 PM (or the other)'],
+    ['gym 6pm tomorrow, call mom 8pm', 'To do: Gym, tomorrow, 6:00 PM to 7:00 PM + To do: Call mom, tomorrow, 8:00 PM to 8:30 PM'],
+    ['study physics 2h evening, gaming 1h, gym 45 min', 'Done: Study physics, today around 6:00 PM, 2 h + Done: Gaming, today around 8:00 PM, 1 h + Done: Gym, today around 9:00 PM, 45 min'],
+    ['studied dbms 1h, scrolled 40 min', 'Done: Studied dbms, today around 6:00 PM, 1 h + Done: Scrolled, today around 7:00 PM, 40 min'],
+    ['call mom 8pm', 'Done: Call mom, today at 8:00 PM (or the other)'],
+    ['pay rent 8pm', 'Done: Pay rent, today at 8:00 PM (or the other)'],
+    ['pay rent tomorrow', 'To do: Pay rent, tomorrow'],
+    ['buy milk', 'To do: Buy milk, any time today'],
+    ['gym 45 min', 'Done: Gym, today around 6:00 PM, 45 min (or the other)'],
+    ['gym 7am tomorrow', 'To do: Gym, tomorrow at 7:00 AM'],
+    ['study maths 2h', 'Done: Study maths, today around 6:00 PM, 2 h (or the other)'],
+    ['study 6 to 8', 'Done: Study, today, 6:00 PM to 8:00 PM (or the other)'],
+    ['went to mess with rahul', 'Done: Went to mess with rahul, today around 6:00 PM, 1 h (or the other)'],
+    ['had poha for breakfast', '→ Daily: Open in Food: Poha'],
+    ['good day', '→ the Calendar: A good day'],
+    ['rough day: the lab broke', '→ the Calendar: A rough day'],
+    ['how much did i study this week', '= 5 h of study this week'],
+    ['what is due', '= 7 things due in the next 30 days. First: Databases report due'],
+    ['when did i last play', '! not known'],
+    ['8200 steps, studied dbms 1h', '→ Daily and the Calendar: 2 things at once'],
+    ['studied dbms 1h, chai 20', '→ the Calendar and Money: 2 things at once'],
+    ['studied dbms 1h, gym tomorrow 6pm', 'Done: Studied dbms, today around 6:00 PM, 1 h + To do: Gym, tomorrow, 6:00 PM to 7:00 PM'],
+    ['finished dbms assignment', 'Done: Finished dbms assignment, today around 6:00 PM, 1 h 30 min (or the other)'],
+    ['dbms assignment due friday', 'Due: Dbms assignment, tomorrow'],
+    ['submit lab record friday', 'Due: Submit lab record, tomorrow'],
+    ['dinner with rahul 8pm , mess', 'Done: Dinner with rahul, mess, today at 8:00 PM (or the other)'],
+    ['watched dune 9pm', 'Done: Watched dune, today at 9:00 PM (or the other)'],
+    ['chai 20', '→ Money: Chai, ₹20'],
+    ['slept 1 to 9', '→ Daily: 8 h of sleep'],
+    ['trained chest 45 min', '→ Daily: Chest'],
+    ['leg day 45 min', '→ Daily: Leg day'],
+    ['cricket khela 5 to 7', 'Done: Cricket khela, today, 5:00 PM to 7:00 PM (or the other)'],
+    ['fifa 11pm', 'To do: Fifa, today at 11:00 PM'],
+    ['call mom', 'To do: Call mom, any time today'],
+    ['backchodi 2h', 'Done: Backchodi, today around 9:00 PM, 2 h (or the other)'],
+    ['backchodi 2h, study 1h', 'Done: Backchodi, today around 7:30 PM, 2 h + Done: Study, today around 9:30 PM, 1 h'],
+    ['read 30 min', 'Done: Read, today around 6:00 PM, 30 min (or the other)'],
+    ['study physics tomorrow 10 to 12', 'To do: Study physics, tomorrow, 10:00 AM to 12:00 PM'],
+    ['slept 1 to 9, study 2h', '→ Daily and the Calendar: 2 things at once'],
+    ['met rahul at 4pm, buy milk', 'Done: Met rahul, buy milk, today at 4:00 PM (or the other)'],
+  ],
+  '25:30': [
+    ['played fifa 2h', 'Done: Played fifa, today around 6:00 PM, 2 h (or the other)'],
+    ['studied dbms 1h, scrolled 40 min', 'Done: Studied dbms, today around 6:00 PM, 1 h + Done: Scrolled, today around 7:00 PM, 40 min'],
+    ['call mom tomorrow 6pm', 'To do: Call mom, tomorrow at 6:00 PM'],
+    ['gaming 11 to 1', 'Done: Gaming, today, 11:00 PM to 1:00 AM (or the other)'],
+    ['wake up 9am', 'To do: Wake up, tomorrow at 9:00 AM (or the other)'],
+    ['laundry tomorrow', 'To do: Laundry, tomorrow'],
+  ],
+  '08:30': [
+    ['played cricket 5 to 7', 'Done: Played cricket, yesterday, 5:00 PM to 7:00 PM (or the other)'],
+    ['gym 6pm, call mom 8pm', 'To do: Gym, today, 6:00 PM to 7:00 PM + To do: Call mom, today, 8:00 PM to 8:30 PM'],
+    ['met rahul yesterday 4pm', 'Done: Met rahul, yesterday at 4:00 PM'],
+    ['dentist 10am', 'To do: Dentist, today at 10:00 AM'],
+    ['studied dbms 2h', 'Done: Studied dbms, today around 6:30 AM, 2 h (or the other)'],
+    ['yesterday played fifa 2h', 'Done: Played fifa, yesterday, 2 h'],
+    ['ran 5 km', 'Done: Ran 5 km, today around 7:30 AM, 1 h (or the other)'],
+  ],
+  '14:05': [
+    ['gym 6pm, call mom 8pm', 'To do: Gym, today, 6:00 PM to 7:00 PM + To do: Call mom, today, 8:00 PM to 8:30 PM'],
+    ['met rahul at 11', 'Done: Met rahul, today at 11:00 AM (or the other)'],
+    ['studied dbms 1h, gaming 40 min', 'Done: Studied dbms, today around 12:15 PM, 1 h + Done: Gaming, today around 1:15 PM, 40 min'],
+    ['buy milk, eggs', 'To do: Buy milk, eggs, any time today'],
+    ['pay rent 8pm', 'To do: Pay rent, today at 8:00 PM'],
+    ['leg day', 'To do: Leg day, any time today'],
+    ['poha', '→ Daily: Open in Food: Poha'],
+    ['call lantern friday', 'To do: Call lantern, tomorrow'],
+    ['study physics 2h evening, gaming 1h, gym 45 min', 'To do: Study physics, today around 5:30 PM, 2 h + To do: Gaming, today around 11:00 PM, 1 h + To do: Gym, tonight around 12:00 AM, 45 min'],
+  ],
+}
+for (const [time, lines] of Object.entries(HOME))
+  it.each(lines)(`Home at ${time}: %s`, (typed, is) => {
+    const w = worldAt(time)
+    w.hour = Number(time.slice(0, 2)) + Number(time.slice(3)) / 60
+    expect(home(typed, w)).toBe(is)
+  })
+it('what was said to be none of a day is kept for that day, of the last three', () => {
+  const at = (value: string) => [{ id: NONE, value, changed: '' }]
+  const one = withNone(at('2026-12-17 gym lunch'), '2026-12-16', 'spent')
+  expect(one).toBe('2026-12-17 gym lunch; 2026-12-16 spent')
+  expect(nonesOn(at(one), '2026-12-16')).toEqual(['spent'])
+  expect(nonesOn(at(one), '2026-12-17')).toEqual(['gym', 'lunch'])
+  expect(withNone(at(one), '2026-12-17', 'did')).toBe('2026-12-17 gym lunch did; 2026-12-16 spent')
+})
+it('in the middle of your sleep the dial knows that you slept', () => {
+  const night = { key: 'n', as: 'night', at: 8.6, to: 1.6 } as Thing
+  expect(under([night], 4)).toBe(night)
+  expect(under([night], 9)).toBeNull()
+})
+it('a deadline whose day is over is open, and never due today', () => expect(examWhen({ id: 'a', text: 'Databases report due', kind: 'study', date: '2026-12-21', time: null, done: null, created: '', changed: '' }, '2026-12-24')).toBe('Open, Mon, Dec 21'))

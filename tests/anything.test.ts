@@ -293,7 +293,7 @@ const LINES: [line: string, area: string | null, title: string][] = [
   // Outreach
   ['wrote to kite labs', 'outreach', 'Kite Labs'], ['kite labs replied, wants a call friday 4pm', 'outreach', 'Kite Labs'], ['follow up fernway in 5 days', 'outreach', 'Fernway'], ['nova offer 9k a page', 'outreach', 'Nova Studio'], ['kite labs no', 'outreach', 'Kite Labs'], ['applied to blue finch', 'outreach', 'Blue Finch'],
   ['blue finch growth intern', 'outreach', 'Blue Finch'], ['kite labs 15k a month', 'outreach', 'Kite Labs'], ['talked with ana', 'outreach', 'Humble Robots'], ['emailed the samples to orbit tea', 'outreach', 'Orbit Tea'], ['kite labs: they moved offices', 'outreach', 'Kite Labs'],
-  ['wrote to mom', 'calendar', 'To-do: Wrote to mom'], ['texted raj', 'calendar', 'To-do: Texted raj'], ['call kite labs', 'calendar', 'To-do: Call kite labs'],
+  ['wrote to mom', 'calendar', 'Done: Wrote to mom'], ['texted raj', 'calendar', 'To-do: Texted raj'], ['call kite labs', 'calendar', 'To-do: Call kite labs'],
   // Health and the Calendar, as before
   ['8200 steps', 'health', '8,200 steps'], ['dal rice', 'health', 'Dal rice'], ['push day 1h', 'health', 'Push day'], ['500', 'health', '1.25 l of water'], ['water 2l', 'health', '2 l of water'], ['good day', 'calendar', 'A good day'], ['dentist tomorrow 10', 'health', 'To-do: Dentist'], ['dinner with raj 3/4 at 8', 'health', 'To-do: Dinner with raj'],
   // Several at once
@@ -431,12 +431,12 @@ describe('what belongs to another page', () => {
     return r ? `${r.by.join('+')}: ${r.title}` : null
   }
   it.each([
-    ['todos', 'chai 20', 'money: Chai, ₹20'], ['todos', 'slept 2 to 8', 'daily: 6 h of sleep'], ['todos', '8200 steps', 'daily: 8,200 steps'], ['todos', 'physics midsem 34/50 30%', 'college: Physics, Midsem: 34 of 50'], ['todos', 'spent 80 on auto', 'money: Auto, ₹80'],
+    ['todos', 'chai 20', 'money: Chai, ₹20'], ['todos', 'slept 2 to 8', 'daily: 6 h of sleep'], ['todos', 'creatine', 'daily: Creatine, 5 g'], ['todos', '8200 steps', 'daily: 8,200 steps'], ['todos', 'physics midsem 34/50 30%', 'college: Physics, Midsem: 34 of 50'], ['todos', 'spent 80 on auto', 'money: Auto, ₹80'],
     ['daily', 'spent 80 on auto', 'money: Auto, ₹80'], ['daily', 'chai 20', 'money: Chai, ₹20'], ['daily', 'pay rent 8pm', 'todos: To-do: Pay rent'], ['daily', 'wrote to kite labs', 'outreach: Kite Labs'], ['daily', '8200 steps, auto 80', 'daily+money: 2 things at once'],
     ['money', '8200 steps', 'daily: 8,200 steps'], ['money', 'physics exam 14 jan 9am', 'todos: Exam: Physics exam'], ['food', 'spent 80 on auto', 'money: Auto, ₹80'], ['college', 'chai 20', 'money: Chai, ₹20'], ['outreach', 'auto 80', 'money: Auto, ₹80'],
   ] as const)('on %s: %s', (by, text, is) => expect(from(by, text)).toBe(is))
   it.each([
-    ['todos', 'call kite labs friday 4pm'], ['todos', 'leg day 6pm'], ['todos', 'pay rent 4500'], ['todos', 'read chapter 4'], ['todos', 'creatine'], ['todos', 'dinner with raj 8pm'], ['todos', 'buy milk 2'], ['daily', 'dal rice'], ['daily', 'chicken roll'], ['daily', 'steps'], ['daily', '72.4 kg'],
+    ['todos', 'call kite labs friday 4pm'], ['todos', 'leg day 6pm'], ['todos', 'pay rent 4500'], ['todos', 'read chapter 4'], ['todos', 'dinner with raj 8pm'], ['todos', 'buy milk 2'], ['daily', 'dal rice'], ['daily', 'chicken roll'], ['daily', 'steps'], ['daily', '72.4 kg'],
     ['money', 'chai 20'], ['money', 'rent 6000 every month on the 5th'], ['food', 'chai 20'], ['food', 'dal rice'], ['college', 'physics quiz 8/10 5%'], ['college', 'chemistry 4 credits'], ['outreach', 'wrote to kite labs'],
   ] as const)('%s keeps: %s', (by, text) => expect(from(by, text)).toBeNull())
   it('says nothing about what is open, or a spot you clicked', () => {

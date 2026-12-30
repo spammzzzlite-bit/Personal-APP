@@ -183,6 +183,12 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **What matters now is one place** (`loudOf`): the Calendar, but the gym or a subject when it is on or within the hour, and College the day before an exam or a deadline.
 - **The evening** (`evening.ts`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question at its own hour on the dial, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
   its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing.** Enter alone never answers "How was it?".
+- **Home's line is for everything and reads as `Ctrl K` does** (`waysOf` in `anything/readers.ts`, handed to `useTodos` as `reads`; several things through `calendar/line.ts`). A past verb (`DID` in `todos/words.ts`), or from 8 PM an afternoon or evening hour that is over, is done; "5 to 7" the morning after was yesterday.
+  It is said before Enter and lies on the rim, with one press for the other way. What belongs elsewhere goes there (`home` in `belongs.ts`), and a question is answered, never saved.
+- **An evening slept through can be finished**: until noon "Finish yesterday", and "Write the day down" on any past day of the dial, ask the same questions for that day. Never a reproach. "None" is kept per day, for the last three (`withNone`).
+- **"What else did you do?"** is asked of whoever plans or writes down what he does: open plans, usual kinds and one line, on the rim before Enter. Words typed into any question wait there until they are saved.
+- **After the last question Enter is "Plan tomorrow"**: the dial turns on into tomorrow, and what is typed lies there. It stays until he does something.
+- **A deadline whose day is over is "Open, Mon, Dec 21"** everywhere, never "due today", "0 days" or "late".
 - **"No" is an answer**: didn't go, didn't have it, none today. It is kept for that day as a choice (`none-today` in the settings), never as a made-up entry. The button of Enter always says what it means; `Tab` leaves the question open.
 - What comes next is one thing everywhere, a class included (`nextOn` in `calendar/say.ts`). Sentences say AM and PM.
 - What the foot of the window would cut off the ring isn't drawn at all. No number stands alone: on the ring a word says what it is.
