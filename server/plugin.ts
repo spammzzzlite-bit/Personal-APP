@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
 import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
-import { addPicture, backUp, download, put, read, readPicture, Refusal, remove, restore } from './files.ts'
+import { addPicture, backUp, chooseSecond, download, put, read, readPicture, Refusal, remove, restore } from './files.ts'
 
 const MAX = 50_000_000
 /** A downloaded copy holds every picture. */
@@ -49,6 +49,7 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   if (id && req.method === 'PUT') return put(list as List, id, await body(req))
   if (id && req.method === 'DELETE') return remove(list as List, id)
   if (route === 'POST /backups') return backUp()
+  if (route === 'POST /second') return chooseSecond(((await body(req)) as { at?: unknown }).at)
   if (route === 'POST /restore') return restore((await body(req, MAX_COPY)) as object)
   if (route === 'POST /pictures') return addPicture(((await body(req)) as { data?: unknown }).data)
   return null

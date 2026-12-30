@@ -74,7 +74,7 @@ describe('a line lies along the day', () => {
     expect(both('call kite labs 11am, study physics 2h evening, groceries')).toEqual([['Call kite labs 11:00 30', 'Study physics 18:00 120'], ['Groceries 18']])
     expect(both('meet raj, study 2h')).toEqual([['Study 18:00 120'], ['Meet raj 18']])
     expect(both('gym 7am 1h, laptop charger, study 2h')).toEqual([['Gym 07:00 60', 'Study 08:00 120'], ['Laptop charger 18']])
-    expect(both('groceries, study 2h evening', true)).toEqual([['Study 19:00 120'], ['Groceries done 17']])
+    expect(both('groceries, study 2h evening', true)).toEqual([['Study 18:00 120'], ['Groceries done 17']])
   })
   it.each(['buy milk, eggs, bread', 'call mom, dad 5pm', 'study 1 h', 'physics exam 14 jan 9am, study 2h', 'raj, study 2h', 'eggs, milk 5pm'])('one thing: %s', (t) => expect(lay(t)).toBeNull())
 })

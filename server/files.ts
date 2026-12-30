@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { countsOf, emptySaved, lists, nameOfOne, PICTURE, problemWith, readSaved, type Backup, type List, type Lists, type Saved, type Snapshot } from '../src/data/format.ts'
+import { SecondPlace } from './second.ts'
 
 /**
  * Everything is one readable file in your user folder. It is kept out of the app's own folder,
@@ -15,6 +16,8 @@ const backups = path.join(folder, 'backups')
 /** Every picture is a file of its own, named after what is in it. It is written once and never changed. */
 const pictures = path.join(folder, 'pictures')
 const KEEP = { daily: 30, 'before-restore': 10 } as const
+
+const second = new SecondPlace(folder, KEEP.daily, () => day())
 
 /** Something to tell the person as it is written. */
 export class Refusal extends Error {}
@@ -152,8 +155,12 @@ async function sweep() {
 
 async function snapshot(): Promise<Snapshot> {
   const now = await current()
-  if (now.saved) await daily(now.saved)
-  return { saved: now.saved ?? emptySaved(), backups: await listBackups(), file, problem: now.problem }
+  if (now.saved) {
+    const { saved } = now
+    await daily(saved)
+    if (lists.some((list) => saved.health[list].length)) await second.write('daily', day(), () => wholeOf(saved))
+  }
+  return { saved: now.saved ?? emptySaved(), backups: await listBackups(), file, problem: now.problem, second: await second.told() }
 }
 
 /** One change at a time, each on the file as it is now, so two open tabs can't undo each other. */
@@ -190,7 +197,15 @@ export const backUp = () =>
     if (!saved) throw new Refusal(problem)
     const name = `manual-${stamp()}.json`
     await copyTo(name, saved)
+    await second.write('manual', stamp(), () => wholeOf(saved))
     return { ...(await snapshot()), name }
+  })
+/** Names the second place for the copies, or none any more, and puts the first copy there. */
+export const chooseSecond = (at: unknown) =>
+  inTurn(async () => {
+    const no = await second.choose(at)
+    if (no) throw new Refusal(no)
+    return snapshot()
   })
 
 /** Replaces everything with a backup from the folder, a file you chose, or an empty start. */
@@ -229,15 +244,18 @@ function parse(get: () => unknown): Saved {
   }
 }
 
+/** One file with everything in it, pictures too, to keep somewhere else. */
+async function wholeOf(saved: Saved): Promise<string> {
+  const inside: Record<string, string> = {}
+  for (const { picture } of saved.health.wall) {
+    const found = picture ? await readPicture(picture) : null
+    if (found) inside[picture!] = found.bytes.toString('base64')
+  }
+  return textOf(Object.keys(inside).length ? ({ ...saved, pictures: inside } as Saved) : saved)
+}
 export const download = () =>
   inTurn(async () => {
     const { saved, problem } = await current()
     if (!saved) throw new Refusal(problem)
-    // One file with everything in it, pictures too, to keep somewhere else.
-    const inside: Record<string, string> = {}
-    for (const { picture } of saved.health.wall) {
-      const found = picture ? await readPicture(picture) : null
-      if (found) inside[picture!] = found.bytes.toString('base64')
-    }
-    return { name: `personal-app-${day()}.json`, text: textOf(Object.keys(inside).length ? ({ ...saved, pictures: inside } as Saved) : saved) }
+    return { name: `personal-app-${day()}.json`, text: await wholeOf(saved) }
   })

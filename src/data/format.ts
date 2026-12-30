@@ -547,6 +547,14 @@ export interface Snapshot {
   file: string
   /** Set when the file exists but can't be used. Nothing is written until it is settled. */
   problem: string | null
+  /** The second place the copies go to, if you named one. */
+  second?: Second | null
+}
+export interface Second {
+  at: string
+  /** When the last copy was written there. */
+  last: string | null
+  trouble: string | null
 }
 
 export const emptyLists = () => Object.fromEntries(lists.map((list) => [list, []])) as unknown as Saved['health']

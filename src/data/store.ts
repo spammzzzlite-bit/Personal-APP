@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { emptyLists, lists, type Backup, type List, type Lists, type Meal, type Saved, type Snapshot, type Usual, type Workout } from './format'
+import { emptyLists, lists, type Backup, type List, type Lists, type Meal, type Saved, type Second, type Snapshot, type Usual, type Workout } from './format'
 import { wrote } from './writes'
 
 /**
@@ -17,9 +17,11 @@ export type Store = Saved['health'] & {
   waiting: number
   /** The last change the file refused. */
   refused: string | null
+  /** The second place the copies go to. */
+  second: Second | null
 }
 
-let state: Store = { ...emptyLists(), ready: false, backups: [], file: '', problem: null, waiting: 0, refused: null }
+let state: Store = { ...emptyLists(), ready: false, backups: [], file: '', problem: null, waiting: 0, refused: null, second: null }
 const listeners = new Set<() => void>()
 const set = (next: Partial<Store>) => {
   state = { ...state, ...next }
@@ -82,7 +84,7 @@ const withWaiting = (from: { [L in List]: Lists[L][] }) =>
 /** The server didn't answer. Things that are only on their way, one after the other, are no reason to say so. */
 let cutOff = false
 const take = (s: Snapshot) =>
-  set({ ready: true, ...withWaiting(s.saved.health), backups: s.backups, file: s.file, problem: s.problem, waiting: cutOff ? waiting.size : 0 })
+  set({ ready: true, ...withWaiting(s.saved.health), backups: s.backups, file: s.file, problem: s.problem, second: s.second ?? null, waiting: cutOff ? waiting.size : 0 })
 
 let sending = false
 let retry = 0
@@ -146,6 +148,15 @@ const tell = (e: unknown) => (e instanceof Refused ? e.message : 'The app isn’
 export async function backUp(): Promise<string | null> {
   try {
     take(await ask('POST', '/backups', {}))
+    return null
+  } catch (e) {
+    return tell(e)
+  }
+}
+/** Names the folder that gets every copy too, or null for none. */
+export async function keepAlsoIn(at: string | null): Promise<string | null> {
+  try {
+    take(await ask('POST', '/second', { at }))
     return null
   } catch (e) {
     return tell(e)
