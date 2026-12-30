@@ -27,6 +27,7 @@ export function AddLine({ todos, laid, asked, onSave }: Props) {
   }, [aim])
   const when = draft && (draft.every ? `${daysText(draft.every)}${draft.time ? whenText({ ...draft, date: today }, today).replace(/^today/, '') : ''}` : draft.dates ? listed(draft.dates, draft, today) : whenText(draft, today))
   const where = aim && !draft ? whenText({ date: aim.date, time: aim.time ?? null, minutes: aim.minutes }, today) : ''
+  const over = !!laid && [...laid.strokes, ...laid.loose].every((x) => x.past)
   const upper = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
   return (
     <form
@@ -38,7 +39,7 @@ export function AddLine({ todos, laid, asked, onSave }: Props) {
     >
       <input ref={input} data-todo value={text ?? ''} maxLength={160} spellCheck={false} autoComplete="off" aria-label="Something to do" placeholder={aim ? 'What is it?' : 'Pay rent 8pm'} onChange={(e) => todos.setText(e.target.value)} />
       <p>
-        {asked ? <span>A question is never saved.</span> : laid ? <span>{laid.strokes.every((s) => s.past) && <b>Done: </b>}{laid.strokes.map((s, i) => <Fragment key={s.key}>{i ? ', ' : ''}{s.text} {whenText({ ...s, minutes: undefined }, today).replace(/^today /, '')}{s.past && laid.strokes.some((x) => !x.past) ? ', done' : ''}</Fragment>)}.</span> : draft ? (
+        {asked ? <span>A question is never saved.</span> : laid ? <span>{over && <b>Done: </b>}{laid.strokes.map((s, i) => <Fragment key={s.key}>{i ? ', ' : ''}{s.text} {whenText({ ...s, minutes: undefined }, today).replace(/^today /, '')}{s.past && !over ? ', done' : ''}</Fragment>)}{laid.loose.length > 0 && `, and ${laid.loose.map((x) => x.text).join(', ')} any time`}.</span> : draft ? (
           <>
             <span>{draft.past && <b>Done </b>}{draft.past ? when : upper(when!)}, in </span>
             <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.another} title="Click for another">{names[areaOf(draft.kind)]}</button>
@@ -47,7 +48,7 @@ export function AddLine({ todos, laid, asked, onSave }: Props) {
             {!roles[draft.role ?? ''] && draft.kind === 'study' && !draft.every && !draft.minutes && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.turnInto}>exam or deadline?</button>}
           </>
         ) : <span>{text?.trim() ? 'And what is it?' : where ? `${upper(where)}.` : 'What, and when if it has a time.'}</span>}
-        {!asked && (draft || laid) && <button type="submit" className="quiet">{(laid ? laid.strokes.every((s) => s.past) : draft?.past) ? 'Write it down' : 'Add'}</button>}
+        {!asked && (draft || laid) && <button type="submit" className="quiet">{(laid ? over : draft?.past) ? 'Write it down' : 'Add'}</button>}
         <button type="button" className="quiet" onClick={todos.cancel}>Cancel</button>
       </p>
     </form>

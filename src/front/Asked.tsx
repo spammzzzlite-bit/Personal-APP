@@ -290,12 +290,12 @@ const Did: Part = (p) => {
     if (!text.trim()) { onNone('did'); return onDone() }
     if (!laid || laid.left.length) return setStuck(true)
     const [one] = laid.strokes
-    const [words, undone] = laid.strokes.length > 1 ? saidOf(laid, today) : [`${one.text}, written down.`, `${one.text} taken back.`]
+    const [words, undone] = laid.strokes.length + laid.loose.length > 1 ? saidOf(laid, today) : [`${one.text}, written down.`, `${one.text} taken back.`]
     todos.act(stepsOf(laid, store, today), words, undone)
     setText('')
     onLog('todos')
   }
-  const says = laid?.strokes.map((s) => `${cut(s.text, 20, 1)} ${s.date === date ? '' : `${dayIn(s.date, today)} `}${s.rough ? 'around ' : ''}${clockText(s.time)}`).join(', ')
+  const says = laid?.strokes.map((s) => `${cut(s.text, 20, 1)} ${s.date === date ? '' : `${dayIn(s.date, today)} `}${s.rough ? 'around ' : ''}${clockText(s.time)}`).concat(laid.loose.map((x) => cut(x.text, 20, 1))).join(', ')
   return (
     <Frame
       {...p} value={laid ? durationText(laid.strokes.reduce((n, s) => n + s.minutes, 0)).replace(/ min$/, 'm').replace(' h', 'h') : <Digits text={clock(hourOf(p.at), true)} />} under={laid ? 'of it so far' : `anything ${dayOf(p)}`} word={text.trim() ? 'Write it down' : 'Nothing else'} run={run}
