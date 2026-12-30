@@ -110,7 +110,7 @@ export const Rim = memo(function Rim({ shape: { R }, things, blanks, on, held, o
 })
 
 /** The ring of the nine places. Only what can be seen of it is there. */
-export const Ring = memo(function Ring({ shape: { ring }, sections, on, over, onOpen, onOver }: { shape: Shape; sections: Section[]; on: number; over: number | null; onOpen: (slot: number) => void; onOver: (slot: number | null) => void }) {
+export const Ring = memo(function Ring({ shape: { ring }, low, sections, on, over, onOpen, onOver }: { shape: Shape; /** The foot of the window, from the middle of the dial. */ low: number; sections: Section[]; on: number; over: number | null; onOpen: (slot: number) => void; onOver: (slot: number | null) => void }) {
   return Array.from({ length: 11 }, (_, i) => {
     const slot = on - 5 + i
     const s = sections[placeAt(slot)]
@@ -118,9 +118,14 @@ export const Ring = memo(function Ring({ shape: { ring }, sections, on, over, on
     // Nine are there once: the two at the ends lie out of sight and only stand in while it turns.
     const twin = Math.abs(slot - on) > 4
     const long = s.value.length
+    // What the foot of the window would cut isn't there at all.
+    const a = ((slot - on) * SLOT * Math.PI) / 180
+    const whole = (r: number, half: number) => -r * Math.cos(a) + half * Math.abs(Math.sin(a)) + 8 * Math.cos(a) < low - 6
+    const deep = s.value ? [92, 116, 180] : [0, 62, 146]
     return (
       <g
         key={slot} transform={`rotate(${slot * SLOT})`} className="dl-place" style={inkOf(s.id)} data-on={slot === on || undefined} data-over={slot === over || undefined} data-place={s.id}
+        data-cut={!whole(ring - 40, name.length * 5) ? 'name' : s.value && !whole(ring - deep[0], long * 11) ? 'value' : !whole(ring - deep[1], s.what.length * 3.6) ? 'what' : !whole(ring - deep[2], 44) ? 'art' : undefined}
         data-door={!twin && (area !== 'health' || s.id === 'gym') ? area : undefined} role="button" tabIndex={twin ? -1 : 0} aria-hidden={twin || undefined} aria-label={`${name}: ${[s.value, s.what].filter(Boolean).join(' ')}`}
         onClick={() => onOpen(slot)} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen(slot) } }} onPointerEnter={() => onOver(slot)} onPointerLeave={() => onOver(null)}
       >

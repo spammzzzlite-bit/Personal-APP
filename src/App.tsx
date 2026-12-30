@@ -305,7 +305,11 @@ export function App() {
         if (!inside || e.key === 'Enter' || e.key === 'Escape' || e.ctrlKey || e.metaKey) e.preventDefault()
         return
       }
-      if (page === 'home' && !problem && front.current?.(e)) return e.preventDefault()
+      if (page === 'home' && !problem && front.current?.(e)) {
+        // What is typed into an answer goes there.
+        if (document.activeElement?.tagName !== 'INPUT' || ['Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.key)) e.preventDefault()
+        return
+      }
       const plans = page === 'home' || page === 'calendar'
       if (page === 'calendar' && !problem && planner.current.key(e)) {
         const inside = (e.target as HTMLElement).tagName === 'INPUT'

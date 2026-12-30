@@ -17,7 +17,7 @@ import { Asked, Digits } from './Asked'
 import { Engraved, inkOf, Ring, Rim, Whole } from './Dial'
 import { endOf } from './evening'
 import { leads, useFacts } from './facts'
-import { fit } from './plan'
+import { fit, lengthOf } from './plan'
 import { quickOf, sectionsOf, type Act } from './sections'
 import { finish, Stroke } from './Stroke'
 import { around, places, thingsOn, under, type PlaceId, type Thing } from './things'
@@ -242,10 +242,13 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (rise.get() === 0) return
     t.jump(live.current.now - 4)
     const a = [animate(rise, 0, ARRIVE), animate(t, live.current.now, ARRIVE)]
-    const skip = () => a.forEach((x) => x.complete())
-    window.addEventListener('pointerdown', skip, { once: true })
-    window.addEventListener('keydown', skip, { once: true })
-    return () => { window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip) }
+    // Before anything else hears the key or the click, and only as long as it is on its way.
+    const skip = () => { off(); a.forEach((x) => x.complete()) }
+    const off = () => { window.removeEventListener('pointerdown', skip, true); window.removeEventListener('keydown', skip, true) }
+    window.addEventListener('pointerdown', skip, true)
+    window.addEventListener('keydown', skip, true)
+    void Promise.all(a).then(off)
+    return off
   }, [rise, t])
 
   /* Going in and coming back */
@@ -267,6 +270,17 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const writes = here && todos.text !== null && !todos.picked
   const goal = writes && draft?.time ? daysBetween(today, draft.date) * DAY + minutesOf(draft.time) / 60 : null
   useEffect(() => { if (goal !== null) turnTo(goal) }, [goal, turnTo])
+  /** Added, it is what the mark goes to. */
+  const added = useCallback((made: unknown) => {
+    if (made && goal !== null) laid.current = { id: null, hour: goal, had: new Set(todos.list.map((x) => x.id)) }
+    onLog('todos')
+  }, [goal, todos.list, onLog])
+  /** What was just done is said until you turn on to something else. */
+  const spoke = logged?.said ?? null
+  const spokeAt = useRef<{ said: string | null; at: number | null }>({ said: null, at: null })
+  if (spokeAt.current.said !== spoke) spokeAt.current = { said: spoke, at: null }
+  if (spoke && !moving && spokeAt.current.at === null) spokeAt.current.at = at
+  const says = !!spoke && !(away && spokeAt.current.at !== null && Math.abs(spokeAt.current.at - at) > 0.2)
   const on = under(things, at)
   const pointed = overThing && !moving && !asked && !pulled ? things.find((x) => x.key === overThing) ?? null : null
   const thing = pointed ?? (away ? on : null)
@@ -295,7 +309,20 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
 
   /* Holding a to-do: it stays, the day moves. */
   const hold = useCallback((todo: Todo) => { setHeld(todo); setAway(true) }, [])
-  const lay = useCallback((todo: Todo, to: number) => { todos.move(todo, { date: addDays(today, turnOf(to)), time: timeAt(to) }); onLog('todos') }, [todos, today, onLog])
+  /** Laid beside others it may be moved a little, so the mark goes to it and not to its hour. */
+  const laid = useRef<{ id: string | null; hour: number; had: Set<string> } | null>(null)
+  useEffect(() => {
+    const l = laid.current
+    const it = l && things.find((x) => x.todo && (l.id ? x.todo.id === l.id : !l.had.has(x.todo.id)) && x.hour !== null && Math.abs(turnOf(x.at) * DAY + x.hour - l.hour) < 0.02)
+    if (!it) return
+    laid.current = null
+    turnTo(it.at)
+  }, [things, turnTo])
+  const lay = useCallback((todo: Todo, to: number) => {
+    laid.current = { id: todo.id, hour: to, had: new Set() }
+     todos.move(todo, { date: addDays(today, turnOf(to)), time: timeAt(to) })
+    onLog('todos')
+  }, [todos, today, onLog])
   const putDown = useCallback(() => {
     if (!held) return
     const to = quarter(t.get())
@@ -337,7 +364,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (held) return { hour: clock(hourOf(quarter(at)), true), day, big: held.text, line: 'Turn the day until it lies where you want it.', acts: [{ key: 'put', text: 'Put it here', by: 'Enter', does: putDown }, { key: 'no', text: 'Leave it', does: () => setHeld(null) }] }
     if (pulled) return { hour: clock(hourOf(pulled.at), true), day, big: pulled.todo.text, line: 'Let go, and it lies there.', acts: [] }
     if (about) return { hour: about.value, day: about.what, big: leads[about.id].name, line: about.said.big === leads[about.id].name ? about.said.line : [about.said.big && `${about.said.big}${about.said.line && !/^(to|in|written)\b/.test(about.said.line) ? '.' : ''}`, about.said.line].filter(Boolean).join(' '), acts: [{ key: 'in', text: `Open ${leads[about.id].name}`, by: 'Enter', does: () => enter(about.id, overSlot ?? slot) }, ...about.acts] }
-    if (thing) return { hour: thing.hour === null ? hour : clock(thing.hour, true), day: pointed ? `${dayName(turnOf(thing.at))}${thing.hour === null ? ', any time' : ''}` : thing.hour === null ? `${day}, any time` : day, big: thing.title, line: thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
+    if (thing) return { hour: thing.hour === null ? 'Any time' : clock(thing.hour, true), day: pointed ? dayName(turnOf(thing.at)) : day, big: thing.title, line: thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
     if (away) {
       const past = at < now
       return { hour, day, big: past ? 'Nothing written here' : 'Free', line: past ? 'Type what you did then, and it lies here.' : 'Type something, and it lies here.', acts: [{ key: 'add', text: past ? 'Write it down' : 'Plan something here', by: past ? undefined : 'Enter', does: () => plan() }] }
@@ -357,6 +384,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
 
   /* Keys */
   const goalRef = useRef<number | null>(null)
+  const digit = useRef<{ key: string; when: number } | null>(null)
   keys.current = (e) => {
     if (!here || e.ctrlKey || e.metaKey || e.altKey) return false
     const target = e.target as HTMLElement
@@ -382,7 +410,21 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (k === 'PageUp' || k === 'PageDown') return turnTo(settle(t.get() + (k === 'PageUp' ? -DAY : DAY), 0, live.current.stops)), true
     if (k === 'Home') return turnTo(now), true
     if (up) return choose((slotAt(inner.get()) + (chosen ? -up : 0) + 90) % 9), true
-    if (/^[1-9]$/.test(k) && !away) return choose(Number(k) - 1), true
+    // "8200 steps" begins like the key of a place: what follows at once says that you are typing.
+    const first = digit.current
+    if (first && ((/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
+      digit.current = null
+      setChosen(false)
+      bring(places.indexOf(follows ?? it.loud))
+      return todos.begin(first.key + k), true
+    }
+    digit.current = null
+    if (/^[1-9]$/.test(k) && !away) {
+      digit.current = { key: k, when: performance.now() }
+      const { activeElement: el } = document
+      if (root.current!.contains(el)) (el as HTMLElement).blur()
+      return choose(Number(k) - 1), true
+    }
     if (k === 'Escape') {
       if (pulled) return setPulled(null), true
       if (held) return setHeld(null), true
@@ -546,7 +588,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   )
 
   return (
-    <div ref={root} className="dl" inert={!here} data-held={!!held || undefined} data-away={away || undefined} data-asking={!!asked || undefined} style={{ width: stage.w, height: stage.h }}>
+    <div ref={root} className="dl" inert={!here} data-held={!!held || undefined} data-away={away || undefined} data-asking={!!asked || undefined} style={{ width: stage.w, height: stage.h }} onMouseDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
       <div ref={face} className="dl-window">
         <svg ref={plate} className="dl-plate" width={stage.w} height={stage.h} onPointerDown={grab}>
           <g transform={`translate(${cx} ${cy})`}>
@@ -563,7 +605,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
               {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
             </g>
             <circle r={ring} className="dl-well" />
-            <g ref={inside} className="dl-ring"><Ring shape={shape} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
+            <g ref={inside} className="dl-ring"><Ring shape={shape} low={stage.h - cy} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
             <circle r={ring - DEEP} className="dl-hub" />
             <circle r={ring} className="dl-edge" />
             {(held || goal !== null) && ghost(0, wide, held?.text ?? draft?.text)}
@@ -578,17 +620,17 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
         {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} left={left} right={right} night={{ ...night, take }} notch={notch} /> : (
           <>
             <div className="dl-hour" style={left}>
-              <p className="dl-digits" style={said.hour.length > 8 ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
+              <p className="dl-digits" style={said.hour.length > 7 && !/[AP]M$/.test(said.hour) ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
               <p>{said.day}</p>
               {away && !held && !writes && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
             </div>
             <div className="dl-says" style={right}>
-              {writes ? <div className="dl-add"><AddLine todos={todos} onAdd={() => onLog('todos')} /></div> : (
+              {writes ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} onAdd={added} /></div> : (
                 <>
                   <h1 ref={title} tabIndex={-1} style={{ fontSize: set.size }}>
                     {said.todo ? <Stroke rows={set.lines} k={stage.k} label={said.todo.text} onDone={() => { does(said.todo!); onLog('todos') }} onOpen={() => todos.pick(said.todo!)} /> : set.lines.map((l) => <span key={l}>{l} </span>)}
                   </h1>
-                  {logged?.said && !held && !pulled && !chosen ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
+                  {logged && says && !held && !pulled && !chosen && !pointed && overSlot === null ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
                   <div className="dl-acts">
                     {acts.map((a, i) => <button key={a.key} type="button" data-first={!i || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && <kbd>{a.by}</kbd>}</button>)}
                   </div>

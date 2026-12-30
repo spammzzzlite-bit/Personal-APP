@@ -36,7 +36,7 @@ export function Broken({ store, stage, title, onBackups }: { store: Store; stage
         <g transform={`translate(${cx} ${cy})`}>
           <g transform="rotate(-180)"><Engraved shape={shape} hour={12} dawn={null} /></g>
           <circle r={ring} className="dl-well" />
-          <g className="dl-ring" pointerEvents="none"><Ring shape={shape} sections={sections} on={0} over={null} onOpen={nothing} onOver={nothing} /></g>
+          <g className="dl-ring" pointerEvents="none"><Ring shape={shape} low={stage.h - cy} sections={sections} on={0} over={null} onOpen={nothing} onOver={nothing} /></g>
           <circle r={ring - DEEP} className="dl-hub" /><circle r={ring} className="dl-edge" />
         </g>
         <g className="dl-mark"><path d={`M${cx} ${top + 14}V${edge - 14}`} /><path d={`M${cx} ${edge}V${edge + TRACK.tick + 22}`} data-thin /></g>

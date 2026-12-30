@@ -1109,7 +1109,7 @@ button.mini-task:hover {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 20;
+  z-index: 990;
   width: 404px;
   padding: 14px 16px 16px;
   border-radius: 16px;
