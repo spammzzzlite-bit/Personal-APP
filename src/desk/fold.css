@@ -118,9 +118,6 @@
 .top .daily-column:not([data-weeks]) .desk-head {
   min-height: 112px;
 }
-.top .pat-column .desk-head {
-  min-height: 172px;
-}
 
 /* The way out of what is supposed stands beside it (CLEAR in headline.ts). */
 .top .college-column h1[data-if] {

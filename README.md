@@ -2,7 +2,7 @@
 
 A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Daily (sleep, weight,
 water, steps, supplements) and your Wall. So are your to-dos and the Calendar. College (marks, grades, topics), Money (what you spend and
-who owes whom), Outreach (who you wrote to and what is next) and Patterns (your days beside each other) are real too, and start empty.
+who owes whom), Outreach (who you wrote to and what is next) and Patterns (a square for every day, to ask what the good ones share) are real too, and start empty.
 
 Ctrl K opens one line that finds, opens and logs anything, on every page. `?` in it shows all keys.
 

@@ -154,15 +154,15 @@ function deskAt(hour: number): Record<string, string> {
   const dark = isDark(hour)
   const out: Record<string, Lch> = dark
     ? {
-        // The days a question lights up in Patterns.
-        'patterns-lit': [0.305, 0.017, 225],
+        // A day in Patterns with none of what is shown.
+        'patterns-none': [0.245, 0.008, 250],
         'health-accent': [0.735, 0.145, 30], 'on-health-accent': [0.19, 0.03, 30],
         // The body: muscle at rest, hands, head and feet, and what shows between them. Then one red, from today to four days ago.
         body: [0.345, 0.016, 215], limb: [0.3, 0.014, 215], seam: [0.175, 0.012, 220],
         m0: [0.69, 0.185, 30], m1: [0.585, 0.16, 29], m2: [0.495, 0.125, 28], m3: [0.42, 0.085, 26], m4: [0.375, 0.05, 24],
       }
     : {
-        'patterns-lit': [0.995, 0.012, 95],
+        'patterns-none': [0.918, 0.004, 240],
         'health-accent': [0.515, 0.17, 29], 'on-health-accent': [0.99, 0.006, 30],
         body: [0.825, 0.014, 215], limb: [0.875, 0.01, 215], seam: [0.985, 0.003, 215],
         m0: [0.56, 0.19, 29], m1: [0.655, 0.165, 30], m2: [0.735, 0.125, 32], m3: [0.795, 0.085, 34], m4: [0.835, 0.05, 38],

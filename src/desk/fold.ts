@@ -3,6 +3,7 @@ import type { Stage } from '../layout'
 import { HEAD } from '../layout'
 import { lerp } from '../motion'
 import { deskPlaces } from '../health/places'
+import { BAND } from '../patterns/places'
 
 /*
  * Going in, the ground fills the window and folds up: it draws back from the lower right until it holds only the header and the
@@ -13,11 +14,12 @@ export interface Fold { band: number; wide: number; tall: number }
 export const WORDS = 460
 
 export function foldOf(id: PageId, s: Stage, laid = false): Fold {
-  const { base, free } = deskPlaces(s)
-  // The Calendar reads across, and so do the weeks of Daily.
+  const { free } = deskPlaces(s)
+  // The Calendar reads across, and so do the year of Patterns and the weeks of Daily.
   if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
+  if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
-  return { band: HEAD, wide: WORDS, tall: id === 'patterns' ? base : id === 'wall' ? 292 : free.bottom + 6 }
+  return { band: HEAD, wide: WORDS, tall: id === 'wall' ? 292 : free.bottom + 6 }
 }
 /** On the way: `t` is 0 while it fills the box and 1 once it is folded. */
 export const folding = (f: Fold, w: number, h: number, t: number): Fold => ({ band: lerp(h, f.band, t), wide: lerp(w, f.wide, t), tall: lerp(h, f.tall, t) })

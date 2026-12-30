@@ -187,6 +187,14 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - What the foot of the window would cut off the ring isn't drawn at all. No number stands alone: on the ring a word says what it is.
 - When the data file can't be read, the dial stands empty, the words say so and offer the newest copy, and the ring shows what that copy holds (`Broken.tsx`). Typing is off then.
 
+## Patterns (`src/patterns/`)
+
+- The user wanted it "GitHub style, minimal yet creative, fun with all the interactiveness" instead of 15 rows of small bars (29 December). **One grid of days, one thing at a time.** Don't bring the rows back, and add no second drawing beside it.
+- `arrange.ts` is where every day stands and how strong it is (`weeksOf`, `stepsOf`, `pilesOf`, `layPiles`), only numbers with tests. `Squares.tsx` draws it for both layouts. A square keeps its day, so it flies wherever that day belongs.
+- **Sort** (`S`): with a question two piles, the days that fit and the others, in bars from less to more of what is shown; without one a pile for each kind of day. S pressed as the first letter of a word ("slept") is given back to the word.
+- The scale under the grid is the question too: pull its ends, or click a step, a weekday, a month, or drag over days. Answers are about all days on the page, a year at most, in a small window as well, which only shows fewer weeks at once.
+- What stays true: counts always said, silence with too few days, "It can't say why", today not counted until it is said how it was. No streaks: a full week is never remarked on.
+
 ## To-dos (`src/todos/`)
 
 - A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.

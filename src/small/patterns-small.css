@@ -1,18 +1,11 @@
-/* Patterns in a narrow window. The rows are drawn as on the large page; here is where they and their words stand. */
-
-/* The question, and at once its answer. As high with one as without, so that the row under your finger stays where it is. */
-.s-pat-words {
-  min-height: 230px;
+/* Patterns in a narrow window. The squares are the ones of the large page; here is only what a finger needs. */
+.small-app .s-pat h1.pat-asks {
+  font-size: 24px;
+  line-height: 31px;
 }
-
-.small-app .s-pat h1:has(.fact) {
-  font-size: 25px;
-  line-height: 32px;
-}
-.small-app .s-pat h1.long:has(.fact) {
-  overflow: visible;
-  font-size: 21px;
-  line-height: 28px;
+.small-app .s-pat h1.pat-asks[data-long] {
+  font-size: 20px;
+  line-height: 27px;
 }
 .s-pat h1 .fact-word {
   position: relative;
@@ -23,485 +16,141 @@
   position: absolute;
   inset: -8px -2px;
 }
-.small-app .s-pat .s-pat-answer {
-  margin-top: 9px;
-  color: var(--on-desk);
+.small-app .s-pat .pat-answer {
   font-size: 16px;
-  line-height: 22px;
+  line-height: 23px;
 }
-.s-pat-answer span {
-  display: block;
-}
-.s-pat-answer b {
-  font-weight: 650;
-}
-.small-app .s-pat .pat-acts {
-  gap: 9px;
-  flex-wrap: wrap;
-  margin: 10px 0 0;
-}
-.s-pat .pat-acts .switch {
-  height: 42px;
-}
+.small-app .s-pat .pat-acts .act,
+.small-app .s-pat .pat-acts .solid,
 .s-pat .pat-acts .switch button {
-  height: 36px;
-  padding: 0 10px;
-  font-size: 14px;
-  line-height: 36px;
-}
-.small-app .s-pat .pat-acts .act {
   height: 42px;
-  padding: 0 11px;
-  font-size: 14.5px;
+  border-radius: 21px;
   line-height: 42px;
 }
-.small-app .s-pat .s-note .quiet {
-  position: relative;
-  margin-left: 4px;
-  color: var(--on-desk);
-  font-size: 14px;
-}
-.s-pat .s-note .quiet::after {
-  content: '';
-  position: absolute;
-  inset: -12px -10px;
-}
-.s-pat-begin {
-  margin: 8px -10px 0;
-}
-.s-pat-begin button {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  height: 46px;
-  padding: 0 10px;
-  border-radius: 10px;
-}
-.s-pat-begin button + button {
-  box-shadow: 0 -1px 0 var(--rule);
-}
-.s-pat-begin button:hover {
-  background: var(--slot);
-}
-.s-pat-begin b {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.s-pat-begin span {
-  color: var(--mute);
-  font-size: 14px;
-}
-
-/* Which row you pull in */
-.s-pat-picks {
-  position: relative;
-  margin-top: 12px;
-}
-.s-pat-picks button {
-  position: relative;
-  height: 44px;
+.s-pat .pat-acts .switch button {
   padding: 0 12px;
-  border-radius: 10px;
-  color: var(--mute);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 44px;
-  white-space: nowrap;
 }
-.s-pat-picks button[data-asked] {
-  color: var(--on-desk);
+.s-pat .pat-acts .switch,
+.s-pat .pat-acts .switch .thumb {
+  border-radius: 21px;
 }
-.s-pat-picks button[data-asked]::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  bottom: 9px;
-  left: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
+.small-app .s-pat .pat-words .answer:has(.pat-kept) .drop,
+.small-app .s-pat .answer:has(.pat-kept) .drop {
+  width: min(400px, calc(100vw - 48px));
 }
-.s-pat-picks button[aria-pressed='true'] {
-  background: var(--on-desk);
-  color: var(--desk);
+/* Two ways to begin are enough here. */
+.small-app .s-pat .pat-offer:nth-child(3) {
+  display: none;
 }
-.s-pat-five {
-  display: flex;
-  gap: 5px;
-  margin-top: 8px;
-}
-.s-pat-five button {
-  display: grid;
-  flex: 1 1 0;
-  place-items: center;
-  height: 46px;
-  border-radius: 10px;
-  background: var(--slot);
-  font-size: 14.5px;
-  font-weight: 600;
-}
-.s-pat-five button[aria-pressed='true'] {
-  background: var(--on-desk);
-  color: var(--desk);
-}
-
-/* The rows */
-.s-pat-rows {
-  position: relative;
-  margin-top: 8px;
-}
-.s-pat-rows > canvas {
-  position: absolute;
-  pointer-events: none;
-}
-.s-pat-read {
-  position: absolute;
-  inset: 0;
-  cursor: pointer;
+/* Along the squares reads them, up and down is the page. */
+.s-pat .pat-field {
   touch-action: pan-y;
 }
-.s-pat-at {
-  position: absolute;
-  top: 44px;
-  bottom: 6px;
-  width: 1.5px;
-  margin-left: -0.75px;
-  background: var(--on-desk);
-  pointer-events: none;
+.small-app .s-pat .pat-things {
+  margin-top: 12px;
 }
-.s-pat-row {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+.small-app .s-pat .pat-things button {
+  flex: none;
   height: 44px;
-  pointer-events: none;
-}
-.s-pat-row .s-h2 {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 0;
-  width: 100%;
-}
-.s-pat-row .s-h2 small {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--mute);
-  font: 500 13px/18px 'Instrument Sans Variable', sans-serif;
-}
-.s-pat-row .s-h2 i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--on-desk);
-}
-.s-pat-row .s-h2 i + i,
-.s-pat-row .s-h2 i[data-is='others'] {
-  margin-left: 10px;
-  background: none;
-  box-shadow: inset 0 0 0 1.6px var(--mute);
-}
-.small-app .s-pat-row .pat-name {
-  width: auto;
-  max-width: 100%;
-  height: 44px;
-  margin-left: -8px;
-  padding: 3px 8px;
-  line-height: 20px;
-  cursor: pointer;
-  pointer-events: auto;
-}
-.small-app .s-pat-row .pat-name[data-marked] {
-  max-width: calc(100% - 84px);
-}
-.s-pat-row .pat-name span {
-  width: auto;
-}
-.s-pat-row .pat-name small {
-  font-size: 13.5px;
-  line-height: 18px;
-}
-
-/* The dates, over the rows as they go by */
-.s-pat-days {
-  position: sticky;
-  z-index: 4;
-  top: 0;
-  overflow: visible;
-  background: var(--desk);
-  color: var(--mute);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  cursor: ew-resize;
-  touch-action: none;
-}
-.s-pat-days::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 -8px;
-}
-.s-pat-days > i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  background: var(--patterns-lit);
-}
-.s-pat-days > span {
-  position: absolute;
-  top: 8px;
-  line-height: 20px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.s-pat-days > .s-hand {
-  top: 4px;
-  bottom: auto;
-}
-
-/* The lines you pull */
-.s-pat-line {
-  position: absolute;
-  z-index: 5;
-  left: 0;
-  height: 0;
-  pointer-events: none;
-}
-.s-pat-line[data-on]::before {
-  content: '';
-  position: absolute;
-  top: -0.75px;
-  right: -4px;
-  left: -4px;
-  height: 1.5px;
-  background: var(--on-desk);
-}
-.s-pat-line .s-knob {
-  top: 0;
-  left: calc(100% + 1px);
-  pointer-events: auto;
-}
-.s-pat-line[data-edge='to'] .s-knob {
-  left: -1px;
-}
-.s-pat-line:not([data-on])::before {
-  content: '';
-  position: absolute;
-  top: -0.5px;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--edge);
-}
-.s-pat-line:not([data-on]) .s-knob i {
-  border-color: var(--mute);
-}
-.s-pat-line .s-hand {
-  right: 26px;
-  bottom: 8px;
-  left: auto;
-  transform: none;
-}
-.s-pat-line[data-edge='to'] .s-hand {
-  right: auto;
-  left: 26px;
-}
-.s-pat-line .s-hand small {
-  margin-left: 8px;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-/* Under the rows, and what opens */
-.s-pat-gone {
-  margin-top: 22px;
-}
-.small-app .s-pat-gone .choices {
-  margin-top: 8px;
-}
-.small-app .s-pat-gone .choice {
-  height: 44px;
-  background: var(--slot);
+  padding: 0 13px;
+  border-radius: 22px;
+  font-size: 15px;
   line-height: 44px;
 }
-.small-app .s-pat .pat-kept {
-  margin-top: 26px;
+.s-pat .pat-things button[data-asked]::before {
+  bottom: 9px;
 }
-.s-pat .pat-kept h2 {
-  font: 650 17px/24px 'Bricolage Grotesque Variable', sans-serif;
+.s-pat .pat-things button[data-clear]::after {
+  top: 7px;
 }
-.s-pat .pat-kept .lift-drop {
-  width: 44px;
+.s-pat-plot {
+  position: relative;
+  overflow: hidden;
+  margin-top: 6px;
+  transition: height 0.4s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.s-pat-plot .pat-tip span {
+  max-width: 190px;
+}
+.s-pat-plot .pat-weekday {
+  margin-left: 2px;
+}
+.s-pat-plot .pat-month {
+  height: 30px;
+  margin-top: -4px;
+  line-height: 30px;
+}
+.small-app .s-pat .pat-pile {
+  margin: 0;
+  font-size: 13px;
+  line-height: 17px;
+}
+.small-app .s-pat .pat-pile b {
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.small-app .s-pat .pat-pile[data-tight] b {
+  gap: 4px;
+}
+.s-pat-years {
+  position: absolute;
+  z-index: 3;
+  top: -6px;
+  right: 0;
+  display: flex;
+  background: var(--desk);
+}
+.s-pat-foot {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-right: 6px;
+}
+.small-app .s-pat .pat-sort {
+  width: 92px;
   height: 44px;
-  opacity: 1;
+  padding: 0;
+  border-radius: 22px;
+  background: var(--on-desk);
+  color: var(--desk);
+  line-height: 44px;
+  text-align: center;
 }
-.s-pat .pat-line-kept b {
-  white-space: normal;
+.s-pat .pat-pull {
+  top: -12px;
+  width: 44px;
+  height: 48px;
+  margin-left: -22px;
 }
-.s-pat-dock {
+.s-pat .pat-pull i {
+  top: 11px;
+  left: 19.5px;
+}
+.small-app .s-pat-dock.desk-words {
   width: auto;
-  padding: 0 var(--gap) 10px;
+  padding: 0 16px;
 }
 .s-pat-dock .write {
   margin-top: 0;
 }
-.s-pat-dock .write-line {
-  height: 46px;
+.s-pat-day {
+  position: relative;
 }
-.s-pat-dock .write-go {
-  height: 38px;
+.s-pat-day > .s-way {
+  position: absolute;
+  z-index: 1;
+  top: -10px;
+  right: 0;
 }
-.s-pat-dock .write-reads {
-  margin: 6px 0 0;
+.s-pat-day > .s-way:first-child {
+  right: 44px;
 }
-.s-pat-about {
-  --accent: var(--area);
-  --on-accent: var(--on-area);
+.s-pat-day .pat-day dl > div {
+  line-height: 34px;
 }
-.s-pat-about .bubble {
-  animation: none;
-}
-.s-pat-about .box.pat-about > b {
-  font: 650 23px/30px 'Bricolage Grotesque Variable', sans-serif;
-}
-.s-pat-about .pat-dots {
-  width: 100%;
-  max-width: 460px;
-  height: auto;
-}
-.s-pat-change .pat-change {
-  gap: 14px;
-}
-.s-pat-change .pat-away {
-  height: 44px;
-}
-.s-pat-day-top {
-  display: flex;
-  align-items: center;
-  margin: 0 -10px;
-}
-.s-pat-day-top h2 {
-  flex: 1;
-  margin: 0;
-  font: 650 21px/44px 'Bricolage Grotesque Variable', sans-serif;
-  text-align: center;
-}
-.s-pat-day p {
-  margin: 8px 0 0;
-  font-size: 15.5px;
-  line-height: 21px;
-}
-.s-pat-sky {
-  display: flex;
-  gap: 10px;
-}
-.s-pat-day .s-pat-lit {
-  color: var(--mute);
-  font-size: 14.5px;
-}
-.s-pat-day dl {
-  margin: 12px 0 16px;
-}
-.s-pat-day dl > div {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  min-height: 34px;
-  border-top: 1px solid var(--rule);
-}
-.s-pat-day dl > div::before {
-  content: '';
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--m0);
-}
-.s-pat-day dt {
-  flex: 1;
-  color: var(--mute);
-  font-size: 14.5px;
-}
-.s-pat-day dd {
-  margin: 0;
-  font-weight: 600;
-  text-align: right;
-}
-.s-pat-day .choices {
-  gap: 7px;
-}
-.s-pat-day .choice {
+.s-pat-day .pat-day .act {
   height: 44px;
   line-height: 44px;
-}
-
-/* Not enough days yet */
-.s-pat-first {
-  display: flex;
-  gap: 8px;
-  height: 110px;
-  margin-top: 26px;
-  border-bottom: 1px solid var(--edge);
-}
-.s-pat-first i {
-  flex: 0 1 54px;
-  border-radius: 8px 8px 0 0;
-  box-shadow: inset 0 0 0 1.5px var(--rule);
-}
-.s-pat-first i[data-there] {
-  background: var(--patterns-lit);
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-}
-.s-pat .empty h2 {
-  font-size: 20px;
-}
-/* Low windows: fewer ways to begin, so that the row you pull in is on the page */
-@media (max-height: 739px) {
-  .s-pat-words {
-    min-height: 206px;
-  }
-  .s-pat-answer span + span {
-    display: none;
-  }
-  .s-pat-picks {
-    margin-top: 6px;
-  }
-}
-@media (max-height: 580px) and (min-width: 560px) {
-  .s-pat-dock {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding-bottom: 4px;
-  }
-  .s-pat-dock > .s-strip-top {
-    flex: 0 0 270px;
-  }
-  .s-pat-dock > .write {
-    flex: 1 1 0;
-  }
-}
-@media (max-width: 350px) {
-  .small-app .s-pat h1:has(.fact) {
-    font-size: 23px;
-    line-height: 30px;
-  }
-  .s-pat .pat-acts .switch button {
-    padding: 0 7px;
-    font-size: 13px;
-  }
-  .small-app .s-pat .pat-acts .act {
-    padding: 0 8px;
-    font-size: 13px;
-  }
-}
-
-/* The page gives way by itself while you pull, see SmallPatterns. */
-.small-app .s-main.of-patterns {
-  overflow-anchor: none;
 }

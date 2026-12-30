@@ -102,11 +102,13 @@ export const groups: Group[] = [
   ] },
   { name: 'Patterns', keys: [
     [['a to z'], 'A question to your days, like slept over 7h'],
-    [['←', '→'], 'From day to day. With Shift: takes in a stretch of days'],
-    [['Enter'], 'Stays on the day you are on'],
-    [['↑', '↓'], 'On the line of a row: draws it, and moves it. With Shift: in bigger steps'],
-    [['Delete'], 'On a line, or on a word of the question: takes it away'],
-    [['Alt', '↑', '↓'], 'On a line: moves its row up or down'],
+    [['S'], 'Sorts the squares into piles, and back into their weeks'],
+    [['←', '→'], 'A week earlier or later'],
+    [['↑', '↓'], 'A day earlier or later. With Shift: takes in a stretch of days'],
+    [['Enter'], 'Opens the day you are on'],
+    [['Page Up', 'Page Down'], 'The thing before or after in the line of names. [ and ] do the same'],
+    [['←', '→'], 'On an end of the scale: draws a line and moves it. With Shift: in bigger steps'],
+    [['Delete'], 'On that line, or on a word of the question: takes it away'],
   ] },
 ]
 /** Only the lines with these words in them. */
