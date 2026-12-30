@@ -134,7 +134,7 @@ function Others({ habits, onOpen }: { habits: Habits; onOpen: Props['onOpen'] })
     const foods = meals.flatMap((m) => m.foods)
     return [
       ...workoutsOn(store.workouts, day).map((w) => ({ key: w.id, place: 'gym' as Place, big: nameFor(musclesOf(w)), small: `${aboutTime(w.start, w.rough)}, ${durationText(w.minutes)}` })),
-      ...(meals.length ? [{ key: 'food', place: 'food' as Place, big: kcalText(foods), small: `${meals.length} meal${meals.length > 1 ? 's' : ''}, ${isBlank(foods) ? '' : `${isOpen(foods) ? '~' : ''}${sumGrams(gramsOf(foods).protein)} g protein, `}${withoutText(foods)}`.replace(/, $/, '') }] : []),
+      ...(meals.length ? [{ key: 'food', place: 'food' as Place, big: isBlank(foods) ? `${foods[0].name.length > 22 ? `${foods[0].name.slice(0, 21).trimEnd()}…` : foods[0].name}${foods.length > 1 ? ` and ${foods.length - 1} more` : ''}, ${kcalText(foods)}` : kcalText(foods), small: `${meals.length} meal${meals.length > 1 ? 's' : ''}, ${isBlank(foods) ? '' : `${isOpen(foods) ? '~' : ''}${sumGrams(gramsOf(foods).protein)} g protein, `}${withoutText(foods)}`.replace(/, $/, '') }] : []),
     ]
   }, [store.meals, store.workouts, day])
   if (!rows.length) return null

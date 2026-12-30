@@ -105,10 +105,10 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const laid = useMemo(() => {
     if (!text || todos.picked || (here && view === 'timetable')) return null
     // On Home nothing says whether it is planned or was done but the words and the hour.
-    if (!here && !aim) return layLine(text, { today, now: minutesNow(), evening: hour >= EVENING }, store, days, slid)
+    if (!here && !aim) return layLine(text, { today, now: minutesNow(), evening: hour >= EVENING, turned: todos.turned }, store, days, slid)
     const at = aim ?? faced ?? { date: today }
     return layDay(text, { today, now: minutesNow(), date: at.date, done: !!at.done, start: aim?.time ?? null }, store, days, slid)
-  }, [here, text, todos.picked, view, aim, faced, today, hour, store, days, slid])
+  }, [here, text, todos.picked, todos.turned, view, aim, faced, today, hour, store, days, slid])
   const slide = useCallback((key: string, hour: number) => setSlid((was) => (was.get(key) === hour ? was : new Map(was).set(key, hour))), [])
 
   // While you type "fri", Friday comes into view. What you add stays in view for a moment.

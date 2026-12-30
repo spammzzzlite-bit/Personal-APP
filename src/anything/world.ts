@@ -28,6 +28,8 @@ export interface World {
   patterns: Patterns
   later: LaterState
   links: Links
+  /** The day whose “What else did you do?” is being answered: what is said without a verb or an hour was done then. */
+  asked?: string
   openBackups: () => void
   /** The one history of the app. Both say what they did, and where. */
   history: {

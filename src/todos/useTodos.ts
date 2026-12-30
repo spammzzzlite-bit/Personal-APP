@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Routine, Todo } from '../data/format'
 import { addDays, fromKey, minutesNow } from '../data/dates'
 import { useStore } from '../data/store'
+import { tenseOf, whyNot } from '../words/tense'
 import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { clockText, timeOf } from '../health/workouts'
@@ -52,19 +53,27 @@ export function useTodos() {
   /** You said that it is the other way. */
   const [turned, setTurned] = useState(false)
   const ways = useMemo(() => (!text?.trim() || picked || aim || facing ? [] : reads.current?.(text) ?? []), [text, picked, aim, facing, today, store])
+  /** Why nothing of it can be saved here: it didn't happen, or it is a night. */
+  const why = useMemo(() => (text?.trim() && !picked ? whyNot(text) : null), [text, picked])
+  /** Words that belong to another page, which you said stay here. */
+  const [stays, setStays] = useState('')
   const draft = useMemo((): Draft | null => {
-    if (!text?.trim()) return null
+    if (!text?.trim() || why) return null
     const way = ways[turned ? 1 : 0] ?? ways[0]
     if (way) {
       const { past, ...plain } = way
       return { ...plain, ...(kind ? { kind } : {}), ...(role ? { role } : {}), ...(past && !['exam', 'due'].includes(role ?? '') ? { past } : {}) }
     }
     const now = minutesNow()
-    const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, aim ?? facing ?? { date: today }), text)
+    const at = aim ?? facing ?? { date: today }
+    // A past verb says that it is done, and "need to" that it isn't, whatever the page is on.
+    const tense = tenseOf(text)
+    const done = tense ? tense === 'did' : !!at.done
+    const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, { ...at, done }), text)
     if (!read) return null
-    const is = draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
+    const is = draftOf(read, today, now, { kind, role, done, held: !!picked })
     return is.part ? settle(is, makeDays(store, today, now / 60), today, now, picked?.id) : is
-  }, [text, kind, role, today, aim, facing, picked, store, ways, turned])
+  }, [text, why, kind, role, today, aim, facing, picked, store, ways, turned])
   const latest = useRef({ draft, picked, store })
   latest.current = { draft, picked, store }
 
@@ -74,6 +83,7 @@ export function useTodos() {
     setRole(null)
     setAim(null)
     setTurned(false)
+    setStays('')
     setPicked(null)
   }, [])
   const begin = useCallback((first = '', at?: Aim) => {
@@ -258,8 +268,8 @@ export function useTodos() {
   }, [store.problem, cancel])
 
   return useMemo(
-    () => ({ store, todos, list, today, text, draft, ways, reads, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
-    [store, todos, list, today, text, draft, ways, reads, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
+    () => ({ store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
+    [store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
   )
 }
 export type TodoState = ReturnType<typeof useTodos>

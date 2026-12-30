@@ -16,6 +16,7 @@ import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
 import { dayAside } from '../words/when'
+import { NONE, noneOn, withNone, type None } from '../front/evening'
 import { readLine, type Known, type Part } from './line'
 import { apart } from './apart'
 import { LATEST, longText, nightOf, nightsTo, offered, untilNow, savedAs, usualOf, type Night } from './sleep'
@@ -336,7 +337,9 @@ export function useHabits() {
     has: { steps: stepsBy.get(date)?.count ?? 0, water: waterBy.get(date)?.ml ?? 0 },
   }), [list, usuals, meals, workouts, unit, latestOn, sleptBy, stepsBy, waterBy])
   const line = aside?.rest ?? text
-  const parts = useMemo(() => readLine(line, knownOn(on)), [line, on, knownOn])
+  /** As long as the page asks how you slept, "1 to 9" is the answer. */
+  const asksNight = on === today && !pinned && !sleptBy.has(today) && isMorning(minutesNow())
+  const parts = useMemo(() => readLine(line, asksNight ? { ...knownOn(on), asksNight } : knownOn(on)), [line, on, knownOn, asksNight])
   const foodsOf = useCallback((p: Mark): Guess | null => (p.ready ? { name: p.ready.name, foods: p.ready.foods, whole: true } : guesses[p.name] ?? null), [guesses])
 
   const write = useCallback((to: string) => {
@@ -427,6 +430,11 @@ export function useHabits() {
     setBurst({ key: Date.now(), date, what: show })
     return true
   }, [changesFor, today, act, show])
+  /** There was none of it on a day, as the evening keeps it. */
+  const noneOf = useCallback((what: None, date: string) => {
+    const was = settings.find((s) => s.id === NONE) ?? null
+    act([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: stamp() })], noneOn(what, date, today), 'It is open again.')
+  }, [settings, act, today])
   const save = useCallback(() => {
     if (!log(parts, on)) return
     // The page stays on the day the line named.
@@ -444,11 +452,11 @@ export function useHabits() {
     if (!open.length) return save()
     // What is known doesn't wait for the meal. Only the meal stays in the line.
     if (now.length) {
-      const again = readLine(words, knownOn(on))
+      const again = readLine(words, { ...knownOn(on), asksNight })
       if (again.length === open.length && again.every((p, i) => p.is === 'meal' && p.name === open[i].name) && log(now, on)) setText(aside ? text.replace(line, words) : words)
     }
     void ask(open)
-  }, [parts, asking, foodsOf, ask, save, log, knownOn, on, aside, text, line])
+  }, [parts, asking, foodsOf, ask, save, log, knownOn, asksNight, on, aside, text, line])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()
@@ -578,13 +586,13 @@ export function useHabits() {
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key, toYesterday,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setHovered, setBack,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key, toYesterday,
   ])
 }

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { World } from '../anything/world'
 import { step, useUndo } from '../health/useUndo'
-import { dayIn } from '../todos/when'
-import { noneText, NONE, withNone, type None } from './evening'
+import { noneOn, NONE, withNone, type None } from './evening'
 
 /* The way through the evening's questions, the same in a large window and a small one. */
 
@@ -18,7 +17,7 @@ export function useNone({ gym, today }: World, onLog: OnLog, date = today) {
   return useCallback((what: None) => {
     const was = settings.find((s) => s.id === NONE) ?? null
     const by = what === 'did' ? 'todos' : what === 'gym' ? 'gym' : what === 'spent' ? 'money' : ['breakfast', 'lunch', 'dinner'].includes(what) ? 'food' : 'daily'
-    latest.current[by]([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: new Date().toISOString() })], date === today ? noneText[what] : noneText[what].replace('today', dayIn(date, today)), 'It is open again.')
+    latest.current[by]([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: new Date().toISOString() })], noneOn(what, date, today), 'It is open again.')
     onLog(by)
   }, [settings, today, date, onLog])
 }

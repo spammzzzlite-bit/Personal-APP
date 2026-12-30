@@ -87,7 +87,7 @@ export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: 
       <p><b>That’s {whereOf(read)}:</b> {read.key === 'several' ? read.detail : <>{read.title}{read.detail && <span>{read.detail.replace(/\.$/, '')}</span>}</>}</p>
       <div>
         <button type="button" className="any-else-put" {...still} onClick={put}>Put it there<kbd>Enter</kbd></button>
-        <button type="button" className="any-else-keep" {...still} onClick={() => setLeft(text)}>Leave it here</button>
+        <button type="button" className="any-else-keep" {...still} onClick={() => { setLeft(text); if (here === 'todos') world.todos.setStays(text) }}>Leave it here</button>
       </div>
     </div>
   )

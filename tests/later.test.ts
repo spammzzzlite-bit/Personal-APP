@@ -62,6 +62,8 @@ describe('what is pasted', () => {
     // No link at all.
     ['learn docker', 'Learn docker'],
     ['later: that ramen place near the station', 'That ramen place near the station'],
+    [`sql joins ${YT} must learn this`, `Sql joins | ${YT} |  |  | must`],
+    [`dekh yaar ${YT}`, `A video on YouTube | ${YT}`],
     ['must learn git rebase', 'Learn git rebase |  |  |  | must'],
     [`must read: ${DOC}`, `A Google Doc | ${DOC} |  |  | must`],
     // Broken, and what is never kept.
@@ -89,7 +91,7 @@ describe('what is pasted', () => {
     [`Priya Shah: bro read this once ${SQL}`, `How to learn SQL fast | ${SQL} |  | From Priya Shah`],
     [`this video explains dynamic programming in 20 min ${YT}`, `This video explains dynamic programming in 20 min | ${YT} |  |  | 20`],
     [`here's the doc: AI PM roadmap ${DOC}`, `AI PM roadmap | ${DOC}`],
-    [`[17/12/26, 10:31:05 PM] Dev: bhai dekh ${YT}`, `Dekh | ${YT}`],
+    [`[17/12/26, 10:31:05 PM] Dev: bhai dekh ${YT}`, `A video on YouTube | ${YT}`],
     [`sharing this article about pricing for freelancers ${SQL} worth a read`, `Pricing for freelancers | ${SQL}`],
     [`pls save this ${YT}`, `A video on YouTube | ${YT}`],
     [`Look at this 👀👀\n${SQL}`, `How to learn SQL fast | ${SQL}`],

@@ -59,7 +59,7 @@ export function readLift(text: string, unit: Unit): Lift | null {
       said.push({ value: Number(w), is, heavy: w[0] === '+' || side[i - 1] === 'at' || side[i - 1] === 'with', by: side[i - 1] === 'x' })
     })
   }
-  const found = weigh(said.filter((n) => n.is !== 'sets'), OWN.test(name), HELD.test(name))
+  const found = setsOf(said) ?? weigh(said.filter((n) => n.is !== 'sets'), OWN.test(name), HELD.test(name))
   if (!found) return null
   const { weight, reps } = found
   if (weight !== null && !(weight > 0 && weight <= LIMITS.lift)) return null
@@ -68,6 +68,18 @@ export function readLift(text: string, unit: Unit): Lift | null {
   return { name: (name[0].toUpperCase() + name.slice(1)).slice(0, 40).trim(), weight, unit: own ?? unit, reps }
 }
 
+/** The sets of one exercise in a row, "80 8 8 6" with the weight in front of all of them. */
+export const SETS_ROW = /\p{L}\s+\d+(?:\.\d+)?\s*(?:kg|lbs?)?(?:\s*[,/]?\s+\d{1,2}){3,}$/iu
+/** "45x6 45x5 40x8" and "80 8 8 6" are several sets: what is kept of them is the best, the heaviest and of those the longest. */
+function setsOf(all: Said[]): { weight: number; reps: number } | null {
+  if (all.length < 4 || all.some((n) => n.is === 'reps' || n.is === 'sets' || n.value <= 0)) return null
+  const pairs = all.length % 2 === 0 && all.every((n, i) => n.by === (i % 2 === 1))
+  const [first, ...rest] = all
+  const row = !pairs && all.every((n) => !n.by) && first.value > 15 && rest.every((n) => !n.is && !n.heavy && Number.isInteger(n.value) && n.value <= 30 && n.value < first.value)
+  if (!pairs && !row) return null
+  const sets = pairs ? all.flatMap((n, i) => (i % 2 ? [] : [{ weight: n.value, reps: all[i + 1].value }])) : rest.map((n) => ({ weight: first.value, reps: n.value }))
+  return sets.sort((a, b) => b.weight - a.weight || b.reps - a.reps)[0]
+}
 /** Which of the numbers is the weight, and which is how often. */
 function weigh(all: Said[], own: boolean, held: boolean): { weight: number | null; reps: number | null } | null {
   if (!all.length || all.length > 3) return null

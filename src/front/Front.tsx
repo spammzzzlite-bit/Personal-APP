@@ -12,6 +12,7 @@ import { minutesOf, timeOf } from '../health/workouts'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { waysOf } from '../anything/readers'
+import { elsewhere, whereOf } from '../anything/belongs'
 import { usualOf, nightsTo, offered } from '../daily/sleep'
 import type { Stroke as Lying } from '../calendar/lay'
 import { firstOf } from '../calendar/say'
@@ -313,22 +314,33 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   }, [here, reduced, open, t])
 
   /** What you type goes to its hour while you type it. */
-  const { draft } = todos
   const writes = here && todos.text !== null && !todos.picked
   const hourIn = (s: { date: string; time: string }) => daysBetween(today, s.date) * DAY + minutesOf(s.time) / 60
   /** Several things lie on the rim before they are saved, and a question is none of them. */
   const query = writes && isAsked(todos.text!)
-  const row = writes && !query ? cal.laid?.strokes ?? null : null
-  const goal = query ? null : row ? hourIn(row[0]) : writes && draft?.time ? hourIn({ date: draft.date, time: draft.time }) : null
+  /** When the words belong to another page, the box under the line says so, and nothing is drawn as if it were a to-do. */
+  const typed = todos.text ?? ''
+  const owner = useMemo(() => {
+    if (!writes || query || todos.aim || todos.facing || todos.kind || todos.role || !typed.trim() || (todos.stays && typed.startsWith(todos.stays))) return null
+    const r = elsewhere({ by: 'todos', text: typed, day: null, clear: () => undefined, home: true }, world)
+    return r && whereOf(r)
+  }, [writes, query, typed, todos.aim, todos.facing, todos.kind, todos.role, todos.stays, world])
+  const draft = owner ? null : todos.draft
+  const lies = writes && !query && !owner ? cal.laid : null
+  const row = lies?.strokes ?? null
+  const kept = lies?.kept.find((x) => x.time)
+  const goal = query || owner ? null : row?.length ? hourIn(row[0]) : lies ? (kept ? hourIn({ date: kept.date, time: kept.time! }) : null) : writes && draft?.time ? hourIn({ date: draft.date, time: draft.time }) : null
+  // Turned to an hour that was only read on the way, the dial goes back to now.
+  useEffect(() => { if (owner && live.current.away) turnTo(live.current.now) }, [owner, turnTo])
   useEffect(() => { if (goal !== null) turnTo(goal) }, [goal, turnTo])
   /** Added, it is what the mark goes to. */
   const save = useCallback(() => {
-    if (query || !(draft || row)) return
+    if (query || owner || !(draft || lies)) return
     if (goal !== null) laid.current = { id: null, hour: goal, had: new Set(todos.list.map((x) => x.id)) }
     // As in the Calendar: several things at once, and what was trained goes to Gym.
     cal.putUp()
     onLog('todos')
-  }, [query, draft, row, goal, cal, todos.list, onLog])
+  }, [query, owner, draft, lies, goal, cal, todos.list, onLog])
   // The evening is over until you do something else.
   useEffect(() => { if (ended && (away || chosen || todos.text !== null)) close() }, [ended, away, chosen, todos.text, close])
   /** What was just done is said until you turn on to something else. */
@@ -491,7 +503,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (up) return choose((slotAt(inner.get(), wideSlot) + (chosen ? -up : 0) + 10 * PLACES) % PLACES), true
     // "8200 steps" begins like the key of a place: what follows at once says that you are typing.
     const first = digit.current
-    if (first && ((/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
+    // A space right behind a lone digit is never Done, however long you thought about it.
+    if (first && ((k === ' ' && chosen) || (/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
       digit.current = null
       setChosen(false)
       bring(places.indexOf(follows ?? it.loud))
@@ -694,14 +707,14 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
                 const ends = { from: night.value.from / 60, to: night.value.to / 60, [night.part]: moving ? at - off : night.value[night.part] / 60 }
                 return ends.to > ends.from && <path className="dl-slept" style={inkOf('daily')} d={band(R - TRACK.band[1], R - TRACK.band[0], angleOf(ends.from), angleOf(ends.to))} />
               })()}
-              {(lying ?? (row && row.length > 1 ? row : [])).map((s) => <g key={s.key}>{ghost(hourIn(s), s.minutes / 60, s.text, inkOf(placeOf(s.kind)))}</g>)}
+              {(lying ?? (row && (row.length > 1 || lies!.kept.length) ? row : [])).map((s) => <g key={s.key}>{ghost(hourIn(s), s.minutes / 60, s.text, inkOf(placeOf(s.kind)))}</g>)}
               {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
             </g>
             <circle r={ring} className="dl-well" />
             <g ref={inside} className="dl-ring"><Ring shape={shape} low={(stage.h - cy) / zoom} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
             <circle r={ring - deep} className="dl-hub" />
             <circle r={ring} className="dl-edge" />
-            {(held || (goal !== null && !row)) && ghost(0, wide, held?.text ?? draft?.text)}
+            {(held || (goal !== null && !lies)) && ghost(0, wide, held?.text ?? draft?.text)}
           </g>
           <g className="dl-mark">
             <path d={`M${cx} ${top + 4}V${edge - 14}`} />
@@ -724,7 +737,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
               {away && !held && (small || !writes) && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
             </div>
             <div className="dl-says" style={right}>
-              {writes && !small ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} laid={cal.laid} asked={query} onSave={save} /></div> : (
+              {writes && !small ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} laid={cal.laid} asked={query} there={owner} onSave={save} /></div> : (
                 <>
                   <h1 ref={title} tabIndex={-1} style={{ fontSize: set.size }}>
                     {said.todo ? <Stroke rows={set.lines} k={stage.k} label={said.todo.text} onDone={() => { does(said.todo!); onLog('todos') }} onOpen={() => todos.pick(said.todo!)} /> : set.lines.map((l) => <span key={l}>{l} </span>)}

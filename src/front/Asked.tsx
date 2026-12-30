@@ -5,16 +5,18 @@ import { Check } from '../calendar/Icon'
 import { skies, SkyIcon } from '../calendar/skies'
 import { litres, mlText } from '../daily/useHabits'
 import { atText, longText, type Night } from '../daily/sleep'
+import { elsewhere, whereOf } from '../anything/belongs'
 import { layDone } from '../calendar/line'
 import { saidOf, stepsOf } from '../calendar/laid'
-import type { Stroke } from '../calendar/lay'
+import { allOf, type Stroke } from '../calendar/lay'
 import { usualMinutes } from '../calendar/days'
 import { whatsFor } from '../calendar/pieces'
 import { addDays, minutesNow } from '../data/dates'
 import type { Todo } from '../data/format'
 import { clock } from '../data/derive'
 import { kcalText } from '../food/meals'
-import { step } from '../health/useUndo'
+import { asOne, step } from '../health/useUndo'
+import { whyNot } from '../words/tense'
 import { clockText, durationText, picksInPlace, timeOf } from '../health/workouts'
 import { dayIn } from '../todos/when'
 import { endOf, roleOf } from '../todos/words'
@@ -260,13 +262,21 @@ const Spent: Part = (p) => {
 
 const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 
+const HOW_DID = 'What was it? Like played cricket 5 to 7.'
 /** What isn't asked by name: what you planned, one press each, and the rest in one line. Every thing lies on the rim before it is saved. */
 const Did: Part = (p) => {
   const { way: { onLog, onDone, onNone }, world, date, onLay } = p
   const { calendar, todos, today, gym: { store } } = world
   const [text, setText] = useWords(p)
   const [stuck, setStuck] = useState(false)
-  const laid = useMemo(() => (text.trim() ? layDone(text.replace(/[\s,;]+$/, ''), { today, now: minutesNow(), date }, store, calendar.days) : null), [text, today, date, store, calendar.days])
+  const typed = text.replace(/[\s,;]+$/, '')
+  // Money, steps and all that is another page's is read as Home's own line reads it. What is only a meal nobody knows is something you did.
+  const there = useMemo(() => {
+    if (!typed.trim()) return null
+    const r = elsewhere({ by: 'todos', text: typed, day: date, clear: () => undefined, home: true }, { ...world, asked: date })
+    return r && !['Open', 'Show'].includes(r.verb ?? '') ? r : null
+  }, [typed, date, world])
+  const laid = useMemo(() => (typed.trim() && !there ? layDone(typed, { today, now: minutesNow(), date }, store, calendar.days) : null), [typed, there, today, date, store, calendar.days])
   useEffect(() => { onLay(laid?.strokes ?? null) }, [laid, onLay])
   useEffect(() => () => onLay(null), [onLay])
   /** What was open when it was asked stays here, so that a press can be taken back. */
@@ -288,21 +298,27 @@ const Did: Part = (p) => {
   const kinds = [{ name: 'Study', kind: 'study' }, { name: 'Backchodi', kind: 'fun' }, ...whatsFor('fun', store, today).map((w) => ({ name: w.name, kind: 'fun' }))].slice(0, 5).filter((k) => !plans.some((t) => t.text === k.name) && fits(k.name, 48))
   const run = () => {
     if (!text.trim()) { onNone('did'); return onDone() }
+    if (there) {
+      asOne(() => { there.does() })
+      setText('')
+      return onLog(there.by[0] === 'todos' ? 'todos' : there.by[0] === 'money' ? 'money' : there.by[0] === 'food' ? 'food' : 'daily')
+    }
     if (!laid || laid.left.length) return setStuck(true)
     const [one] = laid.strokes
-    const [words, undone] = laid.strokes.length + laid.loose.length > 1 ? saidOf(laid, today) : [`${one.text}, written down.`, `${one.text} taken back.`]
+    const [words, undone] = allOf(laid).length > 1 || !one ? saidOf(laid, today) : [`${one.text}, written down.`, `${one.text} taken back.`]
     todos.act(stepsOf(laid, store, today), words, undone)
     setText('')
     onLog('todos')
   }
-  const says = laid?.strokes.map((s) => `${cut(s.text, 20, 1)} ${s.date === date ? '' : `${dayIn(s.date, today)} `}${s.rough ? 'around ' : ''}${clockText(s.time)}`).concat(laid.loose.map((x) => cut(x.text, 20, 1))).join(', ')
+  const says = there ? `In ${whereOf(there)}: ${there.key === 'several' ? there.detail : `${there.title}${there.detail ? `, ${there.detail}` : ''}`}` : laid && allOf(laid).map((x) => `${cut(x.text, 20, 1)} ${x.date === date ? '' : `${dayIn(x.date, today)} `}${x.rough ? 'around ' : ''}${x.time ? clockText(x.time) : ''}${x.past ? '' : ', to do'}`.trim()).concat(laid.nots.map((x) => `“${cut(x, 20, 1)}” isn’t kept`)).join(', ')
+  const counted = laid?.strokes.filter((s) => s.past) ?? []
   return (
     <Frame
-      {...p} value={laid ? durationText(laid.strokes.reduce((n, s) => n + s.minutes, 0)).replace(/ min$/, 'm').replace(' h', 'h') : <Digits text={clock(hourOf(p.at), true)} />} under={laid ? 'of it so far' : `anything ${dayOf(p)}`} word={text.trim() ? 'Write it down' : 'Nothing else'} run={run}
+      {...p} value={counted.length ? durationText(counted.reduce((n, s) => n + s.minutes, 0)).replace(/ min$/, 'm').replace(' h', 'h') : <Digits text={clock(hourOf(p.at), true)} />} under={counted.length ? 'of it so far' : `anything ${dayOf(p)}`} word={text.trim() ? 'Write it down' : 'Nothing else'} run={run}
       say={(
         <span className="dl-line">
           <input autoComplete="off" spellCheck={false} value={text} aria-label={QUESTIONS.did} placeholder="studied dbms 1h, gaming 40 min" onChange={(e) => { setText(e.target.value); setStuck(false) }} />
-          <span>{stuck ? 'What was it? Like played cricket 5 to 7.' : says ?? ''}</span>
+          <span>{!there && !laid && typed ? whyNot(typed) ?? (stuck ? HOW_DID : '') : stuck ? HOW_DID : says ?? ''}</span>
         </span>
       )}
     >

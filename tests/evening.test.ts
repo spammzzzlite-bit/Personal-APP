@@ -329,7 +329,7 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['must learn git rebase', 'Later: Learn git rebase | on the side of must learn'],
     ['watch dune', 'Later: Watch dune | for later'],
     ['watch dune friday 9pm', 'the Calendar: To-do: Watch dune | tomorrow at 9:00 PM'],
-    ['read chapter 4', 'the Calendar: Done: Read chapter 4 | today around 6:00 PM, 1 h 30 min'],
+    ['read chapter 4', 'the Calendar: To-do: Read chapter 4 | any time today'],
     ['gym 45 min, read 30 min', 'the Calendar: Done: Gym and Read | Gym, today around 6:00 PM, 45 min. Read, today around 6:45 PM, 30 min'],
     ['leg day yesterday 45 min', 'Daily: Leg day | 45 min, yesterday around 5:51 PM'],
     ['push day yesterday 6-7pm', 'Daily: Push day | 1 h, yesterday at 6:00 PM'],
@@ -386,7 +386,7 @@ function home(text: string, w: World): string {
   const asked = askedIn(line, w)
   if (asked) return plain(typeof asked === 'string' ? '! not known' : `= ${asked.title}`)
   const laid = layLine(text, { today, now: minutesNow(), evening: w.hour >= 20 }, w.gym.store, w.calendar.days)
-  if (laid) return plain(laid.strokes.map((s) => `${s.past ? 'Done' : 'To do'}: ${s.text}, ${draftWhen({ ...s, said: { day: true, time: true }, ...(s.rough ? { rough: true } : {}) } as never, today)}`).join(' + '))
+  if (laid) return plain([...laid.strokes, ...laid.loose.map((s) => ({ ...s, time: null }))].map((s) => `${s.past ? 'Done' : 'To do'}: ${s.text}, ${draftWhen({ ...s, said: { day: true, time: true } } as never, today)}`).join(' + '))
   const [d, other] = waysOf(text, w)
   return d ? plain(`${d.past ? 'Done' : d.role === 'due' ? 'Due' : d.role === 'exam' ? 'Exam' : 'To do'}: ${d.text}, ${draftWhen(d, today)}${other ? ' (or the other)' : ''}`) : '?'
 }
@@ -433,14 +433,14 @@ const HOME: Record<string, [typed: string, is: string][]> = {
     ['read 30 min', 'Done: Read, today around 6:00 PM, 30 min (or the other)'],
     ['study physics tomorrow 10 to 12', 'To do: Study physics, tomorrow, 10:00 AM to 12:00 PM'],
     ['slept 1 to 9, study 2h', '→ Daily and the Calendar: 2 things at once'],
-    ['met rahul at 4pm, buy milk', 'Done: Met rahul, buy milk, today at 4:00 PM (or the other)'],
+    ['met rahul at 4pm, buy milk', 'Done: Met rahul, today, 4:00 PM to 4:30 PM + To do: Buy milk, any time today'],
   ],
   '25:30': [
     ['played fifa 2h', 'Done: Played fifa, today around 6:00 PM, 2 h (or the other)'],
     ['studied dbms 1h, scrolled 40 min', 'Done: Studied dbms, today around 6:00 PM, 1 h + Done: Scrolled, today around 7:00 PM, 40 min'],
     ['call mom tomorrow 6pm', 'To do: Call mom, tomorrow at 6:00 PM'],
     ['gaming 11 to 1', 'Done: Gaming, today, 11:00 PM to 1:00 AM (or the other)'],
-    ['wake up 9am', 'To do: Wake up, tomorrow at 9:00 AM (or the other)'],
+    ['wake up 9am', 'To do: Wake up, tomorrow at 9:00 AM'],
     ['laundry tomorrow', 'To do: Laundry, tomorrow'],
   ],
   '08:30': [

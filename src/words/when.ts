@@ -146,6 +146,8 @@ export interface Sense {
   night?: boolean
   /** The hour now, when it has happened today: at half past ten at night "at 9" was an hour and a half ago. */
   past?: number
+  /** After midnight "at 1" was half an hour ago, and not lunch. */
+  lately?: boolean
   /** Classes start at 7 at the earliest and rarely in the evening. */
   school?: boolean
 }
@@ -156,6 +158,7 @@ export function likely(options: number[], h: number, sense: Sense): number | nul
   // In the evening the next one o'clock is the one at night.
   if (am < SMALL && (sense.night || (!sense.part && !sense.school && sense.now !== null && sense.now >= 1200))) return am
   if (sense.part) return sense.part === 'a' ? am : pm
+  if (sense.lately && sense.past! >= 1440 && am < SMALL && am + 1440 < sense.past!) return am
   if (sense.past !== undefined && pm < sense.past) return pm
   // "at 8" is the next eight o'clock today, and on another day the likelier one.
   if (sense.now !== null && !sense.school) return am >= sense.now ? am : pm
@@ -186,6 +189,8 @@ function between([, , h1, m1, a1, h2, m2, a2]: RegExpMatchArray, sense: Sense): 
   return long < 1440 ? { start, long } : null
 }
 
+/** "lab 2 to 5" is an afternoon, though "do labs 2 to 5" are some of them. */
+const LAB = /^\s*(?!(?:do|finish|read|submit|complete|write|solve)\b)(?:\p{L}+\s+)?lab\s*$/iu
 /** Takes the hours out of the words, and how long it is. */
 export function takeHours(rest: Rest, sense: Sense, loose: boolean): Hours | null {
   const range = rest.text.match(BETWEEN)
@@ -194,7 +199,7 @@ export function takeHours(rest: Rest, sense: Sense, loose: boolean): Hours | nul
     const after = rest.text.slice(range.index! + range[0].length)
     const clear = range[1] || range[3] || range[4] || range[6] || range[7]
     // "5-6" is a time at the end of the words. "Read ch 4-6" and "2-3 apples" are not.
-    if (clear || (!COUNTED.test(before) && (loose || (!after.trim() && +range[2] <= 12 && +range[5] <= 12)))) {
+    if (clear || ((!COUNTED.test(before) || (LAB.test(before) && !loose)) && (loose || (!after.trim() && +range[2] <= 12 && +range[5] <= 12)))) {
       const got = between(range, sense)
       if (got) {
         rest.cut(range)

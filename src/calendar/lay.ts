@@ -1,9 +1,11 @@
 import type { Store } from '../data/store'
-import { LAST, type Span } from '../data/dates'
-import { freeIn, type Limits } from '../day/parts'
+import { addDays, LAST, TURN, type Span } from '../data/dates'
+import { freeIn, possible, type Limits } from '../day/parts'
 import { minutesOf, timeOf } from '../health/workouts'
 import { draftOf, type Draft } from '../todos/when'
-import { atNight, readTodo } from '../todos/words'
+import { atNight, readTodo, type Read } from '../todos/words'
+import { isNight, splitLine, tenseOf, type Tense } from '../words/tense'
+import { meanings } from '../words/when'
 import { takenOn, usualMinutes, type makeDays } from './days'
 import { usualPart } from './pieces'
 
@@ -28,6 +30,7 @@ export interface Stroke {
   date: string
   text: string
   kind: string
+  role?: string
   time: string
   minutes: number
   rough: boolean
@@ -39,52 +42,125 @@ export interface Laid {
   date: string
   strokes: Stroke[]
   loose: Loose[]
+  /** An exam, a deadline, and what comes back or is for several days: each stays what it is, with its own day. */
+  kept: Draft[]
   /** What belongs somewhere else and stays in the line. */
   left: string[]
+  /** What didn't happen, which isn't kept. */
+  nots: string[]
+  /** Some of it could be meant the other way: done, or still to do. */
+  turns?: boolean
 }
+export const allOf = (l: Laid): { text: string; date: string; past?: boolean; time?: string | null; rough?: boolean; role?: string }[] => [...l.strokes, ...l.loose, ...l.kept]
 interface Where {
   today: string
   now: number
   /** The day it is for, unless its words name another. */
   date: string
-  done: boolean
+  /** null where nothing says so but the words and the hour, like on Home. */
+  done: boolean | null
+  evening?: boolean
   /** Where the first one begins, when you clicked there. */
   start: string | null
 }
 
-const CUT = /\s*[,;\n]\s*(?:and\s+)?(?:then\s+)?|\s+(?:and\s+)?then\s+|(?<=\d\s*(?:h|hrs?|hours?|m|mins?|minutes?|[ap]m)|\b(?:morning|afternoon|evening|night|hour))\s+and\s+(?!a\s+half|\d)/i
 /** What you do of an evening and need no length for to be meant as something of its own. */
 const OWN = new Set(['gym', 'study', 'fun', 'walk'])
-/** A night is written in Daily. */
-const ELSEWHERE = /^(?:i\s+)?(?:slept|sleep|woke)\b/i
+/** Past verbs are typed while the last minutes still run. */
+const NEARLY = 30
+
+/** Words about something that was done. "played cricket 5 to 7" the morning after was yesterday, and so is what would still go on now. */
+export function readDone(text: string, { today, now, date = today }: { today: string; now: number; date?: string }): Read | null {
+  const on = (date: string) => atNight(readTodo(text, today, now, { date, done: true }), text)
+  const read = on(date)
+  if (!read?.time || read.part || read.said.day || date !== today || read.date !== today || tenseOf(text) !== 'did') return read
+  const [from, to] = [minutesOf(read.time), minutesOf(read.time) + (read.said.time ? read.minutes ?? 0 : 0)]
+  return from >= now || to > now + NEARLY || (from < TURN * 60 && !/\d\s*am\b|morning/i.test(text)) ? on(addDays(today, -1)) : read
+}
+/**
+ * Whether something has happened when nobody asked: what its verb says, a day that is over, and in the evening an hour of this
+ * afternoon or evening that is over, or just how long it took. Without an hour, a length or a verb it is open: a wrong "done" is worse.
+ * `beside` something in the same line that has happened, the hours of the morning and a length alone are too.
+ */
+export function isOver(text: string, { today, now, evening, beside = false }: { today: string; now: number; evening: boolean; beside?: boolean }): boolean {
+  const tense = tenseOf(text)
+  if (tense) return tense === 'did'
+  const was = atNight(readTodo(text, today, now, { date: today, done: true }), text)
+  if (!was || was.role || was.every || was.dates || was.date > today) return false
+  if (was.date < today) return true
+  if (was.time && was.said.time && !was.part) return evening && minutesOf(was.time) < now && (minutesOf(was.time) >= 720 || beside) && !!draftOf(was, today, now, { done: true }).past
+  return !!was.minutes && (evening || beside) && (!was.part || possible(was.part, { before: now / 60 }))
+}
+
+interface One { w: string; tense: Tense; done: boolean; is: Read }
+const TILL = /\s+(?:till|until|til)\s+(\d{1,2})(?:[:.](\d\d))?\s*([ap])?\.?(?:m\b\.?)?[\s.!]*$/i
+/** "studied from 8 to 10 and then watched anime till 12": it began when the one before ended. */
+function goesOn(x: One, last: One | undefined, today: string, now: number, read: (w: string) => Read | null): Read | null {
+  const m = x.w.match(TILL)
+  if (!m || !last?.is.time || !last.is.minutes || !last.is.said.time || last.is.part) return null
+  const is = read(x.w.slice(0, m.index))
+  if (!is || is.said.time || is.said.day) return null
+  const lay = () => {
+    const from = minutesOf(last.is.time!) + last.is.minutes!
+    return [from, Math.min(...meanings(+m[1], +(m[2] ?? 0), m[3]?.toLowerCase() as 'a' | 'p' | undefined).map((e) => (e - from + 2880) % 1440 || 1440))]
+  }
+  let [from, long] = lay()
+  if (x.done && last.is.date === today && from + long > now + NEARLY && from - long >= 720 && !/\d\s*[ap]\.?m\b/i.test(last.w)) {
+    last.is = { ...last.is, time: timeOf(minutesOf(last.is.time) - 720) }
+    ;[from, long] = lay()
+  }
+  return long <= 720 ? { ...is, date: last.is.date, time: timeOf(from), minutes: long, said: { ...is.said, time: true } } : null
+}
 
 /**
  * Lays a line of several things along the day: "study physics 2h evening, gaming 1h, then gym 45 min". What has an hour stands there,
  * what has a part of the day where that is free, and everything else right behind what was said before it. What you pulled
  * yourself (`slid`) stays, and what follows it comes along. What says nothing about when goes to Any time, as long as it is
- * something of its own. Null when the line is one thing: "buy milk, eggs" is one.
+ * something of its own. An exam, a deadline and what comes back stay what they are. Null when the line is one thing: "buy milk, eggs" is one.
  */
-export function layDay(line: string, { today, now, date, done, start }: Where, store: Store, days: Days, slid: ReadonlyMap<string, number> = new Map()): Laid | null {
-  const words = line.split(CUT).map((w) => w.trim()).filter((w) => /\p{L}{2}/u.test(w))
+export function layDay(line: string, where: Where, store: Store, days: Days, slid: ReadonlyMap<string, number> = new Map()): Laid | null {
+  const { today, now, date, done, evening = false, start } = where
+  const words = splitLine(line).filter((w) => /\p{L}{2}/u.test(w))
   if (words.length < 2) return null
-  const left = words.filter((w) => ELSEWHERE.test(w))
-  const read = words.filter((w) => !ELSEWHERE.test(w)).map((w) => ({ w, is: atNight(readTodo(w, today, now, { date, done }), w) }))
-  if (!read.length || read.some(({ is }) => !is || is.every || is.dates || is.role)) return null
-  // A day that is said once is for all of them.
-  const named = read.find(({ is }) => is!.said.day)?.is!.date
-  const all = read.map(({ w, is }) => ({ w, is: named && !is!.said.day ? atNight(readTodo(w, today, now, { date: named, done: named <= today }), w)! : is! }))
-  const sized = ({ is }: (typeof all)[number]) => !!is.minutes || is.said.time
-  const lies = (x: (typeof all)[number]) => sized(x) || (done && OWN.has(x.is.kind))
-  // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is anything beside two that have their hour.
-  const many = all.filter(sized).length
-  if (!many || (many < 2 && !all.every(lies) && !all.every((x) => x.is.kind !== 'plain'))) return null
+  const nots = words.filter((w) => tenseOf(w) === 'not')
+  // A night is written in Daily.
+  const left = words.filter((w) => !nots.includes(w) && (isNight(w) || /^(?:i\s+)?sleep(?:\s+\d+\s*h\w*)?$/i.test(w)))
+  const own = words.filter((w) => !nots.includes(w) && !left.includes(w))
+  const beside = done === null && own.some((w) => isOver(w, { today, now, evening }))
+  const all: One[] = []
+  for (const w of own) {
+    const tense = tenseOf(w)
+    const was = tense === 'did' || (tense !== 'ahead' && (done ?? isOver(w, { today, now, evening, beside })))
+    // What is only wanted is not for a day that is over.
+    const on = !was && done && date < today ? today : date
+    const read = (w: string) => (was ? readDone(w, { today, now, date: on }) : atNight(readTodo(w, today, now, { date: on, done: false }), w))
+    const x = { w, tense, done: was } as One
+    const is = goesOn(x, all.at(-1), today, now, read) ?? read(w)
+    if (!is) return null
+    all.push({ ...x, is })
+  }
+  if (!all.length) return null
+  const strict = ({ is }: One) => is.role === 'exam' || is.role === 'due' || !!is.every || !!is.dates
+  // A day that is said once is for all of them, but not that of an exam, and never against what the verb says.
+  const named = all.find((x) => x.is.said.day && !strict(x))?.is.date
+  if (named) for (const x of all) {
+    if (x.is.said.day || strict(x) || (named > today ? x.tense === 'did' : named < today && x.tense === 'ahead')) continue
+    if (named !== today) x.done = named < today
+    x.is = atNight(readTodo(x.w, today, now, { date: named, done: x.done }), x.w)!
+  }
+  const sized = ({ is }: One) => !!is.minutes || is.said.time
+  const lies = (x: One) => sized(x) || (x.done && OWN.has(x.is.kind))
+  const placed = (x: One) => sized(x) || x.is.said.day || strict(x)
+  // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is what follows something with its hour, and anything beside two that have theirs.
+  const apart = (x: One, i: number) => x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || (placed(x) && i < all.length - 1)
+  const many = all.filter(placed).length
+  if (all.length > 1 && !all.every((x) => x.tense === 'did') && (!many || (many < 2 && !all.every(lies) && !all.every(apart)))) return null
 
-  const on = named ?? date
   const taken = new Map<string, Span[]>()
   const seen = new Map<string, number>()
-  /** Where the one before ended. */
-  let end: number | null = start ? minutesOf(start) / 60 : null
-  const lying = all.filter(lies).map(({ w, is }) => {
+  /** Where the one before ended, of what was and of what is to come. */
+  const ends = new Map<string, number>()
+  const lying = all.filter((x) => !strict(x) && lies(x)).map(({ w, is, done }) => {
     const name = w.toLowerCase()
     seen.set(name, (seen.get(name) ?? 0) + 1)
     const key = `${name} ${seen.get(name)}`
@@ -92,7 +168,9 @@ export function layDay(line: string, { today, now, date, done, start }: Where, s
     const long = minutes / 60
     const day = is.date
     const past = day < today || (day === today && done)
-    const full = taken.get(day) ?? takenOn(days.on(day), past)
+    const row = `${day} ${past}`
+    const end = ends.get(row) ?? (!ends.size && start ? minutesOf(start) / 60 : null)
+    const full = taken.get(row) ?? takenOn(days.on(day), past)
     const within: Limits = day !== today ? {} : past ? { before: now / 60 } : { after: now / 60 }
     const after = (from: number): number => {
       // Behind it, or behind what is in the way.
@@ -106,24 +184,26 @@ export function layDay(line: string, { today, now, date, done, start }: Where, s
     if (from === null && part) from = freeIn(part, minutes, full, end !== null ? { ...within, after: Math.max(within.after ?? 0, end) } : within) ?? freeIn(part, minutes, full, within) ?? freeIn(part, minutes, [], within) ?? (is.time ? minutesOf(is.time) / 60 : null)
     from ??= after(Math.max(end ?? 0, within.after ?? 0))
     from = Math.max(0, Math.min(from, LAST - 0.25))
-    end = Math.min(LAST, from + long)
-    taken.set(day, [...full, [from, end]])
-    return { key, day, from, long, past, fixed: own !== undefined || said !== null, is, minutes }
+    ends.set(row, Math.min(LAST, from + long))
+    taken.set(row, [...full, [from, Math.min(LAST, from + long)]])
+    return { key, day, row, from, long, past, fixed: own !== undefined || said !== null, is, minutes }
   })
   // What has happened is over by now, so what would run on past it, or into the next one, was that much earlier.
   for (let i = lying.length - 1; i >= 0; i--) {
-    const [x, next] = [lying[i], lying[i + 1]]
-    const until = Math.min(x.past && x.day === today ? now / 60 : LAST, next && next.day === x.day && x.from <= next.from ? next.from : LAST)
+    const x = lying[i]
+    const next = lying.slice(i + 1).find((n) => n.row === x.row)
+    const until = Math.min(x.past && x.day === today ? now / 60 : LAST, next && x.from <= next.from ? next.from : LAST)
     if (!x.fixed && x.from + x.long > until + 0.01) x.from = Math.max(0, Math.floor((until - x.long) * 12 + 0.001) / 12)
   }
   const strokes = lying.map(({ key, day, from, past, fixed, is, minutes }): Stroke => {
     const time = timeOf(Math.round(from * 60))
     const d = draftOf({ ...is, time, minutes, part: undefined }, today, now, { done: past })
-    return { key, date: day, text: is.text, kind: is.kind, time, minutes, rough: !fixed || !!(is.rough && !is.part && !slid.has(key)), past: !!d.past }
+    return { key, date: day, text: is.text, kind: is.kind, ...(is.role ? { role: is.role } : {}), time, minutes, rough: !fixed || !!(is.rough && !is.part && !slid.has(key)), past: !!d.past }
   })
-  const loose = all.filter((x) => !lies(x)).map(({ w, is }, i): Loose => {
+  const loose = all.filter((x) => !strict(x) && !lies(x)).map(({ w, is, done }, i): Loose => {
     const d = draftOf({ ...is, part: undefined }, today, now, { done: is.date < today || (is.date === today && done) })
-    return { key: `${w.toLowerCase()} any ${i}`, date: is.date, text: is.text, kind: is.kind, past: !!d.past }
+    return { key: `${w.toLowerCase()} any ${i}`, date: is.date, text: is.text, kind: is.kind, ...(is.role ? { role: is.role } : {}), past: !!d.past }
   })
-  return { date: on, strokes, loose, left }
+  const kept = all.filter(strict).map(({ is, done }) => settle(draftOf(is, today, now, { done }), days, today, now))
+  return { date: named ?? (strokes[0] ?? loose[0] ?? kept[0]).date, strokes, loose, kept, left, nots, turns: all.some((x) => !x.tense && !strict(x) && x.is.date === today || !x.tense && !strict(x) && !x.is.said.day) }
 }

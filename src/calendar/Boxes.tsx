@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import type { Lesson, Workout } from '../data/format'
 import { addDays, fromKey } from '../data/dates'
 import { clock } from '../data/derive'
@@ -12,6 +12,7 @@ import { partOf, parts, possible } from '../day/parts'
 import { Choice, Exact, Fact, long, still } from './Answers'
 import { Bubble } from './Bubble'
 import { inkOf } from './DayRow'
+import { allOf } from './lay'
 import { Icon } from './Icon'
 import { DateToken, MonthGrid } from './MonthGrid'
 import { called, calls, lengths, pieceFor, pieceOf, pieces, whatsFor, type PieceId } from './pieces'
@@ -139,6 +140,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
   const list = ideas()
   const other = laid ? undefined : clash(cal)
   const all = laid?.strokes.reduce((sum, s) => sum + s.minutes, 0) ?? 0
+  const things = laid ? allOf(laid) : []
   const change = (c: Change) => {
     if (picked) {
       cal.change(c)
@@ -185,13 +187,15 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         </div>
         {laid && (
           <>
-            <p><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.loose.length > 0 && <>, and {laid.loose.map((x) => x.text).join(', ')} any time</>}{laid.date !== today && `, ${onDay(laid.date, today)}`}.<span className="laid-pull"> Pull one, and what follows it comes along.</span></p>
+            <p>{laid.strokes.length > 0 && <><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.loose.length > 0 && <>, and </>}</>}{laid.loose.length > 0 && <>{laid.loose.map((x) => x.text).join(', ')} any time</>}{laid.strokes.length + laid.loose.length > 0 && <>{laid.date !== today && `, ${onDay(laid.date, today)}`}. </>}{laid.kept.length > 0 && <>{laid.kept.map((x, i) => <Fragment key={i}>{i ? ', ' : ''}<b>{x.text}</b>, {x.every ? daysText(x.every) : x.dates ? listed(x.dates, x, today) : whenText(x, today)}</Fragment>)}. </>}{laid.strokes.length > 0 && <span className="laid-pull">Pull one, and what follows it comes along.</span>}</p>
+            {laid.nots.length > 0 && <p>“{laid.nots.join(', ')}” isn’t kept: it didn’t happen.</p>}
             {laid.left.length > 0 && <p>Stays in the line: “{laid.left.join(', ')}”. A night is written in Daily.</p>}
-            <div className="acts"><button type="submit" className="solid" {...still}>{[...laid.strokes, ...laid.loose].every((s) => s.past) ? (laid.strokes.length + laid.loose.length === 1 ? 'I did this' : 'I did these') : laid.strokes.length + laid.loose.length === 1 ? 'Add' : `Add ${laid.strokes.length + laid.loose.length}`}</button></div>
+            <div className="acts"><button type="submit" className="solid" {...still}>{things.every((s) => s.past) ? (things.length === 1 ? 'I did this' : 'I did these') : things.length === 1 ? 'Add' : `Add ${things.length}`}</button></div>
           </>
         )}
+        {!laid && todos.why && <p role="status">{todos.why}</p>}
         {!laid && !id && !picked && aim && <p>{upper(whenText({ ...aim, time: aim.time ?? null }, today))}</p>}
-        {!laid && (!id || kinds) && !picked && <div className="choices kinds">{spots.map((p) => <button key={p.id} type="button" className="choice" aria-pressed={p.id === id} style={inkOf(p.kind)} {...still} onClick={() => { setKinds(false); cal.turn(p.id) }}><Icon id={p.id} kind={p.kind} /><span>{p.name}</span></button>)}</div>}
+        {!laid && (!id || kinds) && !picked && !todos.why && <div className="choices kinds">{spots.map((p) => <button key={p.id} type="button" className="choice" aria-pressed={p.id === id} style={inkOf(p.kind)} {...still} onClick={() => { setKinds(false); cal.turn(p.id) }}><Icon id={p.id} kind={p.kind} /><span>{p.name}</span></button>)}</div>}
         {id === 'gym' && did && !picked && !cal.muscles && <p>What did you train?</p>}
         {list.length > 0 && !kinds && <div className="choices ideas">{fitting(list).map(({ w, on }) => <Choice key={w.name} on={on} onClick={() => cal.refine({ what: w })}>{w.name}</Choice>)}</div>}
         {laid ? null : strange

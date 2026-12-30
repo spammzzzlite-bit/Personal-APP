@@ -1,6 +1,7 @@
 import { addDays } from '../data/dates'
 import { lists, type Saved } from '../data/format'
 import type { DayNote, Dose, Meal, Setting, Sleep, Spend, Steps, Supplement, Todo, Water, Weight, Workout } from '../data/format'
+import { dayIn } from '../todos/when'
 import { slotOf } from '../food/slots'
 import type { Said } from './facts'
 
@@ -32,6 +33,8 @@ export type None = 'weight' | 'water' | 'steps' | 'supplements' | 'breakfast' | 
 export const noneText: Record<None, string> = {
   weight: 'No weigh-in today.', water: 'No water today.', steps: 'Steps not counted today.', supplements: 'Nothing taken today.', breakfast: 'No breakfast today.', lunch: 'No lunch today.', dinner: 'No dinner today.', gym: 'No gym today.', spent: 'Nothing spent today.', did: 'Nothing else today.',
 }
+/** The same for a day that is over. */
+export const noneOn = (what: None, date: string, today: string) => (date === today ? noneText[what] : noneText[what].replace('today', dayIn(date, today)))
 /** It is kept as a choice, "2026-12-17 gym lunch; 2026-12-16 spent", and only counts for its day: nothing is made up in a log for it. */
 export const NONE = 'none-today'
 const nones = (settings: Setting[]) => (settings.find((s) => s.id === NONE)?.value ?? '').split(';').map((x) => x.trim().split(' ')).filter(([date]) => date)

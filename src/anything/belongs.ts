@@ -81,6 +81,8 @@ export function elsewhere({ by, text, day, home }: Written, world: World): Read 
   const alone = best.key === 'several'
   // How a day was, and a class with its days, are no to-dos.
   if (home && best.sure >= 0.9 && (best.key === 'sky' || best.key === 'lesson')) return best
+  // "no gym today" is an answer the evening keeps, wherever it is written.
+  if (best.key === 'none' || (home && best.key === 'to-daily')) return best
   if (!alone && best.by[0] === by) return null
   if (by === 'todos' && alone) return best
   // What they said and when to write again is one thing here.

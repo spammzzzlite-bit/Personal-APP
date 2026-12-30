@@ -84,6 +84,8 @@ export interface Draft extends Read {
   /** It is over already, so it is saved as done. */
   past?: boolean
 }
+/** What says until when, and has more than this many minutes to go, is not done yet. */
+const LEFT = 15
 /** What words that were read come to. `done` says that it happened, and `held` that something that is there is being changed. */
 export function draftOf(read: Read, today: string, now: number, { kind, role, done, held }: { kind?: string | null; role?: string | null; done?: boolean; held?: boolean } = {}): Draft {
   let { date } = read
@@ -92,8 +94,8 @@ export function draftOf(read: Read, today: string, now: number, { kind, role, do
   const isRole = role ?? read.role
   // A part of the day is over with its last hour, and can have been it from its first quarter on.
   const over = date < today || (date === today && !!read.minutes && !!read.time && (read.part ? endOfPart(read.part) <= now : minutesOf(read.time) + read.minutes <= now))
-  const was = !!done && (date < today || (date === today && (!read.time || (read.part ? possible(read.part, { before: now / 60 }) : minutesOf(read.time) < now))))
-  const past = (over || was) && !held && !read.every && !read.dates && !['exam', 'due'].includes(isRole ?? '')
+  const was = !!done && (date < today || (date === today && (!read.time || (read.part ? possible(read.part, { before: now / 60 }) : minutesOf(read.time) < now && !(read.said.time && read.minutes && minutesOf(read.time) + read.minutes > now + LEFT)))))
+  const past = (over || was) && !read.said.ahead && !held && !read.every && !read.dates?.some((d) => d >= today) && !['exam', 'due'].includes(isRole ?? '')
   const { role: _, ...rest } = read
   return { ...rest, date, kind: kind ?? read.kind, ...(isRole ? { role: isRole } : {}), ...(past ? { past } : {}) }
 }

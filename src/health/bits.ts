@@ -2,7 +2,7 @@ import { apart } from '../anything/match'
 import { LONE, readGym, readLine, type Part } from '../daily/line'
 import type { Unit, Workout } from '../data/format'
 import { convert } from '../weight/trend'
-import { historyOf, readLift, sameLift, setText, type History } from './lifts'
+import { SETS_ROW, historyOf, readLift, sameLift, setText, type History } from './lifts'
 import { isMuscle } from './muscles'
 import { nameFor } from './workouts'
 
@@ -43,7 +43,7 @@ function cutUp(piece: string, k: Known, had: History[]): Chunk[] {
     best[to] = { cost: best[to - 1].cost + 1, from: to - 1, is: null }
     for (let from = Math.max(0, to - 9); from < to; from++) {
       const words = w.slice(from, to).join(' ')
-      const lift = TIMES.test(words) && !WHEN.test(words) ? readLift(words, k.unit) : null
+      const lift = (TIMES.test(words) || SETS_ROW.test(words)) && !WHEN.test(words) ? readLift(words, k.unit) : null
       const cost = best[from].cost + (lift ? (had.some((h) => sameLift(h.name, lift.name)) ? 0.001 : 0.02) : readGym(words, k) ? 0.01 : 9)
       if (cost < best[to].cost) best[to] = { cost, from, is: lift ? 'lift' : 'gym' }
     }

@@ -293,7 +293,7 @@ const LINES: [line: string, area: string | null, title: string][] = [
   // Outreach
   ['wrote to kite labs', 'outreach', 'Kite Labs'], ['kite labs replied, wants a call friday 4pm', 'outreach', 'Kite Labs'], ['follow up fernway in 5 days', 'outreach', 'Fernway'], ['nova offer 9k a page', 'outreach', 'Nova Studio'], ['kite labs no', 'outreach', 'Kite Labs'], ['applied to blue finch', 'outreach', 'Blue Finch'],
   ['blue finch growth intern', 'outreach', 'Blue Finch'], ['kite labs 15k a month', 'outreach', 'Kite Labs'], ['talked with ana', 'outreach', 'Humble Robots'], ['emailed the samples to orbit tea', 'outreach', 'Orbit Tea'], ['kite labs: they moved offices', 'outreach', 'Kite Labs'],
-  ['wrote to mom', 'calendar', 'Done: Wrote to mom'], ['texted raj', 'calendar', 'To-do: Texted raj'], ['call kite labs', 'calendar', 'To-do: Call kite labs'],
+  ['wrote to mom', 'calendar', 'Done: Wrote to mom'], ['texted raj', 'calendar', 'Done: Texted raj'], ['call kite labs', 'calendar', 'To-do: Call kite labs'],
   // Health and the Calendar, as before
   ['8200 steps', 'health', '8,200 steps'], ['dal rice', 'health', 'Dal rice'], ['push day 1h', 'health', 'Push day'], ['500', 'health', '1.25 l of water'], ['water 2l', 'health', '2 l of water'], ['good day', 'calendar', 'A good day'], ['dentist tomorrow 10', 'health', 'To-do: Dentist'], ['dinner with raj 3/4 at 8', 'health', 'To-do: Dinner with raj'],
   // Several at once

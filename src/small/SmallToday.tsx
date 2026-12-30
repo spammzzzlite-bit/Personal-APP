@@ -1,3 +1,4 @@
+import { allOf } from '../calendar/lay'
 import { useEffect, useMemo } from 'react'
 import type { World } from '../anything/world'
 import { inkOf, inks } from '../calendar/DayRow'
@@ -70,7 +71,7 @@ export function TodaySheets({ world }: { world: World }) {
   const { picked, text } = todos
   if (cal.noting) return <Sheet label="A line about the day" quiet onClose={() => cal.setNoting(null)}><LineBox stage={plainStage()} cal={cal} date={cal.noting} /></Sheet>
   if (text === null) return null
-  return <Sheet key={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} quiet={!!picked || (!!cal.taken && cal.taken !== 'todo' && cal.taken !== 'other')} onClose={() => putAway(world)}><ItemBox stage={plainStage()} cal={cal} home={picked ? () => undefined : undefined} />{!picked && !cal.laid && todos.ways.length > 1 && <button type="button" className="quiet s-more-link" {...still} onClick={todos.flip}>{todos.draft?.past ? 'Still to do?' : 'Done already?'}</button>}</Sheet>
+  return <Sheet key={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} quiet={!!picked || (!!cal.taken && cal.taken !== 'todo' && cal.taken !== 'other')} onClose={() => putAway(world)}><ItemBox stage={plainStage()} cal={cal} home={picked ? () => undefined : undefined} />{!picked && (cal.laid ? cal.laid.turns && !todos.aim && !todos.facing : todos.ways.length > 1) && <button type="button" className="quiet s-more-link" {...still} onClick={todos.flip}>{(cal.laid ? allOf(cal.laid).some((x) => x.past) : todos.draft?.past) ? 'Still to do?' : 'Done already?'}</button>}</Sheet>
 }
 /** Closes what is being written. What you had typed isn't lost: undo brings it back. */
 export function putAway({ todos, calendar: cal }: World) {

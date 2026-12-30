@@ -1,21 +1,22 @@
 import type { AreaId } from '../modules'
 import { addDays } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
+import { ALARM, tenseOf, withoutDone } from '../words/tense'
 import { AND, COUNTED, DAYLIST, DAYS, daysIn, endOfPart, hourOf, likely, meanings, MONTH, ONEDAY, Rest, SMALL, takeDate, takeHours, takeLong, takeNear, takeNth, takePart, weekdayOf, type Part, type Sense } from '../words/when'
 
 export { DAYS, Rest, takeDate }
 
 /** What a to-do can be. The ids are saved, so they are permanent. The first word that fits decides. */
 export const kinds = [
-  { id: 'gym', area: 'health', words: 'gym|work ?out|lift|weights|train|training|(?:push|pull|leg|chest|back|arm|shoulder|abs?|core|upper|lower)s?(?: body)? day' },
-  { id: 'walk', area: 'health', words: 'walk|run|ran|jog|jogging|hike|swim|swimming|cycle|cycling|cardio|treadmill|yoga|stretch' },
+  { id: 'gym', area: 'health', words: 'gym|work ?out|lift|trained|weights|train|training|(?:push|pull|leg|chest|back|arm|shoulder|abs?|core|upper|lower)s?(?: body)? day' },
+  { id: 'walk', area: 'health', words: 'walk|walked|run|ran|jog|jogged|jogging|hike|swim|swimming|cycle|cycling|cardio|treadmill|yoga|stretch' },
   { id: 'meal', area: 'health', words: 'eat|cook|breakfast|lunch|dinner|meal|snack' },
   { id: 'care', area: 'health', words: 'doctor|dentist|physio|check-?up|haircut|barber|vaccine|pharmacy|blood test|eye test' },
-  { id: 'study', area: 'college', words: 'study|studying|lecture|class|exam|midterm|mid-?sem|finals|viva|test|quiz|homework|assignment|essay|lab|revise|revision|flash ?cards|seminar|tutorial|project|report|submit|thesis|library|presentation|notes|read (?:ch|chapter|chapters|pages?|paper)|learn|practi[cs]e' },
+  { id: 'study', area: 'college', words: 'study|studying|studied|revised|lecture|class|exam|midterm|mid-?sem|finals|viva|test|quiz|homework|assignment|essay|lab|revise|revision|flash ?cards|seminar|tutorial|project|report|submit|thesis|library|presentation|notes|read (?:ch|chapter|chapters|pages?|paper)|learn|practi[cs]e' },
   { id: 'money', area: 'money', words: 'pay|rent|bills?|bank|transfer|budget|refund|invoice|fees?|tax|taxes|salary' },
-  { id: 'shop', area: 'money', words: 'buy|shop|shopping|groceries|order|market' },
-  { id: 'call', area: 'calendar', words: 'call|phone|ring|text|e-?mail|message|reply|answer|write to' },
-  { id: 'home', area: 'calendar', words: 'clean|laundry|wash|dishes|tidy|vacuum|trash|rubbish|bins?|pack|iron|water the|fix' },
+  { id: 'shop', area: 'money', words: 'buy|bought|shop|shopping|groceries|order|market' },
+  { id: 'call', area: 'calendar', words: 'call|called|phone|ring|text|e-?mail|message|reply|answer|write to' },
+  { id: 'home', area: 'calendar', words: 'clean|cleaned|laundry|wash|dishes|tidy|vacuum|trash|rubbish|bins?|pack|iron|water the|fix' },
   { id: 'read', area: 'calendar', words: 'read|book' },
   { id: 'people', area: 'calendar', words: 'meet|meeting|coffee|tea|party|birthday|cinema|movie|visit|friends?|date with' },
   { id: 'fun', area: 'calendar', words: 'ba[ck]?kchodi|time ?pass|chill(?:ing)?|hang(?:ing)? out|gam(?:es?|ing)|reels|scroll(?:ing)?|netflix|youtube|insta(?:gram)?|series|anime|adda|gossip' },
@@ -64,11 +65,8 @@ export interface Read {
   /** Only the part of the day was said: it goes where that is free (`settle` in calendar/lay.ts). Never saved. */
   part?: Part
   /** What was said in words, and not filled in. */
-  said: { day: boolean; time: boolean }
+  said: { day: boolean; time: boolean; /** It is only wanted, so it is never over. */ ahead?: boolean }
 }
-
-/** Said like this it has happened. */
-export const DID = /^\s*(?:and\s+)?(?:(?:i|we)\s+)?(?:just\s+)?(?:ran|walked|jogged|swam|cycled|trained|played|watched|cleaned|washed|cooked|baked|met|finished|completed|attended|bunked|skipped|studied|revised|learn(?:ed|t)|practi[cs]ed|solved|coded|wrote(?! to\s*$)|worked|scrolled|gamed|chilled|hung out|went|visited|called|talked|spoke|helped|submitted|made|did|had|ate|bought|paid|got|took|gave|saw|fixed|packed|drove|travelled|partied|attended|shopped|napped)\b|\S\s+(?:khela|kheli|kiya|kiye|gaya|gayi|padha|padhi|dekha|dekhi|mila|mile)\b/i
 
 /** Leaves the small words out that only led to a day, an hour or a length. */
 const clean = (text: string) => {
@@ -96,10 +94,13 @@ export interface Aim {
   ahead?: boolean
 }
 
-/** "kal lab record submit karna hai": the verb says that kal is tomorrow, and nothing else. Without one it can be either day, and stays a word. */
+/** "kal lab record submit karna hai": the verb says that kal is tomorrow, and "khela" that it was yesterday. Without one it can be either day, and stays a word. */
 const TO_DO = /\s+(?:karna|karni|karne|krna|jana|jaana|dena|deni|lena|leni)(?:\s+hai|\s+hain?)?[\s.!]*$/i
-const hindi = (t: string) => {
-  const told = t.replace(/\baaj\b/gi, 'today').replace(/\braat ko\b/gi, 'at night').replace(/\bsh?aam ko\b/gi, 'in the evening').replace(/\bsubah\b/gi, 'in the morning')
+const hindi = (t: string, was: boolean) => {
+  const told = t.replace(/\baaj\b/gi, 'today').replace(/\braat ko\b/gi, 'at night').replace(/\bsh?aam ko\b/gi, 'in the evening').replace(/\bsubah\b/gi, 'in the morning').replace(/\buthna(?: hai)?\b/gi, 'wake up')
+    // "shaam 6 baje" is at six in the evening.
+    .replace(/\braat (?=\d)/gi, 'at night ').replace(/\bsh?aam (?=\d)/gi, 'in the evening ').replace(/(?:\bat )?\b(\d{1,2}(?::\d\d)?) ?(?:baje|bje)\b(?: (?:se|ko))?/gi, 'at $1')
+  if (was) return told.replace(/\bkal\b/gi, 'yesterday')
   return TO_DO.test(told) ? told.replace(TO_DO, '').replace(/\bkal\b/gi, 'tomorrow').replace(/\bparso\b/gi, 'day after tomorrow') : told
 }
 
@@ -108,7 +109,11 @@ const hindi = (t: string) => {
  * "Stretch every day". The rest of the words are what it is.
  */
 export function readTodo(typed: string, today: string, now: number, aim: Aim = { date: today }): Read | null {
-  const rest = new Rest(` ${hindi(typed.replace(/\s+/g, ' ').trim())} `)
+  const tense = tenseOf(typed)
+  // What is only wanted has not happened, wherever it is written.
+  if (tense === 'ahead' && aim.done) aim = { ...aim, done: false }
+  const wakes = ALARM.test(typed)
+  const rest = new Rest(` ${hindi(withoutDone(typed.replace(/\s+/g, ' ').trim()), tense === 'did')} `)
   let day: string | null = null
   let list: number[] | null = null
   let every: number[] | undefined
@@ -156,9 +161,10 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
     if (found) {
       const names = daysIn(found[1])
       // Next to other days, or on a page of another week, the first one that comes counts. By itself today's name is next week's.
-      const from = day ?? aim.date
+      const from = tense === 'did' ? today : day ?? aim.date
       const inclusive = names.length > 1 || from !== today
-      list = names.map((n) => (n - weekdayOf(from) + 7) % 7 || (inclusive ? 0 : 7)).sort((a, b) => a - b)
+      // "went to gym on monday" was the last one.
+      list = names.map((n) => (tense === 'did' ? -((weekdayOf(today) - n + 7) % 7 || 7) : (n - weekdayOf(from) + 7) % 7 || (inclusive ? 0 : 7))).sort((a, b) => a - b)
       day = from
       rest.cut(found)
     }
@@ -168,14 +174,14 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   const six = hour && +hour[1] >= 1 && +hour[1] <= 12 && !COUNTED.test(rest.text.slice(0, hour.index)) && !/(?:\bto|-|–|till|until)$/i.test(rest.text.slice(0, hour.index).trim()) ? hour : null
   if (six) rest.cut(six)
   const isThis = /\sthis\s+(?:morning|afternoon|evening)\b/i.test(rest.text)
-  part = takePart(rest, !!day || !!every) ?? part
+  part = takePart(rest, !!day || !!every || wakes) ?? part
   if (isThis && part && !day) day = today
 
   // At what time
   const first = list ? addDays(day!, list[0]) : day ?? aim.date
   const isToday = first === today && !every
   // A bare number right after the day is the hour: "Dentist tomorrow 10".
-  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, ...(part ? { part: part === 'morning' ? 'a' : 'p' } : {}), night: /^(?:to|last )night$/.test(near?.word ?? '') || part === 'late', ...(isToday && aim.done && !/breakfast/i.test(typed) ? { past: now } : {}) }
+  const sense: Sense = { now: isToday && !aim.done && !(near && part) ? now : null, ...(part ? { part: part === 'morning' ? 'a' : 'p' } : wakes && !/\b12\b/.test(typed) ? { part: 'a' } : {}), night: /^(?:to|last )night$/.test(near?.word ?? '') || part === 'late', ...(isToday && aim.done && !/breakfast/i.test(typed) ? { past: now, lately: !/\b(?:lunch|class|lectures?|labs?|college)\b/i.test(typed) } : {}) }
   const before = rest.text
   let found = takeHours(rest, sense, false)
   if (!found && six) found = { start: likely(meanings(+six[1], 0, undefined), +six[1], sense)! }
@@ -204,7 +210,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
     }
   }
   // A time that is well over can only be tomorrow's, unless you said today or are looking at that spot. An evening with a length, late at night, is what you did.
-  const over = !!found && (around ? endOfPart(around) <= now && !(long && around !== 'morning' && now >= 1200) : found.start + (long ?? 60) <= now)
+  const over = !!found && (around ? endOfPart(around) <= now && !(long && around !== 'morning' && now >= 1200 && tense !== 'ahead') : found.start + (wakes ? 0 : long ?? 60) <= now)
   if (found && over && isToday && day !== today && !aim.done && !(aim.time && !saidTime)) {
     if (dates) {
       dates = [...dates.slice(1), addDays(dates[0], 7)]
@@ -223,13 +229,14 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
   every ??= day ? undefined : aim.every
 
   let words = clean(rest.text)
-  const role = guessRole(words) ?? (new RegExp(`\\b(?:${DUE})\\b`, 'i').test(typed) ? 'due' : undefined)
+  // What is over is no exam and no deadline any more, though its name says so.
+  const role = tense === 'did' ? (guessRole(words) ? 'plain' : undefined) : guessRole(words) ?? (new RegExp(`\\b(?:${DUE})\\b`, 'i').test(typed) ? 'due' : undefined)
   // "Essay due" is called Essay.
   if (role === 'due') words = clean(words.replace(new RegExp(`\\s+(?:is\\s+)?(?:${DUE})$|^(?:${DUE})(?:\\s+(?:for|of))?\\s+`, 'i'), '')) || words
   if (!words) return null
   return {
     text: title(words, 200), date, time, ...(minutes ? { minutes } : {}), kind: kindOf(words), ...(role ? { role } : {}), ...(rough ? { rough } : {}), ...(around ? { part: around } : {}),
-    ...(dates ? { dates } : {}), ...(every ? { every: [...every].sort() } : {}), said: { day: !!day || !!every, time: saidTime },
+    ...(dates ? { dates } : {}), ...(every ? { every: [...every].sort() } : {}), said: { day: !!day || !!every, time: saidTime, ...(tense === 'ahead' ? { ahead: true } : {}) },
   }
 }
 

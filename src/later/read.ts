@@ -63,7 +63,7 @@ export const isRefused = (text: string) => !hasLink(text) && text.split(/\s+/).s
 /** What apps put around what they share, and what one says when there is nothing to say. */
 const SENT = /^(?:\[\d[^\]]{4,28}\]|\d{1,2}[/.]\d{1,2}[/.]\d{2,4},? \d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f]?[ap]\.?m\.?)? -)\s*[^:\n]{1,40}:\s*/i
 const AFTER = /^(?:sent from my \w+|sent via .*|shared (?:via|from|with) .*|get outlook for .*|forwarded(?: message)?|via @?\w+|<media omitted>|download the app.*|\d+ (?:views|likes).*)[.!]?$/i
-const EMPTY = /^(?:(?:hey|bro|yo|hi|dude)[,!\s]+)*(?:check (?:this|it)(?: \w+)? out|check out this(?: \w+)?|see this(?: \w+)?|look at this(?: \w+)?|watch this(?: \w+)?|read this(?: \w+)?|have a look(?: at (?:this|it))?|found this(?: \w+)?|this(?: one)?|links?|source|url|here|here(?:’s|'s| is)(?: the)? \w+|save this(?: \w+)?|for later|later|learn|watch|read|see|must)$/i
+const EMPTY = /^(?:(?:hey|bro|yo|hi|dude)[,!\s]+)*(?:check (?:this|it)(?: \w+)? out|check out this(?: \w+)?|see this(?: \w+)?|look at this(?: \w+)?|watch this(?: \w+)?|read this(?: \w+)?|have a look(?: at (?:this|it))?|found this(?: \w+)?|this(?: one)?|links?|source|url|here|here(?:’s|'s| is)(?: the)? \w+|save this(?: \w+)?|for later|later|learn|watch|read|see|must|(?:(?:dekh(?:o|na|le|lo)?|sun(?:o|na)?|yaa?r|bhai|bhaiya|arr?e|oye|yeh?|isko|zaroor|mast|kya|hai|hain?)[,!.\s]*)+)$/i
 const SITE = /\s*(?:[-–—|•·/]\s*(?:YouTube|Google (?:Docs|Sheets|Slides|Drive)|Medium|Instagram|X|Twitter|LinkedIn|Reddit|Notion|Substack|GitHub|Spotify)|on (?:YouTube|Spotify))\s*$/i
 /** A name without what surrounds it. */
 export function clean(text: string): string {
@@ -95,6 +95,8 @@ export function minutesIn(text: string): number | undefined {
 
 const FRONT = /^(?:(?:for |read |watch )?later|keep|save)(?:\s*[:–—-]\s*|\s+(?=https?:))/i
 const MUST = /^(?:must|have to|need to|gotta)(?:\s*:\s*|\s+(?=(?:learn|read|watch|do|see|study)\b(?!\s*!)|https?:))/i
+/** "… must learn this", said behind it. */
+const MUST_END = /[\s,.;:!(–—-]+(?:i\s+)?(?:must|have to|need to|gotta)\s+(?:learn|read|do|study)(?:\s+(?:this|it|that|these|them|asap|soon))*[\s!.)]*$/i
 const LONG = 110
 /** What is over a name of a sensible length: the first sentence is the name, and all of it the note. */
 function split(text: string): { name: string; note?: string } {
@@ -112,8 +114,8 @@ export function readPaste(raw: string): Draft | null {
   if (text.length > 20_000) text = text.slice(0, 20_000)
   if (alone(text) && addressOf(text)) return { link: addressOf(text)! }
   text = text.replace(FRONT, '')
-  const must = MUST.test(text) || undefined
-  text = text.replace(MUST, '').replace(FRONT, '').trim()
+  const must = MUST.test(text) || MUST_END.test(text) || undefined
+  text = text.replace(MUST, '').replace(MUST_END, '').replace(FRONT, '').trim()
   if (!text || isRefused(text)) return null
 
   const rows = text.split('\n').map((l) => l.trim().replace(SENT, '')).filter((l) => l && !AFTER.test(l))

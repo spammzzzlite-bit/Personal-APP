@@ -2,7 +2,7 @@ import type { Lift, Meal, Supplement, Unit, Usual, Workout } from '../data/forma
 import { LIMITS } from '../data/format'
 import { mealParts, parts, type PartId } from '../day/parts'
 import { isKnown, type Ready } from '../food/meals'
-import { readLift } from '../health/lifts'
+import { readLift, SETS_ROW } from '../health/lifts'
 import { muscles, starters, type Muscle } from '../health/muscles'
 import { minutesOf, parseDuration, timeOf } from '../health/workouts'
 import { readSteps } from '../steps/walks'
@@ -11,6 +11,7 @@ import { kindOf } from '../todos/words'
 import { readWeight } from '../weight/trend'
 import { apart } from '../anything/match'
 import { isAsked } from '../words/ask'
+import { NOT, tenseOf } from '../words/tense'
 import { Rest, SMALL, takeHours, takeLong, takePart } from '../words/when'
 import { readNight, type Habit, type Night } from './sleep'
 
@@ -37,6 +38,8 @@ export interface Known {
   /** When you usually sleep, and how far the day has come. */
   usual: Habit | null
   latest: number
+  /** The page is asking how you slept, so that hours alone, "1 to 9", are the night. */
+  asksNight?: boolean
   /** The steps and the water that day already has, for "+1500 steps". */
   has: { steps: number; water: number }
 }
@@ -61,7 +64,7 @@ const PARTS: Record<string, PartId> = { morning: 'morning', noon: 'afternoon', a
 /** What the Calendar is for. It never goes to Claude as if it were food. */
 const ELSEWHERE = new Set(['study', 'money', 'call', 'home', 'read', 'fun', 'care', 'shop', 'walk'])
 
-const tidy = (text: string) => text.replace(/^(?:[\s,;:.&-]|\+(?!\s*\d))+|[\s,;:+&-]+$/g, '').replace(/^(?:and|then|also|plus|i|had|ate|drank|took|did)\s+/i, '').replace(/\s+/g, ' ').trim()
+const tidy = (text: string) => text.replace(/^(?:[\s,;:.&-]|\+(?!\s*\d))+|[\s,;:+&-]+$/g, '').replace(/^(?:and|then|also|plus|i|had|ate|drank|took|did)\s+/i, '').replace(/(?<=\S)\s+(?:khay[ai]|piy[ai])$/i, '').replace(/\s+/g, ' ').trim()
 const number = (text: string) => Number(text.replace(/,(?=\d{3}(?!\d))/g, '').replace(',', '.'))
 
 function readWater(text: string, has: number): { ml: number } | { why: string } | null {
@@ -154,6 +157,8 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
   return { is: 'meal', words: text, name: ready?.name ?? name, slot, ready }
 }
 
+/** "1 to 9", "2-7:30", "12:30 8", "late 3 to 8", "1 se 9": two hours and nothing else. */
+const BARE_NIGHT = /^(?:late\s+)?\d{1,2}(?:[:.][0-5]\d)?\s*(?:[ap]m?)?\s*(?:-|–|to|till|until|se|\s)\s*\d{1,2}(?:[:.][0-5]\d)?\s*(?:[ap]m?)?$/i
 /** An amount with its sign, or with what you do with money. It never goes to Claude as if it were food. */
 const MONEY = /[₹$€£¥]\s*\d|\b(?:rs\.?|inr)\s*\d|\d\s*(?:₹|\/-|(?:rs|rupees?|inr)\b)|^(?:i\s+)?(?:spent|paid|lent|borrowed|owe|earned)\b.*\d|\bowes\b.*\d|\b(?:gave|paid)\s+(?:me\s+)?back\b/i
 /** "mon 8200 steps". The line is about one day. */
@@ -184,13 +189,13 @@ function readOne(words: string, known: Known): Part[] | null {
   // "legs 45": it may be the minutes, the weight or how often.
   const bare = words.match(/^(.*\D)\s(\d{1,3})$/)
   if (bare && readGym(bare[1], known)?.muscles.length) return [{ is: 'puzzle', words, why: `${bare[2]} what? Like ${bare[1].trim()} ${bare[2]} min.` }]
-  if (/\d\s*[x×]\s*\d/i.test(words)) {
+  if (/\d\s*(?:kg|lbs?)?\s*[x×]\s*\d/i.test(words) || SETS_ROW.test(words)) {
     const lift = readLift(words, known.unit)
     if (lift) return [{ is: 'gym', words, muscles: [], minutes: null, part: null, time: null, lifts: [lift] }]
   }
-  const night = readNight(words, known)
+  const night = known.asksNight && BARE_NIGHT.test(words) ? readNight(words.replace(/(\d|[ap]m?)\s+(?:se\s+)?(?=\d)/i, '$1 to '), { ...known, bare: true }) : readNight(words, known)
   if (night) return ['why' in night ? { is: 'puzzle', words, why: night.why } : { is: 'sleep', words, night: night.night }]
-  if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'What didn’t happen isn’t written down.' }]
+  if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words) || tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]
   if (OTHER_DAY.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
   // Something with a length is something you did, not something you ate.
   if (ELSEWHERE.has(kindOf(words)) || /\b\d+(?:[.,]\d+)?\s*(?:h|hrs?|hours?|mins?|minutes|km)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in the Calendar.' }]
