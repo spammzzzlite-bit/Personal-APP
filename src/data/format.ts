@@ -451,6 +451,35 @@ export interface Find {
   changed: string
 }
 
+/** One part of something kept for later: a topic, a video of a list. It has words, an address or both. */
+export interface SlipPart {
+  text: string
+  link?: string
+  /** The day you were through with it. */
+  done: string | null
+}
+/** Something kept for later, on the page Later. It has no day it is for and is never due. */
+export interface Slip {
+  id: string
+  /** When it was put in the drawer. Kept again, it stands in front again. */
+  date: string
+  time: string
+  /** What it is called, when that is known. Without one it is called after its address (`later/sites.ts`). */
+  name?: string
+  /** Exactly as it was pasted. Only http and https. */
+  link?: string
+  /** On the side of what you have to learn. Without it, it is a maybe. */
+  must?: boolean
+  parts?: SlipPart[]
+  note?: string
+  /** How long it takes, when what was pasted said so. */
+  minutes?: number
+  /** The day you were done with it. It leaves the drawer and can still be found. */
+  done: string | null
+  created: string
+  changed: string
+}
+
 /** A choice you made that isn't a log, by name. */
 export interface Setting {
   id: string
@@ -487,10 +516,11 @@ export interface Lists {
   limits: Limit
   leads: Lead
   finds: Find
+  slips: Slip
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'slips', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -580,6 +610,10 @@ const isNumber = (x: unknown, least: number, most: number) => typeof x === 'numb
 /** What a body, a day of steps and one amount can be. */
 export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000, calories: 20_000, protein: 1000, water: 20_000, money: 100_000_000, credits: 100, points: 100 } as const
 const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
+const isLink = (x: unknown) => isText(x, 1, 2000) && /^https?:\/\//i.test(x as string)
+/** As many parts as one thing kept for later can have, and how long its note can be. */
+export const MOST_PARTS = 60
+export const MOST_NOTE = 4000
 const isShort = (x: unknown) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x)
 /** The names the server gives picture files. */
 export const PICTURE = /^[0-9a-f]{32}\.(webp|jpg|png)$/
@@ -743,7 +777,7 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isShort(x.kind), 'its kind is not valid'],
     [isShort(x.stage), 'how far it is is not valid'],
     [x.next === null || (isObject(x.next) && isDate(x.next.date) && isText(x.next.what, 1, 200)), 'its next step is not valid'],
-    [x.link === undefined || (isText(x.link, 1, 2000) && /^https?:\/\//i.test(x.link as string)), 'its link is not valid'],
+    [x.link === undefined || isLink(x.link), 'its link is not valid'],
     [x.pay === undefined || isText(x.pay, 1, 120), 'what it pays is not valid'],
     [Array.isArray(x.touches) && x.touches.length <= 500 && x.touches.every((t) => isObject(t) && isDate(t.date) && ['sent', 'reply', 'met', 'note'].includes(t.way as string) && (t.text === undefined || isText(t.text, 1, 2000))), 'something that happened is not valid'],
   ]),
@@ -751,13 +785,25 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isText(x.text, 1, 200), 'it has no words'],
     [Array.isArray(x.rules) && x.rules.length <= 20 && x.rules.every((r) => isObject(r) && isShort(r.row) && (r.from === null || isNumber(r.from, -1e9, 1e9)) && (r.to === null || isNumber(r.to, -1e9, 1e9))), 'what it asks is not valid'],
   ]),
+  slips: rules('something kept for later', (x) => [
+    [isDate(x.date), 'its date is not valid'],
+    [isTime(x.time), 'its time is not valid'],
+    [x.name === undefined || isText(x.name, 1, 200), 'its name is not valid'],
+    [x.link === undefined || isLink(x.link), 'its link is not valid'],
+    [x.name !== undefined || x.link !== undefined || (Array.isArray(x.parts) && x.parts.length > 0), 'there is nothing on it'],
+    [x.must === undefined || typeof x.must === 'boolean', 'which side it is on is not valid'],
+    [x.parts === undefined || (Array.isArray(x.parts) && x.parts.length <= MOST_PARTS && x.parts.every((p) => isObject(p) && isText(p.text, 0, 200) && (p.link === undefined || isLink(p.link)) && ((p.text as string).trim() !== '' || p.link !== undefined) && (p.done === null || isDate(p.done)))), 'one of its parts is not valid'],
+    [x.note === undefined || isText(x.note, 1, MOST_NOTE), 'its note is not valid'],
+    [x.minutes === undefined || (Number.isInteger(x.minutes) && isNumber(x.minutes, 1, 6000)), 'how long it takes is not valid'],
+    [x.done === null || isDate(x.done), 'when you were done with it is not valid'],
+  ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', sleeps: 'night', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
   routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day',
-  subjects: 'subject', marks: 'mark', topics: 'topic', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', settings: 'setting',
+  subjects: 'subject', marks: 'mark', topics: 'topic', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', slips: 'thing kept for later', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */
