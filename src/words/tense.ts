@@ -8,6 +8,7 @@ const VERBS = 'ran|walked|jogged|swam|cycled|trained|lifted|played|won|lost|watc
 /** You bunk or skip a class, and that is something you did. A meal or the gym you skipped just wasn't. */
 const BUNK = '(?:skipped|missed)\\s+(?:the\\s+|a\\s+|my\\s+)?(?:\\S+\\s+)?(?:class(?:es)?|lectures?|labs?|tut(?:orial)?s?)'
 const DID = new RegExp(`^\\s*${WHO}(?:(?:${VERBS})|${BUNK})(?![\\p{L}])`, 'iu')
+const BUNKED = new RegExp(`^\\s*${WHO}${BUNK}(?![\\p{L}])`, 'iu')
 const HINDI = /\S\s+(?:khela|kheli|khele|kiya|kiye|kari|gaya|gayi|gaye|padha|padhi|dekha|dekhi|mila|mile|khaya|khayi|piya|likha|banaya|soya|hua|hui|hue)(?:\s+(?:tha|thi|hai))?(?=[\s,.!]|$)/i
 /** "Exam went well", "class was boring": what is said about something is over too. */
 const WENT = /^\s*(?!(?:what|how|if|when)\b)(?:\S+\s+){1,3}(?:went|was|were)\s+(?:\S+\s+)?(?:well|good|great|fine|ok(?:ay)?|bad(?:ly)?|awful|terrible|boring|easy|hard|tough|fun|nice|cancell?ed|long|amazing|shit)\b/i
@@ -36,9 +37,19 @@ const NEVER = [
 export type Tense = 'did' | 'ahead' | 'not' | null
 /** Whether something is said to have happened, to be still to come, or not to have happened. null when the words don't say. */
 export function tenseOf(text: string): Tense {
+  // With every letter the same few words are asked about from many sides.
+  const known = told.get(text)
+  if (known !== undefined) return known
+  if (told.size > 300) told.clear()
+  const is = readTense(text)
+  told.set(text, is)
+  return is
+}
+const told = new Map<string, Tense>()
+function readTense(text: string): Tense {
   if (ALARM.test(text)) return 'ahead'
   // "skipped class" is one of your afternoons.
-  if (NEVER.some((n) => n.test(text)) && !new RegExp(`^\\s*${WHO}${BUNK}(?![\\p{L}])`, 'iu').test(text)) return 'not'
+  if (NEVER.some((n) => n.test(text)) && !BUNKED.test(text)) return 'not'
   if (AHEAD.test(text) || KARNA.test(text)) return 'ahead'
   return DID.test(text) || HINDI.test(text) || WENT.test(text) || (DONE.test(text) && !GET.test(text)) ? 'did' : BY.test(text) ? 'ahead' : null
 }
