@@ -5,7 +5,7 @@ import { inkOf } from '../calendar/DayRow'
 import { isBig, weekOf } from '../calendar/days'
 import { Arrow, Check, Icon } from '../calendar/Icon'
 import { MonthGrid } from '../calendar/MonthGrid'
-import { dayLine, dayText, didLine, longDay, weekLine, weekName } from '../calendar/say'
+import { dayLine, dayText, didLine, examWhen, longDay, weekLine, weekName } from '../calendar/say'
 import { skies, SkyIcon, skyOf } from '../calendar/skies'
 import { Tray } from '../calendar/Tray'
 import type { Calendar } from '../calendar/useCalendar'
@@ -90,8 +90,8 @@ function DayView({ world }: { world: World }) {
   const dues = day.exams.filter((t) => !t.time)
   const said = date <= today && mode === 'did' && !planning
   const chip = (e: (typeof exams)[number]) => (
-    <button key={e.todo.id} type="button" className="s-exam" data-role={e.role} aria-label={`${e.todo.text}, ${e.days ? `in ${e.days} day${e.days > 1 ? 's' : ''}` : 'today'}`} onClick={() => cal.pickUp(e.todo)}>
-      <b>{e.days}</b><span><b>{e.todo.text}</b><small>{e.days === 0 ? 'today' : e.days === 1 ? 'day left' : 'days left'}</small></span>
+    <button key={e.todo.id} type="button" className="s-exam" data-role={e.role} aria-label={`${e.todo.text}, ${e.todo.date < today ? examWhen(e.todo, today) : e.days ? `in ${e.days} day${e.days > 1 ? 's' : ''}` : 'today'}`} onClick={() => cal.pickUp(e.todo)}>
+      {e.todo.date >= today && <b>{e.days}</b>}<span><b>{e.todo.text}</b><small>{e.todo.date < today ? examWhen(e.todo, today) : e.days === 0 ? 'today' : e.days === 1 ? 'day left' : 'days left'}</small></span>
     </button>
   )
   return (

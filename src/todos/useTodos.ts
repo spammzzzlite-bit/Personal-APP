@@ -47,14 +47,24 @@ export function useTodos() {
   const picked = useMemo(() => held && (list.find((t) => t.id === held.id) ?? held), [held, list])
   const routineOf = useCallback((t: Todo) => (t.routine ? routines.find((r) => r.id === t.routine) ?? null : null), [routines])
 
+  /** On Home the words are read as in Ctrl K, which puts its reader here: every way they can be meant, the likeliest first. */
+  const reads = useRef<((text: string) => Draft[]) | null>(null)
+  /** You said that it is the other way. */
+  const [turned, setTurned] = useState(false)
+  const ways = useMemo(() => (!text?.trim() || picked || aim || facing ? [] : reads.current?.(text) ?? []), [text, picked, aim, facing, today, store])
   const draft = useMemo((): Draft | null => {
     if (!text?.trim()) return null
+    const way = ways[turned ? 1 : 0] ?? ways[0]
+    if (way) {
+      const { past, ...plain } = way
+      return { ...plain, ...(kind ? { kind } : {}), ...(role ? { role } : {}), ...(past && !['exam', 'due'].includes(role ?? '') ? { past } : {}) }
+    }
     const now = minutesNow()
     const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, aim ?? facing ?? { date: today }), text)
     if (!read) return null
     const is = draftOf(read, today, now, { kind, role, done: !!(aim ?? facing)?.done, held: !!picked })
     return is.part ? settle(is, makeDays(store, today, now / 60), today, now, picked?.id) : is
-  }, [text, kind, role, today, aim, facing, picked, store])
+  }, [text, kind, role, today, aim, facing, picked, store, ways, turned])
   const latest = useRef({ draft, picked, store })
   latest.current = { draft, picked, store }
 
@@ -63,6 +73,7 @@ export function useTodos() {
     setKind(null)
     setRole(null)
     setAim(null)
+    setTurned(false)
     setPicked(null)
   }, [])
   const begin = useCallback((first = '', at?: Aim) => {
@@ -96,6 +107,8 @@ export function useTodos() {
     const at = all.findIndex((id) => areaOf(id) === areaOf(now.kind))
     setKind(all[(at + 1) % all.length])
   }, [])
+  /** Done, and not still to do, or the other way round. */
+  const flip = useCallback(() => setTurned((on) => !on), [])
   /** An exam, a deadline, or neither. */
   const turnInto = useCallback(() => {
     const now = latest.current.draft
@@ -245,8 +258,8 @@ export function useTodos() {
   }, [store.problem, cancel])
 
   return useMemo(
-    () => ({ store, todos, list, today, text, draft, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
-    [store, todos, list, today, text, draft, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
+    () => ({ store, todos, list, today, text, draft, ways, reads, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
+    [store, todos, list, today, text, draft, ways, reads, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
   )
 }
 export type TodoState = ReturnType<typeof useTodos>

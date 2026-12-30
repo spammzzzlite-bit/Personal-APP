@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react'
+import { Fragment, useLayoutEffect, useRef } from 'react'
+import type { Laid } from '../calendar/lay'
 import { daysText } from '../calendar/say'
 import { listed, whenText, type TodoState } from './useTodos'
 import { areaOf } from './words'
@@ -8,11 +9,15 @@ const roles: Record<string, string> = { exam: 'an exam', due: 'a deadline' }
 
 interface Props {
   todos: TodoState
-  onAdd: (made: { id: string; date: string } | null) => void
+  /** Several things in the line, each where it will lie. */
+  laid: Laid | null
+  /** It is a question, which is answered and never saved. */
+  asked: boolean
+  onSave: () => void
 }
 /** Where the headline was, you type what you want to do. What it was understood as is said below. */
-export function AddLine({ todos, onAdd }: Props) {
-  const { text, draft, today, aim } = todos
+export function AddLine({ todos, laid, asked, onSave }: Props) {
+  const { text, draft, ways, today, aim } = todos
   const input = useRef<HTMLInputElement>(null)
   // At once, so that nothing typed quickly is lost.
   useLayoutEffect(() => {
@@ -28,21 +33,21 @@ export function AddLine({ todos, onAdd }: Props) {
       className="add-line"
       onSubmit={(e) => {
         e.preventDefault()
-        const made = todos.add()
-        if (made) onAdd(made)
+        onSave()
       }}
     >
       <input ref={input} data-todo value={text ?? ''} maxLength={160} spellCheck={false} autoComplete="off" aria-label="Something to do" placeholder={aim ? 'What is it?' : 'Pay rent 8pm'} onChange={(e) => todos.setText(e.target.value)} />
       <p>
-        {draft ? (
+        {asked ? <span>A question is never saved.</span> : laid ? <span>{laid.strokes.every((s) => s.past) && <b>Done: </b>}{laid.strokes.map((s, i) => <Fragment key={s.key}>{i ? ', ' : ''}{s.text} {whenText({ ...s, minutes: undefined }, today).replace(/^today /, '')}{s.past && laid.strokes.some((x) => !x.past) ? ', done' : ''}</Fragment>)}.</span> : draft ? (
           <>
-            <span>{upper(when!)}{draft.past ? ', done' : ''}, in </span>
+            <span>{draft.past && <b>Done </b>}{draft.past ? when : upper(when!)}, in </span>
             <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.another} title="Click for another">{names[areaOf(draft.kind)]}</button>
+            {ways.length > 1 && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.flip}>{draft.past ? 'Still to do?' : 'Done already?'}</button>}
             {(draft.role ? roles[draft.role] : null) && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.turnInto} title="Click if it is something else">{roles[draft.role!]}</button>}
             {!roles[draft.role ?? ''] && draft.kind === 'study' && !draft.every && !draft.minutes && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.turnInto}>exam or deadline?</button>}
           </>
         ) : <span>{text?.trim() ? 'And what is it?' : where ? `${upper(where)}.` : 'What, and when if it has a time.'}</span>}
-        {draft && <button type="submit" className="quiet">Add</button>}
+        {!asked && (draft || laid) && <button type="submit" className="quiet">{(laid ? laid.strokes.every((s) => s.past) : draft?.past) ? 'Write it down' : 'Add'}</button>}
         <button type="button" className="quiet" onClick={todos.cancel}>Cancel</button>
       </p>
     </form>

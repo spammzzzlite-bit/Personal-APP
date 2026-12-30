@@ -1,20 +1,18 @@
 import type { Dose, Meal, Sleep, Steps, Water, Weight, Workout } from '../data/format'
-import { addDays, fromKey, minutesNow, type Span } from '../data/dates'
+import { addDays, fromKey, minutesNow } from '../data/dates'
 import { aboutLesson, breakDates, daysText, join } from '../calendar/say'
-import { usualMinutes } from '../calendar/days'
 import { saidOf, stepsOf } from '../calendar/laid'
-import { layDay, settle } from '../calendar/lay'
-import { usualPart } from '../calendar/pieces'
+import { settle } from '../calendar/lay'
+import { doneDraft, layLine } from '../calendar/line'
 import { skies, skyOf } from '../calendar/skies'
 import { liftsIn, readLine, type Part } from '../daily/line'
 import { longText, nightOf, spanText } from '../daily/sleep'
 import { litres, mlText } from '../daily/useHabits'
-import { partOf, possible, roughly } from '../day/parts'
 import { kindOf as foodOf } from '../food/kinds'
 import { kcalText } from '../food/meals'
 import { sameLift, setText } from '../health/lifts'
 import { asOne, step, type Step, type Undoer } from '../health/useUndo'
-import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime, timeOf } from '../health/workouts'
+import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime } from '../health/workouts'
 import type { AreaId } from '../modules'
 import { rawOf } from '../later/pasted'
 import { hasLink, readPaste } from '../later/read'
@@ -22,7 +20,7 @@ import { nameOf, partName, siteName } from '../later/say'
 import { siteOf } from '../later/sites'
 import { doseText } from '../supplements/kinds'
 import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
-import { areaOf, atNight, kindOf, readLesson, readTodo } from '../todos/words'
+import { areaOf, atNight, DID, kindOf, readLesson, readTodo } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
 import { EXERCISE, noSuchDay } from '../money/read'
 import { college, isMark, lacking, money, outreach } from './areas'
@@ -236,23 +234,17 @@ export function draftWhen(d: Draft, today: string): string {
 const DONE = new Set(['study', 'fun', 'walk', 'read', 'people', 'home', 'shop', 'call'])
 /** "gym 45 min, read 30 min": several things for one day, laid out like in the Calendar. Late in the day they are rather what you did. */
 function laidOut(text: string, { today, hour, todos, calendar: { days }, gym: { store } }: World, now: number): Reading[] {
-  const at = { today, now, date: today, start: null }
-  const [plan, did] = [layDay(text, { ...at, done: false }, store, days), hour >= EVENING ? layDay(text, { ...at, done: true }, store, days) : null]
-  const out = [plan, did?.strokes.every((x) => x.past) && !plan?.strokes.some((x) => x.past) ? did : null].flatMap((laid, i): Reading[] => {
-    if (!laid || laid.left.length || laid.strokes.length < 2) return []
-    const past = laid.strokes.every((x) => x.past)
-    const drafts = laid.strokes.map((x): Draft => ({ text: x.text, date: x.date, time: x.time, minutes: x.minutes, kind: x.kind, said: { day: true, time: !x.rough }, ...(x.rough ? { rough: true } : {}), ...(x.past ? { past: true } : {}) }))
-    const all = drafts.map((d) => ({ title: d.text, detail: draftWhen(d, today), area: areaOf(d.kind) }))
-    return [{
-      key: i ? 'laid-did' : 'laid', area: 'calendar', sure: i ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: all.map((x) => `${x.title}, ${x.detail}`).join('. '),
-      look: { is: 'several', all },
-      does: () => { const [words, undone] = saidOf(laid, today); todos.act(stepsOf(laid, store, today), words, undone); return words },
-    }]
-  })
-  return out
+  const laid = layLine(text, { today, now, evening: hour >= EVENING }, store, days)
+  if (!laid) return []
+  const past = laid.strokes.every((x) => x.past)
+  const drafts = laid.strokes.map((x): Draft => ({ text: x.text, date: x.date, time: x.time, minutes: x.minutes, kind: x.kind, said: { day: true, time: !x.rough }, ...(x.rough ? { rough: true } : {}), ...(x.past ? { past: true } : {}) }))
+  const all = drafts.map((d) => ({ title: d.text, detail: draftWhen(d, today), area: areaOf(d.kind) }))
+  return [{
+    key: 'laid', area: 'calendar', sure: past ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: all.map((x) => `${x.title}, ${x.detail}`).join('. '),
+    look: { is: 'several', all },
+    does: () => { const [words, undone] = saidOf(laid, today); todos.act(stepsOf(laid, store, today), words, undone); return words },
+  }]
 }
-/** Said like this it has happened. */
-const DID = /^(?:i\s+)?(?:ran|walked|jogged|swam|cycled|played|watched|cleaned|washed|cooked|met|finished|completed|attended|bunked|studied|revised)\b/i
 /** Something to do, or something you did. */
 const todo: Reader = {
   id: 'todo', area: 'calendar', by: 'todos',
@@ -279,17 +271,20 @@ const todo: Reader = {
     const out = [reading(plan, 'todo', far ? 0.3 : plan.past ? 0.86 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     // Late in the day, "study maths 2h" is what you did.
-    const then = atNight(readTodo(text, today, now, { date: today, done: true }), text)
-    if (!then || isMark(text) || /^(?:i\s+)?(?:(?:need|have|want|got)\s+to|must|should|gotta|remember to|don['’]?t forget)\b/i.test(text.trim()) || plan.past || then.date !== today || then.every || then.dates || then.role || then.kind === 'gym' || then.kind === 'meal') return out
-    if (!(then.minutes || then.time || (world.hour >= EVENING && then.kind === 'study') || DID.test(text.trim())) || (then.time && !then.part && minutesOf(then.time) >= now)) return out
-    const minutes = then.minutes ?? usualMinutes(store, then.kind)
-    const busy = calendar.days.on(today).blocks.flatMap((b): Span[] => (b.did ? [b.did] : []))
-    // Where it usually is, or if the day isn't that far yet, before now.
-    const usual = usualPart(store, then.kind)
-    const within = { before: now / 60 }
-    const time = then.time ?? timeOf(Math.round(roughly(possible(usual, within) ? usual : partOf(Math.max(6, (now - minutes) / 60)), minutes, busy, within) * 60))
-    const did = settle(draftOf({ ...then, time, ...(then.time && !then.part ? {} : { minutes, rough: true }) }, today, now, { done: true }), calendar.days, today, now)
-    if (did.past) out.push(reading(did, 'did', DID.test(text.trim()) || (DONE.has(did.kind) && world.hour >= EVENING) ? 0.88 : 0.5))
+    const past = DID.test(text)
+    if (isMark(text) || /^(?:i\s+)?(?:(?:need|have|want|got)\s+to|must|should|gotta|remember to|don['’]?t forget)\b/i.test(text.trim()) || plan.past) return out
+    const did = doneDraft(text, { today, now }, store, calendar.days)
+    if (past) out[0].sure = 0.5
+    if (!did) return out
+    const { read: then, draft } = did
+    const late = world.hour >= EVENING
+    // What was trained is asked in Gym, but how long you were there is known already.
+    // An hour of this afternoon or evening that is over is one it was done at.
+    const over = late && then.said.time && !!then.time && !then.part && minutesOf(then.time) >= 720
+    if ((then.kind === 'meal' && !over) || (then.kind === 'gym' && !past && !(late && then.minutes)) || (!past && then.date !== today)) return out
+    if (!(then.minutes || then.time || past || (late && then.kind === 'study'))) return out
+    const clear = past || over || (late && (DONE.has(then.kind) || then.kind === 'gym'))
+    out.push(reading(draft, 'did', clear ? 0.88 : 0.5))
     return out
   },
 }
@@ -384,6 +379,8 @@ const later: Reader = {
     }]
   },
 }
+/** One thing for the Calendar in every way it can be meant, the likeliest first: what Home's line saves (`reads` in todos/useTodos.ts). */
+export const waysOf = (text: string, world: World): Draft[] => todo.read(text, world).sort((a, b) => b.sure - a.sure).flatMap((r) => (r.look?.is === 'plan' ? [r.look.draft] : []))
 export const laterIn = (text: string, world: World): Read | null => { const [r] = later.read(text, world); return r ? { ...r, by: ['later'] } : null }
 
 export const readers: Reader[] = [day, lift, money, college, outreach, todo, lesson, sky, wall, later]

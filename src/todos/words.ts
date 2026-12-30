@@ -67,12 +67,15 @@ export interface Read {
   said: { day: boolean; time: boolean }
 }
 
+/** Said like this it has happened. */
+export const DID = /^\s*(?:and\s+)?(?:(?:i|we)\s+)?(?:just\s+)?(?:ran|walked|jogged|swam|cycled|trained|played|watched|cleaned|washed|cooked|baked|met|finished|completed|attended|bunked|skipped|studied|revised|learn(?:ed|t)|practi[cs]ed|solved|coded|wrote(?! to\s*$)|worked|scrolled|gamed|chilled|hung out|went|visited|called|talked|spoke|helped|submitted|made|did|had|ate|bought|paid|got|took|gave|saw|fixed|packed|drove|travelled|partied|attended|shopped|napped)\b|\S\s+(?:khela|kheli|kiya|kiye|gaya|gayi|padha|padhi|dekha|dekhi|mila|mile)\b/i
+
 /** Leaves the small words out that only led to a day, an hour or a length. */
 const clean = (text: string) => {
   let t = text.replace(/\s+/g, ' ').trim()
   for (let last = ''; last !== t; ) {
     last = t
-    t = t.replace(/^(?:at|on|by|from|every|and|for)\s+|[\s,]+(?:at|on|by|from|every|and|for|the|in|next|this|around|about)$|^[\s,:–-]+|[\s,:–-]+$/gi, '').trim()
+    t = t.replace(/\s+([,;:.!?])(?=\s|$)/g, '$1').replace(/([,;])(?:\s*[,;])+/g, '$1').replace(/^(?:at|on|by|from|every|and|for)\s+|[\s,]+(?:at|on|by|from|every|and|for|the|in|next|this|around|about)$|^[\s,:–-]+|[\s,:–-]+$/gi, '').trim()
   }
   return t
 }

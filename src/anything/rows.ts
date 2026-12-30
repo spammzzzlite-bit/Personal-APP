@@ -101,7 +101,7 @@ function ahead(known: Known, world: World): Row[] {
     const thing = known.things.things.find((t) => t.key === key)
     return thing ? [{ ...found({ thing, score: 1, all: [thing] }, world, false), detail, marks: false, ...(title ? { title } : {}) }] : []
   }
-  const exam = examsOf(store, today, hour).filter((e) => !e.over && !e.todo.done && e.days >= 0 && e.days <= 1).sort((a, b) => a.days - b.days)[0]
+  const exam = examsOf(store, today, hour).filter((e) => !e.over && !e.todo.done && e.todo.date >= today && e.days <= 1).sort((a, b) => a.days - b.days)[0]
   const slot = calendar.days.on(today).slots.filter((s) => !s.off && s.from > hour - 0.25 && s.from - hour <= SOON).sort((a, b) => a.from - b.from)[0]
   const min = slot && Math.round((slot.from - hour) * 60)
   const out = exam ? row(`todos/${exam.todo.id}`, `${exam.role === 'exam' ? 'exam' : 'due'} ${whenText(standing(exam.todo, today), today)}`)

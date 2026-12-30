@@ -18,12 +18,12 @@ import { laterIn, readAll } from './readers'
  */
 
 type Read = ReturnType<typeof readAll>[number]
-export interface Written { by: Undoer; text: string; /** The day it is about, when the page shows another one. */ day: string | null; clear: () => void }
+export interface Written { by: Undoer; text: string; /** The day it is about, when the page shows another one. */ day: string | null; clear: () => void; /** The line of Home, which is for everything. */ home?: boolean }
 /** What is in the line of a page, or null when what you write there is about something that is open. */
 export function lineOn(here: Undoer, { todos, daily, food, money, college, outreach, gym, patterns, wall }: World): Written | null {
   switch (here) {
     // Something that is there, a spot in the day you clicked, or a kind you chose, says already what it is.
-    case 'todos': return todos.text === null || todos.picked || todos.aim?.time || todos.kind || todos.role ? null : { by: here, text: todos.text, day: todos.aim?.date ?? null, clear: todos.cancel }
+    case 'todos': return todos.text === null || todos.picked || (todos.aim?.time && !(!todos.facing && todos.aim.done)) || todos.kind || todos.role ? null : { by: here, text: todos.text, day: todos.aim?.date ?? null, clear: todos.cancel, home: !todos.facing }
     case 'daily': return daily.asking ? null : { by: here, text: daily.text, day: daily.pinned, clear: () => daily.write('') }
     case 'food': return food.draft ? null : { by: here, text: food.words, day: food.pinned, clear: () => food.setWords('') }
     case 'money': return money.query !== null ? null : { by: here, text: money.words, day: money.pinned, clear: () => money.write('') }
@@ -50,7 +50,7 @@ function lost(by: Undoer, text: string, world: World): boolean {
 /** The answer to a question typed into the line of a page, as it is in Ctrl K, or what can be asked. null when it is none, or one for this page. */
 export function askedIn({ by, text }: Written, world: World): Answer | string | null {
   if (!isAsked(text) || (by === 'patterns' && !lost(by, text, world))) return null
-  return answerTo(text, world) ?? (by === 'todos' || by === 'wall' || !lost(by, text, world) ? null : cantAnswer(text, world))
+  return answerTo(text, world) ?? (by === 'wall' || (by !== 'todos' && !lost(by, text, world)) ? null : cantAnswer(text, world))
 }
 /** The numbers of a day, which are nothing else on any page. */
 const NUMBERS = new Set(['sleeps', 'steps', 'water', 'weights'])
@@ -67,7 +67,7 @@ function plainly(r: Read, text: string): boolean {
   return look?.is === 'money' || look?.is === 'beam' || look?.is === 'several'
 }
 /** What the words are when they belong to another page than the one they were written on. */
-export function elsewhere({ by, text, day }: Written, world: World): Read | null {
+export function elsewhere({ by, text, day, home }: Written, world: World): Read | null {
   if (text.trim().length < 3 || world.gym.store.problem) return null
   const { today } = world
   // An address belongs in the drawer, but not when it has a day, or is about somebody in Outreach.
@@ -79,7 +79,10 @@ export function elsewhere({ by, text, day }: Written, world: World): Read | null
   const [best] = all
   if (!best) return null
   const alone = best.key === 'several'
+  // How a day was, and a class with its days, are no to-dos.
+  if (home && best.sure >= 0.9 && (best.key === 'sky' || best.key === 'lesson')) return best
   if (!alone && best.by[0] === by) return null
+  if (by === 'todos' && alone) return best
   // What they said and when to write again is one thing here.
   if (by === 'outreach' && alone && !best.by.some((b) => b !== 'outreach' && b !== 'todos')) return null
   const own = all.find((r) => r.by[0] === by && r !== best)
@@ -94,7 +97,7 @@ export function elsewhere({ by, text, day }: Written, world: World): Read | null
     if (best.look?.is === 'log' && !(by === 'gym' && best.look.changes.every((c) => c.list === 'workouts'))) return best.sure >= 0.88 ? best : null
     if (best.by[0] === 'todos') return best.sure >= (by === 'gym' ? 0.6 : 0.85) && best.look?.is !== 'day' && !best.key.startsWith('lesson') ? best : null
   } else if (best.by[0] === 'todos' && (by === 'college' || by === 'outreach')) {
-    if (best.look?.is !== 'plan' && best.key !== 'laid' && best.key !== 'laid-did') return null
+    if (best.look?.is !== 'plan' && best.key !== 'laid') return null
     // What is due, or an exam with its day. And "pay rent tomorrow" is nobody's name.
     if (by === 'college') return !isMark(text) && best.sure >= 0.6 && lost(by, text, world) && (best.sure >= 0.85 || TASK.test(text.trim()) || /^(?:i\s+)?(?:need|have) to\b/i.test(text)) ? best : null
     const r = readLead(text, world.outreach.leads, today, minutesNow())
@@ -106,6 +109,8 @@ export function elsewhere({ by, text, day }: Written, world: World): Read | null
     // In Money what isn't paid yet can't be written down anyway.
     return by === 'money' && best.look?.is === 'plan' && best.sure >= 0.85 && world.money.parts.every((p) => p.is === 'puzzle') ? best : null
   }
+  // Home is no page for one thing: what you had or trained is as good there as in Daily.
+  if (home && ((best.look?.is === 'log' && best.sure >= 0.85) || (best.key === 'to-food' && best.sure >= 0.55 && (own?.sure ?? 0) <= 0.5))) return best
   if (best.sure < 0.88 || !plainly(best, text)) return null
   // Most of what you eat can have a number behind it.
   if (by === 'food' && best.look?.is === 'money' && !PAID.test(text)) return null

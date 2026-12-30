@@ -378,7 +378,7 @@ function Ahead({ world: { college: it, calendar: cal, today, links }, course }: 
       {!list.length && <p className="s-note">No exam or deadline ahead{course ? ` in ${course.name}` : ''}. Those you put in the Calendar show here.</p>}
       {list.map((e) => (
         <button key={e.todo.id} type="button" className="s-ahead" data-role={e.role} onClick={() => { links.day(e.todo.date); cal.pickUp(e.todo) }}>
-          <span><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></span><span><b>{e.todo.text}</b><small>{examWhen(e.todo, today)}. {examNote(e)}</small></span>
+          <span>{e.days ? <><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></> : <b style={{ fontSize: 17 }}>{e.todo.date < today ? 'Open' : 'Today'}</b>}</span><span><b>{e.todo.text}</b><small>{examWhen(e.todo, today)}. {examNote(e)}</small></span>
         </button>
       ))}
     </section>

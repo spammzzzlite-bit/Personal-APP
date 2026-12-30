@@ -535,11 +535,12 @@ function Exams({ cal, picked }: { cal: Calendar; picked: string | null }) {
         const about = `${text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`
         // A long name takes the line of the note, which is said when you point at it.
         const long = wide(text, 15.5, 600) > 180
+        const late = e.todo.date < today
         return (
           <button key={id} type="button" className="exam" data-id={id} data-role={e.role} data-picked={picked === id || undefined} aria-label={`${about} Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => (many || long) && cal.point(about)} onPointerLeave={() => cal.point(null)}>
             {many
-              ? <><span className="exam-in"><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</span><b className="exam-name">{text}</b></>
-              : <><span className="exam-days"><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></span><span className="exam-words" data-long={long || undefined}><b>{text}</b><small>{examWhen(e.todo, today)}</small>{!long && <small>{examNote(e)}</small>}</span></>}
+              ? <><span className="exam-in">{late ? 'Open' : !e.days ? 'Today' : <><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</>}</span><b className="exam-name">{text}</b></>
+              : <><span className="exam-days" data-word={!e.days || undefined}>{e.days ? <><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></> : <b>{late ? 'Open' : 'Today'}</b>}</span><span className="exam-words" data-long={long || undefined}><b>{text}</b><small>{late ? dayText(e.todo.date, today) : examWhen(e.todo, today)}</small>{!long && <small>{examNote(e)}</small>}</span></>}
           </button>
         )
       })}

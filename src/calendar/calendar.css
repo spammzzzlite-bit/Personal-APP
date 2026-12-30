@@ -913,6 +913,9 @@ button.mini-task:hover {
 .exam-days b {
   font: 700 24px/26px 'Bricolage Grotesque Variable', sans-serif;
 }
+.exam-days[data-word] b {
+  font: 650 16px/22px 'Instrument Sans Variable', sans-serif;
+}
 .exam-days small {
   line-height: 15px;
 }

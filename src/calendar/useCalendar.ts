@@ -16,6 +16,8 @@ import { onDay } from './say'
 import { useTimetable } from './useTimetable'
 import { saidOf, stepsOf } from './laid'
 import { layDay } from './lay'
+import { layLine } from './line'
+import { isAsked } from '../words/ask'
 
 export type View = 'day' | 'week' | 'timetable'
 export const views: { id: View; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'timetable', name: 'Timetable' }]
@@ -101,10 +103,12 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   /** Several things in one line, "study 2h evening, gaming 1h, gym": each lies along the hours before anything is saved. */
   const { aim, facing: faced } = todos
   const laid = useMemo(() => {
-    if (!here || !text || todos.picked || view === 'timetable') return null
+    if (!text || todos.picked || (here && view === 'timetable')) return null
+    // On Home nothing says whether it is planned or was done but the words and the hour.
+    if (!here && !aim) return layLine(text, { today, now: minutesNow(), evening: hour >= EVENING }, store, days, slid)
     const at = aim ?? faced ?? { date: today }
     return layDay(text, { today, now: minutesNow(), date: at.date, done: !!at.done, start: aim?.time ?? null }, store, days, slid)
-  }, [here, text, todos.picked, view, aim, faced, today, store, days, slid])
+  }, [here, text, todos.picked, view, aim, faced, today, hour, store, days, slid])
   const slide = useCallback((key: string, hour: number) => setSlid((was) => (was.get(key) === hour ? was : new Map(was).set(key, hour))), [])
 
   // While you type "fri", Friday comes into view. What you add stays in view for a moment.
@@ -323,7 +327,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const refine = useCallback((c: Change) => {
     const { draft: d, aim: a, facing: f } = todos
     const base = d ?? a ?? f ?? { date: today }
-    const wrote = !!(a ?? f)?.done
+    const wrote = !!(a ?? f)?.done || (!a && !!d?.past)
     const date = c.date ?? base.date
     const did = wrote && date <= today
     const minutes = c.minutes ?? base.minutes
@@ -358,7 +362,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setMuscles(null)
     todos.start({
       text: words, kind: p.kind, role: p.role ?? (roleOf({ text: words }) ? 'plain' : null),
-      aim: { date: now.date, time: now.time ?? null, ...(p.role ? {} : now.minutes || long ? { minutes: now.minutes ?? long } : {}), done: !p.role && !!(a ?? f)?.done, ...(now.rough ? { rough: true } : {}) },
+      aim: { date: now.date, time: now.time ?? null, ...(p.role ? {} : now.minutes || long ? { minutes: now.minutes ?? long } : {}), done: !p.role && (!!(a ?? f)?.done || (!a && !!d?.past)), ...(now.rough ? { rough: true } : {}) },
     })
   }, [store, today, todos])
 
@@ -398,6 +402,8 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (made && !planning) setAdded(made.date)
   }, [planning])
   const putUp = useCallback(() => {
+    // A question is answered where it is typed, and never saved.
+    if (!todos.picked && text && isAsked(text)) return
     if (laid) {
       act(stepsOf(laid, store, today), ...saidOf(laid, today))
       // What couldn't be laid stays in the line.
@@ -420,7 +426,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       }
     }
     onAdded(todos.add())
-  }, [act, aim, cancelTodo, laid, logGym, muscles, onAdded, store, ticking, today, todos])
+  }, [act, aim, cancelTodo, laid, logGym, muscles, onAdded, store, text, ticking, today, todos])
 
   /** It happened. A plan for the gym becomes the workout itself, and only asks what you trained if it doesn't say. */
   const tick = useCallback((t: Todo) => {

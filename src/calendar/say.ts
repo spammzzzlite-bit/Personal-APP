@@ -73,6 +73,7 @@ export function aboutBlock(b: Block): string {
 export const aboutTask = (t: Todo) => `${t.text}${t.done ? ', done.' : '. Click it to change it, or its circle when it’s done.'}`
 export const aboutSlot = (s: Slot) => `${s.lesson.name}, ${span([s.from, s.to])}${s.lesson.place ? `, ${s.lesson.place}` : ''}.${s.off ? ' Not this time.' : ''}`
 export function examWhen(e: Todo, today: string): string {
+  if (e.date < today) return `Open, ${dayText(e.date, today)}`
   const day = onDay(e.date, today).replace(/^on /, '')
   const at = examSpan(e)
   return `${day[0].toUpperCase()}${day.slice(1)}${at ? ` at ${clock(at[0])}` : ''}`
@@ -153,7 +154,7 @@ export function weekLine(week: Day[], exams: Exam[], today: string): string {
   const planned = week.filter((d) => d.off >= 0).flatMap((d) => d.blocks).filter((b) => b.kind === 'study' && !b.did).reduce((sum, b) => sum + b.plan![1] - b.plan![0], 0)
   const trained = week.flatMap((d) => d.blocks).filter((b) => b.workout).length
   const counts = [studied ? `${long(studied)} studied` : '', planned ? `${long(planned)} of study planned` : '', trained ? `${trained} workout${trained > 1 ? 's' : ''}` : ''].filter(Boolean)
-  const [e] = exams
+  const e = exams.find((x) => x.todo.date >= today)
   const soon = from <= today && to >= today && e && e.days <= 14 ? `${cut(e.todo.text, 30)} ${e.role === 'due' && !/\bdue\b/i.test(e.todo.text) ? 'due ' : ''}${inDays(e.days)}.` : ''
   return [soon, sentence(join(counts))].filter(Boolean).join(' ') || (to < today ? 'Nothing written down for this week.' : 'Nothing planned yet.')
 }

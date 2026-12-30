@@ -273,6 +273,27 @@ function body(t: string, asked: boolean, { daily, today }: World): Answer | null
   return { ...at, title: `Usually ${say(median(rows.map((r) => r.v)))} a ${unit} ${over.name}`, note: `The one in the middle of ${times(rows.length, unit)} in Daily`, lines: rows.slice(-7).map((r) => [day(r.d), r.text]) }
 }
 
+/** "how much did i study this week", "how long was i gaming yesterday": what is written down as done in the Calendar. */
+function lasted(t: string, { today, calendar: { days } }: World): Answer | null {
+  const m = t.match(/^how (?:much|long|many hours|often)\b.*\b(stud(?:y|ied|ying)|backchodi|time ?pass|gam(?:e|ed|ing)|play(?:ed|ing)?|scroll(?:ed|ing)?|read(?:ing)?)\b/)
+  if (!m || /\bneed\b|\bshould\b/.test(t)) return null
+  const study = m[1].startsWith('stud')
+  const word = m[1].slice(0, 4)
+  const { over, rest } = overIn(t, today)
+  const { from, until, name } = over ?? { from: addDays(today, -6), until: today, name: 'in the last 7 days' }
+  const first = from < addDays(today, -365) ? addDays(today, -365) : from
+  // What is said behind it is what it was about: "how much did i study physics".
+  const about = wordsOf(rest.slice(rest.indexOf(m[1]) + m[1].length)).filter((w) => !['for', 'in', 'on', 'my', 'do', 'i', 'did', 'so', 'far'].includes(w))
+  const dates = Array.from({ length: daysBetween(first, until > today ? today : until) + 1 }, (_, i) => addDays(first, i))
+  const all = dates.map((d) => ({ d, minutes: Math.round(days.on(d).blocks.filter((b) => b.did && !b.workout && (study ? b.kind === 'study' : /^(?:back|time)/.test(word) ? b.kind === 'fun' : b.title.toLowerCase().includes(word)) && about.every((w) => b.title.toLowerCase().includes(w))).reduce((sum, b) => sum + (b.did![1] - b.did![0]) * 60, 0)) })).filter((x) => x.minutes)
+  const sum = all.reduce((n, x) => n + x.minutes, 0)
+  const what = `${study ? 'study' : m[1].replace(/^(?:play\w*)$/, 'playing')}${about.length ? ` about ${about.join(' ')}` : ''}`
+  return {
+    area: 'calendar', title: sum ? `${longText(sum)} of ${what} ${name}` : `No ${what} is written down ${name}`, note: sum ? 'What stands as done in the Calendar' : 'Write it on Home or in the Calendar, like studied physics 2h', where: 'the Calendar',
+    ...(all.length > 1 ? { lines: all.slice(-7).map((x): [string, string] => [x.d === today ? 'Today' : dates.length < 8 ? weekday(x.d) : monthDay(x.d, today), longText(x.minutes)]) } : {}), go: (w) => w.links.day(all.at(-1)?.d ?? today),
+  }
+}
+
 /** "what is due", "when is my physics exam", "what do i have tomorrow" */
 function due(t: string, asked: boolean, world: World): Answer | null {
   const { today, hour, gym: { store }, money, calendar: { days } } = world
@@ -335,7 +356,7 @@ export function answerTo(text: string, world: World): Answer | null {
   if (world.gym.store.problem || text.trim().length < 6 || !/\s/.test(text.trim())) return null
   const t = said(text)
   const asked = ASKS.test(t) || /\?\s*$/.test(text)
-  return owed(t, world) ?? lastTime(t, world) ?? free(t, asked, world) ?? best(t, asked, world) ?? spent(t, asked, world) ?? (asked || /^(?:need|needed)\b/.test(t) ? needed(t, world) : null) ?? body(t, asked, world) ?? due(t, asked, world)
+  return owed(t, world) ?? lastTime(t, world) ?? free(t, asked, world) ?? best(t, asked, world) ?? lasted(t, world) ?? spent(t, asked, world) ?? (asked || /^(?:need|needed)\b/.test(t) ? needed(t, world) : null) ?? body(t, asked, world) ?? due(t, asked, world)
 }
 /** For a question that isn't known here: three that are, with what is really there. */
 export function cantAnswer(text: string, world: World): string | null {
