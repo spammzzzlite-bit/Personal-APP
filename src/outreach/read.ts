@@ -55,7 +55,7 @@ function whoIn(words: string[], leads: Lead[], all: boolean): Who {
   const joined = words.join('')
   for (const lead of leads) {
     for (const name of [lead.name, lead.person ?? '']) {
-      const own = tokens(name)
+      const own = wordsIn(name)
       if (!own.length || !words.length) continue
       const whole = own.every((w, i) => words[i] === w)
       const same = own.findIndex((w, i) => words[i] !== w)
@@ -73,13 +73,20 @@ function whoIn(words: string[], leads: Lead[], all: boolean): Who {
   const list = open.length ? open : best
   return { lead: list.length === 1 ? list[0].lead : null, many: list.length > 1 ? list.map((b) => b.lead) : [], used: list[0]?.used ?? 0 }
 }
+const names = new Map<string, string[]>()
+/** The words of a name, cut once: every letter you type asks for those of everybody. */
+const wordsIn = (name: string) => names.get(name) ?? (names.size > 2000 && names.clear(), names.set(name, tokens(name)).get(name)!)
 /** Words that many names have, so that one alone says nobody. */
 const COMMON = /^(?:labs?|studios?|company|co|inc|ltd|the|and|of|group|media|digital|agency|design|tech|health|works?|global|solutions?|systems?|partners|ventures|capital|india)$/
 /** How many letters two words differ by, as long as it is few. */
 function apart(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3
   let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, up, j) => [...next, j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], [])
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    row = next
+  }
   return row[b.length]
 }
 /**
@@ -89,7 +96,7 @@ function apart(a: string, b: string): number {
 function nearTo(words: string[], leads: Lead[]): Who {
   const joined = words.join('')
   const fit = leads.filter((lead) => [lead.name, lead.person ?? ''].some((name) => {
-    const own = tokens(name)
+    const own = wordsIn(name)
     if (words.some((w) => w.length > 3 && !COMMON.test(w)) && words.every((w) => own.includes(w))) return true
     const first = own.slice(0, words.length).join('')
     return joined.length >= 5 && [first, own.join('')].some((x) => apart(joined, x) <= (joined.length >= 7 ? 2 : 1))

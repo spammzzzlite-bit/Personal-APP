@@ -29,8 +29,15 @@ export const timeOf = (minutes: number) => {
 /** The time it is, on the day it is. */
 export const nowTime = () => timeOf(minutesNow())
 /** "5:15 PM", the way this laptop writes the time. */
-export const clockText = (time: string) =>
-  new Date(2000, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3))).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+export const clockText = (time: string) => {
+  const known = clocks.get(time)
+  if (known) return known
+  const text = new Date(2000, 0, 1, Number(time.slice(0, 2)), Number(time.slice(3))).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  clocks.set(time, text)
+  return text
+}
+/** The minutes of a day, each written once: the browser takes long for one. */
+const clocks = new Map<string, string>()
 
 /** A time you only know roughly has a ~ before it. */
 export const aboutTime = (time: string, rough?: boolean) => `${rough ? '~' : ''}${clockText(time)}`

@@ -38,14 +38,17 @@ export const areaOf = (kind: string): AreaId => kinds.find((k) => k.id === kind)
 
 const EXAM = 'exams?|midterms?|mid-?sems?|end-?sems?|finals|tests?|quiz|quizzes|viva'
 const DUE = 'due|deadline'
+const ENDS_EXAM = new RegExp(`(?:\\b(?:${EXAM})(?:\\s+(?:\\d{1,2}|[ivx]{1,3}|paper|part \\w+))?$)`, 'i')
+const STARTS_EXAM = new RegExp(`^(?:${EXAM})\\b`, 'i')
+const IS_DUE = new RegExp(`\\b(?:${DUE})\\b`, 'i')
 /** An exam is named like one: "Physics exam", "Exam physics". "Study for the exam" is not. */
 export function guessRole(text: string): 'exam' | 'due' | undefined {
   const t = text.trim()
   if (/^(?:blood|eye|covid)\b/i.test(t)) return
-  if (new RegExp(`(?:\\b(?:${EXAM})(?:\\s+(?:\\d{1,2}|[ivx]{1,3}|paper|part \\w+))?$)`, 'i').test(t) || new RegExp(`^(?:${EXAM})\\b`, 'i').test(t)) {
+  if (ENDS_EXAM.test(t) || STARTS_EXAM.test(t)) {
     if (!/^(?:study|revise|revision|prepare|prep|practi[cs]e|review|read|learn|work|book|register|pay|print|check|plan|email|ask|get|buy|start|finish|mock|mark|grade|do|make|write)\b|\bfor\b/i.test(t)) return 'exam'
   }
-  if (new RegExp(`\\b(?:${DUE})\\b`, 'i').test(t) || /^(?:submit|hand in|turn in)\b/i.test(t)) return 'due'
+  if (IS_DUE.test(t) || /^(?:submit|hand in|turn in)\b/i.test(t)) return 'due'
 }
 export const roleOf = (t: { text: string; role?: string }) => t.role ?? guessRole(t.text)
 
@@ -230,7 +233,7 @@ export function readTodo(typed: string, today: string, now: number, aim: Aim = {
 
   let words = clean(rest.text)
   // What is over is no exam and no deadline any more, though its name says so.
-  const role = tense === 'did' ? (guessRole(words) ? 'plain' : undefined) : guessRole(words) ?? (new RegExp(`\\b(?:${DUE})\\b`, 'i').test(typed) ? 'due' : undefined)
+  const role = tense === 'did' ? (guessRole(words) ? 'plain' : undefined) : guessRole(words) ?? (IS_DUE.test(typed) ? 'due' : undefined)
   // "Essay due" is called Essay.
   if (role === 'due') words = clean(words.replace(new RegExp(`\\s+(?:is\\s+)?(?:${DUE})$|^(?:${DUE})(?:\\s+(?:for|of))?\\s+`, 'i'), '')) || words
   if (!words) return null
