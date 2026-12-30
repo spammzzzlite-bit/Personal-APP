@@ -368,6 +368,8 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     return out
   }, [drag, drawn, draft, text, aim, hover, finding, cal, todos, shown])
   const strokes = useMemo(() => new Map(shown.map((d) => [d, cal.laid?.strokes.filter((s) => s.date === d) ?? null])), [shown, cal.laid])
+  /** What of the line has no hour, for a day of the week. */
+  const looseOn = (d: string): Ghost | null => { const of = cal.laid?.loose.filter((x) => x.date === d) ?? []; return of.length ? { date: d, from: null, long: 0, kind: of[0].kind, title: of.map((x) => x.text).join(', '), sure: true } : null }
   // Only what changed gives a day something new to draw.
   const steady = useRef(new Map<string, Ghost>())
   const ghostOn = (d: string) => {
@@ -459,13 +461,13 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         )
       })}
 
-      {!big && week.map((d, i) => <RowSides key={d} stage={stage} day={days.on(d)} y={W.top + i * W.pitch} h={W.pitch} hands={hands} sums={sums.get(d)!} exams={cal.everyExam} ghost={ghosts.get(d) ?? null} held={held} picked={pickedId} today={today} way={step.current.way} daily={(t) => often(t)?.length === 7} />)}
+      {!big && week.map((d, i) => <RowSides key={d} stage={stage} day={days.on(d)} y={W.top + i * W.pitch} h={W.pitch} hands={hands} sums={sums.get(d)!} exams={cal.everyExam} ghost={ghosts.get(d) ?? looseOn(d)} held={held} picked={pickedId} today={today} way={step.current.way} daily={(t) => often(t)?.length === 7} />)}
 
       {big && (
         <>
           <span className="gutter" style={{ top: D.tasks + 7 }}>Any time{doneTasks > 0 && <small>{doneTasks} of {day.tasks.length} done</small>}</span>
           <div className="day-foot" key={date} style={{ top: D.tasks, left: x0, width: stage.w - LEFT - x0 }}>
-            <Tasks day={day} today={today} room={stage.w - LEFT - x0} exams={cal.everyExam} ghost={ghosts.get(date) ?? null} held={held} picked={pickedId} burst={poured} hands={hands} often={often} onEmpty={() => cal.click({ date, hour: null })} />
+            <Tasks day={day} today={today} room={stage.w - LEFT - x0} exams={cal.everyExam} ghost={ghosts.get(date) ?? null} loose={cal.laid?.loose.filter((x) => x.date === date)} held={held} picked={pickedId} burst={poured} hands={hands} often={often} onEmpty={() => cal.click({ date, hour: null })} />
           </div>
           {(planning || (sums.get(date) ?? []).length > 0) && <i className="row-line" style={{ top: D.last - 6 }} />}
           {planning ? <Ideas stage={stage} cal={cal} top={D.last} left={x0} hands={hands} held={held} pulled={pulled} /> : (sums.get(date) ?? []).length > 0 && (

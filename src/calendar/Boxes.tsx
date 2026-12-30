@@ -185,9 +185,9 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         </div>
         {laid && (
           <>
-            <p><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.date !== today && `, ${onDay(laid.date, today)}`}.<span className="laid-pull"> Pull one, and what follows it comes along.</span></p>
+            <p><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.loose.length > 0 && <>, and {laid.loose.map((x) => x.text).join(', ')} any time</>}{laid.date !== today && `, ${onDay(laid.date, today)}`}.<span className="laid-pull"> Pull one, and what follows it comes along.</span></p>
             {laid.left.length > 0 && <p>Stays in the line: “{laid.left.join(', ')}”. A night is written in Daily.</p>}
-            <div className="acts"><button type="submit" className="solid" {...still}>{laid.strokes.every((s) => s.past) ? (laid.strokes.length === 1 ? 'I did this' : 'I did these') : laid.strokes.length === 1 ? 'Add' : `Add ${laid.strokes.length}`}</button></div>
+            <div className="acts"><button type="submit" className="solid" {...still}>{[...laid.strokes, ...laid.loose].every((s) => s.past) ? (laid.strokes.length + laid.loose.length === 1 ? 'I did this' : 'I did these') : laid.strokes.length + laid.loose.length === 1 ? 'Add' : `Add ${laid.strokes.length + laid.loose.length}`}</button></div>
           </>
         )}
         {!laid && !id && !picked && aim && <p>{upper(whenText({ ...aim, time: aim.time ?? null }, today))}</p>}

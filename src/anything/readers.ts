@@ -239,9 +239,9 @@ function laidOut(text: string, { today, hour, todos, calendar: { days }, gym: { 
   const at = { today, now, date: today, start: null }
   const [plan, did] = [layDay(text, { ...at, done: false }, store, days), hour >= EVENING ? layDay(text, { ...at, done: true }, store, days) : null]
   const out = [plan, did?.strokes.every((x) => x.past) && !plan?.strokes.some((x) => x.past) ? did : null].flatMap((laid, i): Reading[] => {
-    if (!laid || laid.left.length || laid.strokes.length < 2) return []
+    if (!laid || laid.left.length || laid.strokes.length + laid.loose.length < 2) return []
     const past = laid.strokes.every((x) => x.past)
-    const drafts = laid.strokes.map((x): Draft => ({ text: x.text, date: x.date, time: x.time, minutes: x.minutes, kind: x.kind, said: { day: true, time: !x.rough }, ...(x.rough ? { rough: true } : {}), ...(x.past ? { past: true } : {}) }))
+    const drafts = laid.strokes.map((x): Draft => ({ text: x.text, date: x.date, time: x.time, minutes: x.minutes, kind: x.kind, said: { day: true, time: !x.rough }, ...(x.rough ? { rough: true } : {}), ...(x.past ? { past: true } : {}) })).concat(laid.loose.map((x): Draft => ({ text: x.text, date: x.date, time: null, kind: x.kind, said: { day: true, time: false }, ...(x.past ? { past: true } : {}) })))
     const all = drafts.map((d) => ({ title: d.text, detail: draftWhen(d, today), area: areaOf(d.kind) }))
     return [{
       key: i ? 'laid-did' : 'laid', area: 'calendar', sure: i ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: all.map((x) => `${x.title}, ${x.detail}`).join('. '),

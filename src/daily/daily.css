@@ -905,3 +905,7 @@ li:hover > .pill-edit,
   font-size: 28px;
   white-space: nowrap;
 }
+
+.s-daily .acts.morning {
+  margin-bottom: 12px;
+}
