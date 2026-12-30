@@ -69,6 +69,12 @@ export function offered(u: Habit | null, latest: number): Night | null {
   const n = u && placed(near(u.from, 15), near(u.to, 15), latest)
   return n && { ...n, rough: true }
 }
+/** Up before your usual hour: the usual beginning until now. You are here, so the night is over. */
+export function untilNow(u: Habit | null, now: number): Night | null {
+  const n = u && placed(near(u.from, 15), near(u.to, 15), Infinity)
+  const to = Math.floor(now / 15) * 15
+  return n && n.to > now && to - n.from >= 240 ? { from: n.from, to, rough: true } : null
+}
 
 const TIME = '(\\d{1,2})(?:[:.]([0-5]\\d))?\\s*(am|pm|a|p)?'
 interface Said { minutes: number; sure: boolean }

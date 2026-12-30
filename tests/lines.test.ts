@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Workout } from '../src/data/format'
 import { isGyms, readTyped } from '../src/health/useGym'
 import { nameFor } from '../src/health/workouts'
+import { untilNow, usualOf } from '../src/daily/sleep'
+import { isMorning } from '../src/daily/useHabits'
 
 vi.hoisted(() => Object.assign(globalThis, { window: { location: { hash: '' }, addEventListener() {}, matchMedia: () => ({ matches: true }) }, document: { querySelector: () => null } }))
 vi.mock('../src/data/store', () => ({ useStore: () => null, saveWorkout() {}, removeWorkout() {} }))
@@ -59,4 +61,12 @@ describe('the line of the gym, piece by piece', () => {
 it('alone on a day with a workout, it waits for its number', () => {
   const t = read('bench 700x8', [], [{ ...push, date: today }])
   expect([t.part, t.to, t.why, t.bits[0].offer?.name]).toEqual([null, null, '“bench 700x8”: Last time 75 kg × 8.', '70 × 8?'])
+})
+describe('the night in the morning', () => {
+  const habit = usualOf([95, 100, 105, 110].map((from, i) => ({ from, to: from + 450, date: `2026-12-1${i}` })) as never)!
+  it.each([[8 * 60 + 40, [105, 510]], [9 * 60 + 40, null], [5 * 60, null]])('up at %s', (now, is) => {
+    const n = untilNow(habit, now)
+    expect(n && [n.from, n.to]).toEqual(is)
+  })
+  it('is asked from six until noon', () => expect([359, 360, 719, 720, 1500].map(isMorning)).toEqual([false, true, true, false, false]))
 })

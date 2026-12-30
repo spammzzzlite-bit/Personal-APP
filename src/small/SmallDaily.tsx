@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { World } from '../anything/world'
 import { addDays, daysBetween, dayText } from '../data/dates'
 import { useDailyBars } from '../daily/dailyBars'
+import { ASLEEP, Morning } from '../daily/DailyPanel'
 import { Target } from '../daily/Figure'
 import { Editor } from '../daily/PillList'
 import { LITRES, loopFor, roomFor, STEPS } from '../daily/places'
@@ -32,8 +33,8 @@ export function SmallDaily({ world: { daily: habits } }: { world: World }) {
   const width = pageWidth()
   return (
     <div className="s-page headline desk-words s-daily">
-      <Crest><h1 tabIndex={-1}>{habits.dayName}</h1>
-        <p>{day === today ? 'One line is enough, or fill in what you like below.' : pinned === day ? 'What you write now goes to this day.' : ''}</p>
+      <Crest><h1 tabIndex={-1}>{habits.morning ? ASLEEP : habits.dayName}</h1>
+        {habits.morning ? <Morning habits={habits} /> : <p>{day === today ? 'One line is enough, or fill in what you like below.' : pinned === day ? 'What you write now goes to this day.' : ''}</p>}
         <WholeLine habits={habits} /></Crest>
       <div className="s-thread">
         <Sleep habits={habits} width={width} />

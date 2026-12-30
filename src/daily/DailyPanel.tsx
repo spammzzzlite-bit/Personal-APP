@@ -12,7 +12,7 @@ import { amountText } from '../supplements/kinds'
 import { doesText } from './apart'
 import { partName, type Part } from './line'
 import { PillList } from './PillList'
-import { longText, spanText } from './sleep'
+import { longText, shortAt, spanText } from './sleep'
 import { mlText, type Habits } from './useHabits'
 import { Thumb } from '../Thumb'
 import { valueIn, weightText } from '../weight/trend'
@@ -45,14 +45,14 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
   const button = asking ? 'Stop' : doesText(parts, open.length)
   return (
     <div className="desk-column daily-column" data-weeks={habits.weeks || undefined} style={{ height: deskPlaces(stage).top - 72 - 82 }}>
-      <div className="desk-head">
-        <h1 ref={title} tabIndex={-1}>{habits.dayName}</h1>
+      <div className="desk-head" data-morning={habits.morning || undefined}>
+        <h1 ref={title} tabIndex={-1}>{habits.morning ? ASLEEP : habits.dayName}</h1>
         <div className="switch small mode" role="group" aria-label="How much of it">
           <Thumb at={String(habits.weeks)} />
           <button type="button" aria-pressed={!habits.weeks} {...still} onClick={() => habits.setWeeks(false)}>Day</button>
           <button type="button" aria-pressed={habits.weeks} {...still} onClick={() => habits.setWeeks(true)}>Weeks</button>
         </div>
-        <p>{habits.weeks ? 'Click any day to write in it. Over the squares you can also pull.' : facts.length ? `${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.` : day === today ? 'What was today like? One line is enough.' : pinned === day ? 'What you write now goes to this day.' : 'Nothing written down.'}</p>
+        {habits.morning ? <Morning habits={habits} /> : <p>{habits.weeks ? 'Click any day to write in it. Over the squares you can also pull.' : facts.length ? `${facts.length > 1 ? `${facts.slice(0, -1).join(', ')} and ${facts.at(-1)}` : facts[0]}.` : day === today ? 'What was today like? One line is enough.' : pinned === day ? 'What you write now goes to this day.' : 'Nothing written down.'}</p>}
         {steady && <Said store={store} said={habits.said} undoable={habits.undoable} undo={habits.undo} />}
       </div>
       {!habits.weeks && <>
@@ -79,6 +79,20 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
   )
 }
 
+export const ASLEEP = 'How did you sleep?'
+/** Before noon: your usual night, dotted on the line, is one Enter away. And the day before, which you may not have written down. */
+export function Morning({ habits }: { habits: Habits }) {
+  const { offer } = habits
+  return (
+    <>
+      <p>{offer ? habits.early ? 'The dots are your usual night, until now. Pull along the hours for another one, or write 1 to 9.' : 'The dots are your usual night. Pull along the hours for another one, or write 1 to 9.' : 'Write it below, like slept 1 to 9, or pull along the hours.'}</p>
+      <div className="acts morning">
+        {offer && <button type="button" className="solid" {...still} onClick={() => habits.rest(offer)}>~{shortAt(offer.from)} to {shortAt(offer.to)}{habits.early ? '' : ', as usual'}<kbd>Enter</kbd></button>}
+        <button type="button" className="act" {...still} onClick={habits.toYesterday}>Yesterday</button>
+      </div>
+    </>
+  )
+}
 const TRIES = ['slept 1 to 9', '72.4 kg', '6000 steps', '1.5 l water', 'push day 1h']
 /** Before anything was written down: lines to begin with. A click writes one, and nothing is saved yet. */
 export const First = ({ habits }: { habits: Habits }) => (

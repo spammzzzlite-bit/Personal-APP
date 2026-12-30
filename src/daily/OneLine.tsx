@@ -299,7 +299,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
             read={(t) => { const r = readNight(t, { usual, latest: habits.latestOn(on), bare: true }); return r && ('night' in r ? { is: r.night } : r) }}
             onSet={(to) => habits.rest(to)} onDrop={n ? () => habits.rest(null) : undefined}
           >
-            {n ? <span className="times">{spanText(n)}</span> : live && offer && <button type="button" className="pour" {...still} onClick={() => habits.rest(offer)}>As usual, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
+            {n ? <span className="times">{spanText(n)}</span> : live && offer && <button type="button" className="pour" {...still} onClick={() => habits.rest(offer)}>{habits.early ? 'Up just now' : 'As usual'}, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
           </Figure>
           <div className="hours" style={{ top: fy(peg) - 26 }}>
             {hours.map((m) => <i key={m} style={{ left: xOf(m) - sleep.left }}>{atText(m).replace(':00', '')}</i>)}

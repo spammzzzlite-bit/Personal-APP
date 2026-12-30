@@ -887,3 +887,21 @@ li:hover > .pill-edit,
   position: absolute;
   pointer-events: auto;
 }
+.desk-words .acts.morning {
+  flex-wrap: wrap;
+}
+.morning kbd {
+  margin-left: 9px;
+  font: 500 12.5px 'Instrument Sans Variable', sans-serif;
+  opacity: 0.62;
+}
+@media (pointer: coarse) {
+  .morning kbd {
+    display: none;
+  }
+}
+.daily-column [data-morning] h1 {
+  max-width: 268px;
+  font-size: 28px;
+  white-space: nowrap;
+}
