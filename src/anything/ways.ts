@@ -9,6 +9,7 @@ import { daysBetween } from '../data/dates'
 import type { Taken } from '../health/useUndo'
 import type { AreaId } from '../modules'
 import { isOn, placeOf, routinesOn, standing } from '../todos/when'
+import { nameOf, siteName, whenKept } from '../later/say'
 import type { Look } from './look'
 import type { Fields } from './match'
 import { itemOf, type Thing } from './things'
@@ -53,6 +54,8 @@ const fixed: Way[] = [
   { ...page('money', 'Money', 'spending payments bills budget', (w) => w.money.status), look: ({ money: { days, status }, today }) => ({ is: 'words', title: 'Money', note: status, days: Array.from({ length: 7 }, (_, i) => (days.get(addDays(today, i - 6)) ?? []).reduce((sum, t) => sum + t.own, 0)) }) },
   { ...page('outreach', 'Outreach', 'internships clients leads people mails', (w) => w.outreach.status), look: ({ outreach: { due, status } }) => ({ is: 'words', title: 'Outreach', note: status, lines: due.slice(0, 6).map((d) => [d.lead.name, d.what]) }) },
   page('patterns', 'Patterns', 'all days compare insights', (w) => w.patterns.status),
+  { ...page('later', 'Later', 'links saved kept read watch learn drawer', (w) => w.later.status), look: ({ later: { open, today, status } }) => ({ is: 'words', title: 'Later', note: status, lines: open.slice(0, 6).map((s) => [nameOf(s), siteName(s) ?? whenKept(s, today)]) }) },
+  { key: 'pull-one', area: 'later', title: 'Pull one out', more: 'later something to read watch learn free time bored random', verb: 'Pull', about: () => 'by chance, from what you kept', run: (w) => { w.links.go('later'); w.later.pull() } },
   { key: 'week', area: 'calendar', title: 'This week', more: 'calendar view seven days', about: () => 'in the Calendar', run: (w) => { w.links.day(w.today); w.calendar.look(w.today, 'week') } },
   { key: 'timetable', area: 'calendar', title: 'Timetable', more: 'classes lectures semester schedule', about: ({ calendar }) => (calendar.timetable.list.length ? `${calendar.timetable.list.length} classes a week` : 'your classes, once for all weeks'), run: (w) => { w.links.go('calendar'); w.calendar.show('timetable') } },
   { key: 'plan', area: 'calendar', title: 'Plan tomorrow', more: 'calendar next day', about: () => 'with what is left from today', look: (w) => ({ is: 'day', date: addDays(w.today, 1) }), run: (w) => { w.links.go('calendar'); w.calendar.plan(true) } },
@@ -146,6 +149,7 @@ export function goTo(t: Thing, world: World) {
       links.go('patterns')
       return f && world.patterns.open({ rules: f.rules, after: !!f.after })
     }
+    case 'slips': links.go('later'); return world.later.look(t.id)
     default: return links.go(t.area)
   }
 }

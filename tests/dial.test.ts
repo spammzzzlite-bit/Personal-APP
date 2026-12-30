@@ -28,7 +28,7 @@ describe('the dial', () => {
     for (const now of [0, 200, -340, 47]) for (let p = 0; p < 9; p++) {
       const to = ringTo(now, p)
       expect(placeAt(Math.round(to / SLOT))).toBe(p)
-      expect(Math.abs(to - now)).toBeLessThanOrEqual((9 * SLOT) / 2 + 0.001)
+      expect(Math.abs(to - now)).toBeLessThanOrEqual((10 * SLOT) / 2 + 0.001)
     }
   })
   it('opens a segment until it has all of the window', () => {
@@ -71,7 +71,7 @@ describe('the dial in a small window', () => {
     if (s.slim === 'over') expect(right.top + right.height!).toBeLessThan(left.top)
   })
   it('turns its wider places to the mark the short way', () => {
-    expect(ringTo(0, 8, 20)).toBe(-20)
+    expect(ringTo(0, 9, 20)).toBe(-20)
     expect(slotAt(41, 20)).toBe(2)
   })
 })

@@ -1,5 +1,7 @@
+import { aboutOf, nameOf, partName } from '../later/say'
+import { siteOf } from '../later/sites'
 import { useMemo, type ReactNode } from 'react'
-import type { Bill, Find, Lead, Spend } from '../data/format'
+import type { Slip, Bill, Find, Lead, Spend } from '../data/format'
 import { addDays, dayText } from '../data/dates'
 import { piecesOf } from '../college/beam'
 import { num, own } from '../college/read'
@@ -206,6 +208,16 @@ export function FindPane({ find: f, world: { patterns: { table, answerTo, shown 
     </>
   )
 }
+
+/** Something kept for later, with its parts. */
+export const SlipPane = ({ slip: s, world: { today } }: { slip: Slip; world: World }) => (
+  <>
+    <Head title={nameOf(s)} note={`${aboutOf(s, today)}${s.must ? ', on the side of must learn' : ''}`} />
+    {!!s.parts?.length && <Part name="In it">{s.parts.slice(0, 9).map((p, i) => <Pair key={i} name={partName(p)}>{p.done ? 'done' : p.link ? siteOf(p.link).name : ''}</Pair>)}</Part>}
+    {s.note && <p className="any-note">{s.note.length > 240 ? `${s.note.slice(0, 238)}…` : s.note}</p>}
+    {s.link && <p className="any-note any-link">{s.link}</p>}
+  </>
+)
 
 export const SeveralPane = ({ look: { all } }: { look: Extract<Look, { is: 'several' }> }) => (
   <>

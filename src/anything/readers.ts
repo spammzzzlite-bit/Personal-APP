@@ -16,6 +16,10 @@ import { sameLift, setText } from '../health/lifts'
 import { asOne, step, type Step, type Undoer } from '../health/useUndo'
 import { aboutTime, durationText, minutesOf, musclesOf, nameFor, nowTime, timeOf } from '../health/workouts'
 import type { AreaId } from '../modules'
+import { rawOf } from '../later/pasted'
+import { hasLink, readPaste } from '../later/read'
+import { nameOf, partName, siteName } from '../later/say'
+import { siteOf } from '../later/sites'
 import { doseText } from '../supplements/kinds'
 import { dayIn, draftOf, whenText, type Draft } from '../todos/when'
 import { areaOf, atNight, kindOf, readLesson, readTodo } from '../todos/words'
@@ -356,7 +360,33 @@ const wall: Reader = {
   },
 }
 
-export const readers: Reader[] = [day, lift, money, college, outreach, todo, lesson, sky, wall]
+/** With a day, an hour or a length it is something to do, and about a job it is for Outreach. */
+const PLANNED = /\b(?:to-?day|to-?morrow|tonight|tmrw|kal|every|daily|morning|afternoon|evening|night|noon|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|by \w+|at \d|\d{1,2}(?::\d\d)?\s?[ap]m|\d+\s?(?:h|hrs?|hours?|min|mins|minutes|pages?|cards?|chapters?)|chapter \d+)\b/i
+const HUNTING = /\b(?:applied|apply|wrote|sent|mailed|e-?mailed|messaged|replied|internship|intern|client)\b/i
+const later: Reader = {
+  id: 'later', area: 'later', by: 'later',
+  read(text, { later: it, today }) {
+    const raw = rawOf(text)
+    const link = hasLink(raw)
+    const front = /^\s*(?:for |read |watch )?later\s*[:–—-]\s*\S/i.test(text)
+    if (!link && !front && !/^\s*(?:(?:must|have to|need to|gotta)\s+)?(?:learn|watch|read)\s+\S/i.test(text)) return []
+    const words = raw.replace(/\S+\/\S+/g, ' ')
+    if (!link && !front && (PLANNED.test(words) || dayAside(text, today))) return []
+    const draft = readPaste(raw)
+    if (!draft) return []
+    const parts = draft.parts?.length ?? 0
+    return [{
+      key: 'later', area: 'later', title: nameOf(draft), verb: 'Keep', sure: front ? 0.97 : link ? (HUNTING.test(words) || (!raw.includes('\n') && PLANNED.test(words) && !draft.minutes) ? 0.6 : 0.97) : 0.86,
+      detail: [draft.must ? 'on the side of must learn' : 'for later', parts > 1 && `${parts} parts`, siteName(draft)].filter(Boolean).join(', '),
+      look: { is: 'words', title: nameOf(draft), note: draft.link ?? 'Kept for later. It has no day and is never due.', ...(parts ? { lines: draft.parts!.slice(0, 8).map((p) => [partName(p), p.link ? siteOf(p.link).name : '']) } : {}) },
+      // It says so itself, with the way to the other side.
+      does: () => { it.keep(draft); return '' },
+    }]
+  },
+}
+export const laterIn = (text: string, world: World): Read | null => { const [r] = later.read(text, world); return r ? { ...r, by: ['later'] } : null }
+
+export const readers: Reader[] = [day, lift, money, college, outreach, todo, lesson, sky, wall, later]
 
 type Read = Reading & { by: Undoer[] }
 function readWhole(text: string, world: World): Read[] {
@@ -425,9 +455,10 @@ let latest: { text: string; world: World; got: Read[] } | null = null
 /** Everything the words can mean, the likeliest first. */
 export function readAll(text: string, world: World): Read[] {
   // The 31st of February is no day, and a guess about the rest would hide that.
-  if (text.trim().length < 2 || noSuchDay(text)) return []
+  const link = hasLink(text)
+  if (text.trim().length < 2 || (!link && noSuchDay(text))) return []
   if (latest?.text !== text || latest.world !== world) {
-    const several = readSeveral(text, world)
+    const several = link ? null : readSeveral(text, world)
     latest = { text, world, got: several ? [several] : readWhole(text, world).slice(0, 4) }
   }
   return latest.got

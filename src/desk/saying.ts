@@ -6,8 +6,8 @@ const SAYS = 9000
 
 /** What was done last, wherever that was, and the way back. Every part of the app keeps its own steps; the latest one speaks. */
 export function useSaid(world: World) {
-  const { gym, food, daily, wall, todos, college, money, outreach, patterns } = world
-  const all = [gym, food, daily, wall, todos, college, money, outreach, patterns]
+  const { gym, food, daily, wall, todos, college, money, outreach, patterns, later } = world
+  const all = [gym, food, daily, wall, todos, college, money, outreach, patterns, later]
   const signs = all.map((x) => `${x.undoable} ${x.said ?? ''}`)
   const known = useRef(signs)
   const [last, setLast] = useState<{ i: number; key: number; fresh: boolean } | null>(null)

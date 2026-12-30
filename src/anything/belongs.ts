@@ -9,7 +9,7 @@ import { dayAside } from '../words/when'
 import { answerTo, cantAnswer, type Answer } from './answers'
 import type { World } from './world'
 import { isMark } from './areas'
-import { readAll } from './readers'
+import { laterIn, readAll } from './readers'
 
 /*
  * Every page has a line of its own, and takes what is written there for what the page is about. When the words plainly
@@ -31,6 +31,8 @@ export function lineOn(here: Undoer, { todos, daily, food, money, college, outre
     case 'outreach': return outreach.opened ? null : { by: here, text: outreach.text, day: outreach.pinned, clear: () => outreach.write('') }
     case 'gym': return gym.draft ? null : { by: here, text: gym.line, day: gym.pinned, clear: () => gym.write('') }
     case 'patterns': return { by: here, text: patterns.live.state.text, day: null, clear: () => patterns.write('') }
+    // What is typed there only looks through the drawer.
+    case 'later': return null
     case 'wall': return wall.turned ? null : { by: here, text: wall.text, day: null, clear: () => wall.setText('') }
   }
 }
@@ -68,6 +70,9 @@ function plainly(r: Read, text: string): boolean {
 export function elsewhere({ by, text, day }: Written, world: World): Read | null {
   if (text.trim().length < 3 || world.gym.store.problem) return null
   const { today } = world
+  // An address belongs in the drawer, but not when it has a day, or is about somebody in Outreach.
+  const kept = laterIn(text, world)
+  if (kept && kept.sure > 0.9 && (by !== 'outreach' || /^\s*(?:later\b|\S+\s*$)/i.test(text))) return kept
   if ((day && day > today) || isAsked(text)) return null
   // About the day the page shows, unless the words name one.
   const all = readAll(day && day !== today && !dayAside(text, today) ? `${Number(day.slice(8))} ${'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')[Number(day.slice(5, 7)) - 1]} ${text.trim()}` : text, world)

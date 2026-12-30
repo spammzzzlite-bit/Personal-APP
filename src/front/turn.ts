@@ -19,7 +19,7 @@ export interface Shape {
   /** The middle of the dial, far below the window. */
   cx: number
   cy: number
-  /** Its edge, and the edge of the ring with the nine places. These two and everything on the dial are drawn `zoom` times as large. */
+  /** Its edge, and the edge of the ring with the ten places. These two and everything on the dial are drawn `zoom` times as large. */
   R: number
   ring: number
   zoom: number
@@ -117,8 +117,8 @@ export function spread(at: number[], least = 0.11): number[] {
   return out
 }
 
-/* The ring of the places. It goes on for ever, nine and nine again, and a place is as wide as an hour. */
-export const PLACES = 9
+/* The ring of the places. It goes on for ever, ten and ten again, and a place is as wide as an hour. */
+export const PLACES = 10
 export const SLOT = PER_HOUR
 export const placeAt = (slot: number) => ((slot % PLACES) + PLACES) % PLACES
 /** The slot under the mark. */

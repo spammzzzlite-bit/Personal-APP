@@ -37,6 +37,18 @@
   --area-tint: var(--outreach-tint);
   --area-full: var(--outreach-full);
 }
+.of-later {
+  --m0: var(--later-m0);
+  --m1: var(--later-m1);
+  --m2: var(--later-m2);
+  --m3: var(--later-m3);
+  --m4: var(--later-m4);
+  --area: var(--later-accent);
+  --on-area: var(--on-later-accent);
+  --area-line: var(--later-line);
+  --area-tint: var(--later-tint);
+  --area-full: var(--later-full);
+}
 .of-patterns {
   --m0: var(--patterns-m0);
   --m1: var(--patterns-m1);
@@ -52,6 +64,7 @@
 .of-college,
 .of-money,
 .of-outreach,
+.of-later,
 .of-patterns {
   --health-accent: var(--area);
   --on-health-accent: var(--on-area);

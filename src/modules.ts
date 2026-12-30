@@ -1,4 +1,4 @@
-export type AreaId = 'health' | 'college' | 'calendar' | 'money' | 'outreach' | 'patterns'
+export type AreaId = 'health' | 'college' | 'calendar' | 'money' | 'outreach' | 'patterns' | 'later'
 
 /** Every module, in menu order. How each one stands on Home is in front/plan.ts. */
 export const modules: { id: AreaId; name: string }[] = [
@@ -8,4 +8,5 @@ export const modules: { id: AreaId; name: string }[] = [
   { id: 'money', name: 'Money' },
   { id: 'outreach', name: 'Outreach' },
   { id: 'patterns', name: 'Patterns' },
+  { id: 'later', name: 'Later' },
 ]

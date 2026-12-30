@@ -29,9 +29,9 @@ export function whenKept({ date, time }: Pick<Slip, 'date' | 'time'>, today: str
   return ago < 7 ? `${fromKey(date).toLocaleDateString(undefined, { weekday: 'long' })} ${part}` : dayText(date, today).replace(/^\S+,? /, '')
 }
 /** What stands under its name. */
-export function aboutOf(s: Slip, today: string): string {
+export function aboutOf(s: Slip, today: string, kept = 'kept '): string {
   const site = siteName(s)
-  return [site, s.minutes && durationText(s.minutes), `kept ${whenKept(s, today)}`].filter(Boolean).join(', ')
+  return [site, s.minutes && durationText(s.minutes), `${kept}${whenKept(s, today)}`].filter(Boolean).join(', ')
 }
 /** What sort of thing it is, for its sign. */
 export type Sign = 'video' | 'sheet' | 'post' | 'page' | 'code' | 'sound' | 'words' | 'list'

@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLive } from './live'
+import { remember, withTitle } from './pasted'
+import { hasLink, isRefused, readPaste } from './read'
+import { nameOf } from './say'
+import type { LaterState } from './useLater'
+import './later.css'
+
+const SAYS = 9000
+const QUICK = 450
+const FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]'
+const inField = (e: Event) => e.target instanceof Element && e.target.matches(FIELD)
+
+/**
+ * Whatever is pasted or dropped on any page and has an address in it is kept at once. In a field it stays there, and is only
+ * remembered as it was. `own` is the page Later itself: there words alone are kept too. `wall`: words belong to the Wall.
+ */
+export function Catching({ it, off, own, wall, small }: { it: LaterState; off: boolean; own: boolean; wall: boolean; small: boolean }) {
+  const { live, keep } = it
+  const [over, setOver] = useState(false)
+  const latest = useRef({ own, wall, keep })
+  latest.current = { own, wall, keep }
+  useEffect(() => {
+    if (off) return
+    const take = (from: DataTransfer | null, words: boolean): boolean => {
+      const text = from?.getData('text/plain') || from?.getData('text/uri-list').split('\n').find((l) => !l.startsWith('#')) || ''
+      if (isRefused(text)) { live.set({ kept: null, says: { text: 'That is no web address, so it isn’t kept.', key: performance.now() } }); return words }
+      if (!hasLink(text) && !(words && text.trim().length > 1)) return false
+      const draft = readPaste(text)
+      if (!draft) return false
+      latest.current.keep(withTitle(draft, from?.getData('text/html') ?? ''))
+      return true
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      const text = e.clipboardData?.getData('text/plain') ?? ''
+      if (inField(e)) {
+        const el = e.target as HTMLInputElement
+        // In the line of this page there is nothing else it could be.
+        if (!(latest.current.own && el.matches('[data-line]') && !el.value && hasLink(text))) return remember(text)
+      }
+      if (e.clipboardData?.files.length) return
+      if (!take(e.clipboardData, latest.current.own)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+    // What is pulled around inside the app is no catch.
+    let inside = false
+    const begins = () => { inside = true }
+    const ends = () => { inside = false }
+    const ours = (e: DragEvent) => {
+      const types = e.dataTransfer?.types ?? []
+      return !inside && !types.includes('Files') && (types.includes('text/uri-list') || (!latest.current.wall && types.includes('text/plain')))
+    }
+    const onOver = (e: DragEvent) => {
+      if (!ours(e)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+      setOver(true)
+    }
+    const onLeave = (e: DragEvent) => { if (!e.relatedTarget) setOver(false) }
+    const onDrop = (e: DragEvent) => {
+      setOver(false)
+      if (!ours(e)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      take(e.dataTransfer, true)
+    }
+    const all = [['paste', onPaste], ['dragstart', begins], ['dragend', ends], ['dragover', onOver], ['dragleave', onLeave], ['drop', onDrop]] as [string, EventListener][]
+    for (const [name, f] of all) window.addEventListener(name, f, true)
+    return () => { for (const [name, f] of all) window.removeEventListener(name, f, true) }
+  }, [off, live])
+  return (
+    <>
+      {over && <div className="lt-drop on-desk of-later" role="status"><p>Let go to keep it for later</p></div>}
+      <Kept it={it} small={small} />
+    </>
+  )
+}
+
+/** What was just kept, on whichever page: its name, the way to the other side, and the way back. */
+function Kept({ it, small }: { it: LaterState; small: boolean }) {
+  const { live } = it
+  const kept = useLive(live, (s) => s.kept)
+  const says = useLive(live, (s) => s.says)
+  const [held, setHeld] = useState(false)
+  const slip = it.find(kept?.id ?? null)
+  const shown = !!slip && !slip.done
+  const latest = useRef(it)
+  latest.current = it
+  useEffect(() => {
+    if ((!kept && !says) || held) return
+    const timer = setTimeout(() => live.set({ kept: null, says: null }), kept ? SAYS : 4000)
+    return () => clearTimeout(timer)
+  }, [kept, says, held, live])
+  useEffect(() => {
+    if (!shown) return
+    let pressed = -QUICK
+    let mine = false
+    const onKey = (e: KeyboardEvent) => {
+      if (mine || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || inField(e) || document.querySelector('[aria-modal="true"]')) return
+      const now = performance.now()
+      if (e.key.toLowerCase() === 'm' && now - pressed > QUICK) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (e.repeat) return
+        pressed = now
+        latest.current.turnKept()
+      } else if (now - pressed < QUICK && /^\p{L}$/u.test(e.key)) {
+        // It was the beginning of a word, and goes to the page as if nothing had been here.
+        pressed = -QUICK
+        latest.current.turnKept()
+        mine = true
+        e.target!.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }))
+        mine = false
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [shown, kept?.id])
+  const still = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() }
+  if (!shown && !says) return null
+  const parts = slip?.parts?.length ?? 0
+  return (
+    <div className="lt-kept on-desk" data-small={small || undefined} role="status" key={kept?.key ?? says!.key} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      {shown ? (
+        <>
+          <p><span>{kept!.says}</span><b>{nameOf(slip)}{parts > 1 && <i>, {parts} parts</i>}</b></p>
+          <button type="button" className="lt-turn" aria-pressed={!!slip.must} {...still} onClick={() => it.turnKept()}>Must learn{!small && <kbd>M</kbd>}</button>
+          <button type="button" className="quiet" {...still} onClick={() => it.unkeep()}>Undo</button>
+        </>
+      ) : <p><b>{says!.text}</b></p>}
+    </div>
+  )
+}

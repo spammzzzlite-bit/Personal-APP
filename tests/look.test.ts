@@ -9,7 +9,7 @@ const light = (css: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 const apart = (a: string, b: string) => { const [x, y] = [light(a), light(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
-const ids: PageId[] = ['calendar', 'gym', 'food', 'daily', 'wall', 'college', 'money', 'outreach', 'patterns']
+const ids: PageId[] = ['calendar', 'gym', 'food', 'daily', 'wall', 'college', 'money', 'outreach', 'patterns', 'later']
 
 describe('a page', () => {
   for (const hour of [9, 14, 18, 22.5]) for (const id of ids) {

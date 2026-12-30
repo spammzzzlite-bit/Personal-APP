@@ -21,7 +21,7 @@ import { areaOf, roleOf } from '../todos/words'
 import { valueIn, weightText } from '../weight/trend'
 import type { Look } from './look'
 import { Bars, Big, Head, letter, Part, Strip, W } from './bits'
-import { BeamPane, BillPane, FindPane, LeadPane, MoneyPane, PersonPane, SeveralPane, SpendPane, TermPane } from './Previews'
+import { BeamPane, BillPane, FindPane, SlipPane, LeadPane, MoneyPane, PersonPane, SeveralPane, SpendPane, TermPane } from './Previews'
 import { before, draftWhen } from './readers'
 import type { Row } from './rows'
 import { happened, itemOf, type Found, type Thing } from './things'
@@ -348,6 +348,7 @@ function ThingPane({ look, world, onGo }: { look: Extract<Look, { is: 'thing' }>
       return x ? <SpendPane spend={x} world={world}>{times}</SpendPane> : null
     }
     case 'bills': { const b = itemOf(store, 'bills', t.id); return b ? <BillPane bill={b} world={world} /> : null }
+    case 'slips': { const s = itemOf(store, 'slips', t.id); return s ? <SlipPane slip={s} world={world} /> : null }
     case 'finds': { const f = itemOf(store, 'finds', t.id); return f ? <FindPane find={f} world={world} /> : null }
   }
   return <>{head(t.title, [t.kind, t.sub, day].filter(Boolean).join(', '))}{times}</>

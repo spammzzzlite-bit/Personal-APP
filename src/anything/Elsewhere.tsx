@@ -46,6 +46,8 @@ export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: 
     if (!line || !read) return
     asOne(() => { read.does() })
     line.clear()
+    // The strip about what was kept says it.
+    if (read.by[0] === 'later') return
     onDone(read.by, `In ${whereOf(read)} now: ${read.key === 'several' ? read.detail : read.title}.`)
   }
   const words = useRef(text)

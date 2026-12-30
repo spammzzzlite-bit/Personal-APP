@@ -38,6 +38,7 @@ import { useFood } from '../src/food/useFood'
 import { useGym } from '../src/health/useGym'
 import { useMoney } from '../src/money/useMoney'
 import { useOutreach } from '../src/outreach/useOutreach'
+import { useLater } from '../src/later/useLater'
 import { usePatterns } from '../src/patterns/usePatterns'
 import { useTodos } from '../src/todos/useTodos'
 import { useWall } from '../src/wall/useWall'
@@ -55,7 +56,7 @@ function worldAt(time: string, health: typeof saved = saved): World {
   const All = () => {
     const todos = useTodos()
     world = {
-      today, hour, gym: useGym(), food: useFood(), daily: useHabits(), wall: useWall(), todos, calendar: useCalendar(todos, hour, false), college: useCollege(), money: useMoney(), outreach: useOutreach(), patterns: usePatterns(),
+      today, hour, gym: useGym(), food: useFood(), daily: useHabits(), wall: useWall(), todos, calendar: useCalendar(todos, hour, false), college: useCollege(), money: useMoney(), outreach: useOutreach(), patterns: usePatterns(), later: useLater(),
       links: { go: vi.fn(), day: vi.fn(), health: vi.fn(), money: vi.fn(), subject: vi.fn() }, openBackups: vi.fn(),
       history: { undo: () => 'Taken back in Money: Chai, ₹20.', redo: () => 'There is nothing to do again.', next: () => ({ by: ['money'], what: 'Chai, ₹20', where: 'Money' }), again: () => null },
     }
@@ -417,7 +418,7 @@ it('with a file that can’t be read nothing can be written down', () => {
   expect(rowsFor('8200 steps', known, world, none).every((s) => s.id === 'go')).toBe(true)
 })
 
-it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Home', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns']))
+it('the keys of every page are there', () => expect(shortcutsFor('').map((g) => g.name)).toEqual(['Everywhere', 'In this line', 'Home', 'Health', 'Gym', 'Food', 'Daily', 'Wall', 'Calendar', 'College', 'Money', 'Outreach', 'Patterns', 'Later']))
 it('the keys can be looked through', () => expect(shortcutsFor('wall delete').map((g) => [g.name, g.keys.length])).toEqual([['Wall', 1]]))
 
 describe('what belongs to another page', () => {

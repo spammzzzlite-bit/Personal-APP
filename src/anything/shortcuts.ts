@@ -11,6 +11,7 @@ export const groups: Group[] = [
     [['Ctrl', 'K'], 'This line, to find or write down anything'],
     [['a to z'], 'Just type: it goes into the line of the page you are on'],
     [['Enter'], 'Saves what is in the line'],
+    [['Ctrl', 'V'], 'A link, when no field is open: keeps it for later. M then puts it on the side of must learn'],
     [['Ctrl', 'Z'], 'Takes back what you did last, on whichever page that was'],
     [['Ctrl', 'Y'], 'Does it again. Ctrl Shift Z too'],
     [['Esc'], 'Closes one thing at a time, then goes to Home'],
@@ -29,6 +30,7 @@ export const groups: Group[] = [
     [['a to z'], 'A new to-do, like pay rent 8pm'],
     [['← → ↑ ↓'], 'To the field beside it'],
     [['Enter'], 'Goes in, or opens what you are on. In the evening it begins to write the day down'],
+    [['1 to 9', '0'], 'A place on the ring'],
     [['Space'], 'On a to-do: it is done'],
     [['← → ↑ ↓'], 'On a block of the day: 15 minutes. On the water: 250 ml'],
     [['Tab'], 'While you write the day down: skips a question. With Shift: the one before. Esc ends it'],
@@ -109,6 +111,16 @@ export const groups: Group[] = [
     [['Page Up', 'Page Down'], 'The thing before or after in the line of names. [ and ] do the same'],
     [['←', '→'], 'On an end of the scale: draws a line and moves it. With Shift: in bigger steps'],
     [['Delete'], 'On that line, or on a word of the question: takes it away'],
+  ] },
+  { name: 'Later', keys: [
+    [['a to z'], 'Looks through what you kept. With a link in the line it is kept'],
+    [['↑', '↓'], 'Lifts one after the other. Page Up and Page Down go further, Home and End to the newest and the oldest'],
+    [['←', '→'], 'Maybe, and must learn'],
+    [['Enter'], 'Takes out the one that is lifted. Once more opens its link'],
+    [['M'], 'Puts it on the other side'],
+    [['P'], 'Pulls one out by chance'],
+    [['Delete'], 'Lets go of it'],
+    [['Shift', 'Enter'], 'In the line: keeps the words, also when something fits them'],
   ] },
 ]
 /** Only the lines with these words in them. */

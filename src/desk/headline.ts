@@ -5,7 +5,7 @@ import { fit, lengthOf } from '../front/plan'
 export interface Head { tall: number; wide: number; rows: number; most: number; least: number }
 const head = (tall: number, wide = 392): Head => ({ tall, wide, rows: 2, most: 66, least: 35 })
 /** Each page on a large window. What stands below the head never moves for it. */
-export const HEADS: Record<string, Head> = { gym: head(157), food: head(118), daily: head(112, 236), wall: head(140), college: head(150), money: head(104), outreach: head(157), patterns: { tall: 148, wide: 900, rows: 1, most: 62, least: 35 } }
+export const HEADS: Record<string, Head> = { gym: head(157), food: head(118), daily: head(112, 236), wall: head(140), college: head(150), money: head(104), outreach: head(157), later: head(150), patterns: { tall: 148, wide: 900, rows: 1, most: 62, least: 35 } }
 
 /** How large a headline can be there. 0 where it keeps its own size. */
 export function sizeOf(text: string, under: string[], facts: boolean, { tall, wide, rows, most, least }: Head): number {

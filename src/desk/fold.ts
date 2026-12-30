@@ -19,6 +19,8 @@ export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
+  // The drawer stands on the foot of the window.
+  if (id === 'later') return { band: HEAD, wide: WORDS, tall: s.h }
   return { band: HEAD, wide: WORDS, tall: id === 'wall' ? 292 : free.bottom + 6 }
 }
 /** On the way: `t` is 0 while it fills the box and 1 once it is folded. */

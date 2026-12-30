@@ -12,10 +12,10 @@ import { weightText } from '../weight/trend'
 import { DAY, lanes, spread } from './turn'
 import type { FieldId } from './plan'
 
-/** The nine places on the inner ring, in the order of the keys 1 to 9. */
-export const places = ['gym', 'food', 'daily', 'wall', 'college', 'calendar', 'money', 'outreach', 'patterns'] as const satisfies readonly FieldId[]
+/** The ten places on the inner ring, in the order of the keys 1 to 9 and 0. */
+export const places = ['gym', 'food', 'daily', 'wall', 'college', 'calendar', 'money', 'outreach', 'patterns', 'later'] as const satisfies readonly FieldId[]
 export type PlaceId = FieldId
-export const names: Record<PlaceId, string> = { gym: 'Gym', food: 'Food', daily: 'Daily', wall: 'Wall', college: 'College', calendar: 'Calendar', money: 'Money', outreach: 'Outreach', patterns: 'Patterns' }
+export const names: Record<PlaceId, string> = { gym: 'Gym', food: 'Food', daily: 'Daily', wall: 'Wall', college: 'College', calendar: 'Calendar', money: 'Money', outreach: 'Outreach', patterns: 'Patterns', later: 'Later' }
 /** The indices on the rim are the ones watches have: each kind of thing has its shape. */
 export type Mark = 'night' | 'band' | 'baton' | 'round' | 'capsule' | 'square' | 'letter' | 'triangle'
 export interface Thing {

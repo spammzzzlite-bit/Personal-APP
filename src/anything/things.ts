@@ -4,6 +4,7 @@ import { aboutLesson, breakDates, daysText } from '../calendar/say'
 import { skyOf } from '../calendar/skies'
 import { mlText } from '../daily/useHabits'
 import { longText, nightOf, spanText } from '../daily/sleep'
+import { aboutOf, hayOf, nameOf } from '../later/say'
 import { kcalText } from '../food/meals'
 import { slotOf, slots } from '../food/slots'
 import { setText } from '../health/lifts'
@@ -133,6 +134,7 @@ export function thingsOf(s: Saved['health'], today: string): Thing[] {
     put('leads', l.id, 'outreach', l.kind === 'client' ? 'Client' : l.kind === 'internship' ? 'Internship' : 'Lead', l.next?.date ?? last ?? dateKey(new Date(l.created)), l.name, [l.person, l.role].filter(Boolean).join(', '), `lead outreach ${l.kind} ${l.stage} ${l.next?.what ?? ''} ${l.pay ?? ''} ${l.touches.map((t) => t.text ?? '').join(' ')}`, l.id, !!l.next)
   }
   for (const f of s.finds) put('finds', f.id, 'patterns', 'Question to your days', null, f.text, '', 'pattern question', f.id)
+  for (const x of s.slips) put('slips', x.id, 'later', 'Kept for later', x.date, nameOf(x), aboutOf(x, today), `later saved kept link ${x.done ? 'done' : 'open'} ${hayOf(x)}`, x.id)
   return out
 }
 

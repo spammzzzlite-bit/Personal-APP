@@ -2,7 +2,7 @@
  * What matters now, and how large the big words of Home may be. Only numbers, no React.
  */
 
-export type FieldId = 'calendar' | 'money' | 'outreach' | 'gym' | 'food' | 'college' | 'daily' | 'wall' | 'patterns'
+export type FieldId = 'calendar' | 'money' | 'outreach' | 'gym' | 'food' | 'college' | 'daily' | 'wall' | 'patterns' | 'later'
 /** What is known of the day. */
 export interface Standing {
   hour: number

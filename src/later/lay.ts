@@ -5,17 +5,24 @@
  */
 
 /** The most and the least that is seen of one behind the other, and from where on its name fits. */
-export const MOST = 50
+export const MOST = 58
 export const NAMED = 19
 const LEAST = 0.35
+/** Even a few get closer the further back they are: that is what makes it a drawer and no list. */
+const BACK = 0.91
+const FEW = 20
 
 /** How far each edge stands above the front, the newest first. */
 export function edges(n: number, room: number, most = MOST): number[] {
   if (n < 1) return []
   const least = Math.min(LEAST, (room * 0.5) / n)
+  const few = Math.min(FEW, most)
+  // With room for all of them the last ones still have their names.
+  const wide = Array.from({ length: n }, (_, i) => few + (most - few) * BACK ** i)
+  if (wide.reduce((a, b) => a + b, 0) <= room) { let up = 0; return wide.map((g) => (up += g)) }
   const sum = (r: number) => least * n + (most - least) * (r === 1 ? n : (1 - r ** n) / (1 - r))
   let r = 1
-  if (sum(1) > room) {
+  {
     let [low, high] = [0, 1]
     for (let i = 0; i < 40; i++) { r = (low + high) / 2; if (sum(r) > room) high = r; else low = r }
     r = low
@@ -43,7 +50,7 @@ export function under(up: readonly number[], y: number): number | null {
   return low
 }
 /** How much narrower something this far back is, on each side. */
-export const narrower = (up: number) => up * 0.042
+export const narrower = (up: number) => up * 0.062
 /** How much of each is seen: down to the edge of the one in front of it. */
 export const strip = (up: readonly number[], i: number) => up[i] - (i ? up[i - 1] : 0)
 

@@ -16,6 +16,8 @@ const drawn: Record<Page | 'more', string> = {
   outreach: 'M3.500 6H20.500V18.500H3.500ZM3.500 7L12 13.500L20.500 7',
   // the round window
   patterns: 'M12 3.500A8.500 8.500 0 1 0 12 20.500A8.500 8.500 0 1 0 12 3.500ZM12 3.500V20.500M3.500 12H20.500',
+  // the edges of a drawer
+  later: 'M4 13H20V20H4ZM6 9.800H18M7.500 6.800H16.500M9 4H15M10 16.500H14',
   more: 'M5.500 12H5.600M12 12H12.100M18.500 12H18.600',
 }
 export const AreaSign = ({ id, size = 24 }: { id: Page | 'more'; size?: number }) => (

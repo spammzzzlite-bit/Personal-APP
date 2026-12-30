@@ -21,6 +21,10 @@ import { useOutreach } from './outreach/useOutreach'
 import { PatternsPanel } from './patterns/PatternsPanel'
 import { PatternsWorld } from './patterns/PatternsWorld'
 import { usePatterns } from './patterns/usePatterns'
+import { Catching } from './later/Catching'
+import { LaterPanel } from './later/LaterPanel'
+import { LaterWorld } from './later/LaterWorld'
+import { useLater } from './later/useLater'
 import { Sheet } from './small/Sheet'
 import { isSmall } from './small/narrow'
 import { Small } from './small/Small'
@@ -81,7 +85,7 @@ const hashOf = (page: Page, place: Place) => (page === 'health' && place !== 'gy
 const doorTo = (id: Page) => document.querySelector<HTMLElement>(`.dl [data-door="${id}"]`)
 type Logged = Undoer
 /** The pages that stand on the quiet ground and bring their own keys, words and undo. */
-const desks = ['college', 'money', 'outreach', 'patterns'] as const
+const desks = ['college', 'money', 'outreach', 'patterns', 'later'] as const
 type DeskId = (typeof desks)[number]
 const isDesk = (page: Page): page is DeskId => (desks as readonly string[]).includes(page)
 
@@ -108,6 +112,7 @@ export function App() {
   const money = useMoney()
   const outreach = useOutreach()
   const patterns = usePatterns()
+  const later = useLater()
   const todos = useTodos()
   const [starts, ends] = useMemo(() => hoursOf(gym.store, gym.today, minutesNow() / 60), [gym.store, gym.today, Math.floor(day.hour)])
   const stage = useMemo(() => stageFor(size[0], size[1], [starts, ends]), [size, starts, ends])
@@ -116,7 +121,7 @@ export function App() {
   const along = useMemo(() => (page === 'calendar' && calendar.view !== 'timetable' ? calendarStage(stage, calendar.view) : stage), [page, calendar.view, stage])
   /** Every place in Health, by name. */
   const health = { gym, food, daily, wall }
-  const desk = { college, money, outreach, patterns }
+  const desk = { college, money, outreach, patterns, later }
   /** What can be undone from the main page. */
   const undoes = { ...health, ...desk, todos }
   const [at] = useState(() => Object.fromEntries(placeIds.map((id) => [id, motionValue(id === place ? 1 : 0)])) as At)
@@ -130,7 +135,7 @@ export function App() {
   const [open] = useState(() => {
     const start = (id: AreaId) => motionValue(page === id ? 1 : 0)
     return {
-      health: start('health'), college: start('college'), calendar: start('calendar'), money: start('money'), outreach: start('outreach'), patterns: start('patterns'),
+      health: start('health'), college: start('college'), calendar: start('calendar'), money: start('money'), outreach: start('outreach'), patterns: start('patterns'), later: start('later'),
       inside: motionValue(page === 'home' ? 0 : 1),
     }
   })
@@ -449,7 +454,7 @@ export function App() {
     money: (date) => { go('money'); onDesk.current.money.look(date) },
     subject: (name) => { go('college'); onDesk.current.college.look(name) },
   }), [go])
-  const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, links, openBackups: () => setBackups(true), history: { undo: () => stepBack(false), redo: () => stepBack(true), next: () => nextBack([hereNow]), again: nextAgain } }
+  const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, later, links, openBackups: () => setBackups(true), history: { undo: () => stepBack(false), redo: () => stepBack(true), next: () => nextBack([hereNow]), again: nextAgain } }
 
   /** The page whose colours the window has. On the way home it keeps them until the dial has closed over it. */
   const lastPage = useRef<PageId>('calendar')
@@ -466,6 +471,7 @@ export function App() {
     if (page === 'calendar') onLog('todos')
   }
   const belongs = !asking && !backups && <Elsewhere world={world} here={hereNow} k={small ? 1 : stage.k} onDone={putElsewhere} />
+  const catching = <Catching it={later} off={!!problem} own={page === 'later'} wall={page === 'health' && place === 'wall'} small={small} />
   const line = asking && <Anything world={world} onClose={() => setAsking(false)} />
   if (small) {
     return (
@@ -474,6 +480,7 @@ export function App() {
         <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} keys={front} />
         {backups && <Sheet label="Backups" onClose={closeBackups}><BackupPanel onClose={closeBackups} onRestored={restored} /></Sheet>}
         {belongs}
+        {catching}
         {line}
       </>
     )
@@ -501,14 +508,14 @@ export function App() {
   /** All that is drawn outside the gym depends on. What you point at or write down in the gym is not among it. */
   const rest = [
     stage, day.hour, data, reduced, page, place, turning, backups, logged, problem, gym.store.waiting,
-    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, go, openEntry, gym.look, tonesToday,
+    ...Object.values(eaten), ...Object.values(kept), wall, todos, calendar, college.status, college.views, money.stairs, money.status, money.views, outreach.letters, outreach.status, outreach.views, patterns.status, patterns.views, college.coming, outreach.due, money.days, later.newest, go, openEntry, gym.look, tonesToday,
   ]
 
   return (
     <div className="stage" style={{ ...colours, width: stage.w, height: stage.h, transform: `scale(${stage.k})` }}>
       <FigureCuts />
       <main>
-        <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns]} fold={fold} w={stage.w} h={stage.h} />
+        <Desk open={[open.health, open.college, open.calendar, open.money, open.outreach, open.patterns, open.later]} fold={fold} w={stage.w} h={stage.h} />
         {problem && page === 'home' && <Broken store={gym.store} stage={stage} title={title} onBackups={toggleBackups} />}
         <You
           stage={stage} open={open.health} at={at} inside={page === 'health'} tones={inGym ? gym.tones : tonesToday} near={near}
@@ -534,6 +541,7 @@ export function App() {
         <DeskPage area="money" open={open.money} inside={page === 'money'}><Still on={[stage, day.hour, links, ...Object.values(money)]}><MoneyWorld stage={stage} it={money} hour={day.hour} links={links} /></Still></DeskPage>
         <DeskPage area="outreach" open={open.outreach} inside={page === 'outreach'}><Still on={[stage, day.hour, links, ...Object.values(outreach)]}><OutreachWorld stage={stage} it={outreach} hour={day.hour} links={links} /></Still></DeskPage>
         <DeskPage area="patterns" open={open.patterns} inside={page === 'patterns'}><Still on={[stage, day.hour, links, ...Object.values(patterns)]}><PatternsWorld stage={stage} it={patterns} hour={day.hour} links={links} /></Still></DeskPage>
+        <DeskPage area="later" open={open.later} inside={page === 'later'}><LaterWorld stage={stage} it={later} /></DeskPage>
       </main>
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
@@ -545,7 +553,7 @@ export function App() {
             )
           ) : isDesk(page) ? (
             <Catch what={page} key={page}>
-              {page === 'college' ? <CollegePanel it={college} links={links} stage={stage} {...panelProps} /> : page === 'money' ? <MoneyPanel it={money} links={links} stage={stage} {...panelProps} /> : page === 'outreach' ? <OutreachPanel it={outreach} links={links} stage={stage} {...panelProps} /> : <PatternsPanel it={patterns} links={links} stage={stage} {...panelProps} />}
+              {page === 'college' ? <CollegePanel it={college} links={links} stage={stage} {...panelProps} /> : page === 'money' ? <MoneyPanel it={money} links={links} stage={stage} {...panelProps} /> : page === 'outreach' ? <OutreachPanel it={outreach} links={links} stage={stage} {...panelProps} /> : page === 'later' ? <LaterPanel it={later} links={links} stage={stage} {...panelProps} /> : <PatternsPanel it={patterns} links={links} stage={stage} {...panelProps} />}
             </Catch>
           ) : (
             panels[place]
@@ -559,6 +567,7 @@ export function App() {
       </div>
       {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
       {belongs}
+      {catching}
       {line}
     </div>
   )

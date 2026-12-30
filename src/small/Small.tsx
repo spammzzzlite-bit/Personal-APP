@@ -24,6 +24,7 @@ import { SmallCollege } from './SmallCollege'
 import { SmallDaily } from './SmallDaily'
 import { SmallFood } from './SmallFood'
 import { SmallGym } from './SmallGym'
+import { SmallLater } from './SmallLater'
 import { SmallMoney } from './SmallMoney'
 import { SmallOutreach } from './SmallOutreach'
 import { SmallPatterns } from './SmallPatterns'
@@ -45,7 +46,7 @@ export interface SmallProps {
 }
 
 const TABS: Page[] = ['home', 'health', 'calendar', 'college', 'money']
-const MORE: Page[] = ['outreach', 'patterns']
+const MORE: Page[] = ['outreach', 'patterns', 'later']
 const nameOf = (id: Page) => modules.find((m) => m.id === id)?.name ?? 'Home'
 
 /** Whose colours a page has. The day as a list has the Calendar's. */
@@ -200,7 +201,7 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
   }
   /** What is under Home while a field grows or shrinks is still the page you came from. */
   const [on, side] = (shown?.split('/') ?? [null, '']) as [Page | null, string]
-  const desk = on === 'college' || on === 'money' || on === 'outreach' || on === 'patterns' ? world[on] : null
+  const desk = on === 'college' || on === 'money' || on === 'outreach' || on === 'patterns' || on === 'later' ? world[on] : null
   const heading = on === 'health' ? <Switch label="In Health" at={side as Place} all={places} onPick={(id) => links.go('health', id)} />
     : on === 'calendar' ? <Switch label="In the Calendar" at={cal.view} all={calendarViews} onPick={cal.show} />
       : desk?.views ? <Switch label={desk.views.label} at={desk.views.at} all={desk.views.all} onPick={desk.views.go} />
@@ -234,6 +235,7 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
                       : on === 'money' ? <SmallMoney world={world} />
                         : on === 'outreach' ? <SmallOutreach world={world} />
                           : on === 'patterns' ? <SmallPatterns world={world} />
+                            : on === 'later' ? <SmallLater world={world} />
                             : side === 'gym' ? <SmallGym world={world} /> : side === 'food' ? <SmallFood world={world} /> : side === 'daily' ? <SmallDaily world={world} /> : <SmallWall world={world} />)}
               </Catch>
             )}
@@ -257,7 +259,7 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
       {more && (
         <Sheet label="More" onClose={() => setMore(false)}>
           <div className="s-more">
-            {MORE.map((id) => <button key={id} type="button" className={`of-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => { setMore(false); links.go(id) }}><AreaSign id={id} /><b>{nameOf(id)}</b><span>{world[id as 'outreach' | 'patterns'].status}</span></button>)}
+            {MORE.map((id) => <button key={id} type="button" className={`of-${id}`} aria-current={page === id ? 'page' : undefined} onClick={() => { setMore(false); links.go(id) }}><AreaSign id={id} /><b>{nameOf(id)}</b><span>{world[id as 'outreach' | 'patterns' | 'later'].status}</span></button>)}
             <hr />
             {latest && <button type="button" onClick={() => { setMore(false); world.history.undo() }}><Back /><b>Undo</b><span>{`${latest.what}, in ${latest.where}`}</span></button>}
             <button type="button" data-backups onClick={() => { setMore(false); world.openBackups() }}><Copies /><b>Backups</b><span>{store.problem ? 'Your data can’t be read' : 'Your data, and every copy of it'}</span></button>

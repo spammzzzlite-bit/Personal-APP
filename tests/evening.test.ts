@@ -35,6 +35,7 @@ import { useFood } from '../src/food/useFood'
 import { readTyped, useGym } from '../src/health/useGym'
 import { useMoney } from '../src/money/useMoney'
 import { useOutreach } from '../src/outreach/useOutreach'
+import { useLater } from '../src/later/useLater'
 import { usePatterns } from '../src/patterns/usePatterns'
 import { useTodos } from '../src/todos/useTodos'
 import { fold } from '../src/money/sums'
@@ -52,7 +53,7 @@ function worldAt(time: string, health: typeof saved = saved): World {
   const All = () => {
     const todos = useTodos()
     world = {
-      today, hour, gym: useGym(), food: useFood(), daily: useHabits(), wall: useWall(), todos, calendar: useCalendar(todos, hour, false), college: useCollege(), money: useMoney(), outreach: useOutreach(), patterns: usePatterns(),
+      today, hour, gym: useGym(), food: useFood(), daily: useHabits(), wall: useWall(), todos, calendar: useCalendar(todos, hour, false), college: useCollege(), money: useMoney(), outreach: useOutreach(), patterns: usePatterns(), later: useLater(),
       links: { go: vi.fn(), day: vi.fn(), health: vi.fn(), money: vi.fn(), subject: vi.fn() }, openBackups: vi.fn(),
       history: { undo: () => 'Taken back in Money: Chai, ₹20.', redo: () => 'There is nothing to do again.', next: () => ({ by: ['money'], what: 'Chai, ₹20', where: 'Money' }), again: () => null },
     }
@@ -162,6 +163,7 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['studied maths 2h', '→ the Calendar: Done: Studied maths | today around 6:00 PM, 2 h'],
   ],
   money: [
+    ['https://www.amazon.in/Little-Lamp/dp/B0', '→ Later: Little Lamp | for later, Amazon'],
     ['chai 20', 'Chai, 20'],
     ['auto 80, lunch 120', 'Auto, 80 + Lunch, 120'],
     ['swiggy 340 with raj', 'Swiggy, 340, Raj 170'],
@@ -242,6 +244,8 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['maths quiz 2 17/20 10% yesterday', 'Maths III, Quiz 2, 17 of 20, counts 10 of 100, Wed, Dec 16 All its marks would then count 110 of 100.'],
   ],
   outreach: [
+    ['https://orbit.example/notes', '→ Later: A page on orbit.example | for later, orbit.example'],
+    ['nova labs intern https://nova.example/jobs', 'Nova Labs: New, to write to. Intern, at nova.example.'],
     ['moss and tide: no reply, try again monday', 'Moss & Tide: A note: “No answer yet”. To put it away, write “went quiet”. Next: Follow up, Mon, Dec 21.'],
     ['got offer from humble robots 15k', 'Humble Robots: An offer, 15k.'],
     ['call lantern friday', 'The Extraordinarily Long Named Lantern & Paper Company: Call, tomorrow. Instead of the follow-up today. For someone new, begin with “new”.'],
@@ -284,6 +288,10 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['which subject is worst', '! That question isn’t known here. Try “what do I need in Data Structures”, “how much did I spend on food this month” or “when did I last train legs”.'],
   ],
   todos: [
+    ['how to become an AI PM https://docs.google.com/document/d/1x', '→ Later: How to become an AI PM | for later, Google Docs'],
+    ['later: that ramen place', '→ Later: That ramen place | for later'],
+    ['apply at https://orbit.example/jobs friday', 'Apply at https://orbit.example/jobs, tomorrow'],
+    ['learn docker', 'Learn docker, any time today'],
     ['maths assignment due friday', 'Maths assignment, tomorrow'],
     ['study physics 2h', 'Study physics, any time today, 2 h'],
     ['8200 steps', '→ Daily: 8,200 steps | today'],
@@ -299,10 +307,19 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['aaj raat ko movie 9pm', 'Movie, today at 9:00 PM'],
   ],
   wall: [
+    ['https://youtu.be/abc123', '→ Later: A video on YouTube | for later, YouTube'],
     ['chai 20', '→ Money: Chai, ₹20 | food, today'],
     ['do it tired, do it badly', 'a line'],
   ],
   ask: [
+    ['https://youtu.be/abc123', 'Later: A video on YouTube | for later, YouTube'],
+    ['how to become an AI PM https://docs.google.com/document/d/1x 1. Evals https://youtu.be/a 2. Prompts https://youtu.be/b', 'Later: How to become an AI PM | for later, 2 parts, Google Docs'],
+    ['later: that ramen place', 'Later: That ramen place | for later'],
+    ['learn docker', 'Later: Learn docker | for later'],
+    ['must learn git rebase', 'Later: Learn git rebase | on the side of must learn'],
+    ['watch dune', 'Later: Watch dune | for later'],
+    ['watch dune friday 9pm', 'the Calendar: To-do: Watch dune | tomorrow at 9:00 PM'],
+    ['read chapter 4', 'the Calendar: Done: Read chapter 4 | today around 6:00 PM, 1 h 30 min'],
     ['gym 45 min, read 30 min', 'the Calendar: Done: Gym and Read | Gym, today around 6:00 PM, 45 min. Read, today around 6:45 PM, 30 min'],
     ['leg day yesterday 45 min', 'Daily: Leg day | 45 min, yesterday around 5:51 PM'],
     ['push day yesterday 6-7pm', 'Daily: Push day | 1 h, yesterday at 6:00 PM'],

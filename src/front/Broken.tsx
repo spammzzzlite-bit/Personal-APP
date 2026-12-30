@@ -12,7 +12,7 @@ import { frameOf, shapeOf, TRACK } from './turn'
 /** What of a copy stands on the ring at each place, and what it is called. */
 const HOLDS: Record<PlaceId, [list: List, one: string, more: string]> = {
   gym: ['workouts', 'workout', 'workouts'], food: ['meals', 'meal', 'meals'], daily: ['sleeps', 'night', 'nights'], wall: ['wall', 'piece', 'pieces'], college: ['subjects', 'subject', 'subjects'], calendar: ['todos', 'to-do', 'to-dos'],
-  money: ['spends', 'payment', 'payments'], outreach: ['leads', 'lead', 'leads'], patterns: ['days', 'day', 'days'],
+  money: ['spends', 'payment', 'payments'], outreach: ['leads', 'lead', 'leads'], patterns: ['days', 'day', 'days'], later: ['slips', 'thing', 'things'],
 }
 const nothing = () => {}
 

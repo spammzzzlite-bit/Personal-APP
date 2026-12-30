@@ -14,7 +14,7 @@ const write = (list: List, x: Lists[List] | null, other: Lists[List] | null) => 
  */
 
 /** Whose it is: the hook it was done with. */
-export const undoers = { gym: 'Gym', food: 'Food', daily: 'Daily', wall: 'the Wall', todos: 'the Calendar', college: 'College', money: 'Money', outreach: 'Outreach', patterns: 'Patterns' }
+export const undoers = { gym: 'Gym', food: 'Food', daily: 'Daily', wall: 'the Wall', todos: 'the Calendar', college: 'College', money: 'Money', outreach: 'Outreach', patterns: 'Patterns', later: 'Later' }
 export type Undoer = keyof typeof undoers
 interface Done {
   by: Undoer

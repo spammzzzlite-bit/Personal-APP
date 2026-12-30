@@ -34,14 +34,14 @@ export interface Section {
 const DAYS = [6, 5, 4, 3, 2, 1, 0]
 const bar = (x: number, h: number, on = true, w = 5) => <rect key={x} x={x - w / 2} y={17 - h} width={w} height={h} className={on ? 'on' : 'off'} />
 const most = (list: number[]) => Math.max(1, ...list)
-const FIRST: Record<PlaceId, string> = { gym: 'Log a workout', food: 'Write a meal', daily: 'Write one', wall: 'Hang one', college: 'Add your timetable', calendar: 'Plan something', money: 'Type “chai 20”', outreach: 'Add someone', patterns: 'Fills by itself' }
+const FIRST: Record<PlaceId, string> = { gym: 'Log a workout', food: 'Write a meal', daily: 'Write one', wall: 'Hang one', college: 'Add your timetable', calendar: 'Plan something', money: 'Type “chai 20”', outreach: 'Add someone', patterns: 'Fills by itself', later: 'Paste a link' }
 
 /** What you probably want to write down right now, from any page. */
 export const quickOf = (w: World): Act[] => likely(w).map((q) => ({ key: q.key, text: q.title.replace(/^Drank /, '+'), place: q.by[0], does: () => { q.does() } }))
 
-/** The nine places as they stand now. The words are those of facts.ts. */
+/** The ten places as they stand now. The words are those of facts.ts. */
 export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => void): Section[] {
-  const { today, gym, food, daily, wall, college, money, outreach, patterns, links } = w
+  const { today, gym, food, daily, wall, college, money, outreach, patterns, later, links } = w
   const day = (i: number) => addDays(today, -i)
   const trained = new Set(gym.workouts.map((x) => x.date))
   const kcals = DAYS.map((i) => mealsOn(food.meals, day(i)).reduce((sum, m) => sum + kcalOf(m.foods), 0))
@@ -60,6 +60,7 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
   const water: Act = { key: 'glass', text: '+250 ml', place: 'daily', does: () => daily.put('water', daily.amount('water', today) + 250, { date: today }) }
   const quick = quickOf(w)
   const made: Record<PlaceId, Omit<Section, 'id' | 'said'>> = {
+    later: { value: '', what: '', acts: [], art: null },
     gym: { value: String(lately), what: 'in 7 days', acts: quickPicks(gym.workouts, today, 3).map((p) => ({ key: p.name, text: `Log ${p.name.toLowerCase()}`, does: () => { links.go('health', 'gym'); gym.pick(p.muscles) } })), art: DAYS.map((i, k) => bar(k * 14 - 42, trained.has(day(i)) ? 30 : 5, trained.has(day(i)))) },
     food: { value: kcals[6].toLocaleString(), what: 'kcal today', acts: usual, art: kcals.map((c, k) => bar(k * 14 - 42, 3 + (c / most(kcals)) * 29, k === 6)) },
     daily: {
@@ -81,6 +82,11 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
       art: Array.from({ length: letters }, (_, i) => <g key={i} transform={`translate(${i * 24 - (letters - 1) * 12} 2)`} className={i < outreach.due.length ? 'on' : 'off'}><path d="M-9.500 -7H9.500V7H-9.500Z" /><path d="M-9.500 -7L0 1L9.500 -7" className="fold" /></g>),
     },
     patterns: { value: String(patterns.table.written || 0), what: 'days written', acts: patterns.offers.slice(0, 2).map((o) => ({ key: o.id, text: o.name, does: () => { links.go('patterns'); patterns.open(o.q) } })), art: written.map((on, k) => <rect key={k} x={(k % 14) * 6.700 - 46} y={k < 14 ? -9 : 3} width={4.500} height={9} className={on ? 'on' : 'off'} />) },
+  }
+  made.later = {
+    // No number: how much is in it says nothing.
+    value: '', what: later.newest ? 'Pull one out' : FIRST.later, acts: later.newest ? [{ key: 'pull', text: 'Pull one out', does: () => { links.go('later'); later.pull() } }, { key: 'newest', text: 'Take it out', does: () => { links.go('later'); later.look(later.newest!.id) } }] : [],
+    art: Array.from({ length: Math.min(9, later.open.length) || 1 }, (_, i) => <path key={i} className={i ? 'rule' : 'on'} d={`M${-40 + i * 1.6} ${15 - 6.4 * i + i * i * 0.34}H${40 - i * 1.6}`} />),
   }
   return places.map((id) => (it.empty ? { ...made[id], id, said: it.said[id], value: '', what: FIRST[id], acts: [] } : { ...made[id], id, said: it.said[id] }))
 }

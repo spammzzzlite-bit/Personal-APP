@@ -140,7 +140,7 @@ function foodAt(hour: number): Record<string, string> {
   )
 }
 
-const AREAS = ['health', 'college', 'calendar', 'money', 'outreach', 'patterns'] as const
+const AREAS = ['health', 'college', 'calendar', 'money', 'outreach', 'patterns', 'later'] as const
 
 /**
  * Every page has a light and a dark look and nothing in between, so its text is always easy to read. What is here is the same on all of them:
@@ -149,7 +149,7 @@ const AREAS = ['health', 'college', 'calendar', 'money', 'outreach', 'patterns']
 const DARK_FROM = 20
 const isDark = (hour: number) => hour >= DARK_FROM || hour < TURN
 /** The colour of each area. */
-const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [264, 1], calendar: [240, 0.2], money: [70, 0.82], outreach: [161, 0.52], patterns: [250, 0.12] }
+const HUES: Record<(typeof AREAS)[number], [hue: number, strength: number]> = { health: [27, 1], college: [264, 1], calendar: [240, 0.2], money: [70, 0.82], outreach: [161, 0.52], patterns: [250, 0.12], later: [207, 0.5] }
 function deskAt(hour: number): Record<string, string> {
   const dark = isDark(hour)
   const out: Record<string, Lch> = dark
@@ -210,7 +210,7 @@ function dialAt(hour: number): Record<string, string> {
  * the page's hue. `ramp` is the hue and strength of the one colour it has, from what counts to what lies behind, and `from` how dark that begins by day
  * and how light by night. `ground` is the breath.
  */
-export type PageId = 'calendar' | 'gym' | 'food' | 'daily' | 'wall' | 'college' | 'money' | 'outreach' | 'patterns'
+export type PageId = 'calendar' | 'gym' | 'food' | 'daily' | 'wall' | 'college' | 'money' | 'outreach' | 'patterns' | 'later'
 const PAGES: Record<PageId, { ground: [hue: number, strength: number]; ramp: [hue: number, strength: number]; from: [day: number, night: number] }> = {
   calendar: { ground: [84, 1], ramp: [245, 0.035], from: [0.3, 0.76] },
   gym: { ground: [40, 0.9], ramp: [25, 0.172], from: [0.45, 0.62] },
@@ -221,6 +221,7 @@ const PAGES: Record<PageId, { ground: [hue: number, strength: number]; ramp: [hu
   money: { ground: [80, 1.4], ramp: [68, 0.118], from: [0.55, 0.69] },
   outreach: { ground: [145, 0.85], ramp: [162, 0.075], from: [0.41, 0.66] },
   patterns: { ground: [250, 0.35], ramp: [250, 0.02], from: [0.3, 0.76] },
+  later: { ground: [205, 0.8], ramp: [207, 0.078], from: [0.42, 0.7] },
 }
 const between = (a: Lch, b: Lch, t: number): Lch => blend(a, a[1] < 0.03 ? [b[0], b[1], b[2]] : b, t)
 /** `colour`, or as much of `ink` in it as it takes to be read on `ground`. */
@@ -306,7 +307,7 @@ export function themeAt(hour: number): Record<string, string> {
   const plain = pageAt('calendar', hour)
   Object.assign(out, Object.fromEntries(['desk', 'panel', 'slot', 'rule', 'edge', 'on-desk', 'mute', 'accent', 'on-accent'].map((name) => [name, plain[`field-${name}`]])), deskAt(hour), dialAt(hour))
   // Wherever one of these areas shows, it has the colours of its page.
-  for (const id of ['college', 'money', 'outreach', 'patterns'] as const) {
+  for (const id of ['college', 'money', 'outreach', 'patterns', 'later'] as const) {
     const page = pageAt(id, hour)
     for (const name of [...STEPS, 'accent']) out[`${id}-${name}`] = page[name]
     for (const name of ['line', 'tint', 'full']) out[`${id}-${name}`] = page[`area-${name}`]

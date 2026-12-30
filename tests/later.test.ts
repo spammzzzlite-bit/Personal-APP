@@ -39,7 +39,7 @@ describe('what is pasted', () => {
     [`Docker in one evening - YouTube\n${YT}`, `Docker in one evening | ${YT}`],
     [`Docker in one evening\n${YT}\nfor the lab next year`, `Docker in one evening | ${YT} |  | For the lab next year`.replace('For', 'for')],
     [`“Grids that breathe” ${YT}`, `Grids that breathe | ${YT}`],
-    [`(see ${YT})`, `See | ${YT}`],
+    [`(see ${YT})`, `A video on YouTube | ${YT}`],
     [`[Grids that breathe](https://orbit.example/grids)`, 'Grids that breathe | https://orbit.example/grids'],
     ['https://en.wikipedia.org/wiki/Queue_(abstract_data_type)', 'Queue (abstract data type) | https://en.wikipedia.org/wiki/Queue_(abstract_data_type)'],
     // As phones and chats send it.

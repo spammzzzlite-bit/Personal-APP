@@ -13,6 +13,7 @@ import { gramsOf, kcalText, mealsOn, sumGrams } from '../food/meals'
 import { slots, slotOf } from '../food/slots'
 import { agoText, minutesOf, durationText, lastOf, musclesOf, nameFor, timeOf, tones, trained } from '../health/workouts'
 import type { Place } from '../health/sides'
+import { nameOf, whenKept } from '../later/say'
 import { blanksOf, listed, mealsLeft, nonesOn, untouched, type Blank } from './evening'
 import type { AreaId } from '../modules'
 import type { RowId } from '../patterns/rows'
@@ -23,7 +24,7 @@ import { loudOf, type FieldId } from './plan'
 export const leads: Record<FieldId, { name: string; area: AreaId; place?: Place }> = {
   calendar: { name: 'Calendar', area: 'calendar' }, gym: { name: 'Gym', area: 'health', place: 'gym' }, food: { name: 'Food', area: 'health', place: 'food' },
   daily: { name: 'Daily', area: 'health', place: 'daily' }, wall: { name: 'Wall', area: 'health', place: 'wall' }, college: { name: 'College', area: 'college' },
-  money: { name: 'Money', area: 'money' }, outreach: { name: 'Outreach', area: 'outreach' }, patterns: { name: 'Patterns', area: 'patterns' },
+  money: { name: 'Money', area: 'money' }, outreach: { name: 'Outreach', area: 'outreach' }, patterns: { name: 'Patterns', area: 'patterns' }, later: { name: 'Later', area: 'later' },
 }
 /** Where what isn't written down yet is written. */
 export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', meals: 'food', gym: 'gym', spent: 'money', sky: 'calendar' }
@@ -39,6 +40,7 @@ const FIRST: Record<FieldId, Said> = {
   money: { big: 'Money', line: 'Every spend is a step. Type “chai 20”.' },
   outreach: { big: 'Outreach', line: 'A thread for everyone you write to.' },
   patterns: { big: 'Patterns', line: 'Your days side by side. It fills by itself.' },
+  later: { big: 'Later', line: 'Copy a link and press Ctrl V on any page. It is kept here.' },
 }
 /** A number and its unit stay on one line. */
 const whole = (s: string) => s.replace(/(\d) (?=ml|l\b|kg|lb|g\b|steps|min|h\b|kcal)/g, '$1\u00a0')
@@ -49,7 +51,7 @@ const ROWS: RowId[] = ['sleep', 'water', 'steps', 'calories', 'gym', 'study', 'd
 
 /** Everything the fields say and draw, from what is saved. */
 export function useFacts(world: World, data: Snapshot) {
-  const { today, hour, gym, food, daily, wall, calendar, college, money, outreach, patterns } = world
+  const { today, hour, gym, food, daily, wall, calendar, college, money, outreach, patterns, later } = world
   const { store, workouts } = gym
   const empty = useMemo(() => untouched(store), [store])
   const evening = hour >= EVENING
@@ -123,6 +125,7 @@ export function useFacts(world: World, data: Snapshot) {
       money: month ? { big: month[1], line: `in ${month[2]}${money.limit ? `, of ${money.text(money.limit)}` : ''}.${bill && bill.date <= addDays(today, 3) ? ` ${cut(bill.bill.what, 20)} is due.` : ''}`, brief: `in ${month[2]}` } : money.spends.length ? { big: money.text(0), line: `${money.status}.` } : FIRST.money,
       outreach: names.length ? { big: String(names.length), line: `to write to: ${listed(names)}.`, brief: 'to write to' } : outreach.leads.length ? { big: String(outreach.letters.all), line: 'open, and nobody waits for you.', brief: 'open' } : FIRST.outreach,
       patterns: patterns.table.written ? { big: `${patterns.table.written} day${patterns.table.written === 1 ? '' : 's'}`, line: 'written down.', brief: 'written down' } : FIRST.patterns,
+      later: later.newest ? { big: nameOf(later.newest), line: `Kept ${whenKept(later.newest, today)}. Nothing here is due.`, brief: 'kept last' } : FIRST.later,
     }
     if (loud === 'calendar') return of
     // What matters now says it itself, and the Calendar what comes after that.

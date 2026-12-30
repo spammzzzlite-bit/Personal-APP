@@ -1,0 +1,661 @@
+/* Later: a drawer seen from the front, with a slip for everything you kept. */
+.lt-world,
+.lt-inside,
+.lt-stack,
+.lt-hold,
+.lt-slip,
+.lt-lift,
+.lt-card,
+.lt-front {
+  position: absolute;
+}
+.lt-world {
+  display: flex;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+.lt-drawer,
+.lt-first {
+  position: relative;
+}
+.lt-inside {
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.lt-inside path {
+  fill: var(--field-desk);
+  stroke: var(--edge);
+}
+.lt-stack {
+  inset: 0 0 auto;
+}
+/* What stands in the drawer ends at its front. What is lifted out of it doesn't. */
+.lt-hold {
+  inset: 0;
+  overflow: hidden;
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+}
+.lt-front {
+  right: -5px;
+  bottom: 0;
+  left: -5px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 -1px 0 var(--desk);
+  transition: background 0.15s;
+}
+.lt-front b {
+  min-width: 152px;
+  height: 32px;
+  padding: 0 18px;
+  border-radius: 4px;
+  background: var(--desk);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 650 16px/32px 'Bricolage Grotesque Variable', sans-serif;
+  text-align: center;
+}
+.lt-hold:focus-visible + * + .lt-front,
+.lt-stack:has(.lt-hold:focus-visible) + .lt-front b {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.lt-drawer[data-over] .lt-front {
+  background: var(--area);
+}
+
+/* One edge */
+.lt-slip {
+  top: 0;
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: color-mix(in oklab, var(--slot) var(--back, 0%), var(--panel));
+  transition: transform 0.2s cubic-bezier(0.25, 0.9, 0.3, 1), opacity 0.2s;
+  pointer-events: none;
+}
+.lt-slip:not([data-named]) {
+  border-color: color-mix(in oklab, var(--edge) 70%, var(--panel));
+  border-radius: 3px 3px 0 0;
+}
+.lt-slip[data-near] {
+  border-top: 2px solid var(--area);
+}
+.lt-slip[data-gone] {
+  opacity: 0;
+}
+.lt-slip > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 0 14px 0 12px;
+  animation: lt-in 0.16s;
+}
+.lt-slip b {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-slip span:last-child {
+  flex: none;
+  max-width: 170px;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-slip[data-done] b {
+  color: var(--mute);
+  font-weight: 500;
+}
+.lt-sign {
+  flex: none;
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lt-dots {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.lt-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  box-shadow: inset 0 0 0 1px var(--mute);
+}
+.lt-dots i[data-done] {
+  background: var(--area);
+  box-shadow: none;
+}
+
+/* One that is lifted, still in its place */
+.lt-lift {
+  padding: 13px 18px 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-top: 3px solid var(--area);
+  border-radius: 7px 7px 0 0;
+  background: var(--panel);
+  animation: lt-up 0.17s cubic-bezier(0.2, 0.9, 0.3, 1);
+  pointer-events: none;
+}
+.lt-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lt-name b {
+  flex: 1;
+  overflow: hidden;
+  font: 650 21px/27px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-about {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.lt-lift .lt-about {
+  margin: 1px 0 7px 26px;
+}
+.lt-line {
+  overflow: hidden;
+  margin-left: 26px;
+  font-size: 14.5px;
+  line-height: 23px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-line i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--mute);
+}
+.lt-line[data-done] {
+  color: var(--mute);
+}
+.lt-line[data-done] i {
+  background: var(--area);
+  box-shadow: none;
+}
+.lt-more {
+  color: var(--mute);
+}
+.lt-note-line {
+  display: -webkit-box;
+  color: var(--mute);
+  line-height: 20px;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+}
+
+/* One that is out */
+.lt-card {
+  right: -10px;
+  left: -10px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 16px;
+  border-radius: 9px;
+  border-top: 3px solid var(--area);
+  background: var(--panel);
+  box-shadow: 0 0 0 1px var(--edge), 0 18px 40px -14px rgb(0 0 0 / var(--lift, 0.2));
+  cursor: grab;
+  animation: lt-out 0.24s cubic-bezier(0.2, 1.1, 0.35, 1);
+}
+.lt-card[data-pulled] {
+  animation-name: lt-far;
+  animation-duration: 0.34s;
+}
+.lt-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.lt-top .lt-about {
+  min-width: 0;
+}
+.lt-card .switch {
+  flex: none;
+}
+.lt-card textarea {
+  display: block;
+  flex: none;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  outline: none;
+  resize: none;
+  user-select: text;
+  scrollbar-width: none;
+}
+.lt-card textarea:hover {
+  background: var(--desk);
+}
+.lt-card textarea:focus {
+  background: var(--desk);
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.lt-card .lt-called {
+  margin-top: 8px;
+  font: 680 25px/31px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.014em;
+}
+.lt-card .lt-note {
+  margin-top: 6px;
+  font: 500 15px/21px 'Instrument Sans Variable', sans-serif;
+}
+.lt-card .lt-note::placeholder {
+  color: var(--mute);
+}
+.lt-parts {
+  min-height: 0;
+  margin: 7px 0 2px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.lt-parts li {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  border-top: 1px solid var(--rule);
+}
+.lt-tick {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 8px 14px 8px 0;
+}
+.lt-tick svg {
+  display: block;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px var(--mute);
+}
+.lt-tick path {
+  fill: none;
+  stroke: none;
+  stroke-width: 2;
+}
+.lt-tick:hover svg {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.lt-tick[aria-pressed='true'] svg {
+  background: var(--area);
+  box-shadow: none;
+}
+.lt-tick[aria-pressed='true'] path {
+  stroke: var(--on-area);
+}
+.lt-parts a,
+.lt-words {
+  display: flex;
+  flex: 1;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+  color: inherit;
+  font-size: 15.5px;
+  font-weight: 550;
+  line-height: 34px;
+  text-decoration: none;
+}
+.lt-parts a span,
+.lt-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-parts a:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lt-parts em {
+  flex: none;
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-style: normal;
+}
+.lt-out {
+  flex: none;
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.4;
+}
+.lt-parts li[data-done] a span,
+.lt-parts li[data-done] .lt-words {
+  color: var(--mute);
+}
+.lt-acts {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.lt-acts .solid {
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: var(--area);
+  color: var(--on-area);
+  font: 650 15.5px/38px 'Instrument Sans Variable', sans-serif;
+  text-decoration: none;
+}
+.lt-acts .solid:hover {
+  transform: none;
+  filter: brightness(1.08);
+}
+.lt-acts .act {
+  height: 38px;
+  line-height: 38px;
+}
+.lt-acts .quiet {
+  margin-left: auto;
+  padding: 8px 2px;
+  font-size: 15px;
+}
+.lt-nothing {
+  position: absolute;
+  right: 60px;
+  bottom: 40px;
+  left: 60px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+/* The words */
+.lt-panel {
+  position: relative;
+}
+.lt-panel button,
+.lt-panel input {
+  pointer-events: auto;
+}
+.lt-panel kbd,
+.lt-kept kbd,
+.lt-acts kbd,
+.s-later-page kbd {
+  display: inline-block;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 9px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in oklab, currentColor 16%, transparent);
+  font: 600 12px/20px 'Instrument Sans Variable', sans-serif;
+  text-align: center;
+}
+.lt-pull {
+  display: flex;
+}
+.lt-panel .lt-sites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  margin: 26px -9px 0;
+}
+.lt-sites button {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--mute);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lt-sites button:hover {
+  color: var(--on-desk);
+}
+.lt-sites button[aria-pressed='true'] {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.desk-words .lt-keys {
+  position: absolute;
+  bottom: 74px;
+  left: 0;
+  display: grid;
+  gap: 7px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.lt-keys kbd {
+  margin: 0 4px 0 0;
+}
+
+/* Before there is anything */
+.lt-how {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+}
+.lt-how > p {
+  max-width: 420px;
+  margin: 0 auto 18px;
+  font-size: 17px;
+  line-height: 25px;
+  text-wrap: balance;
+}
+.lt-how kbd {
+  display: inline-block;
+  min-width: 64px;
+  height: 58px;
+  margin: 0 5px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge), inset 0 -4px 0 var(--rule);
+  font: 650 21px/54px 'Bricolage Grotesque Variable', sans-serif;
+}
+.lt-how > .lt-tries {
+  max-width: 760px;
+}
+.lt-tries button {
+  height: 36px;
+  margin: 0 5px 8px;
+  padding: 0 14px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  background: var(--panel);
+  font: 600 15px/36px 'Instrument Sans Variable', sans-serif;
+}
+.lt-tries button:hover {
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+}
+
+/* What was just kept, on any page */
+.lt-kept {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 1300;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  width: max-content;
+  max-width: 620px;
+  min-height: 56px;
+  padding: 8px 20px 8px 22px;
+  border-radius: 12px;
+  background: var(--on-desk);
+  color: var(--desk);
+  transform: translateX(-50%);
+  animation: lt-kept 0.26s cubic-bezier(0.2, 1.1, 0.35, 1);
+}
+.stage > .lt-kept {
+  position: absolute;
+}
+.lt-kept p {
+  min-width: 0;
+}
+.lt-kept p span {
+  display: block;
+  opacity: 0.72;
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.lt-kept p b {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 21px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lt-kept i {
+  font-style: normal;
+  font-weight: 500;
+}
+.lt-turn {
+  flex: none;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 40%, transparent);
+  font-size: 15px;
+  font-weight: 650;
+}
+.lt-turn[aria-pressed='true'] {
+  background: var(--desk);
+  color: var(--on-desk);
+}
+.lt-kept .quiet {
+  flex: none;
+  font-size: 15px;
+}
+.lt-kept[data-small] {
+  bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  width: calc(100vw - 20px);
+  max-width: 660px;
+  gap: 10px;
+  padding: 8px 12px 8px 16px;
+}
+.lt-kept[data-small] p {
+  flex: 1;
+}
+.lt-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--desk) 86%, transparent);
+  box-shadow: inset 0 0 0 3px var(--on-desk);
+  pointer-events: none;
+}
+.stage > .lt-drop {
+  position: absolute;
+}
+.lt-drop p {
+  font: 700 42px/50px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.02em;
+}
+
+@keyframes lt-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lt-up {
+  from {
+    transform: translateY(46px);
+  }
+}
+@keyframes lt-out {
+  from {
+    transform: translateY(60px);
+  }
+}
+@keyframes lt-far {
+  from {
+    transform: translateY(170px) scale(0.96);
+  }
+}
+@keyframes lt-kept {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt-slip,
+  .lt-front {
+    transition: none;
+  }
+  .lt-slip > div,
+  .lt-lift,
+  .lt-card,
+  .lt-card[data-pulled],
+  .lt-kept {
+    animation: none;
+  }
+}
+
+/* In a small window */
+.s-later-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.s-later-row .acts {
+  margin: 0;
+  gap: 6px;
+}
+.s-later-row .solid,
+.s-later-row .act {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 14.5px;
+}
+.s-later-row .act {
+  display: none;
+}
+.s-later-drawer {
+  margin-top: 10px;
+}
+.s-later-drawer .lt-card {
+  right: 0;
+  left: 0;
+  padding: 14px 14px 14px;
+}
+.s-later-drawer .lt-top {
+  flex-wrap: wrap;
+}

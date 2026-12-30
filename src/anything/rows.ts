@@ -48,7 +48,7 @@ export interface Section {
   rows: Row[]
 }
 
-const names: Record<AreaId, string> = { health: 'Health', college: 'College', calendar: 'Calendar', money: 'Money', outreach: 'Outreach', patterns: 'Patterns' }
+const names: Record<AreaId, string> = { health: 'Health', college: 'College', calendar: 'Calendar', money: 'Money', outreach: 'Outreach', patterns: 'Patterns', later: 'Later' }
 /** As many of one area as are shown before you ask for more. */
 const SOME = 4
 const LEAST = 0.38

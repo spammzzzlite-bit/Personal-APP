@@ -21,7 +21,7 @@ import { fit, lengthOf } from './plan'
 import { quickOf, sectionsOf, type Act } from './sections'
 import { finish, Stroke } from './Stroke'
 import { around, places, thingsOn, under, type PlaceId, type Thing } from './things'
-import { angleAt, angleOf, band, coasts, cut, DAY, frameOf, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, slotAt, TRACK, turnOf } from './turn'
+import { PLACES, angleAt, angleOf, band, coasts, cut, DAY, frameOf, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, slotAt, TRACK, turnOf } from './turn'
 import { useWalkOn } from './walk'
 import { stopsOf, usualHours } from './wind'
 import './front.css'
@@ -60,7 +60,7 @@ const timeAt = (t: number) => timeOf(Math.round(hourOf(t) * 60))
 /** How wide a button is about. */
 const wideOf = (a: Act, first: boolean) => a.text.length * 8.4 + (first ? 38 + (a.by ? a.by.length * 7 + 10 : 0) : 32)
 
-/** Home: your days as one great dial that turns under a mark, and the nine places on the ring inside it. */
+/** Home: your days as one great dial that turns under a mark, and the ten places on the ring inside it. */
 export function Front({ stage, world, data, here, reduced, title, logged, keys, go, onAsk, onLog, slim }: Props) {
   const { today, todos } = world
   const it = useFacts(world, data)
@@ -421,7 +421,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     }
     if (k === 'PageUp' || k === 'PageDown') return turnTo(settle(t.get() + (k === 'PageUp' ? -DAY : DAY), 0, live.current.stops)), true
     if (k === 'Home') return turnTo(now), true
-    if (up) return choose((slotAt(inner.get(), wideSlot) + (chosen ? -up : 0) + 90) % 9), true
+    if (up) return choose((slotAt(inner.get(), wideSlot) + (chosen ? -up : 0) + 10 * PLACES) % PLACES), true
     // "8200 steps" begins like the key of a place: what follows at once says that you are typing.
     const first = digit.current
     if (first && ((/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
@@ -431,11 +431,11 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
       return todos.begin(first.key + k), true
     }
     digit.current = null
-    if (/^[1-9]$/.test(k) && !away) {
+    if (/^\d$/.test(k) && !away) {
       digit.current = { key: k, when: performance.now() }
       const { activeElement: el } = document
       if (root.current!.contains(el)) (el as HTMLElement).blur()
-      return choose(Number(k) - 1), true
+      return choose((Number(k) + 9) % 10), true
     }
     if (k === 'Escape') {
       if (pulled) return setPulled(null), true

@@ -109,14 +109,14 @@ export const Rim = memo(function Rim({ shape: { R }, things, blanks, on, held, o
   })
 })
 
-/** The ring of the nine places. Only what can be seen of it is there. */
+/** The ring of the ten places. Only what can be seen of it is there. */
 export const Ring = memo(function Ring({ shape: { ring, deep, slot: wide, slim }, low, sections, on, over, onOpen, onOver }: { shape: Shape; /** The foot of the window, from the middle of the dial. */ low: number; sections: Section[]; on: number; over: number | null; onOpen: (slot: number) => void; onOver: (slot: number | null) => void }) {
   return Array.from({ length: 11 }, (_, i) => {
     const slot = on - 5 + i
     const s = sections[placeAt(slot)]
     const { name, area } = leads[s.id]
-    // Nine are there once: the two at the ends lie out of sight and only stand in while it turns.
-    const twin = Math.abs(slot - on) > 4
+    // Ten are there once: the ones at the ends lie out of sight and only stand in while it turns.
+    const twin = slot === on - 5
     const long = s.value.length
     // What the foot of the window would cut isn't there at all.
     const a = ((slot - on) * wide * Math.PI) / 180
