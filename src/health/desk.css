@@ -303,6 +303,15 @@
 .bar-day[data-dim] .bar-solid {
   opacity: 0.28;
 }
+/* Something of that day has no number yet: how high it would go isn't known. */
+.bar-open {
+  position: absolute;
+  right: 5px;
+  left: 5px;
+  border: 1.5px dashed var(--mute);
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+}
 .bar-date {
   position: absolute;
   right: -10px;

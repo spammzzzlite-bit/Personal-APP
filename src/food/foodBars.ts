@@ -5,12 +5,12 @@ import type { BarsProps } from '../health/Bars'
 import type { Stage } from '../layout'
 import { aboutTime } from '../health/workouts'
 import { splitOf } from './energy'
-import { eaten, gramsOf, sumGrams, isGuess, kcalOf, kcalText, partText } from './meals'
+import { eaten, gramsOf, sumGrams, isBlank, isGuess, isOpen, kcalOf, kcalText, NONE_YET, partText, withoutText } from './meals'
 import { changed, PORTION, type FoodState, type Lens } from './useFood'
 
 const LEAST: Record<Lens, number> = { calories: 1800, protein: 80, carbs: 240, fat: 70 }
 const amount = (foods: Food[], lens: Lens) => (lens === 'calories' ? kcalOf(foods) : gramsOf(foods)[lens])
-export const amountOf = (foods: Food[], lens: Lens) => (lens === 'calories' ? kcalText(foods) : `${isGuess(foods, lens) ? '~' : ''}${sumGrams(gramsOf(foods)[lens])} g ${lens}`)
+export const amountOf = (foods: Food[], lens: Lens) => (isBlank(foods) ? NONE_YET : lens === 'calories' ? kcalText(foods) : `${isGuess(foods, lens) ? '~' : ''}${sumGrams(gramsOf(foods)[lens])} g ${lens}`)
 
 /** What the 28 bars are in Food: the calories of each day, in the colours of where they come from, or just its protein, carbs or fat. */
 export function useFoodBars(stage: Stage, food: FoodState): BarsProps {
@@ -35,7 +35,8 @@ export function useFoodBars(stage: Stage, food: FoodState): BarsProps {
       return {
         value: amount(foods, lens),
         parts: lens === 'calories' ? [split.fat / all, (split.fat + split.carbs) / all] : lens === 'protein' ? [0, 0] : lens === 'carbs' ? [0, 1] : [1, 1],
-        words: foods.length ? amountOf(foods, lens) : '',
+        words: foods.length ? [amountOf(foods, lens), withoutText(foods)].filter(Boolean).join(', ') : '',
+        open: isOpen(foods),
       }
     },
     pulled: draft && whole?.length && unit ? {

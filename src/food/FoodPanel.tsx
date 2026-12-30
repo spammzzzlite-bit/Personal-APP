@@ -15,7 +15,7 @@ import { Roll } from '../Roll'
 import { MOST_FOODS } from './ask'
 import { caloriesOf, splitOf } from './energy'
 import { amountOf } from './foodBars'
-import { amountBeside, eaten, fitting, gramsOf, gramText, guessText, isGuess, isRough, kcalOf, kcalText, macros, type Item, type Ready } from './meals'
+import { amountBeside, eaten, fitting, gramsOf, gramText, guessText, isBlank, isGuess, isRough, kcalOf, kcalText, macros, withoutText, type Item, type Ready } from './meals'
 import { readPhoto } from './photo'
 import { slots, spotsIn, type Spot } from './slots'
 import { changed, type FoodState } from './useFood'
@@ -51,19 +51,38 @@ export function About({ food, title }: { food: FoodState; title: Ref<HTMLHeading
   const count = `${shown.length} meal${shown.length === 1 ? '' : 's'}`
   const target = lens === 'calories' || lens === 'protein' ? aimOn(lens, day) : null
   const calories = lens === 'calories'
+  const without = withoutText(foods)
   return (
     <>
       <h1 ref={title} tabIndex={-1}>
-        {foods.length ? <Roll value={calories ? kcalOf(foods) : gramsOf(foods)[lens]} text={calories ? rolled(isRough(foods), 'kcal') : rolled(isGuess(foods, lens), `g ${lens}`)} /> : day === today ? 'What did you eat?' : name}
+        {isBlank(foods) ? count : foods.length ? <Roll value={calories ? kcalOf(foods) : gramsOf(foods)[lens]} text={calories ? rolled(isRough(foods), 'kcal') : rolled(isGuess(foods, lens), `g ${lens}`)} /> : day === today ? 'What did you eat?' : name}
       </h1>
       <p>
-        {foods.length
-          ? `${name}, ${count}${target ? `. Your target is ${target.toLocaleString()} ${calories ? 'kcal' : 'g'}` : calories ? `, ${amountOf(foods, 'protein')}` : `, ${kcalText(foods)}`}.`
+        {isBlank(foods) ? `${name}, ${foods.map((f) => f.name).join(', ').slice(0, 60)}. No numbers yet.` : foods.length
+          ? `${name}, ${count}${target ? `. Your target is ${target.toLocaleString()} ${calories ? 'kcal' : 'g'}` : calories ? `, ${amountOf(foods, 'protein')}` : `, ${kcalText(foods)}`}${without && `, ${without}`}.`
           : day === today ? food.usuals.length || food.meals.length ? `Write it down, or ${click().toLowerCase()} what you usually have.` : `Write it down, or ${click() === 'Tap' ? 'take' : 'paste'} a photo of it.` : pinned === day ? 'Nothing logged yet. What you add now goes here.' : 'Nothing logged.'}
       </p>
+      {steady && <Later food={food} />}
       {steady && <Said store={store} said={food.said} undoable={food.undoable} undo={food.undo} />}
     </>
   )
+}
+
+/** The meals without numbers: one click asks Claude for all of them, and the next one keeps what it says. */
+function Later({ food }: { food: FoodState }) {
+  const { open, filled, filling, trouble } = food
+  if (!open.length || food.draft) return null
+  const done = open.filter((m) => filled.has(m.id))
+  if (filling) return <div className="acts open-meals"><p role="status">{open.length > 1 ? `${done.length + 1} of ${open.length}, ` : ''}Claude is working it out<Dots /></p><button type="button" className="quiet" {...still} onClick={food.leaveOpen}>Stop</button></div>
+  if (done.length) return (
+    <div className="acts open-meals">
+      <button type="button" className="solid" {...still} onClick={food.keepFilled}>Keep {done.length > 1 ? `all ${done.length} guesses` : 'the guess'}</button>
+      <button type="button" className="act" {...still} onClick={food.leaveOpen}>Not now</button>
+      <p>{kcalText(done.flatMap((m) => filled.get(m.id)!))}</p>
+    </div>
+  )
+  const days = new Set(open.map((m) => m.date)).size
+  return trouble ? null : <div className="acts open-meals"><button type="button" className="act" {...still} title={open.map((m) => m.name).join(', ')} onClick={() => void food.fill(open.slice(0, 12))}>Ask Claude for {open.length > 1 ? `the ${Math.min(12, open.length)} without numbers` : days && open[0].date !== food.day ? `the numbers of ${open[0].name.slice(0, 18)}` : 'its numbers'}</button></div>
 }
 
 /** The words, the photo and the camera. Your own meals appear as you type. */
@@ -76,7 +95,7 @@ export function Box({ food }: { food: FoodState }) {
   useEffect(() => setAt(0), [words])
   const { setTryout } = food
   const shown = open && !!words.trim() && !trouble
-  const tried = shown && at > 0 ? own[at - 1] : null
+  const tried = (shown && at > 0 && own[at - 1]) || null
   useEffect(() => {
     setTryout(tried && { ...tried, time: '29:59' })
     return () => setTryout(null)
@@ -84,7 +103,8 @@ export function Box({ food }: { food: FoodState }) {
 
   const go = (i: number) => {
     const one: Ready | undefined = own[i - 1]
-    if (one) food.logAgain(one, slot ? { slot } : {})
+    if (i > own.length) food.keepWords()
+    else if (one) food.logAgain(one, slot ? { slot } : {})
     else food.ask(words, null)
   }
   const choose = async (file?: File) => {
@@ -111,7 +131,7 @@ export function Box({ food }: { food: FoodState }) {
             const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]
             if (by && shown) {
               e.preventDefault()
-              setAt((at + by + own.length + 1) % (own.length + 1))
+              setAt((at + by + own.length + 2) % (own.length + 2))
             }
             if (e.key === 'Backspace' && !words && slot) food.setSlot(null)
             if (e.key !== 'Enter' || !words.trim() || e.repeat) return
@@ -135,6 +155,7 @@ export function Box({ food }: { food: FoodState }) {
           {own.map((r, i) => (
             <li key={r.key} id={`own-${i + 1}`} role="option" aria-selected={at === i + 1} onPointerEnter={() => setAt(i + 1)} onClick={() => go(i + 1)}><b>{r.name}</b><span>log again, {kcalText(r.foods)}</span></li>
           ))}
+          <li id={`own-${own.length + 1}`} role="option" aria-selected={at === own.length + 1} onPointerEnter={() => setAt(own.length + 1)} onClick={() => go(own.length + 1)}><b>Keep it, numbers later</b><span>or never</span></li>
           <li role="option" aria-selected={false} className="by-hand" onClick={food.byHand}><b>Enter the numbers yourself</b></li>
         </ul>
       )}
@@ -142,7 +163,9 @@ export function Box({ food }: { food: FoodState }) {
         <div className="under-line" role="alert">
           <p>{trouble}</p>
           <div className="acts">
-            <button type="button" className="solid" onClick={food.byHand}>Enter numbers yourself</button>
+            {words && <button type="button" className="solid" onClick={food.keepWords}>Keep it, numbers later</button>}
+            <button type="button" className={words ? 'act' : 'solid'} onClick={food.byHand}>Enter numbers</button>
+            {!words && !food.photo && food.open.length > 0 && <button type="button" className="act" onClick={() => void food.fill(food.open.slice(0, 12))}>Try again</button>}
             {(words || food.photo) && <button type="button" className="act" onClick={() => food.ask(words, food.photo)}>Try again</button>}
           </div>
         </div>
@@ -195,7 +218,7 @@ function Chip({ spot, food, off, onLog }: { spot: Spot; food: FoodState; off: bo
         onClick={() => (meal ? food.edit(meal) : onLog())}
       >
         <b>{what.name}</b>
-        <span>{kcalText(what.foods)}</span>
+        <span>{isBlank(what.foods) ? 'no numbers' : kcalText(what.foods)}</span>
         <i className="split" aria-hidden="true">{(['protein', 'carbs', 'fat', 'other'] as const).map((id) => <i key={id} className={id} style={{ flexGrow: split[id] / all }} />)}</i>
       </button>
       {!meal && !off && (
@@ -214,6 +237,7 @@ export function Waiting({ food, title }: { food: FoodState; title: Ref<HTMLHeadi
       <p role="status">Claude is {photo ? 'looking at it' : 'working it out'}<Dots /></p>
       <div className="acts">
         <button type="button" className="act" onClick={food.cancel}>Stop</button>
+        {draft!.name && <button type="button" className="act" onClick={food.keepWords}>Numbers later</button>}
         <button type="button" className="act" onClick={food.byHand}>Enter numbers yourself</button>
       </div>
     </>
@@ -300,13 +324,15 @@ export function Table({ food }: { food: FoodState }) {
     <div className="table">
       <div className="table-head">
         <span>{guessed ? '~ is a guess' : ''}</span>
-        <span><small>kcal</small><b>{kcalText(foods).replace(' kcal', '')}</b></span>
-        {macros.map(({ id, name }) => <span key={id} className={id}><small>{name}</small><b>{guessText(Math.round(sum[id]), isGuess(foods, id))}</b></span>)}
+        <span><small>kcal</small><b>{isBlank(foods) ? '–' : kcalText(foods).replace(' kcal', '')}</b></span>
+        {macros.map(({ id, name }) => <span key={id} className={id}><small>{name}</small><b>{isBlank(foods) ? '–' : guessText(Math.round(sum[id]), isGuess(foods, id))}</b></span>)}
       </div>
       <ul ref={list}>
         {items.map((item, i) => <Line key={item.key} item={item} now={foods[i]} food={food} near={near === item.key} />)}
       </ul>
-      {asking ? <p className="table-asking" role="status">Claude is {asking === 'fix' ? 'putting it right' : 'still adding'}<Dots /></p> : (
+      {isBlank(foods) && draft.of && !asking ? (
+        <div className="lift-line tell"><span>Type its numbers above, or</span><button type="button" className="lift-add" {...still} onClick={() => void food.fill([draft.of!])}>Ask Claude</button></div>
+      ) : asking ? <p className="table-asking" role="status">Claude is {asking === 'fix' ? 'putting it right' : 'still adding'}<Dots /></p> : (
         <div className="lift-line tell">
           <input
             data-tell value={tell} maxLength={300} placeholder={guessed ? 'Off or missing? Tell Claude' : 'Something missing? Tell Claude'} aria-label="Tell Claude what is off or missing" autoComplete="off"
@@ -350,15 +376,15 @@ function Line({ item, now, food, near }: { item: Item; now: Food; food: FoodStat
         />
         {facts && <span>{facts}</span>}
       </span>
-      <Number label={`Calories in ${name}`} value={calories} guess={isRough([now])} most={LIMITS.calories} step={10} what="calories" onSet={(v) => food.type(item.key, 'calories', v)} />
-      {macros.map(({ id, name: macro }) => <Number key={id} label={`${macro} in ${name}, grams`} value={now[id]} guess={now.estimated.includes(id)} most={5000} step={1} what={id} onSet={(v) => v !== null && food.type(item.key, id, v)} />)}
+      <Number label={`Calories in ${name}`} value={calories} blank={now.unknown} guess={isRough([now])} most={LIMITS.calories} step={10} what="calories" onSet={(v) => food.type(item.key, 'calories', v)} />
+      {macros.map(({ id, name: macro }) => <Number key={id} label={`${macro} in ${name}, grams`} value={now[id]} blank={now.unknown} guess={now.estimated.includes(id)} most={5000} step={1} what={id} onSet={(v) => v !== null && food.type(item.key, id, v)} />)}
       <button type="button" className="lift-drop" aria-label={`Take ${name} away`} {...still} onClick={() => food.throwOff(item.key)}><svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>
     </li>
   )
 }
 
 /** One number. Once you type over it, it is yours and loses its ~. Pull it sideways, step it with the arrow keys, or type. */
-function Number({ label, value, guess, most, step, what, onSet }: { label: string; value: number; guess: boolean; most: number; step: number; what: Count; onSet: (value: number | null) => void }) {
+function Number({ label, value, blank, guess, most, step, what, onSet }: { label: string; value: number; /** Nobody knows it yet. */ blank?: boolean; guess: boolean; most: number; step: number; what: Count; onSet: (value: number | null) => void }) {
   const [text, setText] = useState<string | null>(null)
   const el = useRef<HTMLInputElement>(null)
   const left = useRef(false)
@@ -374,7 +400,7 @@ function Number({ label, value, guess, most, step, what, onSet }: { label: strin
   }
   return (
     <input
-      ref={el} className="count" data-count data-guess={guess || undefined} data-what={what} inputMode="decimal" aria-label={guess ? `${label}, a guess` : label} autoComplete="off" value={text ?? guessText(value, guess)}
+      ref={el} className="count" data-count data-guess={guess || undefined} data-what={what} inputMode="decimal" aria-label={blank ? `${label}, not known yet` : guess ? `${label}, a guess` : label} autoComplete="off" placeholder={blank ? '–' : undefined} value={text ?? (blank ? '' : guessText(value, guess))}
       onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={settle}
       onKeyDown={(e) => {
         const by = { ArrowUp: step, ArrowDown: -step }[e.key]

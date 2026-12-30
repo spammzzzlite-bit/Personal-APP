@@ -2,7 +2,7 @@ import { holidayOn, slotsOn } from '../calendar/days'
 import { addDays, dateKey, daysBetween, fromKey } from '../data/dates'
 import type { DayNote, Lists, Saved, Unit } from '../data/format'
 import { nightOf } from '../daily/sleep'
-import { gramsOf, isGuess, isRough, kcalOf } from '../food/meals'
+import { gramsOf, isGuess, isOpen, isRough, kcalOf } from '../food/meals'
 import type { AreaId } from '../modules'
 import { spotsOf, trendAt, valueIn } from '../weight/trend'
 import { skies } from '../calendar/skies'
@@ -40,8 +40,8 @@ export const rows: readonly RowDef[] = [
   { id: 'weight', name: 'Weight', area: 'health', drawn: 'line', step: 0.1, big: 0.5, near: 0.1, about: 'Your weigh-ins as dots. The line is the smoothed trend, and only the dots are compared.', blank: NO_VALUE },
   { id: 'water', name: 'Water', area: 'health', drawn: 'level', step: 100, big: 500, near: 50, about: 'What you drank that day, all of it together.', blank: NO_VALUE },
   { id: 'steps', name: 'Steps', area: 'health', drawn: 'bars', step: 250, big: 1000, near: 100, about: 'The steps of the whole day.', blank: NO_VALUE },
-  { id: 'calories', name: 'Calories', area: 'health', drawn: 'bars', step: 50, big: 250, near: 10, about: 'What the meals you logged come to. A meal you didn’t log isn’t in it.', blank: 'A day without a meal is left out, never counted as zero.' },
-  { id: 'protein', name: 'Protein', area: 'health', drawn: 'stems', step: 5, big: 20, near: 1, about: 'The protein in the meals you logged.', blank: 'A day without a meal is left out, never counted as zero.' },
+  { id: 'calories', name: 'Calories', area: 'health', drawn: 'bars', step: 50, big: 250, near: 10, about: 'What the meals you logged come to. A meal you didn’t log isn’t in it, and a day with one that has no numbers yet is left out.', blank: 'A day without a meal is left out, never counted as zero.' },
+  { id: 'protein', name: 'Protein', area: 'health', drawn: 'stems', step: 5, big: 20, near: 1, about: 'The protein in the meals you logged. A day with one that has no numbers yet is left out.', blank: 'A day without a meal is left out, never counted as zero.' },
   { id: 'taken', name: 'Supplements', area: 'health', drawn: 'share', step: 10, big: 50, near: 1, about: 'How much of your list you took, as it was that day.', blank: 'Between the first and the last day you logged one, nothing logged counts as none.' },
   { id: 'gym', name: 'Gym', area: 'health', drawn: 'discs', step: 5, big: 30, near: 5, often: true, about: 'Your workouts, and how long they were. What is compared is on how many days you trained.', blank: 'Since your first workout, a day without one counts as a day off.' },
   { id: 'study', name: 'Study', area: 'college', drawn: 'bars', step: 15, big: 60, near: 5, about: `The study you ticked off. One without a length counts as ${USUAL} min.`, blank: 'Since the first one, a day with nothing ticked off counts as none.' },
@@ -132,11 +132,15 @@ export function gather(s: Logs, today: string, nameOf: (w: Lists['workouts']) =>
   put('weight', s.weights, (row, i, x: Lists['weights']) => (row.values[i] = valueIn(x, 'kg')))
   put('water', s.water, (row, i, x: Lists['water']) => (row.values[i] = x.ml))
   put('steps', s.steps, (row, i, x: Lists['steps']) => (row.values[i] = x.count))
+  /** A day with a meal that has no numbers isn't known: less than it was would be a wrong number. */
+  const gaps = new Set(s.meals.filter((m) => isOpen(m.foods)).map((m) => m.date))
   put('calories', s.meals, (row, i, x: Lists['meals']) => {
+    if (gaps.has(x.date)) return
     add(row, i, kcalOf(x.foods))
     if (isRough(x.foods)) row.rough[i] = 1
   })
   put('protein', s.meals, (row, i, x: Lists['meals']) => {
+    if (gaps.has(x.date)) return
     add(row, i, gramsOf(x.foods).protein)
     if (isGuess(x.foods, 'protein')) row.rough[i] = 1
   })

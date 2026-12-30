@@ -2,7 +2,7 @@ import type { Meal, Usual } from '../data/format'
 import { addDays, daysBetween, LAST } from '../data/dates'
 import { mealParts } from '../day/parts'
 import { minutesOf, timeOf } from '../health/workouts'
-import { mealsOn, type Ready } from './meals'
+import { isOpen, mealsOn, type Ready } from './meals'
 
 /** The four times a day has food. The last one goes on into the night. */
 export const slots = mealParts.slice(0, 4).map((p) => ({ ...p, name: p.id === 'snack' ? 'Snacks' : p.name, to: p.id === 'dinner' ? LAST : p.to }))
@@ -26,7 +26,7 @@ export function offersFor(usuals: Usual[], meals: Meal[], today: string): Record
   for (const m of meals) {
     const usual = m.usual ? own.get(m.usual) : undefined
     if (usual) had.add(usual.id)
-    if (m.date <= from || m.date > today) continue
+    if (m.date <= from || m.date > today || isOpen(m.foods)) continue
     const key = usual ? usual.id : m.name.toLowerCase()
     const list = found[slotOf(m.time)]
     const at = m.date + m.time
