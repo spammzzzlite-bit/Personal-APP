@@ -11,13 +11,13 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
 - **College, Money, Outreach and Patterns** are real since 28 December 2026, and so is the line for everything (Ctrl K, `src/anything/`). The invented samples are gone.
 - **Small windows** have a layout of their own (`src/small/`). It uses the same hooks as the large pages: change what something means there, never twice.
-- What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: every page is its field of Home, folded up").
+- What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: every page stands on the metal of the dial").
 
 ## The look of all pages
 
-- **A page is its field of Home, folded up**: header and words on the pigment, the drawing on paper with a breath of it. The pages stay precise and quiet where you work. All colours of a page come from `pageAt` (`src/day/theme.ts`), what stands on pigment is inside `.on-field`.
-- Tried and dropped: only the header in colour (still a step down from Home), only a block behind the headline (a stump), the whole page in pigment (drawings lose their colours). Don't go back to one grey ground for all.
-- What was just done is said in a strip at the foot of the pigment (`JustDone`), nine seconds, never in room kept free. `useSaid` is the same for both layouts.
+- **Every page stands on the metal of the dial**: header and words on its ground, the drawing on a plate a shade lighter with a breath of the page's hue, one accent a page. All colours come from `pageAt` (`src/day/theme.ts`), in small windows too. What stands on the ground is inside `.on-field`.
+- Tried and dropped: a mosaic of colour fields as Home and pages headed in its pigments. He wants it professional.
+- What was just done is said in a strip at the foot of the ground (`JustDone`), nine seconds, never in room kept free. `useSaid` is the same for both layouts.
 - Headlines size themselves (`src/desk/headline.ts`). A new page needs an entry in `PAGES`, `foldOf` and `HEADS`.
 
 ## The day, and the person's nights
@@ -172,22 +172,20 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## Home (`src/front/`)
 
-- The user found the room with its doorways weak and picked the direction of this one out of three (29 December). An earlier loud red, blue, yellow and green look they called childish: **keep the pigments deep, and only one hot red.**
-- `plan.ts` divides the window (a tree of cuts, every field with a weight), `setting.ts` sets the words, `facts.ts` is what each field says, `pictures.tsx` and `drawings.ts` what it draws, `Front.tsx` what moves. The first two are only numbers, with tests.
-- A field keeps its neighbours for good, only sizes change. Nothing can overlap and there is never a gap.
-- **What matters now is one field** (`loudOf`): the Calendar, but the gym or a subject when it is on or within the hour, and College the day before an exam or a deadline. It has the red and the huge words.
-- Weights and red are taken over only when you come back to Home or the window, after 90 seconds without a hand, or when something is saved (`useStanding`). Nothing jumps while they look.
-- **The evening** (`evening.ts`, `Ask.tsx`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question a field, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
-  its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing**: that is only seen by the fields that are still pale. Enter alone never answers "How was it?".
-- **"No" is an answer**: didn't go, didn't have it, none today. It takes the paleness away for that day and is kept as a choice (`none-today` in the settings), never as a made-up entry. The button of Enter always says what it means; `Tab` leaves the question open.
-  `Ctrl+Z` right after the last question brings it back. `walk.ts` is the way through the questions for both layouts; in a small window there is one to a screen (`SmallWalk.tsx`).
-- What comes next is one thing everywhere, a class included (`nextOn` in `calendar/say.ts`). Sentences say AM and PM, the huge words leave it out.
-- No number stands alone: where the line has no room, a word or two (`brief`) say what it is. A circle to tick names its thing unless the huge words do.
-- Every drawing knows where its page has the same thing (`land` in `pictures.tsx`), from the page's own places (`plotOf`, `beamPlaces`, `flowPlaces`, `bodyPlaces`). Move something on a page there, and Home follows.
-- Every field listens for its own size (`Places`), and only the one under the hand is drawn anew in every frame; the others are stretched up to 2.5 % and then drawn again. When nothing moves, nothing runs. Something in the hand is kept in `held` until it is let go, not saved in between.
-- The strip with the clock is a tenth, small part of the tree (`corner`). It never swells. The header belongs to the other pages.
-- An empty app shows pale shapes (`samples.ts`) that nothing says are data.
-- When the data file can't be read, the red field says so and offers the newest copy, and the other fields show what that copy holds (`Broken.tsx`). Typing is off then.
+- **Home is the Dial** (29 December): of three directions he picked it because it is professional. An earlier loud look he called childish. Keep it a precision instrument: neutral metal, fine lines, one strong colour, the needle's.
+- `turn.ts` is the geometry and the weight, `things.ts` what lies on the rim, `Dial.tsx` what is drawn, `Front.tsx` what is said and every gesture, `sections.tsx` the nine places, `wind.ts`, `walk.ts` and `Asked.tsx` the evening, `facts.ts` and `plan.ts` what matters now. Numbers have tests, no React.
+- **The same `Front.tsx` serves both layouts.** A small window only has another shape (`slimOf`) and other places for the words (`frameOf`). Never a second Home.
+- `t` is the hour under the mark, counted from midnight of today and on for ever. It goes with the time until you turn it; `Escape`, `Home` or "Back to now" bring it back.
+- What lies too close is moved apart so that each has a detent (`spread`), but says its own hour. What was just laid down is what the mark goes to, not its hour. A name without room is read by pointing at it or turning to it. What has no hour says "Any time".
+- With a mouse a to-do is pulled along the rim, or moved with `M`; a thumb only ever turns the day. A press on the empty rim turns to there.
+- Typing begins a to-do, at the hour you turned to if that is free. "8200 steps" or "chai 20" says whose it is as everywhere (`Elsewhere`). `1` to `9` bring a place to the mark, but a digit with more right after it is typing.
+- **What matters now is one place** (`loudOf`): the Calendar, but the gym or a subject when it is on or within the hour, and College the day before an exam or a deadline.
+- **The evening** (`evening.ts`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question at its own hour on the dial, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
+  its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing.** Enter alone never answers "How was it?".
+- **"No" is an answer**: didn't go, didn't have it, none today. It is kept for that day as a choice (`none-today` in the settings), never as a made-up entry. The button of Enter always says what it means; `Tab` leaves the question open.
+- What comes next is one thing everywhere, a class included (`nextOn` in `calendar/say.ts`). Sentences say AM and PM.
+- What the foot of the window would cut off the ring isn't drawn at all. No number stands alone: on the ring a word says what it is.
+- When the data file can't be read, the dial stands empty, the words say so and offer the newest copy, and the ring shows what that copy holds (`Broken.tsx`). Typing is off then.
 
 ## To-dos (`src/todos/`)
 

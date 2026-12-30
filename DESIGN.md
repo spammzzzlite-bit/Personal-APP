@@ -17,27 +17,26 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 6. Bundle fonts and assets locally so the app works offline.
 7. Missed days are shown calmly. No guilt, no punishing streaks.
 
-## One system: every page is its field of Home, folded up
+## One system: every page stands on the metal of the dial
 
-Home is nine loud fields of pigment. Go into one, and it fills the window and folds up: its pigment draws back into the corner that holds the header and the words, and what is under it is paper, on which the page's one drawing stands. Go
-back, and it unfolds. So a page is loud where you read what it says, and quiet where you work.
+Home is a dial: pale metal by day, dark at night, fine lines, and one strong colour, the needle's. Every page is of the same material: the header and the words stand on its ground, and the page's one drawing lies on a plate a shade lighter.
 
-**Pigment** (`foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on the field's own colour. The Calendar and the weeks of Daily read across, so theirs is a band. Patterns has it down to its dates, the Wall only behind its words. On a small
-window it is the head of the page (`Crest`), edge to edge. Whatever stands on it is inside `.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
+**The ground** (`METAL` in `src/day/theme.ts`, `foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on it, on a small window the head of the page (`Crest`), edge to edge. The Calendar and the weeks of Daily read across, so theirs is a band. Whatever stands on it is inside
+`.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
 
-**Paper.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each page's paper has a breath of its pigment. They come from
+**The plate.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each plate has a breath of its page's hue. They come from
 `pageAt` in `src/day/theme.ts`: light by day, dark from 8 PM to 6 AM. Every text has at least 4.5 to 1 on what it stands on (`tests/pages.test.ts` checks it for all nine, by day and by night).
 
 **One colour a page.** Gym oxblood, Food clay, Daily wine, the Wall bone, College cobalt, the Calendar ink on bone, Money ochre, Outreach forest, Patterns ink. `--m0` to `--m4` go from now to longest ago, or from most to least. `--area` and `--on-area` are for the main button,
 `--area-line`, `--area-tint` and `--area-full` for things that stand on the page. `.of-college` and the others (`src/desk/kit.css`) are the same colour where an area shows on another page; there all of Health is red.
 Different things in one area are told apart by where they stand and what they are called, never by a rainbow. Planned, supposed or not known yet is a light tint with an outline, or dashed. Done and real is filled.
-The hot red of Home (`--now`) is on a page only where now is: the line of this moment in the Calendar.
+The colour of the needle (`--now`) is on a page only where now is: the line of this moment in the Calendar.
 
 **Type.** Names and big numbers in Bricolage Grotesque, 650, a headline 700. Everything else in Instrument Sans, 500 to 650. A page has one headline, set as large as its words allow, up to 66 px, in one row or two (`src/desk/headline.ts`), words of 16, small ones of 13 to 14.5.
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the pigment for nine seconds
+that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
 (`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
@@ -47,25 +46,25 @@ waits for an animation, and with "reduce motion" things are simply where they en
 
 **Always there:** a first look at an empty page that says what it will show and offers lines to begin with (`Empty`), never invented data; a sentence when something can't be done; a page that breaks takes nothing else with it (`Catch`).
 
-**Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings, emoji, icons that only decorate, more than one accent, pigment under a drawing.
+**Not here:** gradients, glass, glow, shadows on things that don't float, rows of equal cards, rings of progress, emoji, icons that only decorate, more than one accent.
 
-## Home
-The one page that is all pigment. The whole window is one surface of nine fields that touch: Calendar, Gym, College, Daily, Wall, Food, Patterns, Money, Outreach, each with the live drawing of its page, edge to edge. No
-cards, no gaps, no frame. It answers three questions at a glance: what now, how the day stands, and how each area is going.
+## Home: the Dial
 
-**Colour.** Old pigments (`FRONT` in `src/day/theme.ts`): ink, oxblood, cobalt, ochre, forest, clay and bone. Dark, middle and pale ones take turns, so no two neighbours are of the same weight. And one hot red (`LOUD`), always in exactly one
-field: the one that matters now. By night everything sinks and stays rich. In the evening what isn't written down yet is pale, and takes its colour as you write.
+The days are one enormous dial that turns under a fixed needle, a day to a turn. A precision instrument: calm, fine, exact. What is not needed to read it isn't there.
 
-**Type.** One huge thing, in the red field. All other words and numbers have one of two sizes, and a third under your hand (`SIZES` in `setting.ts`). Every name is at the top left of its field, the words right under it or on its lower edge.
+**Three rings** (`turn.ts`, `Dial.tsx`): on the rim what lies in the day, under it the hours, inside them the nine places. What lasts lies along the edge, what has only a moment under it, each kind with a shape of its own as on a watch. Filled is done, an outline is planned, usual or still open.
 
-**The layout says how the day stands** (`weightsFor` in `plan.ts`): the morning, a class, the gym, the evening and the day before an exam are different pictures. It changes only when you come back or write something down, never while you look.
+**One axis.** The needle parts what is said: the hour on its left, the big words on its right, one line and a few buttons under them. Everything keeps the same distance to it. Nothing that has to be read lies under it.
 
-**Hands.** A field swells under the pointer and the others give way. A stroke through a name, and it is done. A block slides along the hours, the water in Daily is pulled. In the evening one unwritten field after the other comes forward with its one question.
+**Colour.** Metal and ink. The needle is the only strong colour. A thing on the rim has the colour of its page, and of the nine places only the one at the mark does.
 
-**Going in** is one movement: the field fills the window and folds up into the head of its page, while its drawing goes to exactly where the page has it and takes on the page's colours. Back is the same in reverse. From one page straight to another only the colour and the
-shape of the pigment change.
+**Weight.** The dial coasts, falls into the detent of the next thing and rocks once, and the needle flicks at each one that goes by. When nothing is touched nothing moves but the time.
 
-**On a small window** the same fields, the same red for what matters now, the same fold.
+**The evening.** What isn't written down yet lies open on the rim, and Enter winds the day on from one to the next. A bare question, never a count of what is missing.
+
+**Going in**, the segment of the place opens like a fan until the page has the window, and closes again on the way back.
+
+**Under a thumb** (`slimOf` and `frameOf` in `turn.ts`): the same dial and the same code, smaller around, at the foot of the window. The words stand above it, the hour on the left of the needle and the day on its right; from 640 wide they stand on both sides as on a large one. Its ring holds only the names. One screen, no scrolling. The day as a list is one tap away.
 
 ## The Calendar
 Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to

@@ -4,7 +4,7 @@ import type { Fold } from './fold'
 import { useSaid } from './saying'
 
 /**
- * What was just done and the way back: a strip at the foot of the pigment, or `under` it where the line stands
+ * What was just done and the way back: a strip at the foot of the ground, or `under` it where the line stands
  * at its foot. Nothing on the page keeps room for it.
  */
 export function JustDone({ world, fold, under }: { world: World; fold: Fold; under: boolean }) {

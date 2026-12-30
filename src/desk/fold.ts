@@ -5,7 +5,7 @@ import { lerp } from '../motion'
 import { deskPlaces } from '../health/places'
 
 /*
- * Going in, a field of Home fills the window and folds up: its pigment draws back from the lower right until it holds only the header and the
+ * Going in, the ground fills the window and folds up: it draws back from the lower right until it holds only the header and the
  * words, and what is under it is paper. Two rectangles from the top left corner, never more. Only numbers, no React.
  */
 export interface Fold { band: number; wide: number; tall: number }

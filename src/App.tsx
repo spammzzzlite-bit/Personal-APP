@@ -451,14 +451,14 @@ export function App() {
   }), [go])
   const world: World = { today, hour: day.hour, gym, food, daily, wall, todos, calendar, college, money, outreach, patterns, links, openBackups: () => setBackups(true), history: { undo: () => stepBack(false), redo: () => stepBack(true), next: () => nextBack([hereNow]), again: nextAgain } }
 
-  /** The page whose colours the window has. On the way home it keeps them until its field has unfolded. */
+  /** The page whose colours the window has. On the way home it keeps them until the dial has closed over it. */
   const lastPage = useRef<PageId>('calendar')
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
   const fold = on && foldOf(on, stage, daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
-  /** What was put on another page from here is said here. On Home it is said in its field. */
+  /** What was put on another page from here is said here. On Home it is said beside the mark. */
   const putElsewhere = (by: Undoer[], said: string) => {
     if (page === 'home' && !small) return onLog(by[0])
     by.forEach(hush)

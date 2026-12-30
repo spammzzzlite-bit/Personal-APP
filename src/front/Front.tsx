@@ -399,7 +399,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const digit = useRef<{ key: string; when: number } | null>(null)
   keys.current = (e) => {
     if (!here || e.ctrlKey || e.metaKey || e.altKey) return false
-    const target = e.target as HTMLElement
+    const target = (e.target ?? document.body) as HTMLElement
     const k = e.key
     const way = { ArrowRight: 1, ArrowLeft: -1 }[k] as 1 | -1 | undefined
     const up = { ArrowUp: 1, ArrowDown: -1 }[k] as 1 | -1 | undefined
@@ -596,7 +596,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const wide = ((held ?? pulled?.todo ?? draft)?.minutes ?? 0) / 60
   const hand = held ? inkOf(placeOf(held.kind)) : pulled ? inkOf(placeOf(pulled.todo.kind)) : draft ? inkOf(placeOf(draft.kind)) : undefined
   let room = right.width
-  const acts = said.acts.filter((a, i) => (room -= wideOf(a, !i) + 10) > 0)
+  // In a small window the row goes on under the thumb.
+  const acts = small ? said.acts : said.acts.filter((a, i) => (room -= wideOf(a, !i) + 10) > 0)
   const line = !away && !about && !thing && !writing && it.evening && tomorrow && typeof said.line === 'string' && !said.line.includes('omorrow') ? `${said.line} Tomorrow starts with ${tomorrow.title} at ${clock(tomorrow.hour!, true)}.` : said.line
   const ghost = (from: number, long: number, text = '') => (
     <g className="dl-ghost" style={hand}>

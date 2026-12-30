@@ -837,12 +837,16 @@
   margin-top: 8px;
 }
 [data-slim] .dl-ask .dl-ways {
-  margin: 8px -16px 0;
+  margin-top: 8px;
+}
+[data-slim] :is(.dl-acts, .dl-ways) {
+  margin-right: -16px;
+  margin-left: -16px;
   overflow-x: auto;
   padding: 0 16px;
   scrollbar-width: none;
 }
-[data-slim='beside'] .dl-ask .dl-ways {
+[data-slim='beside'] :is(.dl-acts, .dl-ways) {
   margin-left: 0;
   padding-left: 1px;
 }
@@ -854,8 +858,25 @@
   width: 100%;
   font-size: 17px;
 }
-[data-slim] .dl-skies {
+[data-slim] .dl-ask .dl-ways:has(.dl-skies) {
+  height: 52px;
+}
+.small-app .dl[data-slim] .dl-skies {
   gap: 6px;
+  width: 100%;
+  max-width: 440px;
+  outline: none;
+}
+[data-slim] .dl-ask .dl-ways .dl-skies button {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1px;
+  justify-content: center;
+  height: 50px;
+  padding: 0;
+  border-radius: 14px;
+  font-size: 12.5px;
+  line-height: 15px;
 }
 [data-slim] .dl-broken .dl-about {
   max-height: none;

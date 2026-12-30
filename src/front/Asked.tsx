@@ -55,7 +55,7 @@ function Frame({ way: { what, enter, onSkip, onStop }, slim, left, right, value,
   }, [enter])
   return (
     <div className="dl-ask" data-ask={what}>
-      <div className="dl-hour" style={left}><div className="dl-digits">{value}</div><p>{under}</p></div>
+      <div className="dl-hour" style={left}><div className="dl-digits" style={slim ? { fontSize: Math.round(clamp(((left.width > right.width ? left.width / 2 - 24 : left.width) - 34) / 2.4, 36, 62)) } : undefined}>{value}</div><p>{under}</p></div>
       <div ref={el} className="dl-says" role="group" tabIndex={-1} aria-label={QUESTIONS[what]} style={right}>
         {slim ? (() => { const f = fit(QUESTIONS[what], right.width, Math.max(28, (right.height ?? 0) - 144), 50, 2); return <h1 style={{ fontSize: f.size }}>{f.lines.map((l) => <span key={l}>{l} </span>)}</h1> })() : <h1>{QUESTIONS[what]}</h1>}
         <p className="dl-about" role="status">{say}</p>
@@ -83,7 +83,7 @@ const Slept: Part = (p) => {
   return (
     <Frame
       {...p} value={<Digits text={atText(value[part])} />} under={`${part === 'to' ? 'Got up' : 'Fell asleep'}, ${longText(value.to - value.from)} of sleep`} word="That’s right" run={() => { daily.rest(value, { date: today }); onLog('daily'); onDone() }}
-      say={usual ? 'Your usual night. If it was another, turn the dial to when it was.' : 'Turn the dial to when it was.'}
+      say={usual ? p.slim ? 'Your usual one. Or turn the dial.' : 'Your usual night. If it was another, turn the dial to when it was.' : 'Turn the dial to when it was.'}
     >
       <Option on={part === 'from'} onClick={() => take('from')}>Fell asleep <b>{atText(value.from)}</b></Option>
       <Option on={part === 'to'} onClick={() => take('to')}>Got up <b>{atText(value.to)}</b></Option>
@@ -97,7 +97,7 @@ const Drank: Part = (p) => {
   const add = (by: number) => setMl((v) => clamp(v + by, 0, 9000))
   notch.current = (by) => add(by * 250)
   return (
-    <Frame {...p} value={<Digits text={ml < 1000 ? mlText(ml) : litres(ml)} />} under="of water today" word={ml ? 'Next' : 'None today'} run={() => { if (ml) { daily.put('water', ml, { date: today }); onLog('daily') } else onNone('water'); onDone() }} say="Add up what you drank, or turn the wheel.">
+    <Frame {...p} value={<Digits text={ml < 1000 ? mlText(ml) : litres(ml)} />} under="of water today" word={ml ? 'Next' : 'None today'} run={() => { if (ml) { daily.put('water', ml, { date: today }); onLog('daily') } else onNone('water'); onDone() }} say={p.slim ? 'Add up what you drank.' : 'Add up what you drank, or turn the wheel.'}>
       {[250, 500, 1000].map((m) => <Option key={m} onClick={() => add(m)}>{m === 1000 ? '+1 l' : `+${m} ml`}</Option>)}
       <Option onClick={() => setMl(it.glass)}>{`All ${litres(it.glass)}`}</Option>
     </Frame>
@@ -144,7 +144,7 @@ const Took: Part = (p) => {
   const rest = daily.list.slice(shown.length)
   const mark = (list: typeof daily.list, on: boolean) => { daily.mark(list.map((s) => ({ id: s.id, date: today })), on); onLog('daily') }
   return (
-    <Frame {...p} value={<Digits text={clock(at, true)} />} under="about when you usually do" word={left.length ? (left.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (left.length) { daily.tookAll(today); onLog('daily') } onDone() }} say={left.length === daily.list.length ? 'Press only what you had, or take all of it with Enter.' : left.length ? 'Tab leaves it as it is.' : 'All of it.'}>
+    <Frame {...p} value={<Digits text={clock(at, true)} />} under="about when you usually do" word={left.length ? (left.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (left.length) { daily.tookAll(today); onLog('daily') } onDone() }} say={left.length === daily.list.length ? (p.slim ? 'Press only what you had, or all of it.' : 'Press only what you had, or take all of it with Enter.') : left.length ? (p.slim ? 'Skip leaves it as it is.' : 'Tab leaves it as it is.') : 'All of it.'}>
       {shown.map((s) => { const on = !left.includes(s); return <Option key={s.id} on={on} onClick={() => mark([s], !on)}><Check on={on} size={20} />{s.name}</Option> })}
       {rest.length > 0 && (() => { const on = rest.every((s) => !left.includes(s)); return <Option on={on} onClick={() => mark(rest, !on)}><Check on={on} size={20} />{rest.length} more</Option> })()}
       {left.length === daily.list.length && <Option onClick={() => { onNone('supplements'); onDone() }}>None today</Option>}
@@ -230,10 +230,10 @@ const Spent: Part = (p) => {
 const Sky: Part = (p) => {
   const { way: { onLog, onDone }, world: { calendar, today }, at, notch } = p
   const [on, setOn] = useState<number | null>(null)
-  const put = (i: number) => { calendar.setSky(today, skies[i].id); onLog('todos'); onDone() }
+  const put = (i: number) => { calendar.setSky(today, skies[i].id); calendar.setNoting(null); onLog('todos'); onDone() }
   notch.current = (by) => setOn((v) => clamp((v ?? 2) + (v === null ? 0 : by), 0, 4))
   return (
-    <Frame {...p} value={<Digits text={clock(at, true)} />} under="All of the day" run={() => (on === null ? onDone() : put(on))} say="1 to 5, or press one.">
+    <Frame {...p} value={<Digits text={clock(at, true)} />} under="All of the day" run={() => (on === null ? onDone() : put(on))} say={p.slim ? 'Press the one it was.' : '1 to 5, or press one.'}>
       <span className="dl-skies" role="radiogroup" aria-label="How the day was" tabIndex={0} data-arrows onKeyDown={(e) => {
         const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key] as 1 | -1 | undefined
         if (by) { e.preventDefault(); e.stopPropagation(); notch.current?.(by) }

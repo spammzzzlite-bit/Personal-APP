@@ -2,10 +2,9 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
-## Paused (30 December, 2:20 AM): pick up here
+## The Dial is Home everywhere (30 December)
 
-`main` has the first Dial with the older pages. This branch has more: the newest pages and, in the last commit but one, the finished Dial on large windows. **That Dial is unfinished work: it was stopped in the middle, and neither looked at nor fully tested here.**
-Start with types, tests, build and pictures by day and night. Then go on with the list below: point 1 is begun for large windows, small windows still show the mosaic, the colour columns of the pages are not checked.
+Large and small windows show the same Dial (`src/front/`); the mosaic, its colours and its questions are gone, and the small pages have the same neutral heads as the large ones. Driven by script and looked at in pictures, by day and night, never in a real browser: motion, touch and the phone's keyboard still want a hand on them.
 
 ## Next (29 December, 4:45 PM): start here
 
@@ -13,8 +12,8 @@ Two reviews are done: design 7, originality 8, polish 6, function 6; after fixin
 
 Three home pages were built: a mosaic of colour fields (in the app now), a dial (branch `claude/personal-app-dial`) and a written sentence. The user wants Home to look professional and picked the **dial**; the mosaic and the sentence go.
 
-1. Finish the dial in place of the mosaic (`src/front/`), large and small. Keep what is not the mosaic's look: the evening questions (`walk.ts`, `Ask.tsx`, `evening.ts`), undo, the shared rule for what comes next.
-2. The colour columns of the pages came from the mosaic. Bring the pages to the dial's restraint: neutral ground, fine lines, one accent.
+1. Done: the dial in place of the mosaic, large and small.
+2. Done: the pages on the dial's neutral ground, large and small.
 3. Pictures of one or two other professional home pages beside the dial, with an honest pick: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
 4. Patterns again, as a calm grid of days like GitHub's contribution graph: minimal, creative, fun, everything can be played with. What it is for stays: seeing what good days share.
 5. A third review that judges every page against "professional", then the last polish.
