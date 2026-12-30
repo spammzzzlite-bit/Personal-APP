@@ -32,7 +32,7 @@ export function edges(n: number, room: number, most = MOST): number[] {
 }
 
 /** What the ones in front of a lifted one show: they lean towards you, so that you see what comes next. */
-const LEAN = [24, 45, 63, 78, 90]
+const LEAN = [24, 46, 67, 87, 100]
 const leans = (k: number) => LEAN[Math.min(k, LEAN.length) - 1]
 /** The same while one is lifted. It stays where it is, and so does everything behind it. */
 export function opened(up: readonly number[], at: number | null): readonly number[] {

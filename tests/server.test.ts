@@ -33,11 +33,15 @@ it('refuses what is not valid, and changes nothing', async () => {
 })
 it('backs up, restores, and undoes the restore', async () => {
   writeFileSync(file, JSON.stringify(seed('2026-12-17')))
+  const { slips } = (await files.read()).saved.health
+  expect(slips.length).toBeGreaterThan(9)
   const { name } = await files.backUp()
+  expect((await files.read()).backups.find((b) => b.name === name)!.counts.slips).toBe(slips.length)
   await files.restore({ empty: true })
   expect((await files.read()).saved.health.meals).toEqual([])
   const { undo } = await files.restore({ name })
   expect((await files.read()).saved.health.meals.length).toBeGreaterThan(100)
+  expect((await files.read()).saved.health.slips).toEqual(slips)
   await files.restore({ name: undo! })
   expect((await files.read()).saved.health.meals).toEqual([])
   await expect(files.restore({ name: '../data.json' })).rejects.toThrow('no longer there')

@@ -70,6 +70,9 @@ numbers yourself and use your saved meals.
   - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one.
 - **Wall**: drop, paste or choose pictures, or type a line. One piece stands in front: throw it away (or scroll, or `← →`) and the next comes forward. Click it to turn it over and write on its back
   or take it down. Click one behind it to bring it forward, or drag it to hang it elsewhere. Run along the small row at the bottom to go through all of them. A different one is today's each day, and hangs on Home.
+- **Later**: saw a reel, a video or a document you might want one day? Copy its link and press `Ctrl+V` on any page (or drop it there), and it is kept. A message with several links or numbered topics becomes one thing with its parts.
+  - It stands in a drawer, the newest in front. Run over it, scroll or use the arrow keys to leaf through; click one to open it, tick its parts, name it or write a note. `M` or a pull to the side puts it under Must learn. Type to look for one.
+  - "Pull one out" (`P`) takes one by chance when you have ten minutes. "Done with it" and "Let go" take it out of the drawer.
 - Point at a past day to see it as it was. Click it to edit, delete or add something there.
 - `Ctrl+Z` takes back the last thing you did, on whichever page that was, and says which. `Ctrl+Y` does it again.
 - Ctrl K answers questions too, like "how much did I spend on food", "what do I need in physics" or "when did I last train legs".
@@ -106,6 +109,7 @@ it is one file with your pictures inside.
 | `src/day/theme.ts` | The four palettes and the blending between them. |
 | `src/day/` | The line of today inside every area, its hours, the parts of the day, and the clock. |
 | `src/college/`, `src/money/`, `src/outreach/`, `src/patterns/` | The four newer areas. |
+| `src/later/` | Later: reading what is pasted, catching it on every page, and the drawer. |
 | `src/anything/` | The line for everything (Ctrl K). |
 | `src/small/` | The layout for small windows. |
 | `src/art/` | The illustrations. |

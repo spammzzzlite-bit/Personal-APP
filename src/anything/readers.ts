@@ -376,7 +376,7 @@ const later: Reader = {
     if (!draft) return []
     const parts = draft.parts?.length ?? 0
     return [{
-      key: 'later', area: 'later', title: nameOf(draft), verb: 'Keep', sure: front ? 0.97 : link ? (HUNTING.test(words) || (!raw.includes('\n') && PLANNED.test(words) && !draft.minutes) ? 0.6 : 0.97) : 0.86,
+      key: 'later', area: 'later', title: nameOf(draft), verb: 'Keep', sure: front ? 0.97 : link ? (HUNTING.test(words) || (!raw.includes('\n') && PLANNED.test(words) && !draft.minutes) ? 0.6 : 0.97) : 0.9,
       detail: [draft.must ? 'on the side of must learn' : 'for later', parts > 1 && `${parts} parts`, siteName(draft)].filter(Boolean).join(', '),
       look: { is: 'words', title: nameOf(draft), note: draft.link ?? 'Kept for later. It has no day and is never due.', ...(parts ? { lines: draft.parts!.slice(0, 8).map((p) => [partName(p), p.link ? siteOf(p.link).name : '']) } : {}) },
       // It says so itself, with the way to the other side.

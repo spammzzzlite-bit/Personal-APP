@@ -125,7 +125,7 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
     <div className="lt-kept on-desk" data-small={small || undefined} role="status" key={kept?.key ?? says!.key} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
       {shown ? (
         <>
-          <p><span>{kept!.says}</span><b>{nameOf(slip)}{parts > 1 && <i>, {parts} parts</i>}</b></p>
+          <p><span>{kept!.says}{parts > 1 && `, ${parts} parts`}</span><b>{nameOf(slip)}</b></p>
           <button type="button" className="lt-turn" aria-pressed={!!slip.must} {...still} onClick={() => it.turnKept()}>Must learn{!small && <kbd>M</kbd>}</button>
           <button type="button" className="quiet" {...still} onClick={() => it.unkeep()}>Undo</button>
         </>

@@ -2,10 +2,10 @@ import { addressOf, hasLink, readPaste, type Draft } from './read'
 
 /*
  * A field makes one line of what is pasted into it and cuts it off. What it was before is remembered here for as long as it is the
- * same words, so that five topics stay five topics wherever they are pasted.
+ * same words (some fields put commas between the lines), so that five topics stay five topics wherever they are pasted.
  */
 let last = ''
-const flat = (t: string) => t.replace(/\s+/g, '')
+const flat = (t: string) => t.replace(/[\s,]+/g, '')
 export const remember = (raw: string) => { last = raw }
 /** The words of a field as they were pasted, or as they are. */
 export function rawOf(text: string): string {

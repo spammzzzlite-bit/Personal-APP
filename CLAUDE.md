@@ -9,6 +9,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Health** is real: Gym, Food, Daily (sleep, weight, water, steps and supplements in one) and Wall. All four have the professional look
   ("The new look of Health"). The Wall is a first version: the user said they will change details of it later.
 - **Calendar** is real: day, week and timetable, with your to-dos, exams, classes and everything logged in Health. You add things with one click or by pulling them in, as a plan or as what you did.
+- **Later** is new (30 December 2026): a drawer for links and thoughts without a day.
 - **College, Money, Outreach and Patterns** are real since 28 December 2026, and so is the line for everything (Ctrl K, `src/anything/`). The invented samples are gone.
 - **Small windows** have a layout of their own (`src/small/`). It uses the same hooks as the large pages: change what something means there, never twice.
 - What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: every page stands on the metal of the dial").
@@ -62,7 +63,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Fields, muscles and drawings the app doesn't know are kept when something is edited or restored.
 - A night (`sleeps`) is `id, date, bed, up, created, changed`, and `rough`. **Its day is the one you got up on**, and `bed` can be after midnight or before it. `water` is one number a day, `ml`.
 - The other lists: `weights`, `steps`, `targets` (`AIMS` in `format.ts`, `value: null` means taken away), `supplements` (the list),
-  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `settings` (such as the unit).
+  `doses` (the logs), `wall` (pictures, lines, postcards), `todos`, `slips` (kept for later, with their parts), `settings` (such as the unit).
 - For the Calendar: `routines` (daily tasks), `semesters`, `classes`, `breaks` (days without classes), `days` (how a day was, as `sky`, and its line; its id is its date). What they hold is in "The Calendar".
 - New parts of the app are new lists beside these: add them to `Lists` in `format.ts` and saving, backups and restore cover them. An older file without a list is fine. Raise `VERSION` only if old files need converting.
 
@@ -173,12 +174,12 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 ## Home (`src/front/`)
 
 - **Home is the Dial** (29 December): of three directions he picked it because it is professional. An earlier loud look he called childish. Keep it a precision instrument: neutral metal, fine lines, one strong colour, the needle's.
-- `turn.ts` is the geometry and the weight, `things.ts` what lies on the rim, `Dial.tsx` what is drawn, `Front.tsx` what is said and every gesture, `sections.tsx` the nine places, `wind.ts`, `walk.ts` and `Asked.tsx` the evening, `facts.ts` and `plan.ts` what matters now. Numbers have tests, no React.
+- `turn.ts` is the geometry and the weight, `things.ts` what lies on the rim, `Dial.tsx` what is drawn, `Front.tsx` what is said and every gesture, `sections.tsx` the ten places, `wind.ts`, `walk.ts` and `Asked.tsx` the evening, `facts.ts` and `plan.ts` what matters now. Numbers have tests, no React.
 - **The same `Front.tsx` serves both layouts.** A small window only has another shape (`slimOf`) and other places for the words (`frameOf`). Never a second Home.
 - `t` is the hour under the mark, counted from midnight of today and on for ever. It goes with the time until you turn it; `Escape`, `Home` or "Back to now" bring it back.
 - What lies too close is moved apart so that each has a detent (`spread`), but says its own hour. What was just laid down is what the mark goes to, not its hour. A name without room is read by pointing at it or turning to it. What has no hour says "Any time".
 - With a mouse a to-do is pulled along the rim, or moved with `M`; a thumb only ever turns the day. A press on the empty rim turns to there.
-- Typing begins a to-do, at the hour you turned to if that is free. "8200 steps" or "chai 20" says whose it is as everywhere (`Elsewhere`). `1` to `9` bring a place to the mark, but a digit with more right after it is typing.
+- Typing begins a to-do, at the hour you turned to if that is free. "8200 steps" or "chai 20" says whose it is as everywhere (`Elsewhere`). `1` to `9` and `0` bring a place to the mark, but a digit with more right after it is typing.
 - **What matters now is one place** (`loudOf`): the Calendar, but the gym or a subject when it is on or within the hour, and College the day before an exam or a deadline.
 - **The evening** (`evening.ts`): from 8 PM, with something not written down that they usually write down, Home offers "Write the day down" (`Enter`). One question at its own hour on the dial, saved at once through the hooks, each with undo, and `Ctrl+Z` leads back to
   its question. `Tab` skips, `Escape` ends. What was never used isn't asked; the gym only on a day it was planned for or is usual. **It never counts what is missing.** Enter alone never answers "How was it?".
@@ -194,6 +195,16 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Sort** (`S`): with a question two piles, the days that fit and the others, in bars from less to more of what is shown; without one a pile for each kind of day. S pressed as the first letter of a word ("slept") is given back to the word.
 - The scale under the grid is the question too: pull its ends, or click a step, a weekday, a month, or drag over days. Answers are about all days on the page, a year at most, in a small window as well, which only shows fewer weeks at once.
 - What stays true: counts always said, silence with too few days, "It can't say why", today not counted until it is said how it was. No streaks: a full week is never remarked on.
+
+## Later (`src/later/`)
+
+- His words: something from a reel that he might never open, but wants kept "just for the sake of it". **So: one second to keep, no day, no folder, no form, no guilt.** No counts of what is unread, no reminders, nothing overdue. What is left alone only moves further back.
+- **Pasting or dropping a link on any page keeps it at once** (`Catching.tsx`), with Undo, and `M` or a click for Must learn. That is the only thing ever offered; Maybe is the rule. In a field a link stays there and is offered as Later's (`belongs.ts`), but not with a day, and in Outreach only when it stands alone.
+- `read.ts` reads what is pasted: several lines, or "… 1. … 2. …", are one thing with its parts. No word gets lost: the rest is the note. A line there needs a row in `tests/later.test.ts`. `pasted.ts` remembers a paste that a field made one line of.
+- **No network.** A name comes from the words beside it, else from the address (`sites.ts`), else from the site. The address is kept exactly, only http and https, and opens with `noopener noreferrer`.
+- The same address again brings the slip to the front. "Done with it" keeps it to be found by typing; "Let go" takes it away. Both have undo.
+- `lay.ts` is where the slips stand, only numbers with tests. `Drawer.tsx` draws a side of it for both layouts; a small window shows one side at a time. `P` pulls one by chance, never one of the last five; by length only when a paste said one.
+- `P` and `M` act at once and are given back to the word when a letter follows ("pm"), as `S` in Patterns.
 
 ## To-dos (`src/todos/`)
 

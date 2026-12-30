@@ -25,11 +25,11 @@ Home is a dial: pale metal by day, dark at night, fine lines, and one strong col
 `.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
 
 **The plate.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each plate has a breath of its page's hue. They come from
-`pageAt` in `src/day/theme.ts`: light by day, dark from 8 PM to 6 AM. Every text has at least 4.5 to 1 on what it stands on (`tests/pages.test.ts` checks it for all nine, by day and by night).
+`pageAt` in `src/day/theme.ts`: light by day, dark from 8 PM to 6 AM. Every text has at least 4.5 to 1 on what it stands on (`tests/pages.test.ts` checks it for all ten, by day and by night).
 
 **Patterns is one grid** (`src/patterns/Squares.tsx`): a square a day, weeks as columns, Mondays on top. It shows one thing at a time in five strengths of the colour of the page that thing is written on. Shape says the rest, so it holds without colours: a full square fits the question, a small one doesn't, grey without colour is none, a dot is nothing written, an outline is still to come. Nothing is drawn beside it but names, months, a few weekdays, the scale and Sort.
 
-**One colour a page.** Gym oxblood, Food clay, Daily wine, the Wall bone, College cobalt, the Calendar ink on bone, Money ochre, Outreach forest, Patterns ink. `--m0` to `--m4` go from now to longest ago, or from most to least. `--area` and `--on-area` are for the main button,
+**One colour a page.** Gym oxblood, Food clay, Daily wine, the Wall bone, College cobalt, the Calendar ink on bone, Money ochre, Outreach forest, Patterns ink, Later petrol. `--m0` to `--m4` go from now to longest ago, or from most to least. `--area` and `--on-area` are for the main button,
 `--area-line`, `--area-tint` and `--area-full` for things that stand on the page. `.of-college` and the others (`src/desk/kit.css`) are the same colour where an area shows on another page; there all of Health is red.
 Different things in one area are told apart by where they stand and what they are called, never by a rainbow. Planned, supposed or not known yet is a light tint with an outline, or dashed. Done and real is filled.
 The colour of the needle (`--now`) is on a page only where now is: the line of this moment in the Calendar.
@@ -54,11 +54,11 @@ waits for an animation, and with "reduce motion" things are simply where they en
 
 The days are one enormous dial that turns under a fixed needle, a day to a turn. A precision instrument: calm, fine, exact. What is not needed to read it isn't there.
 
-**Three rings** (`turn.ts`, `Dial.tsx`): on the rim what lies in the day, under it the hours, inside them the nine places. What lasts lies along the edge, what has only a moment under it, each kind with a shape of its own as on a watch. Filled is done, an outline is planned, usual or still open.
+**Three rings** (`turn.ts`, `Dial.tsx`): on the rim what lies in the day, under it the hours, inside them the ten places. What lasts lies along the edge, what has only a moment under it, each kind with a shape of its own as on a watch. Filled is done, an outline is planned, usual or still open.
 
 **One axis.** The needle parts what is said: the hour on its left, the big words on its right, one line and a few buttons under them. Everything keeps the same distance to it. Nothing that has to be read lies under it.
 
-**Colour.** Metal and ink. The needle is the only strong colour. A thing on the rim has the colour of its page, and of the nine places only the one at the mark does.
+**Colour.** Metal and ink. The needle is the only strong colour. A thing on the rim has the colour of its page, and of the ten places only the one at the mark does.
 
 **Weight.** The dial coasts, falls into the detent of the next thing and rocks once, and the needle flicks at each one that goes by. When nothing is touched nothing moves but the time.
 
@@ -67,6 +67,9 @@ The days are one enormous dial that turns under a fixed needle, a day to a turn.
 **Going in**, the segment of the place opens like a fan until the page has the window, and closes again on the way back.
 
 **Under a thumb** (`slimOf` and `frameOf` in `turn.ts`): the same dial and the same code, smaller around, at the foot of the window. The words stand above it, the hour on the left of the needle and the day on its right; from 640 wide they stand on both sides as on a large one. Its ring holds only the names. One screen, no scrolling. The day as a list is one tap away.
+
+## Later
+A file drawer seen from the front, never a list and never cards in a grid. The newest slip stands in front, the older ones closer and closer behind it, so three hundred take the room of thirty. The two sides are Maybe and Must learn. Leaf through it with the pointer, the wheel or the arrows and one comes up; click and it is out, with its parts, its note and Open; pull it aside and it is on the other side. Nothing in it has a day, a number or a reproach.
 
 ## The Calendar
 Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to

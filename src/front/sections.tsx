@@ -85,7 +85,7 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
   }
   made.later = {
     // No number: how much is in it says nothing.
-    value: '', what: later.newest ? 'Pull one out' : FIRST.later, acts: later.newest ? [{ key: 'pull', text: 'Pull one out', does: () => { links.go('later'); later.pull() } }, { key: 'newest', text: 'Take it out', does: () => { links.go('later'); later.look(later.newest!.id) } }] : [],
+    value: '', what: later.newest ? 'Pull one out' : FIRST.later, acts: later.newest ? [{ key: 'pull', text: 'Pull one out', does: () => { links.go('later'); later.pull() } }, { key: 'newest', text: 'Take out the newest', does: () => { links.go('later'); later.look(later.newest!.id) } }] : [],
     art: Array.from({ length: Math.min(9, later.open.length) || 1 }, (_, i) => <path key={i} className={i ? 'rule' : 'on'} d={`M${-40 + i * 1.6} ${15 - 6.4 * i + i * i * 0.34}H${40 - i * 1.6}`} />),
   }
   return places.map((id) => (it.empty ? { ...made[id], id, said: it.said[id], value: '', what: FIRST[id], acts: [] } : { ...made[id], id, said: it.said[id] }))
