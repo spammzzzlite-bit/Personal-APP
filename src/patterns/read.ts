@@ -129,6 +129,10 @@ const UNIT = /\b(?:h|hrs?|hours?|m|mins?|minutes?|ml|l|lit(?:er|re)s?|kg|lbs?|g|
 /** Words that nothing was made of. None gets lost without a word. */
 const leftIn = (words: string, ...known: RegExp[]) => [...known, FILL].reduce((t, re) => t.replace(re.global ? re : new RegExp(re, 'g'), ' '), words).replace(/[^\p{L}\d]+/gu, ' ').trim()
 
+/** Why is the one thing it never says. */
+const strange = (left: string) => (/\bwhy\b/.test(left) ? 'It can’t say why. It shows those days beside the others, and what was different.' : `I don’t understand “${left}”.`)
+/** What stands beside a date and was not made anything of. */
+const besideDates = (words: string) => leftIn(words, new RegExp(ONE_DATE), /\b\d{1,2}\s*(?:-|to)\s*(?=\s|$)/, new RegExp(`\\b${MONTH}\\b`), /\b(?:this|last|past)\s+(?:\d{1,3}\s+)?(?:weeks?|days?)\b/, /\b(?:this|last|past|since|from|until|till|during|for|show|me|how|did|it|is|go|look|like|what|week|days?)\b/, /^\s*\d{1,2}\b/)
 function readOne(words: string, today: string, unit: Unit): Rule[] | string {
   const dates = datesIn(words.replace(/\bthe\b/g, ' ').replace(/\s+/g, ' ').trim(), today)
   if (dates) return [{ row: 'dates', from: dayNumber(dates[0]), to: dayNumber(dates[1]) }]
@@ -138,14 +142,14 @@ function readOne(words: string, today: string, unit: Unit): Rule[] | string {
     const on = /\bweekends?\b/.test(words) ? [6, 0] : /\bweekdays?\b/.test(words) ? [1, 2, 3, 4, 5] : [...new Set(named.map((d) => DAYS.indexOf(d.slice(0, 3))))]
     const signs = SKIES.filter(([, re]) => re.test(words)).map(([v]) => v)
     const left = leftIn(words, /\bweek(?:end|day)s?\b/, new RegExp(`\\b${DAY}\\b`), /\bor (?:better|worse)\b/, ...SKIES.map(([, re]) => re))
-    if (left || (!on.length && !signs.length)) return on.length || signs.length ? `I don’t understand “${left}”.` : 'I don’t know a row like that.'
+    if (left || (!on.length && !signs.length)) return on.length || signs.length || /\bwhy\b/.test(left) ? strange(left) : 'I don’t know a row like that.'
     const [better, worse] = [/\bor better\b/.test(words), /\bor worse\b/.test(words)]
     return [...(better || worse ? [{ row: 'sky', from: better ? signs[0] : null, to: worse ? signs[0] : null }] : signs.map((v) => ({ row: 'sky', from: v, to: v }))), ...on.map((d) => ({ row: 'weekday', from: d, to: d }))]
   }
   const list = numbersIn(words.replace(/(\d)\s*\+/g, '$1 or more'), id, unit)
   if (!list || list.length > 2) return `Like ${LIKE[id]}.`
   const left = leftIn(words, /\d+(?:[.,:]\d+)*(?:h|m|k|l|g|ml|kg|lbs?|am|pm|a|p)?\b/g, MORE, LESS, NO, UNIT, ...NAMES.filter(([x]) => x === id).map(([, re]) => re), ...(id === 'weight' || id === 'water' ? [UNIT] : []), ...(id === 'sleep' || id === 'protein' ? [/\b(?:long|ate|eat(?:ing)?)\b/] : []))
-  if (left) return `I don’t understand “${left}”.`
+  if (left) return strange(left)
   const { step, whole } = rowOf(id)
   if (!list.length || (list.length === 1 && !list[0] && PLAIN.includes(id))) {
     if (!PLAIN.includes(id)) return `How much? Like ${LIKE[id]}.`
@@ -224,6 +228,8 @@ function readAll(text: string, today: string, unit: Unit): Pick<Read, 'rules' | 
   const out: Pick<Read, 'rules' | 'after' | 'puzzles'> = { rules: [], after, puzzles: [] }
   for (const words of t.split(/\s*(?:[,;\n]|\band\b)\s*/).filter(Boolean)) {
     const got = readOne(words, today, unit)
+    const left = typeof got !== 'string' && got[0]?.row === 'dates' ? besideDates(words) : ''
+    if (left) out.puzzles.push({ words: left, why: strange(left) })
     if (typeof got === 'string') out.puzzles.push({ words, why: got })
     else out.rules = [...out.rules.filter((r) => !got.some((g) => g.row === r.row)), ...got]
   }

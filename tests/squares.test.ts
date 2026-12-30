@@ -25,7 +25,7 @@ describe('the weeks', () => {
     const t = table(n)
     const w = weeksOf(t)
     expect(weekdayAt(t, w.from + 7 * 60)).toBe(1)
-    expect([w.cols >= 34, w.cols <= 53]).toEqual([true, true])
+    expect([w.cols >= 14, w.cols <= 53]).toEqual([true, true])
     const over = stretchOf(t)
     for (let i = over.from; i < over.from + over.n; i++) {
       const [col, line] = homeOf(w, i)
@@ -34,7 +34,9 @@ describe('the weeks', () => {
     expect(over.from + over.n).toBe(t.n)
   })
   it('a young app has weeks to come, and a full year has none to spare', () => {
-    expect([weeksOf(table(6)), weeksOf(table(200)).cols - weeksOf(table(200)).begun >= 4]).toEqual([{ from: -5, cols: 34, begun: 2, before: 0, after: 0 }, true])
+    expect([weeksOf(table(6)), weeksOf(table(200)).cols - weeksOf(table(200)).begun >= 4]).toEqual([{ from: -5, cols: 14, begun: 2, before: 0, after: 0 }, true])
+    // Seven weeks of days have six to come beside them, and not half a year.
+    expect(weeksOf(table(47))).toMatchObject({ cols: 14, begun: 8 })
     expect(weeksOf(table(400))).toMatchObject({ cols: 53, begun: 53, after: 0 })
   })
   it('goes back by weeks, and no further than the first day', () => {
@@ -43,7 +45,7 @@ describe('the weeks', () => {
     expect([before > 0, weeksOf(t, 7).after, weeksOf(t, 7000).before, stretchOf(t, 7000).from]).toEqual([true, 1, 0, 0])
   })
   it('stands on the page in every window, below the words and above the scale', () => {
-    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const cols of [34, 44, 53]) {
+    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const cols of [14, 24, 34, 44, 53]) {
       const s = stageFor(w, h)
       const { plot, foot, names } = patternPlaces(s, cols)
       expect(plot.y).toBeGreaterThan(names + 60)

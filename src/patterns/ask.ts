@@ -185,6 +185,9 @@ export function answer(t: Table, q: Question, over: Stretch, look: readonly RowI
   const clear = enough ? [...on.values()].filter((c) => !c.asked && !c.few && c.clear >= CLEAR && Math.abs(c.apart) >= WORTH && worthSaying(c)).sort((a, b) => b.clear - a.clear) : []
   return { state, asked, lit: ins.length, others: outs.length, unknown, rows: on, clear }
 }
+/** The row that says the most about the days of a question: what differs clearly, or else comes nearest to it. */
+export const tellingOf = (a: Answer): RowId | null =>
+  a.clear[0]?.id ?? [...a.rows.values()].filter((c) => !c.asked && !c.few).sort((x, y) => y.clear - x.clear)[0]?.id ?? null
 /** Two numbers that are written the same are not different. */
 const worthSaying = (c: Compared) => {
   const { near, often } = rowOf(c.id)

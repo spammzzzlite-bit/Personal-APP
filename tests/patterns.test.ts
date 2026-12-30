@@ -261,3 +261,13 @@ describe('typing over a number', () => {
     expect([readValue('7 h 20', 'sleep', 'kg'), readValue('1:30 AM', 'bed', 'kg'), readValue('11:15 pm', 'bed', 'kg'), readValue('2.5 l', 'water', 'kg'), readValue('8,000', 'steps', 'kg'), readValue('₹1,20,000', 'spent', 'kg'), readValue('?', 'steps', 'kg')]).toEqual([440, 90, -45, 2500, 8000, 120000, null])
   })
 })
+describe('what stands beside a date is never dropped', () => {
+  it.each([
+    ['why was last week bad', 'why bad'], ['last week with ghosts', 'ghosts'], ['since 1 dec weirdly', 'weirdly'],
+    ['last week', null], ['how was last week', null], ['the last 10 days', null], ['1 dec to 12 dec', null], ['1 to 12 dec', null], ['in november', null], ['since 1 dec', null], ['this week', null], ['5 dec 2026', null], ['last week, mondays', null],
+  ])('%s', (text, left) => {
+    const r = readQuestion(text, '2026-12-17', 'kg')
+    expect([r.rules[0]?.row, r.puzzles[0]?.words ?? null]).toEqual(['dates', left])
+  })
+  it('says that it can’t say why', () => expect(readQuestion('why was last week bad', '2026-12-17', 'kg').puzzles[0].why).toMatch(/^It can’t say why/))
+})
