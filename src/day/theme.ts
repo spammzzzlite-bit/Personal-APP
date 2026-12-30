@@ -206,72 +206,6 @@ function dialAt(hour: number): Record<string, string> {
 }
 
 /**
- * Home in a small window: nine fields that touch, so each is chosen against its neighbours. Old pigments, by day and by night: ink, oxblood,
- * cobalt, ochre, forest and bone. Dark, middle and pale ones take turns. `g` is the field, `i` what is written in it, and
- * `lit`, `mid` and `deep` what is drawn in it, from what counts to what is behind it.
- */
-type Field = Record<'g' | 'i' | 'lit' | 'mid' | 'deep', Lch>
-const FRONT: Record<string, [day: Field, night: Field]> = {
-  calendar: [
-    { g: [0.918, 0.021, 84], i: [0.21, 0.025, 245], lit: [0.21, 0.025, 245], mid: [0.7, 0.024, 80], deep: [0.862, 0.026, 82] },
-    { g: [0.235, 0.022, 245], i: [0.93, 0.016, 85], lit: [0.93, 0.016, 85], mid: [0.45, 0.022, 245], deep: [0.185, 0.018, 245] },
-  ],
-  gym: [
-    { g: [0.375, 0.132, 24], i: [0.955, 0.02, 62], lit: [0.865, 0.062, 42], mid: [0.6, 0.15, 30], deep: [0.29, 0.103, 23] },
-    { g: [0.305, 0.107, 23], i: [0.93, 0.024, 62], lit: [0.8, 0.07, 42], mid: [0.52, 0.135, 29], deep: [0.235, 0.082, 22] },
-  ],
-  food: [
-    { g: [0.765, 0.07, 54], i: [0.27, 0.062, 30], lit: [0.96, 0.028, 80], mid: [0.6, 0.14, 45], deep: [0.44, 0.145, 27] },
-    { g: [0.375, 0.072, 46], i: [0.945, 0.026, 72], lit: [0.87, 0.06, 78], mid: [0.68, 0.13, 55], deep: [0.27, 0.06, 42] },
-  ],
-  daily: [
-    { g: [0.255, 0.05, 8], i: [0.95, 0.018, 50], lit: [0.93, 0.03, 60], mid: [0.47, 0.085, 14], deep: [0.375, 0.095, 16] },
-    { g: [0.215, 0.044, 6], i: [0.93, 0.02, 50], lit: [0.9, 0.034, 60], mid: [0.41, 0.075, 12], deep: [0.315, 0.082, 15] },
-  ],
-  wall: [
-    { g: [0.948, 0.017, 88], i: [0.31, 0.105, 24], lit: [0.31, 0.105, 24], mid: [0.8, 0.045, 66], deep: [0.895, 0.026, 84] },
-    // Clearly darker than a field that isn't written down yet, which is pale.
-    { g: [0.635, 0.04, 78], i: [0.175, 0.06, 23], lit: [0.175, 0.06, 23], mid: [0.5, 0.048, 66], deep: [0.575, 0.042, 76] },
-  ],
-  college: [
-    { g: [0.335, 0.128, 265], i: [0.965, 0.012, 262], lit: [0.95, 0.018, 82], mid: [0.5, 0.118, 263], deep: [0.278, 0.11, 265] },
-    { g: [0.3, 0.127, 264], i: [0.945, 0.016, 262], lit: [0.885, 0.024, 80], mid: [0.44, 0.135, 262], deep: [0.245, 0.105, 264] },
-  ],
-  money: [
-    { g: [0.7, 0.108, 74], i: [0.215, 0.04, 50], lit: [0.285, 0.062, 40], mid: [0.49, 0.112, 50], deep: [0.63, 0.1, 71] },
-    { g: [0.605, 0.112, 72], i: [0.145, 0.03, 50], lit: [0.205, 0.05, 42], mid: [0.41, 0.1, 50], deep: [0.52, 0.103, 70] },
-  ],
-  outreach: [
-    { g: [0.31, 0.047, 166], i: [0.95, 0.02, 110], lit: [0.915, 0.062, 104], mid: [0.6, 0.06, 158], deep: [0.255, 0.04, 166] },
-    { g: [0.27, 0.047, 165], i: [0.93, 0.022, 120], lit: [0.87, 0.08, 112], mid: [0.54, 0.066, 156], deep: [0.22, 0.04, 165] },
-  ],
-  patterns: [
-    { g: [0.225, 0.02, 250], i: [0.945, 0.012, 85], lit: [0.93, 0.016, 85], mid: [0.52, 0.02, 250], deep: [0.33, 0.02, 250] },
-    { g: [0.155, 0.014, 250], i: [0.92, 0.014, 85], lit: [0.86, 0.02, 85], mid: [0.44, 0.018, 250], deep: [0.27, 0.016, 250] },
-  ],
-}
-/** The one hot red. It is always in one field: the one that matters now. */
-const LOUD: [day: Field, night: Field] = [
-  { g: [0.555, 0.212, 30], i: [0.99, 0.012, 78], lit: [0.985, 0.022, 78], mid: [0.71, 0.155, 33], deep: [0.475, 0.182, 29] },
-  { g: [0.5, 0.19, 29.5], i: [0.975, 0.016, 76], lit: [0.955, 0.03, 76], mid: [0.645, 0.15, 32], deep: [0.42, 0.16, 28.5] },
-]
-/** Every area in Patterns and in the hours, on dark, on pale and on red ground alike. */
-const MARKS: Record<string, [day: Lch, night: Lch]> = {
-  health: [[0.62, 0.195, 30], [0.565, 0.175, 30]], college: [[0.56, 0.155, 262], [0.52, 0.15, 262]], calendar: [[0.9, 0.018, 85], [0.84, 0.02, 85]], money: [[0.75, 0.13, 76], [0.68, 0.12, 75]], outreach: [[0.64, 0.085, 156], [0.57, 0.08, 157]],
-}
-function frontAt(hour: number): Record<string, string> {
-  const at = isDark(hour) ? 1 : 0
-  const out = Object.entries({ ...FRONT, loud: LOUD }).flatMap(([id, both]) => Object.entries(both[at]).map(([name, colour]) => [`f-${id}-${name}`, css(colour)]))
-  // What isn't written down yet in the evening is pale, with only a breath of its own colour.
-  for (const [id, both] of Object.entries(FRONT)) {
-    const hue = both[at].g[2]
-    out.push([`f-${id}-pale`, css([at ? 0.785 : 0.88, 0.034, hue])], [`f-${id}-faint`, css([at ? 0.705 : 0.8, 0.045, hue])], [`f-${id}-ink`, css([0.215, Math.min(0.06, both[at].g[1] * 0.5), hue])])
-  }
-  for (const [id, both] of Object.entries(MARKS)) out.push([`f-of-${id}`, css(both[at])])
-  return Object.fromEntries(out)
-}
-
-/**
  * Every page stands on the metal of the dial. The header and the words are on the ground, the drawing lies on a plate a shade lighter, with a breath of
  * the page's hue. `ramp` is the hue and strength of the one colour it has, from what counts to what lies behind, and `from` how dark that begins by day
  * and how light by night. `ground` is the breath.
@@ -328,50 +262,10 @@ function accents(out: Record<string, string>) {
   return out
 }
 
-/* ---------- Small windows ---------- */
-
-/** There a page is still its field of Home folded up: a pigment with the words on it, and paper with a breath of it. */
-const SMALL: Record<PageId, { ramp: [hue: number, strength: number]; from: [day: number, night: number] }> = {
-  ...PAGES, food: { ramp: [40, 0.145], from: [0.53, 0.68] }, daily: { ramp: [12, 0.135], from: [0.4, 0.56] }, wall: { ramp: [24, 0.14], from: [0.4, 0.68] },
-}
-const BREATH: Partial<Record<PageId, [hue: number, strength: number]>> = { daily: [15, 0.8] }
-export function smallAt(id: PageId, hour: number): Record<string, string> {
-  const dark = isDark(hour)
-  const { ramp: [h, c], from: [from, lights] } = SMALL[id]
-  const [hue, breath] = BREATH[id] ?? PAGES[id].ground
-  const at = (l: number, k = 1): Lch => [l, (dark ? 0.009 : 0.0135) * breath * k, hue]
-  const ink: Lch = dark ? [0.945, 0.01, hue] : [0.235, Math.min(0.03, c + 0.01), h]
-  // The Wall is plaster, a shade deeper than what hangs on it.
-  const desk = dark ? at(0.195) : id === 'wall' ? at(0.905, 1.25) : at(0.965)
-  const step = (i: number): Lch => dark ? [lights + (0.34 - lights) * [0, 0.3, 0.56, 0.8, 1][i], c * [1, 0.86, 0.66, 0.42, 0.24][i], h + i] : [from + (0.845 - from) * [0, 0.3, 0.58, 0.82, 1][i], c * [1, 0.86, 0.62, 0.4, 0.24][i], h + i * 2]
-  const accent = readable(step(0), ink, desk)
-  const paper: Record<string, Lch> = {
-    desk, panel: dark ? at(0.245) : at(0.992, 0.35), slot: dark ? at(0.285, 1.2) : at(desk[0] - 0.05, 1.35), rule: dark ? at(0.29, 1.2) : at(desk[0] - 0.06, 1.2), edge: dark ? at(0.41, 1.4) : at(0.79, 1.8),
-    'on-desk': ink, mute: dark ? [0.745, 0.016, hue] : [0.46, 0.022, hue], area: accent, 'on-area': dark ? [0.17, 0.03, h] : [0.99, 0.006, hue],
-    'area-line': dark ? [0.6, c * 0.8, h] : [Math.max(from, 0.6), c * 0.8, h], 'area-tint': dark ? [0.315, c * 0.42, h] : [0.92, c * 0.27, h], 'area-full': dark ? step(1) : step(0),
-  }
-  STEPS.forEach((name, i) => (paper[name] = step(i)))
-
-  // Calendar and Patterns are ink by day as well, so that their words stand out from the bone the drawing has.
-  const { g, i, lit, mid, deep } = FRONT[id][dark || id === 'calendar' ? 1 : 0]
-  const on = g[0] < 0.6
-  const shift = (d: number, k = 1): Lch => [Math.min(0.985, Math.max(0.1, g[0] + (on ? d : -d))), g[1] * k, g[2]]
-  const strong = readable(lit, i, g)
-  const field: Record<string, Lch> = {
-    desk: g, panel: on ? shift(0.055) : [Math.min(0.975, g[0] + 0.09), g[1] * 0.72, g[2]], slot: shift(on ? 0.085 : 0.025), rule: shift(on ? 0.11 : 0.085), edge: shift(on ? 0.22 : 0.2, 0.9),
-    'on-desk': i, mute: readable(between(i, g, 0.3), i, on ? shift(0.055) : g, 4.7), area: strong, 'on-area': g, 'area-line': between(i, g, 0.35), 'area-tint': shift(on ? 0.1 : 0.07), 'area-full': i,
-    m0: strong, m1: between(lit, mid, 0.4), m2: mid, m3: between(mid, deep, 0.4), m4: between(mid, deep, 0.75), body: shift(on ? 0.16 : 0.14, 0.7), limb: shift(on ? 0.11 : 0.09, 0.7), seam: g,
-    'flow-protein': id === 'food' ? deep : strong, 'flow-carbs': mid, 'flow-fat': id === 'food' ? lit : between(lit, mid, 0.5),
-  }
-  const out: Record<string, string> = { ...named(paper), ...named(field, 'field-'), 'field-scheme': on ? 'dark' : 'light' }
-  return accents(out)
-}
 const named = (all: Record<string, Lch>, before = '') => Object.fromEntries(Object.entries(all).map(([name, colour]) => [before + name, css(colour)]))
 /** The same as a style, for the element that holds the page. */
 export const pageStyle = (id: PageId, hour: number) => Object.fromEntries(Object.entries(pageAt(id, hour)).map(([name, colour]) => [`--${name}`, colour])) as Record<`--${string}`, string>
 
-/** And in a small window. */
-export const smallStyle = (id: PageId, hour: number) => Object.fromEntries(Object.entries(smallAt(id, hour)).map(([name, colour]) => [`--${name}`, colour])) as Record<`--${string}`, string>
 
 /** The threads in Food: grey where they begin, and from red to sand by where they end. */
 export function flowAt(hour: number) {
@@ -383,8 +277,8 @@ export function flowAt(hour: number) {
 }
 
 /** What is drawn in Daily: the line in wine, water in blue, and the pills in the colours of food. */
-export function dailyAt(hour: number, small = false) {
-  const desk = (small ? smallAt : pageAt)('daily', hour)
+export function dailyAt(hour: number) {
+  const desk = pageAt('daily', hour)
   const dark = isDark(hour)
   return {
     ink: desk['on-desk'], mute: desk.mute, edge: desk.edge, full: desk.m0, desk: desk.desk, dark,
@@ -408,19 +302,20 @@ export function themeAt(hour: number): Record<string, string> {
     'sun-side': String(Math.round(Math.max(-1, Math.min(1, (hour - 13.5) / 6)) * 100) / 100),
     line: css([p.dark[0], 0.02, 20]),
   }
-  // Without a page, in a small window and while it starts, the ground is bone and ink.
-  const bone = smallAt('calendar', hour)
-  Object.assign(out, Object.fromEntries(['desk', 'panel', 'slot', 'rule', 'edge', 'on-desk', 'mute', 'accent', 'on-accent'].map((name) => [name, bone[name]])), deskAt(hour), frontAt(hour), dialAt(hour))
+  // Without a page, in a small window and while it starts, there is only the metal.
+  const plain = pageAt('calendar', hour)
+  Object.assign(out, Object.fromEntries(['desk', 'panel', 'slot', 'rule', 'edge', 'on-desk', 'mute', 'accent', 'on-accent'].map((name) => [name, plain[`field-${name}`]])), deskAt(hour), dialAt(hour))
   // Wherever one of these areas shows, it has the colours of its page.
   for (const id of ['college', 'money', 'outreach', 'patterns'] as const) {
-    const page = smallAt(id, hour)
+    const page = pageAt(id, hour)
     for (const name of [...STEPS, 'accent']) out[`${id}-${name}`] = page[name]
     for (const name of ['line', 'tint', 'full']) out[`${id}-${name}`] = page[`area-${name}`]
     out[`on-${id}-accent`] = page['on-area']
   }
   for (const [end, colour] of Object.entries(flowAt(hour).ends)) out[`flow-${end}`] = colour
-  out.now = css(LOUD[isDark(hour) ? 1 : 0].g)
-  out['on-now'] = css(LOUD[isDark(hour) ? 1 : 0].i)
+  // Now is the colour of the needle everywhere, by day a shade deeper, so that it can be written on.
+  out.now = css(isDark(hour) ? METAL.mark[1] : [0.555, 0.205, 32])
+  out['on-now'] = css(isDark(hour) ? [0.16, 0.02, 38] : [0.995, 0.004, 60])
   out.water = dailyAt(hour).light
   out['water-deep'] = dailyAt(hour).deep
   out['pill-pale'] = dailyAt(hour).pale

@@ -1,14 +1,14 @@
 import { skies, skyPath } from '../calendar/skies'
 import { Moving } from '../daily/canvas'
-import { pageAt, smallAt, themeAt } from '../day/theme'
+import { pageAt, themeAt } from '../day/theme'
 import { clamp } from '../motion'
 import { FITS, OPEN, type Answer } from './ask'
 import { bodyOf, downAt, LABEL, padOf, type Lane, type Places, type Scale } from './places'
 import { rowOf, type RowId, type Table } from './rows'
 
 /** The colours of the rows: each in the one of its area, strong for what counts and soft for what carries it. */
-export function patternsAt(hour: number, small = false) {
-  const t = { ...themeAt(hour), ...(small ? smallAt : pageAt)('patterns', hour) }
+export function patternsAt(hour: number) {
+  const t = { ...themeAt(hour), ...pageAt('patterns', hour) }
   const of = (id: RowId) => {
     const { area } = rowOf(id)
     return area === 'patterns' ? { strong: t['on-desk'], soft: t.mute, faint: t.edge } : { strong: t[`${area}-m0`], soft: t[`${area}-m2`], faint: t[`${area}-m4`] }

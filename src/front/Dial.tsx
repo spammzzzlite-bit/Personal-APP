@@ -4,7 +4,7 @@ import { TURN } from '../data/dates'
 import { leads } from './facts'
 import type { Section } from './sections'
 import type { Thing } from './things'
-import { angleOf, band, cut, DEEP, hourOf, PER_HOUR, placeAt, polar, SLOT, TRACK, turnOf, type Shape } from './turn'
+import { angleOf, band, cut, hourOf, PER_HOUR, placeAt, polar, TRACK, turnOf, type Shape } from './turn'
 import type { Stop } from './wind'
 
 const round = (v: number) => Math.round(v * 100) / 100
@@ -76,7 +76,7 @@ export const Rim = memo(function Rim({ shape: { R }, things, blanks, on, held, o
     const of = (inner: React.ReactNode) => (
       <g
         key={t.key} className="dl-thing" style={inkOf(t.place)} data-id={t.todo?.id} data-as={t.as} data-key={t.key} data-done={t.done || undefined} data-on={t.key === on || undefined} data-held={(!!held && t.todo?.id === held) || undefined} data-moves={(t.todo && !t.done) || undefined}
-        role="button" tabIndex={-1} aria-label={`${t.title}${t.hour === null ? '' : `, ${clock(t.hour, true)}`}`} onClick={() => onPick(t)} onPointerEnter={() => onOver(t.key)} onPointerLeave={() => onOver(null)}
+        role="button" tabIndex={-1} aria-label={`${t.title}${t.hour === null ? '' : `, ${clock(t.hour, true)}`}`} onClick={() => onPick(t)} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onOver(t.key) }} onPointerLeave={() => onOver(null)}
       >{inner}</g>
     )
     if (lasts(t)) {
@@ -110,7 +110,7 @@ export const Rim = memo(function Rim({ shape: { R }, things, blanks, on, held, o
 })
 
 /** The ring of the nine places. Only what can be seen of it is there. */
-export const Ring = memo(function Ring({ shape: { ring }, low, sections, on, over, onOpen, onOver }: { shape: Shape; /** The foot of the window, from the middle of the dial. */ low: number; sections: Section[]; on: number; over: number | null; onOpen: (slot: number) => void; onOver: (slot: number | null) => void }) {
+export const Ring = memo(function Ring({ shape: { ring, deep, slot: wide, slim }, low, sections, on, over, onOpen, onOver }: { shape: Shape; /** The foot of the window, from the middle of the dial. */ low: number; sections: Section[]; on: number; over: number | null; onOpen: (slot: number) => void; onOver: (slot: number | null) => void }) {
   return Array.from({ length: 11 }, (_, i) => {
     const slot = on - 5 + i
     const s = sections[placeAt(slot)]
@@ -119,23 +119,24 @@ export const Ring = memo(function Ring({ shape: { ring }, low, sections, on, ove
     const twin = Math.abs(slot - on) > 4
     const long = s.value.length
     // What the foot of the window would cut isn't there at all.
-    const a = ((slot - on) * SLOT * Math.PI) / 180
+    const a = ((slot - on) * wide * Math.PI) / 180
     const whole = (r: number, half: number) => -r * Math.cos(a) + half * Math.abs(Math.sin(a)) + 8 * Math.cos(a) < low - 6
-    const deep = s.value ? [92, 116, 180] : [0, 62, 146]
+    const lies = slim ? [0, 0, 92] : s.value ? [92, 116, 180] : [0, 62, 146]
     return (
       <g
-        key={slot} transform={`rotate(${slot * SLOT})`} className="dl-place" style={inkOf(s.id)} data-on={slot === on || undefined} data-over={slot === over || undefined} data-place={s.id}
-        data-cut={!whole(ring - 40, name.length * 5) ? 'name' : s.value && !whole(ring - deep[0], long * 11) ? 'value' : !whole(ring - deep[1], s.what.length * 3.6) ? 'what' : !whole(ring - deep[2], 44) ? 'art' : undefined}
+        key={slot} transform={`rotate(${slot * wide})`} className="dl-place" style={inkOf(s.id)} data-on={slot === on || undefined} data-over={slot === over || undefined} data-place={s.id}
+        data-cut={!whole(ring - 40, name.length * 5) ? 'name' : !slim && s.value && !whole(ring - lies[0], long * 11) ? 'value' : !slim && !whole(ring - lies[1], s.what.length * 3.6) ? 'what' : !whole(ring - lies[2], 44) ? 'art' : undefined}
         data-door={!twin && (area !== 'health' || s.id === 'gym') ? area : undefined} role="button" tabIndex={twin ? -1 : 0} aria-hidden={twin || undefined} aria-label={`${name}: ${[s.value, s.what].filter(Boolean).join(' ')}`}
-        onClick={() => onOpen(slot)} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen(slot) } }} onPointerEnter={() => onOver(slot)} onPointerLeave={() => onOver(null)}
+        onClick={() => onOpen(slot)} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen(slot) } }} onPointerEnter={(e) => { if (e.pointerType !== 'touch') onOver(slot) }} onPointerLeave={() => onOver(null)}
       >
-        <path className="dl-slot" d={band(ring - DEEP, ring, -SLOT / 2, SLOT / 2)} />
-        <path className="dl-cap" d={band(ring - 3.5, ring + 0.5, -SLOT / 2, SLOT / 2)} />
-        <path className="dl-cutline" d={`${line(ring, ring - 14, -SLOT / 2)}${line(ring - DEEP + 14, ring - DEEP, -SLOT / 2)}`} />
+        <path className="dl-slot" d={band(ring - deep, ring, -wide / 2, wide / 2)} />
+        <path className="dl-cap" d={band(ring - 3.5, ring + 0.5, -wide / 2, wide / 2)} />
+        <path className="dl-cutline" d={`${line(ring, ring - 14, -wide / 2)}${line(ring - deep + 14, ring - deep, -wide / 2)}`} />
         <text className="dl-name" y={-ring + 38}>{name}</text>
-        {s.value && <text className="dl-value" y={-ring + 92} style={{ fontSize: long > 7 ? 34 : long > 5 ? 40 : 50 }}>{s.value}</text>}
-        <text className="dl-what" y={-ring + (s.value ? 116 : 62)}>{s.what}</text>
-        <g className="dl-art" transform={`translate(0 ${-ring + (s.value ? 164 : 130)})`}>{s.art}</g>
+        {/* On a small dial the ring holds the names, and what stands there is said in the big words once you turn to it. */}
+        {!slim && s.value && <text className="dl-value" y={-ring + 92} style={{ fontSize: long > 7 ? 34 : long > 5 ? 40 : 50 }}>{s.value}</text>}
+        {!slim && <text className="dl-what" y={-ring + (s.value ? 116 : 62)}>{s.what}</text>}
+        <g className="dl-art" transform={`translate(0 ${-ring + (slim ? 74 : s.value ? 164 : 130)})${slim ? ' scale(0.8)' : ''}`}>{s.art}</g>
       </g>
     )
   })

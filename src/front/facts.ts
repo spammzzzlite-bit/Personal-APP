@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import type { World } from '../anything/world'
 import { back, front } from '../art/figureShapes'
 import type { View } from '../art/Figure'
-import { piecesOf } from '../college/beam'
 import { EVENING } from '../calendar/useCalendar'
 import { headline } from '../data/copy'
 import { homeLine, nextOn } from '../calendar/say'
@@ -18,7 +17,7 @@ import { blanksOf, listed, mealsLeft, nonesOn, untouched, type Blank } from './e
 import type { AreaId } from '../modules'
 import type { RowId } from '../patterns/rows'
 import { valueIn, weightText } from '../weight/trend'
-import { loudOf, weightsFor, type FieldId } from './plan'
+import { loudOf, type FieldId } from './plan'
 
 /** Where each field leads. */
 export const leads: Record<FieldId, { name: string; area: AreaId; place?: Place }> = {
@@ -31,7 +30,7 @@ export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'd
 /** One enormous word or number, and a small plain line under it. `brief` says in a word or two what the number is, where the line has no room. */
 export interface Said { big: string; line: string; brief?: string }
 const FIRST: Record<FieldId, Said> = {
-  calendar: { big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”. Every field is a part of the app. Go over them, and they open up.' },
+  calendar: { big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”.' },
   gym: { big: 'Gym', line: 'Log a workout, and what you trained lights up.' },
   food: { big: 'Food', line: 'Write a meal in your own words.' },
   daily: { big: 'Daily', line: 'Sleep, water, weight and steps.' },
@@ -68,14 +67,6 @@ export function useFacts(world: World, data: Snapshot) {
     return { last, lit, view }
   }, [workouts, today])
   const eaten = useMemo(() => mealsOn(food.meals, today), [food.meals, today])
-  /** With nothing eaten yet, a day of before stands there, pale. */
-  const plate = useMemo(() => {
-    const of = eaten.length ? eaten : food.meals.length ? mealsOn(food.meals, food.meals.reduce((d, m) => (m.date < today && m.date > d ? m.date : d), '')) : []
-    return of.map((m) => gramsOf(m.foods))
-  }, [eaten, food.meals, today])
-  const beams = useMemo(() => college.courses.slice(0, 7).map((c) => ({ name: c.name, pieces: piecesOf(college.sums.get(c.key)!, {}) })), [college.courses, college.sums])
-  const threads = useMemo(() => outreach.inView.slice(0, 9), [outreach.inView])
-  const waiting = useMemo(() => new Set(outreach.due.map((d) => d.lead.id)), [outreach.due])
   const rows = useMemo(() => {
     const { table } = patterns
     return ROWS.flatMap((id) => {
@@ -83,10 +74,6 @@ export function useFacts(world: World, data: Snapshot) {
       return row ? [{ id, area: row.def.area as string, values: Array.from({ length: DAYS }, (_, i) => { const v = row.values[table.n - DAYS + i]; return v > 0 ? v : 0 }) }] : []
     })
   }, [patterns])
-  /** The last seven nights, and how long each was as a share of ten hours. */
-  const spans = useMemo(() => Array.from({ length: 7 }, (_, i) => daily.slept(addDays(today, i - 6))), [daily.slept, today])
-  const nights = useMemo(() => spans.map((n) => (n ? Math.min(1, (n.to - n.from) / 600) : null)), [spans])
-
   const slot = slots.find((s) => s.id === slotOf(timeOf(Math.round(hour * 60) % 1440)))!
   const usual = useMemo(() => food.offers[slot.id]?.filter((o) => !eaten.some((m) => m.name === o.name)) ?? [], [food.offers, slot, eaten])
   const hungry = food.meals.length > 0 && hour >= slot.at - 0.5 && !eaten.some((m) => slotOf(m.time) === slot.id) && slot.id !== 'snack'
@@ -123,7 +110,7 @@ export function useFacts(world: World, data: Snapshot) {
     const now = lesson ? `${lesson.lesson.name} until ${clock(lesson.to)}` : words.title
     if (focus || lesson) doing = now
     const of: Record<FieldId, Said> = {
-      calendar: blanks.length ? { big: 'Write the day down', line: `${focus || lesson ? `${now}. ` : ''}What isn’t written down yet is pale.` }
+      calendar: blanks.length ? { big: 'Write the day down', line: `${focus || lesson ? `${now}. ` : ''}What isn’t written down yet lies open on the dial.` }
         : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${next ? ` Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : ''}`.trim() || note }
           : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: note } : { big: words.title, line: note },
       gym: last ? { big: nameFor(musclesOf(last)), line: `${upper(agoText(ago, last.date, today))}, ${whole(durationText(last.minutes))}.`, brief: agoText(ago, last.date, today) } : FIRST.gym,
@@ -148,18 +135,14 @@ export function useFacts(world: World, data: Snapshot) {
     return of
   })()
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const weights = useMemo(() => weightsFor(standing), [JSON.stringify({ ...standing, hour: Math.floor(hour * 4) })])
   const list = {
-    empty, evening, blanks, lacking, loud, doing, body, eaten, plate, beams, threads, waiting, rows, spans, nights, slot, usual, due, weights, lesson, turn: store, day: days, now: clock(hour, true), said: JSON.stringify(said),
+    empty, evening, blanks, loud, doing, rows, usual, due, lesson, day: days, said: JSON.stringify(said),
     /** The meals of today that are still to be written down. */
     left: mealsLeft(food.meals, today, nonesOn(store.settings, today)).join(' '),
-    /** What there was none of today, as you said. */
-    none: nonesOn(store.settings, today).join(' '),
     /** What fills the glass: what you want to drink, or three litres. */
-    glass: daily.aimOn('water', today) ?? 3000, water: daily.amount('water', today),
+    glass: daily.aimOn('water', today) ?? 3000,
   }
-  // The same object as long as nothing in it changes, so that no field is drawn again for nothing.
+  // The same object as long as nothing in it changes, so that nothing is drawn again for nothing.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => ({ ...list, said }), Object.values(list))
 }

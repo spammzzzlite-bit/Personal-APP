@@ -13,6 +13,7 @@ import { clamp } from '../motion'
 import { valueIn, weightText } from '../weight/trend'
 import type { None } from './evening'
 import type { Facts } from './facts'
+import { fit } from './plan'
 import { cut } from './turn'
 import type { Way } from './walk'
 import { QUESTIONS, type StopId } from './wind'
@@ -29,19 +30,22 @@ export interface AskedProps {
   it: Facts
   /** Where the two halves stand. */
   left: { left: number; top: number; width: number }
-  right: { left: number; top: number; width: number }
+  right: { left: number; top: number; width: number; height?: number }
   /** The night as the dial has it, and which end of it lies under the mark. */
   night: { value: Night; part: 'from' | 'to'; usual: boolean; take: (part: 'from' | 'to') => void }
   /** What the wheel and the arrows up and down do here: one notch more or less. */
   notch: RefObject<((by: 1 | -1) => void) | null>
+  slim: boolean
 }
 interface Half { value: ReactNode; under: ReactNode; say: ReactNode; children?: ReactNode; word?: string; run: () => void }
 
+/** Most often one press answers these, so the keys of a phone stay away until you want to type. */
+const TELL = new Set<StopId>(['breakfast', 'lunch', 'dinner', 'gym'])
 /** Both halves of a question: the answer so far, what is asked, the ways to answer it right there, and what Enter does. */
-function Frame({ way: { what, enter, onSkip, onStop }, left, right, value, under, say, children, word = 'Next', run }: AskedProps & Half) {
+function Frame({ way: { what, enter, onSkip, onStop }, slim, left, right, value, under, say, children, word = 'Next', run }: AskedProps & Half) {
   const el = useRef<HTMLDivElement>(null)
   // At once, so nothing typed quickly is lost.
-  useLayoutEffect(() => (document.querySelector<HTMLElement>('.dl-ask input, .dl-ask .dl-skies') ?? el.current)?.focus({ preventScroll: true }), [what])
+  useLayoutEffect(() => ((slim && TELL.has(what) ? null : document.querySelector<HTMLElement>('.dl-ask input, .dl-ask .dl-skies')) ?? el.current)?.focus({ preventScroll: true }), [what, slim])
   const latest = useRef(run)
   latest.current = run
   useEffect(() => {
@@ -53,7 +57,7 @@ function Frame({ way: { what, enter, onSkip, onStop }, left, right, value, under
     <div className="dl-ask" data-ask={what}>
       <div className="dl-hour" style={left}><div className="dl-digits">{value}</div><p>{under}</p></div>
       <div ref={el} className="dl-says" role="group" tabIndex={-1} aria-label={QUESTIONS[what]} style={right}>
-        <h1>{QUESTIONS[what]}</h1>
+        {slim ? (() => { const f = fit(QUESTIONS[what], right.width, Math.max(28, (right.height ?? 0) - 144), 50, 2); return <h1 style={{ fontSize: f.size }}>{f.lines.map((l) => <span key={l}>{l} </span>)}</h1> })() : <h1>{QUESTIONS[what]}</h1>}
         <p className="dl-about" role="status">{say}</p>
         <div className="dl-ways">{children}</div>
         <div className="dl-acts">
@@ -135,7 +139,7 @@ const Took: Part = (p) => {
   const { way: { onLog, onDone, onNone }, world: { daily, today }, at } = p
   const left = daily.missing(today)
   // As many as there is room for in one row; the others together.
-  let room = ROOM - 260
+  let room = (p.slim ? 9999 : ROOM) - 260
   const shown = daily.list.filter((s) => (room -= s.name.length * 8.6 + 62) > 0)
   const rest = daily.list.slice(shown.length)
   const mark = (list: typeof daily.list, on: boolean) => { daily.mark(list.map((s) => ({ id: s.id, date: today })), on); onLog('daily') }
@@ -160,7 +164,7 @@ const Ate: Part = (p) => {
   const was = useRef(daily.text)
   useEffect(() => { if (was.current && !daily.text && text) { setText(''); onLog('daily'); onDone() } was.current = daily.text }, [daily.text, text, onLog, onDone])
   useEffect(() => () => daily.write(''), []) // eslint-disable-line react-hooks/exhaustive-deps
-  let room = ROOM - 130
+  let room = (p.slim ? 9999 : ROOM) - 130
   const offers = (food.offers[what] ?? []).slice(0, 4).filter((o) => (room -= Math.min(26, o.name.length) * 8.6 + 48) > 0)
   return (
     <Frame

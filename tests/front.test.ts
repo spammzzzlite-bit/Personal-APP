@@ -4,18 +4,14 @@ import { daysIn } from './front-days'
 import { homeLine, nextOn } from '../src/calendar/say'
 import { blanksOf, endOf, listed, mealsLeft, NONE, nonesOn, untouched } from '../src/front/evening'
 import { boxOf, lettering } from '../src/wall/pieces'
-import { fit, lengthOf, loudOf, share, weightsFor, type FieldId } from '../src/front/plan'
+import { fit, lengthOf, loudOf, type FieldId } from '../src/front/plan'
 
 const calm = { hour: 14, soon: false, about: null, due: null, letters: 0, bill: null, hungry: false, blanks: [], trained: false, empty: false }
 
 describe('what matters now', () => {
-  it('is one part of the app, and the others share the room by weight', () => {
+  it('is always one part of the app', () => {
     const days: [Partial<typeof calm>, FieldId][] = [[{ hour: 7.5 }, 'calendar'], [{ soon: true }, 'calendar'], [{ hour: 19, soon: true, about: 'gym' as never }, 'gym'], [{ hour: 22.5, blanks: ['food', 'daily', 'gym'] as never }, 'calendar'], [{ hour: 19, due: 1 as never }, 'college']]
-    for (const [s, loud] of days) { const of = { ...calm, ...s } as Parameters<typeof weightsFor>[0]; expect(loudOf(of)).toBe(loud); expect(weightsFor(of)[loud]).toBeGreaterThanOrEqual(Math.max(...Object.entries(weightsFor(of)).filter(([id]) => id !== loud).map(([, w]) => w)) * 0.9) }
-  })
-  it('shares out by weight, but nobody gets less than the least', () => {
-    expect(share(100, [1, 1, 2], [0, 0, 0])).toEqual([25, 25, 50])
-    expect(share(100, [0.1, 1, 1], [20, 10, 10])).toEqual([20, 40, 40])
+    for (const [s, loud] of days) expect(loudOf({ ...calm, ...s } as Parameters<typeof loudOf>[0])).toBe(loud)
   })
   it('sets big words as large as they go', () => {
     const one = fit('Study Physics until 11:00', 500, 200, 200)
@@ -62,7 +58,7 @@ describe('the evening', () => {
   })
   it('says at the end what is still open', () => {
     expect(endOf([]).big).toBe('That’s the day')
-    expect(endOf([{ id: 'sky', words: 'how it was' }]).line).toBe('Still pale: how it was.')
+    expect(endOf([{ id: 'sky', words: 'how it was' }]).line).toBe('Still open: how it was.')
   })
   it('asks for nothing you never wrote down', () => expect(blanksOf(emptyLists(), today)).toEqual([]))
   it('names what you usually write down and today isn’t there', () => {

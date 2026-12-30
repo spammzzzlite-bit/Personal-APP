@@ -11,6 +11,7 @@ import { headline } from '../data/copy'
 import { homeLine } from '../calendar/say'
 import { clock, derive } from '../data/derive'
 import { addDays, LAST } from '../data/dates'
+import { useFacts } from '../front/facts'
 import { Plus, Switch } from '../desk/kit'
 import { kcalText } from '../food/meals'
 import { slots, spotsIn } from '../food/slots'
@@ -27,9 +28,11 @@ export function SmallToday({ world }: { world: World }) {
   const { workouts, store } = gym
   const { meals } = food
   const data = useMemo(() => derive(hour, { workouts, meals, weights: store.weights, doses: store.doses, todos: todos.list }, today), [hour, workouts, meals, store.weights, store.doses, todos.list, today])
-  const words = headline('home', data)
+  const it = useFacts(world, data)
+  // The class you are in comes before what is planned, as on Home.
+  const words = it.lesson ? { title: it.doing, note: headline('home', data).note } : headline('home', data)
   const { focus } = data
-  const tick = focus?.todo && focus.state !== 'done' ? focus.todo : null
+  const tick = !it.lesson && focus?.todo && focus.state !== 'done' ? focus.todo : null
   const evening = hour >= EVENING
   // Something half said about the day belongs to this page only.
   const { setNoting } = cal

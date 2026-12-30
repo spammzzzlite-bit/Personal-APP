@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { World } from '../anything/world'
 import { step, useUndo } from '../health/useUndo'
-import type { Asking } from '../small/Ask'
-import { endOf, noneText, NONE, nonesOn, type Blank, type None } from './evening'
+import { noneText, NONE, nonesOn, type None } from './evening'
 import type { Facts } from './facts'
 
 /* The way through the evening's questions, the same in a large window and a small one. */
@@ -10,8 +9,9 @@ import type { Facts } from './facts'
 interface Walk<T> { list: T[]; at: number }
 const LASTS = 7000
 
+type OnLog = (to: 'daily' | 'food' | 'todos' | 'money' | 'gym') => void
 /** Writes down that there was none of it today, in the words of the page it belongs to. */
-export function useNone({ gym, today }: World, onLog: Asking['onLog']) {
+export function useNone({ gym, today }: World, onLog: OnLog) {
   const acts = { gym: useUndo('gym').act, food: useUndo('food').act, daily: useUndo('daily').act, money: useUndo('money').act }
   const latest = useRef(acts)
   latest.current = acts
@@ -26,12 +26,21 @@ export function useNone({ gym, today }: World, onLog: Asking['onLog']) {
 }
 
 /** What a question goes on with, whichever it is. */
-export type Way<T> = Omit<Asking, 'what'> & { what: T }
-/** `open` is what there is to ask, in its order: here every part of the day once, on the dial each at its hour. */
-export function useWalk({ it, ...of }: { world: World; it: Facts; here: boolean; onLog: Asking['onLog']; onBegin?: () => void }) {
-  return useWalkOn<Blank['id']>({ ...of, it, open: useMemo(() => [...new Set(it.blanks.map((b) => b.id))], [it.blanks]) })
+export interface Way<T> {
+  what: T
+  /** What Enter does here, said by whichever question is showing. */
+  enter: RefObject<(() => void) | null>
+  /** It is written down: on to the next. */
+  onDone: () => void
+  onSkip: () => void
+  onStop: () => void
+  /** Something was saved, and may be undone. */
+  onLog: OnLog
+  /** There was none of it today. That is an answer too. */
+  onNone: (what: None) => void
 }
-export function useWalkOn<T extends string>({ world, it, open, here, onLog, onBegin }: { world: World; it: Facts; open: T[]; here: boolean; onLog: Asking['onLog']; onBegin?: () => void }) {
+/** `open` is what there is to ask, in its order: on the dial each at its hour. */
+export function useWalkOn<T extends string>({ world, it, open, here, onLog, onBegin }: { world: World; it: Facts; open: T[]; here: boolean; onLog: OnLog; onBegin?: () => void }) {
   const [walk, setWalk] = useState<Walk<T> | null>(null)
   const [over, setOver] = useState<Walk<T> | null>(null)
   const asked = walk ? walk.list[walk.at] : null
@@ -56,13 +65,6 @@ export function useWalkOn<T extends string>({ world, it, open, here, onLog, onBe
     setOver(null)
     setWalk({ list, at: 0 })
   }, [onBegin])
-  /** To the question of a field, if there is one left. */
-  const jump = useCallback((is: (what: T) => boolean) => {
-    const w = now.current
-    const i = w ? w.list.findIndex((what) => is(what) && isOpen(what)) : -1
-    if (i < 0) stop()
-    else setWalk({ ...w!, at: i })
-  }, [stop])
   useEffect(() => { if (!here) { setWalk(null); setOver(null) } }, [here])
   useEffect(() => { if (!over) return; const timer = setTimeout(() => setOver(null), LASTS); return () => clearTimeout(timer) }, [over, it.blanks])
   // Taken back with Ctrl+Z: the question it answered comes again, also right after the last one.
@@ -77,7 +79,6 @@ export function useWalkOn<T extends string>({ world, it, open, here, onLog, onBe
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const onNone = useNone(world, onLog)
   const asking = useMemo<Way<T> | null>(() => asked && { what: asked, enter, onDone: () => next(), onSkip: () => next(), onStop: stop, onLog, onNone }, [asked, next, stop, onLog, onNone])
-  const says = useMemo(() => (over ? endOf(it.blanks) : null), [over, it.blanks])
 
   /** The keys while it asks. */
   const key = useCallback((e: KeyboardEvent): boolean => {
@@ -85,13 +86,13 @@ export function useWalkOn<T extends string>({ world, it, open, here, onLog, onBe
     const el = e.target as HTMLElement
     const typed = el.tagName === 'INPUT'
     // What you type goes into the line, wherever you were.
-    if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) document.querySelector<HTMLElement>('.ask input, .dl-ask input')?.focus({ preventScroll: true })
+    if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) document.querySelector<HTMLElement>('.dl-ask input')?.focus({ preventScroll: true })
     if (e.key === 'Escape') stop()
     else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1) }
-    else if (e.key === 'Enter') { if (typed || !el.closest('.ask button:not([role="radio"]), .dl-ask button')) { e.preventDefault(); enter.current?.() } }
+    else if (e.key === 'Enter') { if (typed || !el.closest('.dl-ask button')) { e.preventDefault(); enter.current?.() } }
     else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) next()
     else if (!typed && !el.closest('[data-arrows]') && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) next(-1)
     return true
   }, [stop, next])
-  return { asked, asking, says, over: !!over, list: walk?.list ?? null, begin, jump, key }
+  return { asked, asking, over: !!over, list: walk?.list ?? null, begin, key }
 }

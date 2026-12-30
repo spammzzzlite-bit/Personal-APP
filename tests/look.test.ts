@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageAt as metalAt, smallAt, themeAt, type PageId } from '../src/day/theme'
+import { pageAt as metalAt, themeAt, type PageId } from '../src/day/theme'
 import { foldOf, folding } from '../src/desk/fold'
 import { HEADS, sizeOf } from '../src/desk/headline'
 import { stageFor } from '../src/layout'
@@ -12,9 +12,9 @@ const apart = (a: string, b: string) => { const [x, y] = [light(a), light(b)]; r
 const ids: PageId[] = ['calendar', 'gym', 'food', 'daily', 'wall', 'college', 'money', 'outreach', 'patterns']
 
 describe('a page', () => {
-  for (const [look, pageAt] of [['on the metal of the dial', metalAt], ['in the pigment of its field, in a small window', smallAt]] as const) for (const hour of [9, 14, 18, 22.5]) for (const id of ids) {
-    it(`${look}: ${id} can be read at ${hour}`, () => {
-      const c = pageAt(id, hour)
+  for (const hour of [9, 14, 18, 22.5]) for (const id of ids) {
+    it(`${id} can be read at ${hour}`, () => {
+      const c = metalAt(id, hour)
       const pairs = ['', 'field-'].flatMap((p) => [
         ['on-desk', 'desk'], ['on-desk', 'panel'], ['on-desk', 'slot'], ['mute', 'desk'], ['mute', 'panel'], ['area', 'desk'], ['on-area', 'area'],
       ].map(([a, b]) => [p + a, p + b]))

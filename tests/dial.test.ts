@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stageFor } from '../src/layout'
-import { cut, hourOf, lanes, next, opening, passed, placeAt, ringTo, settle, shapeOf, SLOT, spread, turnOf } from '../src/front/turn'
+import { cut, frameOf, hourOf, lanes, next, opening, passed, PER_HOUR, placeAt, ringTo, settle, shapeOf, SLOT, slotAt, spread, TRACK, turnOf } from '../src/front/turn'
 import { stopsOf } from '../src/front/wind'
 
 describe('the dial', () => {
@@ -55,4 +55,23 @@ describe('winding the day on', () => {
     expect(got[2].place).toBe('gym')
   })
   it('asks for nothing that is still to come', () => expect(stopsOf([{ id: 'gym', words }], [], { gym: 23 }, 21)[0].at).toBe(21))
+})
+
+describe('the dial in a small window', () => {
+  // What is left of the windows above the row of pages.
+  it.each([[390, 786], [360, 582], [320, 582], [600, 842], [700, 442], [900, 1042]])('%i by %i: the words, the hours and the names all have their room', (w, h) => {
+    const s = shapeOf({ w, h }, true)
+    const { left, right, tall } = frameOf({ w }, s)
+    // The band, the numerals and the names are in sight at the mark.
+    expect(s.edge + (TRACK.ring + 50) * s.zoom).toBeLessThan(h)
+    // Three hours at least, and what is said ends above the edge.
+    expect(w / s.zoom / (s.R * PER_HOUR * (Math.PI / 180))).toBeGreaterThan(2.7)
+    for (const x of [left, right]) { expect(x.top + x.height!).toBeLessThan(s.edge); expect(x.left + x.width).toBeLessThanOrEqual(w); expect(x.top).toBeGreaterThanOrEqual(50) }
+    expect(tall).toBeGreaterThanOrEqual(34)
+    if (s.slim === 'over') expect(right.top + right.height!).toBeLessThan(left.top)
+  })
+  it('turns its wider places to the mark the short way', () => {
+    expect(ringTo(0, 8, 20)).toBe(-20)
+    expect(slotAt(41, 20)).toBe(2)
+  })
 })

@@ -690,3 +690,173 @@
 .front-head .places {
   --pill: color-mix(in oklab, var(--on-desk) 24%, var(--desk));
 }
+
+/* Small windows: the same dial under a thumb. The words stand over the mark, and the hour on its left, the day on its right. */
+.s-front {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  margin-top: env(safe-area-inset-top);
+}
+.dl[data-slim] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dl-top {
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  left: 6px;
+  display: flex;
+  justify-content: space-between;
+  opacity: calc(var(--come, 1) * (1 - var(--gone, 0)));
+}
+.dl-top button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 11px;
+  border-radius: 22px;
+  color: var(--dial-ink);
+  font: 600 15px/44px var(--plain);
+}
+.dl-top button:hover {
+  background: var(--dial-over);
+}
+.dl .dl-top svg {
+  position: static;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+[data-slim] .dl-whole {
+  top: 58px;
+  left: 14px;
+}
+[data-slim] .dl-says {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+[data-slim='beside'] .dl-says {
+  justify-content: flex-start;
+}
+[data-slim] .dl-says h1 {
+  display: block;
+  height: auto;
+  line-height: 0.98;
+}
+[data-slim] .dl-says h1 > span {
+  display: block;
+}
+[data-slim] .dl-stroke {
+  touch-action: pan-y;
+}
+[data-slim] .dl-about {
+  max-height: 44px;
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 22px;
+}
+[data-slim] .dl-acts,
+[data-slim] .dl-ways {
+  flex: none;
+  height: 44px;
+  margin-top: 12px;
+}
+[data-slim] :is(.dl-acts, .dl-ways) button {
+  flex: none;
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 22px;
+  font-size: 15px;
+}
+[data-slim] .dl-acts kbd {
+  display: none;
+}
+[data-slim] .dl-digits {
+  height: auto;
+  font-size: 56px;
+  line-height: 1;
+}
+[data-slim] .dl-digits small {
+  margin-left: 6px;
+  font-size: 18px;
+}
+[data-slim] .dl-digits input {
+  width: 100%;
+  height: 1.05em;
+}
+[data-slim] .dl-hour > p:not(.dl-digits) {
+  font-size: 15px;
+  line-height: 21px;
+}
+[data-slim] .dl-word {
+  font-size: 15px;
+}
+[data-slim='over'] .dl-hour > * {
+  position: absolute;
+  left: calc(50% + 14px);
+}
+[data-slim='over'] .dl-digits {
+  right: calc(50% + 14px);
+  bottom: 8px;
+  left: 0;
+}
+[data-slim='over'] .dl-hour > p:not(.dl-digits) {
+  right: 8px;
+  text-align: left;
+  bottom: 13px;
+}
+[data-slim='over'] .dl-hour:has(.dl-word) > p:not(.dl-digits) {
+  bottom: 35px;
+}
+[data-slim='over'] .dl-hour > .dl-word {
+  bottom: 7px;
+  margin: 0;
+  line-height: 30px;
+}
+/* A question, with all its answers in one row under the thumb */
+[data-slim] .dl-ask h1 {
+  height: auto;
+}
+[data-slim] .dl-ask .dl-digits {
+  margin-top: 0;
+}
+[data-slim] .dl-ask :is(.dl-ways, .dl-acts),
+[data-slim] .dl-ask :is(.dl-ways, .dl-acts) button {
+  height: 40px;
+}
+[data-slim] .dl-ask .dl-acts {
+  margin-top: 8px;
+}
+[data-slim] .dl-ask .dl-ways {
+  margin: 8px -16px 0;
+  overflow-x: auto;
+  padding: 0 16px;
+  scrollbar-width: none;
+}
+[data-slim='beside'] .dl-ask .dl-ways {
+  margin-left: 0;
+  padding-left: 1px;
+}
+[data-slim] .dl-line {
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+[data-slim] .dl-line input {
+  width: 100%;
+  font-size: 17px;
+}
+[data-slim] .dl-skies {
+  gap: 6px;
+}
+[data-slim] .dl-broken .dl-about {
+  max-height: none;
+}

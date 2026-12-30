@@ -471,7 +471,7 @@ export function App() {
     return (
       <>
         <FigureCuts />
-        <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} />
+        <Small world={world} page={page} place={place} onAsk={() => setAsking(true)} keys={front} />
         {backups && <Sheet label="Backups" onClose={closeBackups}><BackupPanel onClose={closeBackups} onRestored={restored} /></Sheet>}
         {belongs}
         {line}

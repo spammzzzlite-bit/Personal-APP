@@ -1,5 +1,6 @@
 import { TURN } from '../data/dates'
 import type { Stage } from '../layout'
+import { clamp } from '../motion'
 
 /*
  * The dial, without anything drawn: a day is one turn. `t` is the hour under the mark, counted from midnight at the
@@ -18,21 +19,56 @@ export interface Shape {
   /** The middle of the dial, far below the window. */
   cx: number
   cy: number
-  /** Its edge, and the edge of the ring with the nine places. */
+  /** Its edge, and the edge of the ring with the nine places. These two and everything on the dial are drawn `zoom` times as large. */
   R: number
   ring: number
+  zoom: number
+  /** How deep that ring is, and how wide a place on it, in degrees. */
+  deep: number
+  slot: number
   /** The top of the edge, where the mark stands. */
   edge: number
+  /** In a small window the words stand over the mark, or on both sides of it as in a large one. Null is a large one. */
+  slim: 'over' | 'beside' | null
 }
 /** How deep everything on the rim lies under its edge: what lasts, what has only a moment, the ticks, the middle of the numerals, and where the ring begins. */
 export const TRACK = { band: [9, 57], mark: 77, tick: 100, numeral: 149, ring: 180 } as const
-export function shapeOf({ w, h }: Pick<Stage, 'w' | 'h'>): Shape {
-  const edge = Math.round(350 + (h - 778) * 0.34)
-  const R = Math.max(900, w * 0.585)
-  return { cx: Math.round(w * 0.42), cy: edge + R, R, ring: R - TRACK.ring, edge }
-}
 /** How deep the ring of the places is. Under it is the hub. */
 export const DEEP = 212
+export function shapeOf({ w, h }: Pick<Stage, 'w' | 'h'>, small = false): Shape {
+  if (small) return slimOf(w, h)
+  const edge = Math.round(350 + (h - 778) * 0.34)
+  const R = Math.max(900, w * 0.585)
+  return { cx: Math.round(w * 0.42), cy: edge + R, R, ring: R - TRACK.ring, edge, zoom: 1, deep: DEEP, slot: SLOT, slim: null }
+}
+/** The dial for a thumb: as fine as the large one but smaller around, so that three hours or more are in sight, at the foot of the window. Its ring holds the names. */
+const THUMB = { R: 520, deep: 112, slot: 20 }
+function slimOf(w: number, h: number): Shape {
+  const { R, deep, slot } = THUMB
+  const slim = w >= 640 || (w > h * 1.15 && w >= 480) ? 'beside' : 'over'
+  const zoom = clamp(Math.min(w / 430, h / 760), 0.8, 1.25)
+  // Low windows keep the hours and the names, high ones some of the hub.
+  const edge = Math.round(h - Math.max(Math.min(zoom * (TRACK.ring + 58), h * 0.52), h * 0.47))
+  return { cx: Math.round(w * (slim === 'over' ? 0.5 : 0.38)), cy: edge + R * zoom, R, ring: R - TRACK.ring, edge, zoom, deep, slot, slim }
+}
+/** Where the words stand: `left` is the hour, `right` what is said, and the rest how large that may be. */
+export interface Frame { left: Half; right: Half; tall: number; most: number; rows: number }
+type Half = { left: number; top: number; width: number; height?: number }
+export function frameOf({ w }: Pick<Stage, 'w'>, { cx, edge, slim }: Shape): Frame {
+  const top = edge - 244
+  if (!slim) return { left: { left: 48, width: cx - 76, top }, right: { left: cx + 28, width: w - cx - 76, top }, tall: 112, most: 98, rows: 2 }
+  const pad = w < 500 ? 16 : 24
+  if (slim === 'beside') {
+    const height = Math.min(edge - 14 - HEAD, 236)
+    const at = { top: edge - 14 - height, height }
+    return { left: { ...at, left: pad, width: cx - pad - 18 }, right: { ...at, left: cx + 18, width: w - cx - 18 - pad }, tall: Math.max(34, height - ACTS - LINES), most: 84, rows: 2 }
+  }
+  const row = edge - 16 - ROW
+  const height = row - HEAD - 12
+  return { left: { left: 0, width: w, top: row, height: ROW }, right: { left: pad, width: w - 2 * pad, top: HEAD, height }, tall: Math.max(34, height - ACTS - LINES), most: clamp(w * 0.17, 44, 84), rows: 3 }
+}
+/** In a small window: the two buttons on top, the hour beside the mark, two lines under the big words, and what can be done. */
+const [HEAD, ROW, LINES, ACTS] = [56, 66, 52, 60]
 export const polar = (r: number, degrees: number): [number, number] => {
   const a = (degrees * Math.PI) / 180
   return [r * Math.sin(a), -r * Math.cos(a)]
@@ -86,11 +122,11 @@ export const PLACES = 9
 export const SLOT = PER_HOUR
 export const placeAt = (slot: number) => ((slot % PLACES) + PLACES) % PLACES
 /** The slot under the mark. */
-export const slotAt = (turn: number) => Math.round(turn / SLOT)
+export const slotAt = (turn: number, slot = SLOT) => Math.round(turn / slot)
 /** The nearest turn of the ring that has this place under the mark. */
-export function ringTo(now: number, place: number) {
-  const round = PLACES * SLOT
-  return now + ((((place * SLOT - now) % round) + round * 1.5) % round) - round / 2
+export function ringTo(now: number, place: number, slot = SLOT) {
+  const round = PLACES * slot
+  return now + ((((place * slot - now) % round) + round * 1.5) % round) - round / 2
 }
 
 /* Going in: the segment of a place opens, like a fan, until the page under it has the window. */
@@ -101,7 +137,8 @@ export function opening(p: number, s: Shape, a: number, w: number, h: number): s
   const low = Math.max(20, s.cy - h - 60)
   const wide = 88
   const mix = (from: number, to: number) => from + (to - from) * p
-  return band(mix(s.ring - DEEP, Math.min(low, s.ring - DEEP)), mix(s.ring, far), mix(a - SLOT / 2, -wide), mix(a + SLOT / 2, wide))
+  const [ring, hub] = [s.ring * s.zoom, (s.ring - s.deep) * s.zoom]
+  return band(mix(hub, Math.min(low, hub)), mix(ring, far), mix(a - s.slot / 2, -wide), mix(a + s.slot / 2, wide))
 }
 
 /* What lies on the rim at the same time */

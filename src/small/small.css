@@ -1,5 +1,5 @@
 /*
- * Small windows: the same pigment and paper, one thing under the other. Units are pixels of the window. What the parts are
+ * Small windows: the same metal and plates, one thing under the other. Units are pixels of the window. What the parts are
  * for is in Small.tsx. Whatever is taken over from a large page keeps its own rules; here is only what differs.
  */
 .small-app,
@@ -110,7 +110,7 @@
     opacity: 0;
   }
 }
-/* The pigment of the page: what the area is called, and its headline under it, from edge to edge */
+/* The ground of the page: what the area is called, and its headline under it, from edge to edge */
 .small-app .s-head.on-field,
 .s-crest {
   background: var(--desk);
@@ -2881,6 +2881,34 @@
 .s-daily .s-crest > p {
   margin-bottom: 10px;
 }
-.small-app[data-home] .s-tabs {
-  --pill: color-mix(in oklab, var(--f-calendar-i) 13%, var(--f-calendar-g));
+
+/* Home lies over the page it closes over, on the metal of the dial (front/front.css) */
+.s-under {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+.s-under[data-empty] {
+  visibility: hidden;
+}
+.s-head .s-fold {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+}
+.small-app .s-tabs {
+  z-index: 4;
+  background: var(--desk);
+}
+.small-app[data-home] {
+  --desk: var(--dial-ground);
+  --on-desk: var(--dial-ink);
+  --mute: var(--dial-mid);
+  --rule: var(--dial-line);
+  --slot: var(--dial-over);
 }

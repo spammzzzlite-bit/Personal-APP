@@ -2,7 +2,6 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { still } from '../calendar/Answers'
 import { addDays, dayText, daysBetween } from '../data/dates'
 import { dailyAt } from '../day/theme'
-import { isSmall } from '../small/narrow'
 import type { Stage } from '../layout'
 import { clamp, reducedMotion } from '../motion'
 import { kmOf, kmText, readSteps } from '../steps/walks'
@@ -25,7 +24,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
   const places = useMemo(() => dailyPlaces(stage), [stage])
   const { sleep, weight, glass, steps, free, peg, gutter } = places
   const live = day === on
-  const colours = useMemo(() => dailyAt(hour, isSmall(window.innerWidth, window.innerHeight)), [hour])
+  const colours = useMemo(() => dailyAt(hour), [hour])
   const canvas = useRef<HTMLCanvasElement>(null)
   const field = useRef<HTMLDivElement>(null)
   const thread = useRef<Thread>(null)

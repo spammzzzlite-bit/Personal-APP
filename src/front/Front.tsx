@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
-import { animate, motionValue } from 'motion/react'
+import { animate, motionValue, type MotionValue } from 'motion/react'
 import type { World } from '../anything/world'
 import type { Night } from '../daily/sleep'
 import { addDays, daysBetween } from '../data/dates'
@@ -21,7 +21,7 @@ import { fit, lengthOf } from './plan'
 import { quickOf, sectionsOf, type Act } from './sections'
 import { finish, Stroke } from './Stroke'
 import { around, places, thingsOn, under, type PlaceId, type Thing } from './things'
-import { angleAt, angleOf, band, coasts, cut, DAY, DEEP, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, SLOT, slotAt, TRACK, turnOf } from './turn'
+import { angleAt, angleOf, band, coasts, cut, DAY, frameOf, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, slotAt, TRACK, turnOf } from './turn'
 import { useWalkOn } from './walk'
 import { stopsOf, usualHours } from './wind'
 import './front.css'
@@ -48,6 +48,8 @@ interface Props {
   go: (page: Page, place?: Place) => void
   onAsk: () => void
   onLog: (to: Undoer) => void
+  /** In a small window: how the day opens as a list, and how far Home is open while a page is pulled back into it, null when nobody pulls. */
+  slim?: { onList: () => void; pulled: MotionValue<number> | null }
 }
 
 const placeOf = (kind: string): PlaceId => (kind === 'gym' ? 'gym' : areaOf(kind) === 'health' ? 'daily' : (areaOf(kind) as PlaceId))
@@ -55,20 +57,20 @@ const dayName = (turn: number) => (turn === 0 ? 'Today' : turn === -1 ? 'Yesterd
 const dateName = (turn: number) => dayDate(turn).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 const quarter = (v: number) => Math.round(v * 4) / 4
 const timeAt = (t: number) => timeOf(Math.round(hourOf(t) * 60))
-/** How tall the big words may be, and how wide a button is about. */
-const TALL = 112
+/** How wide a button is about. */
 const wideOf = (a: Act, first: boolean) => a.text.length * 8.4 + (first ? 38 + (a.by ? a.by.length * 7 + 10 : 0) : 32)
 
 /** Home: your days as one great dial that turns under a mark, and the nine places on the ring inside it. */
-export function Front({ stage, world, data, here, reduced, title, logged, keys, go, onAsk, onLog }: Props) {
+export function Front({ stage, world, data, here, reduced, title, logged, keys, go, onAsk, onLog, slim }: Props) {
   const { today, todos } = world
   const it = useFacts(world, data)
   const now = world.hour
-  const shape = useMemo(() => shapeOf(stage), [stage])
-  const { cx, cy, R, ring, edge } = shape
+  const small = !!slim
+  const shape = useMemo(() => shapeOf(stage, small), [stage, small])
+  const { cx, cy, R, ring, edge, zoom, deep, slot: wideSlot } = shape
 
   const [t] = useState(() => motionValue(now))
-  const [inner] = useState(() => motionValue(places.indexOf(it.loud) * SLOT))
+  const [inner] = useState(() => motionValue(places.indexOf(it.loud) * wideSlot))
   const [needle] = useState(() => motionValue(0))
   const [open] = useState(() => motionValue(here ? 0 : 1))
   const [rise] = useState(() => motionValue(here && !reduced ? 1 : 0))
@@ -193,10 +195,10 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     roll(home && !live.current.sleeping ? live.current.now : to, velocity)
   }, [roll])
   const bring = useCallback((place: number) => {
-    const to = ringTo(inner.get(), place)
+    const to = ringTo(inner.get(), place, wideSlot)
     if (reduced) inner.jump(to)
     else animate(inner, to, FALL)
-  }, [inner, reduced])
+  }, [inner, reduced, wideSlot])
   const choose = useCallback((place: number) => { setChosen(true); bring(place) }, [bring])
 
   /* With the time. In the morning a new day begins, and the dial is simply where it is. */
@@ -236,6 +238,16 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     })
   }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
   const take = useCallback((part: 'from' | 'to') => { setNight((n) => ({ ...n, part })); roll(night.value[part] / 60) }, [night.value, roll])
+
+  /* A page pulled down with a finger lets Home close in around it. */
+  const pulledBy = slim?.pulled ?? null
+  useLayoutEffect(() => {
+    if (!pulledBy) return
+    setGone(false)
+    const follow = () => open.jump(pulledBy.get())
+    follow()
+    return pulledBy.on('change', follow)
+  }, [pulledBy, open])
 
   /* It arrives once: the dial comes up and runs in to now. Any key or click and it is there. */
   useEffect(() => {
@@ -285,8 +297,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const pointed = overThing && !moving && !asked && !pulled ? things.find((x) => x.key === overThing) ?? null : null
   const thing = pointed ?? (away ? on : null)
   const sections = useMemo(() => sectionsOf(world, it, data, () => todos.begin()), [it, data, world.gym.workouts, world.food.meals, world.daily.sleptBy, world.daily.waterBy, world.daily.dosesBy, world.money.days, world.outreach.leads, world.college.coming, world.wall.pieces, world.patterns.offers]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [slot, setSlot] = useState(() => slotAt(inner.get()))
-  useEffect(() => inner.on('change', (v) => setSlot(slotAt(v))), [inner])
+  const [slot, setSlot] = useState(() => slotAt(inner.get(), wideSlot))
+  useEffect(() => inner.on('change', (v) => setSlot(slotAt(v, wideSlot))), [inner, wideSlot])
   const about = overSlot !== null && !asked && !pulled ? sections[placeAt(overSlot)] : chosen ? sections[placeAt(slot)] : null
   /** The rings are geared: where the thing under the mark belongs comes to the mark as well. */
   const stop = asked && blank.find((s) => s.id === asked)
@@ -294,9 +306,9 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   useEffect(() => { if (!chosen && follows !== null && !moving && here) bring(places.indexOf(follows)) }, [follows, chosen, moving, bring, here])
 
   const enter = useCallback((id: PlaceId, at?: number) => {
-    door.current = at === undefined ? ringTo(inner.get(), places.indexOf(id)) - inner.get() : at * SLOT - inner.get()
+    door.current = at === undefined ? ringTo(inner.get(), places.indexOf(id), wideSlot) - inner.get() : at * wideSlot - inner.get()
     go(leads[id].area, leads[id].place)
-  }, [go, inner])
+  }, [go, inner, wideSlot])
   const openThing = useCallback((x: Thing) => {
     if (x.todo) return todos.pick(x.todo)
     const { links } = world
@@ -373,7 +385,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (it.empty) return { hour, day, big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”, and it lies at its hour.', acts: [{ ...add, by: 'or just type' }, { key: 'ask', text: 'Write something down', does: onAsk }] }
     const first = data.focus?.todo && data.focus.state !== 'done' && !it.lesson ? data.focus.todo : undefined
     const quick = quickOf(world)
-    if (ended) { const end = endOf(it.blanks, 'Still open'); return { hour, day, big: end.big, line: end.line, acts: writing ? [{ key: 'write', text: 'Go on', by: 'Enter', does: begin }, add] : [add] } }
+    if (ended) { const end = endOf(it.blanks); return { hour, day, big: end.big, line: end.line, acts: writing ? [{ key: 'write', text: 'Go on', by: 'Enter', does: begin }, add] : [add] } }
     if (writing) return { hour, day, big: it.said.calendar.big, line: `${it.doing ? `${it.doing}. ` : ''}What isn’t written down yet lies open on the dial.`, acts: [{ key: 'write', text: 'Begin', by: 'Enter', does: begin }, ...(first ? [{ ...tick(first), text: `Done: ${cut(first.text, 20, 1)}` }] : []), ...quick] }
     const { big, line } = it.said[it.loud]
     const then = it.loud === 'calendar' ? line : `${line} ${it.said.calendar.big}.`
@@ -409,7 +421,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     }
     if (k === 'PageUp' || k === 'PageDown') return turnTo(settle(t.get() + (k === 'PageUp' ? -DAY : DAY), 0, live.current.stops)), true
     if (k === 'Home') return turnTo(now), true
-    if (up) return choose((slotAt(inner.get()) + (chosen ? -up : 0) + 90) % 9), true
+    if (up) return choose((slotAt(inner.get(), wideSlot) + (chosen ? -up : 0) + 90) % 9), true
     // "8200 steps" begins like the key of a place: what follows at once says that you are typing.
     const first = digit.current
     if (first && ((/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
@@ -471,7 +483,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
       if ((e.target as Element).closest('.dl-ring') && !live.current.asked) {
         clearTimeout(w.timer)
         inner.set(inner.get() + by * 0.1)
-        w.timer = window.setTimeout(() => { w.timer = 0; choose(placeAt(slotAt(inner.get()))) }, 130)
+        w.timer = window.setTimeout(() => { w.timer = 0; choose(placeAt(slotAt(inner.get(), wideSlot))) }, 130)
         return
       }
       if (!w.timer) w.to = w.from = t.get()
@@ -492,7 +504,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [t, inner, roll, turnTo, choose, gone])
+  }, [t, inner, roll, turnTo, choose, gone, wideSlot])
 
   /* By hand: the point you hold stays under it, and thrown it runs on. On something still to be done, that goes with the hand and the day stays. */
   const dragged = useRef(false)
@@ -503,7 +515,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     const spotOf = (ev: { clientX: number; clientY: number }) => [(ev.clientX - box.left) / k, (ev.clientY - box.top) / k] as const
     const el = e.target as Element
     const isRing = !!el.closest('.dl-ring')
-    const mine = held || asked ? null : things.find((x) => x.key === el.closest('.dl-thing[data-moves]')?.getAttribute('data-key'))
+    // A thumb on it turns the day: to move something there is Move.
+    const mine = held || asked || e.pointerType === 'touch' ? null : things.find((x) => x.key === el.closest('.dl-thing[data-moves]')?.getAttribute('data-key'))
     const [x0, y0] = spotOf(e)
     let last = angleAt(shape, x0, y0)
     let sum = 0
@@ -547,10 +560,16 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
       window.clearInterval(along)
       document.documentElement.classList.remove('grabbing')
       setPulled(null)
-      if (!dragged.current) return
+      if (!dragged.current) {
+        // A press on the rim itself: the day turns to there.
+        const far = Math.hypot(x0 - cx, y0 - cy) / zoom
+        if (ev.type !== 'pointerup' || el.closest('.dl-thing, .dl-ring') || far > R || far < ring) return
+        const there = start + angleAt(shape, x0, y0) / 15
+        return turnTo(live.current.held || live.current.sleeping ? quarter(there) : settle(there, 0, live.current.stops))
+      }
       setTimeout(() => (dragged.current = false))
       if (mine) { if (ev.type === 'pointerup' && to !== mine.at) lay(mine.todo!, to); return }
-      if (isRing) return choose(placeAt(slotAt(inner.get())))
+      if (isRing) return choose(placeAt(slotAt(inner.get(), wideSlot)))
       const [a, b] = [trail[0], trail.at(-1)!]
       const speed = b[0] - a[0] > 8 ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0
       turnTo(live.current.held || live.current.sleeping ? quarter(coasts(t.get(), speed)) : settle(t.get(), speed, live.current.stops), speed)
@@ -567,14 +586,13 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const openSlot = useCallback((s: number) => { if (!dragged.current && !live.current.held) enter(places[placeAt(s)], s) }, [enter])
   const over = useCallback((key: string | null) => setOverThing(key), [])
   const onTurn = useCallback((to: number) => { if (!live.current.asked) turnTo(to) }, [turnTo])
-  const seen = useMemo((): [number, number] => { const lies = (x: number) => (Math.asin(clamp((x - cx) / (R - 60), -1, 1)) * 180) / Math.PI / 15; return [lies(0), lies(stage.w)] }, [cx, R, stage.w])
+  const seen = useMemo((): [number, number] => { const lies = (x: number) => (Math.asin(clamp((x - cx) / zoom / (R - 60), -1, 1)) * 180) / Math.PI / 15; return [lies(0), lies(stage.w)] }, [cx, R, zoom, stage.w])
   const tomorrow = useMemo(() => (it.evening && !away ? thingsOn(world, 1, five).filter((x) => x.hour !== null).sort((a, b) => a.at - b.at)[0] ?? null : null), [things, it.evening, away]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const top = edge - 244
-  const left = { left: 48, width: cx - 76, top }
-  const right = { left: cx + 28, width: stage.w - cx - 28 - 48, top }
+  const { left, right, tall, most, rows } = frameOf(stage, shape)
+  const top = left.top
   if (!here && gone) return <div ref={root} className="dl" hidden><div ref={face}><svg ref={plate}><path ref={seam} /></svg></div></div>
-  const set = fit(said.big, right.width, TALL, 98, 2)
+  const set = fit(said.big, right.width, tall, most, rows)
   const wide = ((held ?? pulled?.todo ?? draft)?.minutes ?? 0) / 60
   const hand = held ? inkOf(placeOf(held.kind)) : pulled ? inkOf(placeOf(pulled.todo.kind)) : draft ? inkOf(placeOf(draft.kind)) : undefined
   let room = right.width
@@ -588,10 +606,10 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   )
 
   return (
-    <div ref={root} className="dl" inert={!here} data-held={!!held || undefined} data-away={away || undefined} data-asking={!!asked || undefined} style={{ width: stage.w, height: stage.h }} onMouseDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
+    <div ref={root} className="dl" data-slim={shape.slim ?? undefined} inert={!here} data-held={!!held || undefined} data-away={away || undefined} data-asking={!!asked || undefined} style={{ width: stage.w, height: stage.h }} onMouseDown={(e) => { if (!(e.target as Element).closest('input')) e.preventDefault() }}>
       <div ref={face} className="dl-window">
         <svg ref={plate} className="dl-plate" width={stage.w} height={stage.h} onPointerDown={grab}>
-          <g transform={`translate(${cx} ${cy})`}>
+          <g transform={`translate(${cx} ${cy}) scale(${zoom})`}>
             <g ref={rim}>
               <Engraved shape={shape} hour={(((Math.round(at)) % 24) + 24) % 24} dawn={turn + (hourOf(at) >= 18 ? 1 : 0)} />
               <path ref={wound} className="dl-wound" />
@@ -605,34 +623,40 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
               {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
             </g>
             <circle r={ring} className="dl-well" />
-            <g ref={inside} className="dl-ring"><Ring shape={shape} low={stage.h - cy} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
-            <circle r={ring - DEEP} className="dl-hub" />
+            <g ref={inside} className="dl-ring"><Ring shape={shape} low={(stage.h - cy) / zoom} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
+            <circle r={ring - deep} className="dl-hub" />
             <circle r={ring} className="dl-edge" />
             {(held || goal !== null) && ghost(0, wide, held?.text ?? draft?.text)}
           </g>
           <g className="dl-mark">
             <path d={`M${cx} ${top + 4}V${edge - 14}`} />
-            <path d={`M${cx} ${edge}V${edge + TRACK.tick + 22}`} data-thin />
+            <path d={`M${cx} ${edge}V${edge + (TRACK.tick + 22) * zoom}`} data-thin />
             <g transform={`translate(${cx} ${edge - 16})`}><g ref={flap}><path className="dl-needle" d="M-6 -4H6L0.900 22H-0.900Z" /></g></g>
           </g>
         </svg>
-        <Whole things={things} open={blank} at={at} now={now} away={away || !!asked} seen={[at + seen[0], at + seen[1]]} onTurn={onTurn} />
-        {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} left={left} right={right} night={{ ...night, take }} notch={notch} /> : (
+        {small && (
+          <div className="dl-top">
+            <button type="button" onClick={() => { door.current = 0; slim.onList() }}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5H4M3 10H4M3 15H4M8 5H17M8 10H17M8 15H17" /></svg>The day as a list</button>
+            <button type="button" aria-label="Find or log anything" onClick={onAsk}><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.500" /><path d="M13.200 13.200L17 17" /></svg></button>
+          </div>
+        )}
+        {(!small || (shape.slim === 'beside' && top > 300)) && <Whole things={things} open={blank} at={at} now={now} away={away || !!asked} seen={[at + seen[0], at + seen[1]]} onTurn={onTurn} />}
+        {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} left={left} right={right} night={{ ...night, take }} notch={notch} slim={small} /> : (
           <>
             <div className="dl-hour" style={left}>
-              <p className="dl-digits" style={said.hour.length > 7 && !/[AP]M$/.test(said.hour) ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
+              <p className="dl-digits" style={small ? { fontSize: digitsIn(said.hour, shape.slim === 'over' ? cx - 28 : left.width, 62 * Math.max(1, zoom)) } : said.hour.length > 7 && !/[AP]M$/.test(said.hour) ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
               <p>{said.day}</p>
-              {away && !held && !writes && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
+              {away && !held && (small || !writes) && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
             </div>
             <div className="dl-says" style={right}>
-              {writes ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} onAdd={added} /></div> : (
+              {writes && !small ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} onAdd={added} /></div> : (
                 <>
                   <h1 ref={title} tabIndex={-1} style={{ fontSize: set.size }}>
                     {said.todo ? <Stroke rows={set.lines} k={stage.k} label={said.todo.text} onDone={() => { does(said.todo!); onLog('todos') }} onOpen={() => todos.pick(said.todo!)} /> : set.lines.map((l) => <span key={l}>{l} </span>)}
                   </h1>
                   {logged && says && !held && !pulled && !chosen && !pointed && overSlot === null ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
                   <div className="dl-acts">
-                    {acts.map((a, i) => <button key={a.key} type="button" data-first={!i || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && <kbd>{a.by}</kbd>}</button>)}
+                    {acts.map((a, i) => <button key={a.key} type="button" data-first={!i || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && !small && <kbd>{a.by}</kbd>}</button>)}
                   </div>
                 </>
               )}
@@ -643,6 +667,11 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
       <svg className="dl-seam" width={stage.w} height={stage.h} aria-hidden="true"><path ref={seam} transform={`translate(${cx} ${cy})`} /></svg>
     </div>
   )
+}
+/** How large the hour, or a number in its place, may be in a small window. */
+export function digitsIn(text: string, wide: number, most: number) {
+  const [, big, unit] = text.match(/^(.*?)(\s*(?:[AP]M|ml|l|kg|lb))?$/i)!
+  return Math.round(clamp((wide - (unit ? unit.trim().length * 13 + 8 : 0)) / lengthOf(big), 24, most))
 }
 /** A path of arcs and lines, moved. */
 function moved(d: string, x: number, y: number) {
