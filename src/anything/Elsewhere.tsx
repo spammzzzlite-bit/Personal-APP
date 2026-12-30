@@ -3,6 +3,7 @@ import { asOne, type Undoer } from '../health/useUndo'
 import { isGyms } from '../health/useGym'
 import { useLive } from '../patterns/live'
 import { askedIn, elsewhere, lineOn, whereOf } from './belongs'
+import { countOf } from './readers'
 import type { World } from './world'
 import './elsewhere.css'
 
@@ -10,7 +11,7 @@ import './elsewhere.css'
 const fieldWith = (text: string) => [...document.querySelectorAll('input')].find((el) => el.value === text && !el.closest('.anything') && el.getBoundingClientRect().width > 0) ?? null
 
 /** Under the line of any page: whose words they are, when they plainly aren't for this one. Enter puts them there. */
-export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: Undoer; k?: number; onDone: (by: Undoer[], said: string) => void }) {
+export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: Undoer; k?: number; /** `many` when several things were saved at once, all of them named in `said`. */ onDone: (by: Undoer[], said: string, many: boolean) => void }) {
   // The line of Patterns is drawn on its own.
   useLive(world.patterns.live, (s) => (here === 'patterns' ? s.text : ''))
   // What of a workout isn't clear is asked in the gym itself.
@@ -50,7 +51,8 @@ export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: 
     line.clear()
     // The strip about what was kept says it.
     if (read.by[0] === 'later') return
-    onDone(read.by, `In ${whereOf(read)} now: ${read.key === 'several' ? read.detail : read.title}.`)
+    const many = countOf(read) > 1
+    onDone(read.by, `In ${whereOf(read)} now: ${many ? read.names ?? read.detail : read.title.replace(/\.$/, '')}.`, many)
   }
   const words = useRef(text)
   words.current = text

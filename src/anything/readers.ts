@@ -49,6 +49,8 @@ export interface Reading {
   does: () => string
   /** What the pane beside the list draws. Without one it says the title and the detail. */
   look?: Look
+  /** Of several things, what each is called, for afterwards. */
+  names?: string
   /** What Enter does with it, on the bar at the bottom. "Log" without one. */
   verb?: string
 }
@@ -246,7 +248,7 @@ function laidOut(text: string, { today, hour, asked, todos, calendar: { days }, 
     .concat(laid.loose.map((x): Draft => ({ text: x.text, date: x.date, time: null, kind: x.kind, said: { day: true, time: false }, ...(x.past ? { past: true } : {}) })), laid.kept)
   const all = drafts.map((d) => ({ title: `${roles[d.role ?? ''] ? `${roles[d.role!]}: ` : ''}${d.text}`, detail: `${draftWhen(d, today)}${d.past && !past ? ', done' : ''}`, area: areaOf(d.kind) }))
   return [{
-    key: 'laid', area: 'calendar', sure: past ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : drafts.some((d) => d.past) ? 'Done and to do' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: `${all.map((x) => `${x.title}, ${x.detail}`).join('. ')}${laid.nots.length ? `. “${laid.nots.join(', ')}” isn’t kept` : ''}`,
+    key: 'laid', area: 'calendar', sure: past ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : drafts.some((d) => d.past) ? 'Done and to do' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: `${all.length < 2 ? all[0].detail : all.map((x) => `${x.title}, ${x.detail}`).join('. ')}${laid.nots.length ? `. “${laid.nots.join(', ')}” isn’t kept` : ''}`,
     look: { is: 'several', all },
     does: () => { const [words, undone] = saidOf(laid, today); todos.act(stepsOf(laid, store, today), words, undone); return words },
   }]
@@ -309,8 +311,8 @@ const none: Reader = {
     const date = dayAside(text, today)?.date ?? today
     const what = NONES.find(([, is]) => is.test(text))?.[0]
     if (!what || date > today || date < addDays(today, -2)) return []
-    const title = noneOn(what, date, today)
-    return [{ key: 'none', area: 'health', sure: 0.92, title, detail: 'kept as the answer of that evening', look: { is: 'words', title, note: 'It isn’t asked again, and nothing is written into a log.' }, does: () => { daily.noneOf(what, date); return title } }]
+    const title = noneOn(what, date, today).replace(/\.$/, '')
+    return [{ key: 'none', area: 'health', sure: 0.92, title, detail: 'so the evening doesn’t ask for it', look: { is: 'words', title, note: 'It isn’t asked again, and nothing is written into a log.' }, does: () => { daily.noneOf(what, date); return `${title}.` } }]
   },
 }
 
@@ -426,7 +428,7 @@ function readWhole(text: string, world: World): Read[] {
 /** With a length beside other things it is something you do, whatever it is called. */
 const isClear = (r: Read) => r.sure >= 0.8 || (r.sure >= 0.6 && r.look?.is === 'plan' && !!r.look.draft.minutes)
 /** How many things one of them saves, and all of them in words. */
-const countOf = ({ look }: Read) => (look?.is === 'log' ? look.changes.length : look?.is === 'money' ? look.parts.length : look?.is === 'several' ? look.all.length : 1)
+export const countOf = ({ look }: Read) => (look?.is === 'log' ? look.changes.length : look?.is === 'money' ? look.parts.length : look?.is === 'several' ? look.all.length : 1)
 const EATS = /^\s*(?:i\s+)?(?:had|ate|eaten)\b|\skhay[ai][\s.!]*$/i
 /** What you ate, by its words alone: in a line with other things it is kept, and its numbers can come later. */
 function mealIn(words: string, world: World): Read | null {
@@ -498,7 +500,7 @@ function readSeveral(text: string, world: World): Read | null {
   if (new Set(leads).size < leads.length) return null
   const n = each.reduce((sum, r) => sum + countOf(r), 0)
   return {
-    key: 'several', area: null, by: each.flatMap((r) => r.by), sure: 0.96, title: `${n} things at once`, detail: each.map((r) => `${countOf(r) > 1 ? r.detail : `${r.title} (${r.detail})`}`).join(', ') + (nots.length ? `. “${nots.join(', ')}” isn’t kept` : ''), look: { is: 'several', all: each },
+    key: 'several', area: null, by: each.flatMap((r) => r.by), sure: 0.96, names: each.map((r) => r.title).join(', '), title: `${n} things at once`, detail: each.map((r) => `${countOf(r) > 1 ? r.detail : `${r.title} (${r.detail})`}`).join(', ') + (nots.length ? `. “${nots.join(', ')}” isn’t kept` : ''), look: { is: 'several', all: each },
     does: () => {
       asOne(() => { for (const r of each) r.does() })
       return `${n} things written down.`

@@ -48,10 +48,10 @@ export interface Laid {
   left: string[]
   /** What didn't happen, which isn't kept. */
   nots: string[]
-  /** Some of it could be meant the other way: done, or still to do. */
-  turns?: boolean
+  /** What of it only the hour decided, so that it could be meant the other way: taken for done, or for still to do. */
+  turns?: 'done' | 'open'
 }
-export const allOf = (l: Laid): { text: string; date: string; past?: boolean; time?: string | null; rough?: boolean; role?: string }[] => [...l.strokes, ...l.loose, ...l.kept]
+export const allOf = (l: Laid): { text: string; date: string; past?: boolean; time?: string | null; rough?: boolean; role?: string; dates?: string[]; every?: number[] }[] => [...l.strokes, ...l.loose, ...l.kept]
 interface Where {
   today: string
   now: number
@@ -205,5 +205,7 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
     return { key: `${w.toLowerCase()} any ${i}`, date: is.date, text: is.text, kind: is.kind, ...(is.role ? { role: is.role } : {}), past: !!d.past }
   })
   const kept = all.filter(strict).map(({ is, done }) => settle(draftOf(is, today, now, { done }), days, today, now))
-  return { date: named ?? (strokes[0] ?? loose[0] ?? kept[0]).date, strokes, loose, kept, left, nots, turns: all.some((x) => !x.tense && !strict(x) && x.is.date === today || !x.tense && !strict(x) && !x.is.said.day) }
+  /** What neither its verb nor its day settles. */
+  const free = all.filter((x) => !x.tense && !strict(x) && (x.is.date === today || !x.is.said.day))
+  return { date: named ?? (strokes[0] ?? loose[0] ?? kept[0]).date, strokes, loose, kept, left, nots, ...(free.length ? { turns: free.some((x) => x.done) ? 'done' as const : 'open' as const } : {}) }
 }

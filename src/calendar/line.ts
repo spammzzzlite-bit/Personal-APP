@@ -6,7 +6,7 @@ import { draftOf, type Draft } from '../todos/when'
 import { atNight, readTodo, type Read } from '../todos/words'
 import { usualMinutes, type makeDays } from './days'
 import { isNight, tenseOf } from '../words/tense'
-import { allOf, layDay, readDone, settle, type Laid, type Stroke } from './lay'
+import { layDay, readDone, settle, type Laid, type Stroke } from './lay'
 import { usualPart } from './pieces'
 
 /*
@@ -63,5 +63,5 @@ export function layDone(text: string, at: Now & { date: string }, store: Store, 
 export function layLine(text: string, { today, now, evening, turned }: Now & { evening: boolean; /** You said that it is the other way. */ turned?: boolean }, store: Store, days: Days, slid?: ReadonlyMap<string, number>): Laid | null {
   const at = { today, now, date: today, start: null, evening }
   const laid = layPast(text, { ...at, done: null }, store, days, slid)
-  return laid && turned && laid.turns ? layPast(text, { ...at, done: !allOf(laid).some((x) => x.past) }, store, days, slid) : laid
+  return laid && turned && laid.turns ? layPast(text, { ...at, done: laid.turns === 'open' }, store, days, slid) : laid
 }

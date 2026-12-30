@@ -1594,6 +1594,17 @@ button.mini-task:hover {
   min-width: 0;
   color: var(--on-desk) !important;
 }
+/* On one line: the names of many things would run under the edge of the paper. */
+.said-line .said span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.said-line button {
+  flex: none;
+  white-space: nowrap;
+}
 
 /* The timetable */
 .school-day {

@@ -45,7 +45,7 @@ export function AddLine({ todos, laid, asked, there, onSave }: Props) {
     >
       <input ref={input} data-todo value={text ?? ''} maxLength={160} spellCheck={false} autoComplete="off" aria-label="Something to do" placeholder={aim ? 'What is it?' : 'Pay rent 8pm'} onChange={(e) => todos.setText(e.target.value)} />
       <p>
-        {asked ? <span>A question is never saved.</span> : there ? <span>Not in the Calendar: {there} takes it.</span> : laid ? <span>{was.length > 0 && <><b>Done </b>{told(was)}{next.length ? '. ' : ''}</>}{next.length > 0 && <>{was.length > 0 && <b>To do </b>}{told(next)}</>}.{laid.nots.length > 0 && ` “${laid.nots.join(', ')}” isn’t kept: it didn’t happen.`}{laid.left.length > 0 && ` “${laid.left.join(', ')}” stays in the line: a night is Daily’s.`}</span> : todos.why ? <span>{todos.why}</span> : draft ? (
+        {asked ? <span>A question is never saved.</span> : there ? <span>That goes to {there}.</span> : laid ? <span>{was.length > 0 && <><b>Done </b>{told(was)}{next.length ? '. ' : ''}</>}{next.length > 0 && <>{was.length > 0 && <b>To do </b>}{told(next)}</>}.{laid.nots.length > 0 && ` “${laid.nots.join(', ')}” isn’t kept: it didn’t happen.`}{laid.left.length > 0 && ` “${laid.left.join(', ')}” stays in the line: a night is Daily’s.`}</span> : todos.why ? <span>{todos.why}</span> : draft ? (
           <>
             <span>{draft.past && <b>Done </b>}{draft.past ? when : upper(when!)}, in </span>
             <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.another} title="Click for another">{names[areaOf(draft.kind)]}</button>
@@ -54,7 +54,7 @@ export function AddLine({ todos, laid, asked, there, onSave }: Props) {
             {!roles[draft.role ?? ''] && draft.kind === 'study' && !draft.every && !draft.minutes && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.turnInto}>exam or deadline?</button>}
           </>
         ) : <span>{text?.trim() ? 'And what is it?' : where ? `${upper(where)}.` : 'What, and when if it has a time.'}</span>}
-        {!asked && !there && laid?.turns && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.flip}>{was.length ? 'Still to do?' : 'Done already?'}</button>}
+        {!asked && !there && laid?.turns && <button type="button" className="quiet" onPointerDown={(e) => e.preventDefault()} onClick={todos.flip}>{laid.turns === 'done' ? 'Still to do?' : 'Done already?'}</button>}
         {!asked && !there && (draft || laid) && <button type="submit" className="quiet">{(laid ? over : draft?.past) ? 'Write it down' : 'Add'}</button>}
         <button type="button" className="quiet" onClick={todos.cancel}>Cancel</button>
       </p>

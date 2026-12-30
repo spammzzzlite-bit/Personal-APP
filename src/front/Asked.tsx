@@ -310,7 +310,7 @@ const Did: Part = (p) => {
     setText('')
     onLog('todos')
   }
-  const says = there ? `In ${whereOf(there)}: ${there.key === 'several' ? there.detail : `${there.title}${there.detail ? `, ${there.detail}` : ''}`}` : laid && allOf(laid).map((x) => `${cut(x.text, 20, 1)} ${x.date === date ? '' : `${dayIn(x.date, today)} `}${x.rough ? 'around ' : ''}${x.time ? clockText(x.time) : ''}${x.past ? '' : ', to do'}`.trim()).concat(laid.nots.map((x) => `“${cut(x, 20, 1)}” isn’t kept`)).join(', ')
+  const says = there ? `In ${whereOf(there)}: ${there.key === 'several' ? there.names : `${there.title}${there.detail ? `, ${there.detail}` : ''}`}` : laid && allOf(laid).map((x) => `${cut(x.text, 20, 1)} ${x.date === date ? '' : `${dayIn(x.date, today)} `}${x.rough ? 'around ' : ''}${x.time ? clockText(x.time) : ''}${x.past ? '' : ', to do'}`.trim()).concat(laid.nots.map((x) => `“${cut(x, 20, 1)}” isn’t kept`)).join(', ')
   const counted = laid?.strokes.filter((s) => s.past) ?? []
   return (
     <Frame

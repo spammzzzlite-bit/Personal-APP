@@ -193,6 +193,7 @@ function readOne(words: string, known: Known): Part[] | null {
     const lift = readLift(words, known.unit)
     if (lift) return [{ is: 'gym', words, muscles: [], minutes: null, part: null, time: null, lifts: [lift] }]
   }
+  if (!/\d/.test(words) && tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]
   const night = known.asksNight && BARE_NIGHT.test(words) ? readNight(words.replace(/(\d|[ap]m?)\s+(?:se\s+)?(?=\d)/i, '$1 to '), { ...known, bare: true }) : readNight(words, known)
   if (night) return ['why' in night ? { is: 'puzzle', words, why: night.why } : { is: 'sleep', words, night: night.night }]
   if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words) || tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]

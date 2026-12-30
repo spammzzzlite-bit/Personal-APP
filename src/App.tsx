@@ -464,11 +464,11 @@ export function App() {
   const fold = on && foldOf(on, stage, daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said beside the mark. */
-  const putElsewhere = (by: Undoer[], said: string) => {
-    if (page === 'home' && !small) return onLog(by[0])
+  const putElsewhere = (by: Undoer[], said: string, many: boolean) => {
+    if (page === 'home' && !small && !many) return onLog(by[0])
     by.forEach(hush)
     tellOn(hereNow, said)
-    if (page === 'calendar') onLog('todos')
+    if (page === 'calendar' || page === 'home') onLog('todos')
   }
   const belongs = !asking && !backups && <Elsewhere world={world} here={hereNow} k={small ? 1 : stage.k} onDone={putElsewhere} />
   const catching = <Catching it={later} off={!!problem} own={page === 'later'} wall={page === 'health' && place === 'wall'} small={small} />

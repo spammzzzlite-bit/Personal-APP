@@ -13,6 +13,7 @@ import { Choice, Exact, Fact, long, still } from './Answers'
 import { Bubble } from './Bubble'
 import { inkOf } from './DayRow'
 import { allOf } from './lay'
+import { saidOf } from './laid'
 import { Icon } from './Icon'
 import { DateToken, MonthGrid } from './MonthGrid'
 import { called, calls, lengths, pieceFor, pieceOf, pieces, whatsFor, type PieceId } from './pieces'
@@ -188,6 +189,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         {laid && (
           <>
             <p>{laid.strokes.length > 0 && <><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.loose.length > 0 && <>, and </>}</>}{laid.loose.length > 0 && <>{laid.loose.map((x) => x.text).join(', ')} any time</>}{laid.strokes.length + laid.loose.length > 0 && <>{laid.date !== today && `, ${onDay(laid.date, today)}`}. </>}{laid.kept.length > 0 && <>{laid.kept.map((x, i) => <Fragment key={i}>{i ? ', ' : ''}<b>{x.text}</b>, {x.every ? daysText(x.every) : x.dates ? listed(x.dates, x, today) : whenText(x, today)}</Fragment>)}. </>}{laid.strokes.length > 0 && <span className="laid-pull">Pull one, and what follows it comes along.</span>}</p>
+            {things.some((x) => x.past) && things.some((x) => !x.past) && <p>{saidOf(laid, today)[0]}</p>}
             {laid.nots.length > 0 && <p>“{laid.nots.join(', ')}” isn’t kept: it didn’t happen.</p>}
             {laid.left.length > 0 && <p>Stays in the line: “{laid.left.join(', ')}”. A night is written in Daily.</p>}
             <div className="acts"><button type="submit" className="solid" {...still}>{things.every((s) => s.past) ? (things.length === 1 ? 'I did this' : 'I did these') : things.length === 1 ? 'Add' : `Add ${things.length}`}</button></div>

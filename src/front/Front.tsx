@@ -331,7 +331,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const kept = lies?.kept.find((x) => x.time)
   const goal = query || owner ? null : row?.length ? hourIn(row[0]) : lies ? (kept ? hourIn({ date: kept.date, time: kept.time! }) : null) : writes && draft?.time ? hourIn({ date: draft.date, time: draft.time }) : null
   // Turned to an hour that was only read on the way, the dial goes back to now.
-  useEffect(() => { if (owner && live.current.away) turnTo(live.current.now) }, [owner, turnTo])
+  const lost = !!owner || (writes && !!todos.why && !lies)
+  useEffect(() => { if (lost && live.current.away) turnTo(live.current.now) }, [lost, turnTo])
   useEffect(() => { if (goal !== null) turnTo(goal) }, [goal, turnTo])
   /** Added, it is what the mark goes to. */
   const save = useCallback(() => {
@@ -708,6 +709,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
                 return ends.to > ends.from && <path className="dl-slept" style={inkOf('daily')} d={band(R - TRACK.band[1], R - TRACK.band[0], angleOf(ends.from), angleOf(ends.to))} />
               })()}
               {(lying ?? (row && (row.length > 1 || lies!.kept.length) ? row : [])).map((s) => <g key={s.key}>{ghost(hourIn(s), s.minutes / 60, s.text, inkOf(placeOf(s.kind)))}</g>)}
+              {lies?.kept.map((x, i) => x.time && <g key={`kept ${i}`}>{ghost(hourIn({ date: x.date, time: x.time }), (x.minutes ?? 0) / 60, x.text, inkOf(placeOf(x.kind)))}</g>)}
               {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
             </g>
             <circle r={ring} className="dl-well" />
