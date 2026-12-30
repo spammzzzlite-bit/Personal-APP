@@ -14,11 +14,11 @@ export interface State {
   /** In a small window only one side is there. */
   side: Side
   /** What was just kept, said on whichever page you are. */
-  kept: { id: string; says: string; key: number; /** It was put on the other side since. */ moved?: boolean } | null
+  kept: { id: string; says: string; key: number; /** It was put on the other side since. */ moved?: boolean; /** One paste that became several things, and the one it was. */ apart?: { names: string; of: string } } | null
   /** The side something is being pulled over to. */
   over: Side | null
   /** Something can't be kept, or was just taken back. */
-  says: { text: string; key: number } | null
+  says: { text: string; key: number; long?: boolean } | null
 }
 const START: State = { text: '', at: null, out: null, pulled: false, site: null, side: 'maybe', kept: null, over: null, says: null }
 

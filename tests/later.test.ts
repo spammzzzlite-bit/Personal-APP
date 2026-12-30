@@ -73,6 +73,37 @@ describe('what is pasted', () => {
     [`javascript:alert(1) ${YT}`, `A video on YouTube | ${YT}`],
   ] as const)('%s', (raw, is) => expect(row(raw)?.replace(/\s+/g, ' ') ?? null).toBe(is?.replace(/\s+/g, ' ') ?? null))
 
+  const SQL = 'https://medium.com/@mira/how-to-learn-sql-fast-3f2a91bc04de'
+  it.each([
+    [`Bro watch this 😂 it explains how vector dbs work, 12 min ${YT}`, `How vector dbs work | ${YT} |  |  | 12`],
+    [`Rahul: check this out ${SQL}`, `How to learn SQL fast | ${SQL} |  | From Rahul`],
+    [`Check out this reel: ${YT} save this for placement prep!!`, `A video on YouTube | ${YT} |  | Save this for placement prep`],
+    [`hey check this out ${SQL} 🔥🔥`, `How to learn SQL fast | ${SQL}`],
+    [`Must watch!! ${YT}`, `A video on YouTube | ${YT}`],
+    [`guys this is so good 😭 ${YT}`, `A video on YouTube | ${YT}`],
+    [`found this great thread on system design interviews ${YT}`, `System design interviews | ${YT}`],
+    [`you have to watch this video, he explains how options pricing works ${YT}`, `How options pricing works | ${YT}`],
+    [`Docker in one evening, must watch 🙌 ${YT}`, `Docker in one evening | ${YT}`],
+    [`Check out this playlist: Operating systems from zero ${YT}`, `Operating systems from zero | ${YT}`],
+    [`yo ${YT} thank me later`, `Yo | ${YT}`.replace('Yo', 'A video on YouTube')],
+    [`Priya Shah: bro read this once ${SQL}`, `How to learn SQL fast | ${SQL} |  | From Priya Shah`],
+    [`this video explains dynamic programming in 20 min ${YT}`, `This video explains dynamic programming in 20 min | ${YT} |  |  | 20`],
+    [`here's the doc: AI PM roadmap ${DOC}`, `AI PM roadmap | ${DOC}`],
+    [`[17/12/26, 10:31:05 PM] Dev: bhai dekh ${YT}`, `Dekh | ${YT}`],
+    [`sharing this article about pricing for freelancers ${SQL} worth a read`, `Pricing for freelancers | ${SQL}`],
+    [`pls save this ${YT}`, `A video on YouTube | ${YT}`],
+    [`Look at this 👀👀\n${SQL}`, `How to learn SQL fast | ${SQL}`],
+    [`DSA sheet by Striver, save it for placements ${DOC}`, `DSA sheet by Striver | ${DOC} |  | Save it for placements`],
+    [`omg 😂😂 ${YT}`, `A video on YouTube | ${YT}`],
+    // What only sounds like it is a title.
+    [`Watch this before you learn Rust ${YT}`, `Watch this before you learn Rust | ${YT}`.replace('Watch this', 'This')],
+    [`This is how you get into YC ${YT}`, `This is how you get into YC | ${YT}`],
+    [`Kubernetes: the hard way ${YT}`, `Kubernetes: the hard way | ${YT}`],
+    [`On writing well ${YT}`, `On writing well | ${YT}`],
+    [`Look back in anger ${YT}`, `Look back in anger | ${YT}`],
+    [`About time: a visual essay ${YT}`, `About time: a visual essay | ${YT}`],
+    [`compare it, read it, share it: a guide ${YT}`, `Compare it, read it, share it: a guide | ${YT}`],
+  ])('without the chatter: %s', (raw, is) => expect(row(raw)?.replace(/\s+/g, ' ')).toBe(is.replace(/\s+/g, ' ')))
   it.each([['call home at 5', false], ['ratio 3/4', false], ['e.g. this and/or that', false], ['mail me at a@b.example/x', false], ['chai 20.in the morning', false], [`see ${YT}.`, true], ['javascript:alert(1)', false], ['javascript:location="https://evil.example"', false]])('%s has a link: %s', (t, is) => expect(hasLink(t)).toBe(is))
   it('refuses what would run', () => { for (const t of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'data:text/html,x', 'vbscript:x', 'ftp://a.example/x']) expect(isRefused(t), t).toBe(true); expect(isRefused('note: buy milk')).toBe(false) })
   it('loses no word of a long one', () => {

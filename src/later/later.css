@@ -256,6 +256,34 @@
 .lt-top .lt-about {
   min-width: 0;
 }
+/* Over the whole drawer: the air shrinks first, then the parts and the note scroll, and the buttons are always there. */
+.lt-out-of {
+  position: absolute;
+  top: 10px;
+  right: -10px;
+  left: -10px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+.lt-out-of > i {
+  flex: 0 1 0;
+}
+.lt-out-of > .lt-card {
+  width: 100%;
+  min-width: 0;
+  position: relative;
+  right: auto;
+  left: auto;
+  flex: none;
+  max-height: 100%;
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+.lt-card > * {
+  flex: none;
+}
 .lt-card .switch {
   flex: none;
 }
@@ -277,6 +305,10 @@
 .lt-card textarea:hover {
   background: var(--desk);
 }
+.lt-card .lt-note:focus {
+  border-radius: 7px;
+  color: inherit;
+}
 .lt-card textarea:focus {
   background: var(--desk);
   box-shadow: inset 0 0 0 2px var(--on-desk);
@@ -287,15 +319,24 @@
   letter-spacing: -0.014em;
 }
 .lt-card .lt-note {
-  margin-top: 6px;
+  flex: 0 1 auto;
+  min-height: 28px;
+  margin-top: 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  color: var(--mute);
   font: 500 15px/21px 'Instrument Sans Variable', sans-serif;
 }
 .lt-card .lt-note::placeholder {
   color: var(--mute);
 }
+.lt-card > .lt-parts {
+  flex: 0 1 auto;
+}
 .lt-parts {
   min-height: 72px;
-  margin: 7px 0 2px;
+  margin: 7px 0 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
@@ -558,6 +599,9 @@
   line-height: 21px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lt-apart {
+  flex: none;
 }
 .lt-turn {
   flex: none;
