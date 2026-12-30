@@ -2,21 +2,14 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
-## The Dial is Home everywhere (30 December)
+## Next (30 December): start here
 
-Large and small windows show the same Dial (`src/front/`); the mosaic, its colours and its questions are gone, and the small pages have the same neutral heads as the large ones. Driven by script and looked at in pictures, by day and night, never in a real browser: motion, touch and the phone's keyboard still want a hand on them.
+The Dial is Home in large and small windows, all pages stand on its ground, and Patterns is one grid of days that can sort itself into piles. All of it is on `main`.
 
-## Next (29 December, 4:45 PM): start here
-
-Two reviews are done: design 7, originality 8, polish 6, function 6; after fixing 38 findings 8, 9, 7, 7. The 25 findings of the second one are fixed too, but not reviewed again.
-
-Three home pages were built: a mosaic of colour fields (in the app now), a dial (branch `claude/personal-app-dial`) and a written sentence. The user wants Home to look professional and picked the **dial**; the mosaic and the sentence go.
-
-1. Done: the dial in place of the mosaic, large and small.
-2. Done: the pages on the dial's neutral ground, large and small.
-3. Pictures of one or two other professional home pages beside the dial, with an honest pick: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
-4. Patterns as a grid of days: done, see "Patterns" in CLAUDE.md. Still to do: see it move in a real browser.
-5. A third review that judges every page against "professional", then the last polish.
+1. A quick place for links and things to look at one day, apart from the Calendar: saved in a second, no date, no sorting.
+2. Pictures of one or two other professional home pages beside the Dial, to compare: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
+3. A third review that judges every page against "professional", its fixes, then the last polish of what already works.
+4. Look at everything in a real browser: motion, touch and speed could not be seen here.
 
 ## Bugs put right (saved outputs that changed on purpose)
 
