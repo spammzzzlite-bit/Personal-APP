@@ -10,7 +10,7 @@ import { targetOn } from '../weight/trend'
 import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
-import { eaten, itemsOf, mealsOn, type Item, type Ready } from './meals'
+import { eaten, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
 import type { Photo } from './photo'
 import { offersFor, slotOf, slots, type SlotId } from './slots'
 
@@ -40,6 +40,19 @@ const quarters = (times: number) => Math.min(PORTION.most, Math.max(PORTION.leas
 const nowTime = () => timeOf(Math.floor(minutesNow() / 5) * 5)
 const listOf = (foods: Food[]) => foods.map((f) => f.name).join(', ').slice(0, 60)
 const short = (name: string) => (name.length > 26 ? `${name.slice(0, 24).trimEnd()}…` : name)
+/** A meal by its words alone. Its numbers can come later, and until then nothing counts them as none. */
+const wordsAlone = (name: string): Food => ({ ...emptyFood(name), unknown: true })
+/**
+ * Keeps words as a meal without numbers, on its day, and gives it back so that it can be undone. Without an hour you gave
+ * it is roughly then. What stands beside every sum, and one click for the numbers, is on the page of Food.
+ */
+export function keepWithoutNumbers(name: string, time: string, date: string, rough = true): Meal {
+  const at = new Date().toISOString()
+  const said = name.trim().replace(/\s+/g, ' ').slice(0, 200)
+  const meal: Meal = { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: said[0].toUpperCase() + said.slice(1), foods: [wordsAlone(said)], created: at, changed: at }
+  saveMeal(meal)
+  return meal
+}
 const emptyFood = (name: string): Food => ({ name, amount: '', protein: 0, carbs: 0, fat: 0, estimated: [], drawing: kindOf(name) })
 const foodsOf = (d: Draft) => d.items.map(eaten).map((f) => ({ ...f, name: f.name.trim() || 'Food' }))
 const opened = (m: Meal): Draft => {
@@ -102,6 +115,10 @@ export function useFood() {
   /** The day something was logged on last, so that its bar shows it. */
   const [burst, setBurst] = useState<{ key: number; date: string } | null>(null)
   const stop = useRef<() => void>(() => undefined)
+  /** What Claude says of the meals that had no numbers, by their id. Nothing of it is saved before you say so. */
+  const [filled, setFilled] = useState<ReadonlyMap<string, Food[]>>(new Map())
+  const [filling, setFilling] = useState<string | null>(null)
+  const stopFilling = useRef<() => void>(() => undefined)
 
   /** The draft as it is right now, and how it was before each change. A row of small changes of one kind is one step to take back. */
   const now = useRef<Draft | null>(null)
@@ -238,6 +255,61 @@ export function useFood() {
     setTrouble(null)
   }, [asking, clear, putAside])
 
+  /** Words alone as a meal of a day, with its undo. Home's evening keeps one this way too. */
+  const keepNamed = useCallback((name: string, time: string, date: string, rough = true) => {
+    const meal = keepWithoutNumbers(name, time, date, rough)
+    did(`${short(meal.name)} kept, without numbers.`, `${short(meal.name)} taken back.`, () => removeMeal(meal.id))
+  }, [did])
+  /** What was typed is kept as it is, and its numbers come later or never. */
+  const keepWords = useCallback(() => {
+    const name = (now.current && !now.current.of ? now.current.name : words).trim()
+    if (!name) return
+    const at = blank()
+    clear()
+    setTrouble(null)
+    setWords('')
+    setBurst({ key: Date.now(), date: at.date })
+    setPinned(at.date === today ? null : at.date)
+    keepNamed(name, at.time, at.date, at.rough)
+  }, [words, blank, clear, keepNamed, setPinned, today])
+  /** The meals nobody knows the numbers of, the latest first: the day you are on, and all the others. */
+  const open = useMemo(() => meals.filter((m) => isOpen(m.foods)).sort((a, b) => Number(b.date === day) - Number(a.date === day) || b.date.localeCompare(a.date) || a.time.localeCompare(b.time)), [meals, day])
+  /** Asks Claude for all of them, one after the other, with nothing but their words. */
+  const fill = useCallback(async (list: Meal[]) => {
+    stopFilling.current()
+    const control = new AbortController()
+    stopFilling.current = () => control.abort()
+    quiet()
+    if (now.current?.of) clear()
+    for (const m of list) {
+      setFilling(m.id)
+      let fine = false
+      await estimate({ text: m.foods.filter((f) => f.unknown).map((f) => f.name).join(', ') }, control.signal, (told) => {
+        if (control.signal.aborted) return
+        if ('done' in told) {
+          fine = told.done.foods.length > 0
+          if (fine) setFilled((all) => new Map(all).set(m.id, [...m.foods.filter((f) => !f.unknown), ...told.done.foods]))
+        } else if ('trouble' in told) setTrouble(told.text)
+      })
+      if (control.signal.aborted) return
+      if (!fine) break
+    }
+    setFilling(null)
+  }, [quiet, clear])
+  const leaveOpen = useCallback(() => {
+    stopFilling.current()
+    setFilling(null)
+    setFilled(new Map())
+    setTrouble(null)
+  }, [])
+  const keepFilled = useCallback(() => {
+    const list = meals.filter((m) => filled.has(m.id) && isOpen(m.foods))
+    const at = new Date().toISOString()
+    for (const m of list) saveMeal({ ...m, foods: filled.get(m.id)!, changed: at })
+    leaveOpen()
+    if (list.length) did(list.length > 1 ? `${list.length} meals have their numbers.` : `${short(list[0].name)} has its numbers.`, 'Without numbers again.', () => list.forEach(saveMeal))
+  }, [meals, filled, leaveOpen, did])
+
   /** You know the numbers, or Claude can't be reached. */
   const byHand = useCallback(() => {
     stop.current()
@@ -301,7 +373,7 @@ export function useFood() {
   const type = useCallback(
     (key: string, what: Count, value: number | null) =>
       change(key, (i) => {
-        const { calories, ...rest } = i.food
+        const { calories, unknown: _, ...rest } = i.food
         const estimated = i.food.estimated.filter((m) => m !== what)
         if (what === 'calories') return { ...i, food: value === null ? { ...rest, estimated } : { ...rest, estimated, calories: Math.min(LIMITS.calories, Math.max(0, value)) / i.times } }
         // Claude's calories were for Claude's numbers. Without them they are worked out from yours.
@@ -405,8 +477,8 @@ export function useFood() {
   )
   /** The meals of the day you look at, as they are while one of them is pulled. */
   const shown = useMemo(
-    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: pulling.times })) } : m)),
-    [meals, day, pulling],
+    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: pulling.times })) } : filled.has(m.id) && isOpen(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
+    [meals, day, pulling, filled],
   )
   const offers = useMemo(() => offersFor(usuals, meals, today), [usuals, meals, today])
 
@@ -515,6 +587,7 @@ export function useFood() {
           target.blur()
           setSlot(null)
         } else if (draft) cancel()
+        else if (filling || filled.size) leaveOpen()
         else if (trouble || words) {
           setTrouble(null)
           setWords('')
@@ -532,23 +605,24 @@ export function useFood() {
         setTimeout(() => document.querySelector<HTMLButtonElement>('[data-save]')?.click())
         return true
       }
+      if (e.key === 'Enter' && !draft && !words && filled.size && !filling && (typing || !byTab() || target.tagName !== 'BUTTON')) return keepFilled(), true
       if (typing) return true
       // Whatever you start typing is a meal, or what to change about the one that is open.
       if (e.key.length === 1 && e.key !== ' ' && !camera && !target.closest('[role="dialog"]')) document.querySelector<HTMLElement>(draft ? '[data-tell]' : '[data-box]')?.focus()
       return !!target.closest('[data-arrows]')
     },
-    [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned],
+    [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned, filled, filling, keepFilled, leaveOpen],
   )
 
   return useMemo(
     () => ({
-      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst,
-      setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, setLens, setSlot, ask, fix, use, cancel, byHand, edit, prepare, writeFor, adjust, portion, helping, type, rename,
+      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
+      setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, setLens, setSlot, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
       add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     }),
     [
-      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst,
-      setHovered, setBack, ask, fix, use, cancel, byHand, edit, prepare, writeFor, adjust, portion, helping, type, rename,
+      store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
+      setHovered, setBack, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
       add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     ],
   )

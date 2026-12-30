@@ -14,6 +14,8 @@ export interface Bar {
   parts?: [number, number]
   /** What was done, for the note above it. Empty when nothing was. */
   words: string
+  /** Something of that day isn't known, so it ends in dashes. */
+  open?: boolean
   /** Steps back while something else is pointed at. */
   dim?: boolean
 }
@@ -196,7 +198,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
       <i className="bars-base" style={{ top: base - top, left: MARGIN, right: MARGIN }} />
       <button type="button" className="bars-more" style={{ left: 10, top: base - top + 9 }} ref={earlier} aria-label="Earlier days" onClick={() => onBack((b) => b + 14)}><Way /></button>
       {days.map((date, i) => {
-        const { value, tone, parts, words: what, dim } = all[i]
+        const { value, tone, parts, words: what, dim, open } = all[i]
         const d = fromKey(date)
         const named = i === 0 || d.getDate() === 1
         const year = i === 0 && date.slice(0, 4) !== today.slice(0, 4) ? 'numeric' : undefined
@@ -211,6 +213,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
             onClick={() => (ran.current ? (ran.current = false) : onChoose(date))}
           >
             <i className={`bar-solid ${parts ? 'three' : tone ?? 'c0'}`} style={{ height: tall(value), bottom: stage.h - base, ...(parts ? { '--one': parts[0], '--two': parts[1] } : {}) } as React.CSSProperties} />
+            {open && <i className="bar-open" style={{ height: 13, bottom: stage.h - base + (value ? tall(value) : 0) }} />}
             {wanted[i] !== null && <i className="bar-goal" data-first={(wanted[i - 1] ?? null) === null || undefined} style={{ bottom: stage.h - base + tall(wanted[i]!) }} />}
             <span className="bar-date" style={{ top: base - top + 9 }}>{named ? d.toLocaleDateString(undefined, { month: 'short', ...(year ? { year } : { day: 'numeric' }) }) : d.getDate()}</span>
           </button>

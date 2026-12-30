@@ -26,7 +26,7 @@ export function SleepFigure({ habits, held = false }: Props) {
       name="Sleep" value={n ? n.to - n.from : null} text={(v) => longText(Math.round(v))} held={held} live={live(habits)} typed={n ? `${shortAt(n.from)} to ${shortAt(n.to)}` : ''} hint="1 to 9"
       read={(t) => { const r = readNight(t, { usual, latest: habits.latestOn(on), bare: true }); return r && ('night' in r ? { is: r.night } : r) }} onSet={(to) => habits.rest(to)} onDrop={n ? () => habits.rest(null) : undefined}
     >
-      {n ? <span className="times">{spanText(n)}</span> : live(habits) && offer && <button type="button" className="pour" aria-label={`As usual, about ${shortAt(offer.from)} to ${shortAt(offer.to)}`} {...still} onClick={() => habits.rest(offer)}>As usual, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
+      {n ? <span className="times">{spanText(n)}</span> : live(habits) && offer && <button type="button" className="pour" aria-label={`${habits.early ? "Up just now" : "As usual"}, about ${shortAt(offer.from)} to ${shortAt(offer.to)}`} {...still} onClick={() => habits.rest(offer)}>{habits.early ? 'Up just now' : 'As usual'}, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
     </Figure>
   )
 }

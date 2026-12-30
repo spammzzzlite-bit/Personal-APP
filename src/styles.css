@@ -387,6 +387,54 @@ header .backups-open {
 .backups li:hover {
   background: var(--slot);
 }
+.backups-second {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+div.backups-second {
+  flex-wrap: nowrap;
+}
+.backups-second > p {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.backups-second > span {
+  display: flex;
+  gap: 16px;
+}
+.backups-second small {
+  display: block;
+  flex-basis: 100%;
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+}
+.backups-second label {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 650;
+}
+.backups-second input {
+  width: 100%;
+  height: 38px;
+  margin-top: 5px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--slot);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: inherit;
+  font: 500 15px 'Instrument Sans Variable', sans-serif;
+  user-select: text;
+}
 .backups-more {
   display: flex;
   gap: 22px;

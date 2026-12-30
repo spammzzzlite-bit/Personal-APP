@@ -36,7 +36,7 @@ import { useCalendar } from '../src/calendar/useCalendar'
 import { useCollege } from '../src/college/useCollege'
 import { useHabits } from '../src/daily/useHabits'
 import { useFood } from '../src/food/useFood'
-import { readTyped, useGym } from '../src/health/useGym'
+import { isGyms, readTyped, useGym } from '../src/health/useGym'
 import { useMoney } from '../src/money/useMoney'
 import { useOutreach } from '../src/outreach/useOutreach'
 import { useLater } from '../src/later/useLater'
@@ -76,7 +76,7 @@ function own(page: Page, text: string, w: World): string {
     const t = readTyped(text, { workouts: w.gym.workouts, unit: 'kg', today, pinned: null })
     if (!t?.part || t.why) return `? ${t?.why}`
     const { muscles, minutes, time, part, lifts } = t.part
-    return bits([t.to ? `to ${nameFor(t.to.muscles as never)}` : nameFor(muscles), t.date, time ?? part, minutes && `${minutes} min`, ...lifts.map((l) => `${l.name} ${l.weight ?? ''}x${l.reps ?? ''}`)])
+    return bits([t.to ? `to ${nameFor(t.to.muscles as never)}` : nameFor(muscles), t.date, time ?? part, minutes && `${minutes} min`, ...lifts.map((l) => `${l.name} ${l.weight ?? ''}x${l.reps ?? ''}`), ...t.bits.map((b) => `? ${b.words}${b.offer ? `: ${b.offer.name}` : ''}`)])
   }
   if (page === 'daily') {
     const aside = dayAside(text, today)
@@ -97,6 +97,7 @@ function first(page: Page, text: string, w: World): string {
   if (page === 'ask') { const [r] = readAll(text, w); return plain(r ? `${whereOf(r)}: ${r.title} | ${r.detail}` : 'nothing') }
   const is = { ...w, money: { ...w.money, parts: w.money.readFor(text).parts }, daily: { ...w.daily, parts: readDay(dayAside(text, today)?.rest ?? text, w.daily.knownOn(today)) } } as World
   const line = { by: page, text, day: null, clear: () => {} }
+  if (page === 'gym' && isGyms(readTyped(text, { workouts: w.gym.workouts, unit: 'kg', today, pinned: null }))) return own(page, text, w)
   const there = elsewhere(line, is)
   if (there) return plain(`→ ${whereOf(there)}: ${there.title} | ${there.detail}`)
   const asked = askedIn(line, is)
@@ -132,7 +133,10 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
     ['shoulders 6:30 to 7:15', 'Shoulders, 18:30, 45 min'],
     ['abs 15 min', 'Abs, 15 min'],
     ['did chest and back today for 1 hour', 'Chest, upper back and lower back, 60 min'],
-    ['legs 45', '? “legs 45”: 45 what? Like legs 45 min.'],
+    ['legs 45', 'Leg day, ? 45: 45 min?'],
+    ['bench 700x8 push day', 'Push day, ? bench 700x8: 70 × 8?'],
+    ['push day bench 80x5', 'Push day, Bench 80x5'],
+    ['psh day 1h', '? “psh”: This can’t be read.'],
     ['cardio 30 min', '→ the Calendar: Done: Cardio | today around 6:00 PM, 30 min'],
     ['arms at 7 in the evening 40 min', 'Biceps, forearms and triceps, 19:00, 40 min'],
     ['yesterday evening chest 1h', 'Chest, 2026-12-16, evening, 60 min'],

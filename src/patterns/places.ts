@@ -6,6 +6,8 @@ export const BAND = 258
 /** Where the squares begin on the left, with the days of the week beside them, and what is left free around the page. */
 const [LEFT, SIDE] = [84, 36]
 const LARGEST = 41
+/** While there are few weeks each day is larger. */
+const YOUNG = 56
 /** The scale with its numbers, and the months. */
 const [FOOT, MONTHS] = [68, 30]
 
@@ -14,7 +16,7 @@ export function patternPlaces(s: Stage, cols: number): { names: number; plot: Pl
   const names = BAND + 16
   const [top, base] = [names + 46, s.h - 20]
   const wide = s.w - LEFT - SIDE
-  const pitch = Math.min(LARGEST, wide / cols, (base - top - FOOT - MONTHS) / 7)
+  const pitch = Math.min(YOUNG, wide / cols, (base - top - FOOT - MONTHS) / 7)
   // A little above the middle, where the eye rests.
   const y = top + MONTHS + (base - top - FOOT - MONTHS - pitch * 7) * 0.42
   const over = 60

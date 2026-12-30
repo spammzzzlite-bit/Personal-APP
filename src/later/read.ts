@@ -1,4 +1,5 @@
 import { MOST_NOTE, MOST_PARTS, type Slip, type SlipPart } from '../data/format'
+import { unchat } from './chat'
 import { upper } from './sites'
 
 /*
@@ -93,7 +94,7 @@ export function minutesIn(text: string): number | undefined {
 }
 
 const FRONT = /^(?:(?:for |read |watch )?later|keep|save)(?:\s*[:–—-]\s*|\s+(?=https?:))/i
-const MUST = /^(?:must|have to|need to|gotta)(?:\s*:\s*|\s+(?=learn|read|watch|do|see|study|https?:))/i
+const MUST = /^(?:must|have to|need to|gotta)(?:\s*:\s*|\s+(?=(?:learn|read|watch|do|see|study)\b(?!\s*!)|https?:))/i
 const LONG = 110
 /** What is over a name of a sensible length: the first sentence is the name, and all of it the note. */
 function split(text: string): { name: string; note?: string } {
@@ -116,20 +117,26 @@ export function readPaste(raw: string): Draft | null {
   if (!text || isRefused(text)) return null
 
   const rows = text.split('\n').map((l) => l.trim().replace(SENT, '')).filter((l) => l && !AFTER.test(l))
+  /** What was said around the address, and still says something. */
+  const said: string[] = []
+  const chatty = hasLink(text)
   const lines: Line[] = (rows.length === 1 ? unfold(rows[0]) : rows).map((l) => {
     const item = NUMBER.test(l) || BULLET.test(l)
     const got = cut(l.replace(NUMBER, '').replace(BULLET, ''))
-    return { text: named(got.text), links: got.links.map((x) => x.link), item }
+    // Inside a list the words are the parts themselves.
+    const { name, notes } = chatty && !item ? unchat(named(got.text)) : { name: named(got.text), notes: [] }
+    said.push(...notes)
+    return { text: named(name), links: got.links.map((x) => x.link), item }
   }).filter((l) => l.text || l.links.length)
   if (!lines.length) return null
-  const minutes = lines.length < 4 ? minutesIn(lines.map((l) => l.text).join(' ')) : minutesIn(lines[0].text)
+  const minutes = lines.length < 4 ? minutesIn(rows.join(' ').replace(/https?:\S+/g, ' ')) : minutesIn(rows[0])
   const done = (d: { name?: string; link?: string; parts?: { text: string; link?: string }[]; notes?: string[] }): Draft => {
     const { name, note } = d.name ? split(d.name) : { name: '', note: undefined }
     // With an address beside it, "watch" says nothing more.
-    const said = upper(d.link || d.parts?.some((p) => p.link) ? name.replace(LEARN, '') : name)
-    const more = [note, ...(d.notes ?? []), ...(d.parts ?? []).slice(MOST_PARTS).map((p) => [p.text, p.link].filter(Boolean).join(' '))].filter(Boolean).join('\n').slice(0, MOST_NOTE)
+    const own = upper(d.link || d.parts?.some((p) => p.link) ? name.replace(LEARN, '') : name)
+    const more = [note, ...(d.notes ?? []), ...said, ...(d.parts ?? []).slice(MOST_PARTS).map((p) => [p.text, p.link].filter(Boolean).join(' '))].filter(Boolean).join('\n').slice(0, MOST_NOTE)
     const parts = d.parts?.slice(0, MOST_PARTS).map((p): SlipPart => ({ text: upper(p.text).slice(0, 200), ...(p.link ? { link: p.link } : {}), done: null }))
-    return { ...(said ? { name: said.slice(0, 200) } : {}), ...(d.link ? { link: d.link } : {}), ...(must ? { must } : {}), ...(parts?.length ? { parts } : {}), ...(more ? { note: more } : {}), ...(minutes ? { minutes } : {}) }
+    return { ...(own ? { name: own.slice(0, 200) } : {}), ...(d.link ? { link: d.link } : {}), ...(must ? { must } : {}), ...(parts?.length ? { parts } : {}), ...(more ? { note: more } : {}), ...(minutes ? { minutes } : {}) }
   }
   const links = lines.flatMap((l) => l.links)
   const items = lines.filter((l) => l.item).length
@@ -167,7 +174,7 @@ export function readPaste(raw: string): Draft | null {
   if (lines.length === 1) {
     // Several in one line, each called after what stands before it.
     const { links: all } = cut(rows[0])
-    const name = named(all[0].before)
+    const name = named(unchat(named(all[0].before)).name)
     return done({ name, parts: all.map((x, i) => ({ text: i ? named(x.before) : '', link: x.link })) })
   }
   // Names and addresses under each other: every address goes with the line before it, and a line too many on top is the name of all.

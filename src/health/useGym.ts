@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { liftsIn, readLine, type Part } from '../daily/line'
+import { bitsOf, dayFor, type Bit } from './bits'
 import { minutesNow } from '../data/dates'
 import { keptBy } from '../data/derive'
 import { roughly } from '../day/parts'
@@ -60,22 +61,43 @@ export interface Typed {
   date: string | null
   /** Only lifts were typed: the workout of that day they go to. */
   to: Workout | null
+  /** The pieces that aren't clear. The others count without them, and these stay in the line. */
+  bits: Bit[]
+  /** What it would take, for a line that is clear and still no workout. */
+  offer: Bit['offer']
 }
+/** The words are about training, also what can't be read of them: they are never offered to another page. */
+export const isGyms = (t: Typed | null) => !!t && (t.bits.length > 0 || !!t.offer)
 
-/** What a line of the gym means. `pinned` is the day you are on. */
-export function readTyped(line: string, { workouts, unit, today, pinned }: { workouts: Workout[]; unit: Unit; today: string; pinned: string | null }): Typed | null {
+interface About { workouts: Workout[]; unit: Unit; today: string; pinned: string | null; sure?: readonly string[] }
+/** What a line of the gym means. `pinned` is the day you are on, and `sure` what you said is right as it stands. */
+export function readTyped(line: string, about: About): Typed | null {
+  const { workouts, unit, today, pinned, sure = [] } = about
   if (!line.trim()) return null
   const aside = dayAside(line, today)
   const date = aside?.date ?? null
   const day = date ?? pinned ?? today
-  const parts = readLine(aside?.rest ?? line, { supplements: [], usuals: [], meals: [], workouts, unit, usual: null, latest: day === today ? minutesNow() : 0, has: { steps: 0, water: 0 } })
+  const latest = day === today ? minutesNow() : 0
+  const rest = aside?.rest ?? line
+  const parts = readLine(rest, { supplements: [], usuals: [], meals: [], workouts, unit, usual: null, latest, has: { steps: 0, water: 0 } })
+  if (/\b(?:tomorrow|tmrw?|next (?:week|mon|tue|wed|thu|fri|sat|sun))/i.test(line)) return { part: parts.find((p) => p.is === 'gym') ?? null, why: 'That day hasn’t come yet. What is still to come goes into the Calendar.', date, to: null, bits: [], offer: null }
+  const known = { workouts, unit, day, latest, sure }
+  const all = wholeOf(parts, line, day, date, about)
+  const cut = bitsOf(line, rest, known, parts)
+  if (cut) {
+    const clear = cut.clear ? wholeOf(readLine(cut.clear, { supplements: [], usuals: [], meals: [], workouts, unit, usual: null, latest, has: { steps: 0, water: 0 } }), cut.clear, day, date, about) : { ...all, part: null, to: null, why: cut.bits[0].why }
+    // Nothing is taken apart that can be read as it is.
+    if (cut.bits.length || !clear.why) return { ...clear, ...(cut.bits.length && clear.why ? { why: `“${cut.bits[0].words}”: ${cut.bits[0].why}` } : {}), bits: cut.bits, offer: null }
+  }
+  return { ...all, bits: [], offer: all.why ? dayFor(line, parts, known) : null }
+}
+function wholeOf(parts: Part[], line: string, day: string, date: string | null, { workouts, unit }: About): Omit<Typed, 'bits' | 'offer'> {
   const found = parts.filter((p): p is Extract<Part, { is: 'gym' }> => p.is === 'gym')
   const other = parts.find((p) => p.is !== 'gym')
   const lifts = liftsIn(parts, unit)
   const [to] = lifts ? workouts.filter((w) => w.date === day).slice(-1) : []
   if (to) return { part: { is: 'gym', words: line, muscles: [], minutes: null, part: null, time: null, lifts: lifts! }, why: null, date, to }
-  const tomorrow = /\b(?:tomorrow|tmrw?|next (?:week|mon|tue|wed|thu|fri|sat|sun))/i.test(line)
-  const why = tomorrow ? 'That day hasn’t come yet. What is still to come goes into the Calendar.' : other ? (other.is === 'puzzle' ? `“${other.words}”: ${other.why}` : other.is === 'meal' ? `I can’t read “${other.words}”. Like push day 1h evening.` : `“${other.words}” goes into Daily.`) : found.length > 1 ? 'One workout at a time.' : null
+  const why = other ? (other.is === 'puzzle' ? `“${other.words}”: ${other.why}` : other.is === 'meal' ? `I can’t read “${other.words}”. Like push day 1h evening.` : `“${other.words}” goes into Daily.`) : found.length > 1 ? 'One workout at a time.' : null
   return { part: found[0] ?? null, why, date, to: null }
 }
 
@@ -87,6 +109,8 @@ export function useGym() {
   const [draft, showDraft] = useState<Draft | null>(null)
   /** A whole workout in one line: "leg day yesterday 45 min, squat 80x5". The page stands on the day it names. */
   const [line, setLine] = useState('')
+  /** What looks like a slip and isn't. */
+  const [sure, setSure] = useState<readonly string[]>([])
   const aside = useMemo(() => (line.trim() ? dayAside(line, today) : null), [line, today])
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date ?? aside?.date)
   const [near, setNear] = useState<Muscle | null>(null)
@@ -103,7 +127,7 @@ export function useGym() {
   const plan = useRef(planned)
   plan.current = planned
 
-  const typed = useMemo(() => readTyped(line, { workouts, unit, today, pinned }), [line, workouts, unit, today, pinned])
+  const typed = useMemo(() => readTyped(line, { workouts, unit, today, pinned, sure }), [line, workouts, unit, today, pinned, sure])
 
   const editing = draft?.of?.id
   const others = useMemo(() => (editing ? workouts.filter((w) => w.id !== editing) : workouts), [workouts, editing])
@@ -303,6 +327,7 @@ export function useGym() {
     setSaid(null)
     setLine(text)
   }, [setSaid])
+  const itIs = useCallback((words: string) => setSure((all) => [...all, words]), [])
   /** The workout a line means, on the day you are on. What it doesn't say is what was planned, or what is usual. */
   const meant = useCallback((p: NonNullable<Typed['part']>): Draft => {
     const d = { of: null, muscles: p.muscles, lifts: p.lifts, date: typed?.date ?? pinned ?? today }
@@ -325,9 +350,11 @@ export function useGym() {
   }, [withLift, did, setSaid])
   const enterLine = useCallback(() => {
     if (!typed?.part || typed.why) return
-    if (typed.to) return void (addLifts(typed.to, typed.part.lifts) && setLine(''))
+    // Nothing gets lost: what isn't clear stays in the line, and goes to the same workout once it is.
+    const left = typed.bits.map((b) => b.words).join(', ')
+    if (typed.to) return void (addLifts(typed.to, typed.part.lifts) && setLine(left))
     saveOne(meant(typed.part), '')
-    setLine('')
+    setLine(left)
   }, [typed, meant, saveOne, addLifts])
 
   const remove = useCallback(
@@ -426,10 +453,10 @@ export function useGym() {
 
   return useMemo(
     () => ({
-      store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, enterLine, addLifts, meant,
+      store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, itIs, enterLine, addLifts, meant,
       setHovered, setNear, setBack, setSeen, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key,
     }),
-    [store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, enterLine, addLifts, meant, setHovered, setBack, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key],
+    [store, workouts, today, day, last, times, tones, lifts, unit, draft, pinned, hovered, near, back, said, burst, undoable, seen, lift, puzzled, planned, line, typed, write, itIs, enterLine, addLifts, meant, setHovered, setBack, toggle, press, stroke, pick, edit, adjust, cancel, writeLift, addLift, dropLift, save, remove, choose, look, leave, undo, forget, key],
   )
 }
 export type Gym = ReturnType<typeof useGym>

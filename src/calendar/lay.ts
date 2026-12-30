@@ -33,9 +33,12 @@ export interface Stroke {
   rough: boolean
   past: boolean
 }
+/** One without an hour: it goes to Any time of its day. */
+export type Loose = Omit<Stroke, 'time' | 'minutes' | 'rough'>
 export interface Laid {
   date: string
   strokes: Stroke[]
+  loose: Loose[]
   /** What belongs somewhere else and stays in the line. */
   left: string[]
 }
@@ -58,7 +61,8 @@ const ELSEWHERE = /^(?:i\s+)?(?:slept|sleep|woke)\b/i
 /**
  * Lays a line of several things along the day: "study physics 2h evening, gaming 1h, then gym 45 min". What has an hour stands there,
  * what has a part of the day where that is free, and everything else right behind what was said before it. What you pulled
- * yourself (`slid`) stays, and what follows it comes along. Null when the line is one thing: "buy milk, eggs" is one.
+ * yourself (`slid`) stays, and what follows it comes along. What says nothing about when goes to Any time, as long as it is
+ * something of its own. Null when the line is one thing: "buy milk, eggs" is one.
  */
 export function layDay(line: string, { today, now, date, done, start }: Where, store: Store, days: Days, slid: ReadonlyMap<string, number> = new Map()): Laid | null {
   const words = line.split(CUT).map((w) => w.trim()).filter((w) => /\p{L}{2}/u.test(w))
@@ -70,14 +74,17 @@ export function layDay(line: string, { today, now, date, done, start }: Where, s
   const named = read.find(({ is }) => is!.said.day)?.is!.date
   const all = read.map(({ w, is }) => ({ w, is: named && !is!.said.day ? atNight(readTodo(w, today, now, { date: named, done: named <= today }), w)! : is! }))
   const sized = ({ is }: (typeof all)[number]) => !!is.minutes || is.said.time
-  if (!all.some(sized) || !all.every((x) => sized(x) || (done && OWN.has(x.is.kind)))) return null
+  const lies = (x: (typeof all)[number]) => sized(x) || (done && OWN.has(x.is.kind))
+  // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is anything beside two that have their hour.
+  const many = all.filter(sized).length
+  if (!many || (many < 2 && !all.every(lies) && !all.every((x) => x.is.kind !== 'plain'))) return null
 
   const on = named ?? date
   const taken = new Map<string, Span[]>()
   const seen = new Map<string, number>()
   /** Where the one before ended. */
   let end: number | null = start ? minutesOf(start) / 60 : null
-  const lying = all.map(({ w, is }) => {
+  const lying = all.filter(lies).map(({ w, is }) => {
     const name = w.toLowerCase()
     seen.set(name, (seen.get(name) ?? 0) + 1)
     const key = `${name} ${seen.get(name)}`
@@ -114,5 +121,9 @@ export function layDay(line: string, { today, now, date, done, start }: Where, s
     const d = draftOf({ ...is, time, minutes, part: undefined }, today, now, { done: past })
     return { key, date: day, text: is.text, kind: is.kind, time, minutes, rough: !fixed || !!(is.rough && !is.part && !slid.has(key)), past: !!d.past }
   })
-  return { date: on, strokes, left }
+  const loose = all.filter((x) => !lies(x)).map(({ w, is }, i): Loose => {
+    const d = draftOf({ ...is, part: undefined }, today, now, { done: is.date < today || (is.date === today && done) })
+    return { key: `${w.toLowerCase()} any ${i}`, date: is.date, text: is.text, kind: is.kind, past: !!d.past }
+  })
+  return { date: on, strokes, loose, left }
 }

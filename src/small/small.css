@@ -2094,6 +2094,13 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.s-task-new {
+  padding: 0 13px;
+  background: none;
+  box-shadow: none;
+  outline: 1.5px dashed var(--mute);
+  outline-offset: -1.5px;
+}
 .s-task .s-tick {
   width: 40px;
   height: 42px;

@@ -58,6 +58,8 @@ export interface Food {
   estimated: Count[]
   /** An id from food/kinds.ts. */
   drawing: string
+  /** It was only kept by its words. Its numbers are 0 here and mean nothing: nobody knows them yet. */
+  unknown?: true
 }
 
 export interface Meal {
@@ -545,6 +547,14 @@ export interface Snapshot {
   file: string
   /** Set when the file exists but can't be used. Nothing is written until it is settled. */
   problem: string | null
+  /** The second place the copies go to, if you named one. */
+  second?: Second | null
+}
+export interface Second {
+  at: string
+  /** When the last copy was written there. */
+  last: string | null
+  trouble: string | null
 }
 
 export const emptyLists = () => Object.fromEntries(lists.map((list) => [list, []])) as unknown as Saved['health']
@@ -592,6 +602,7 @@ function foodsProblem(x: Record<string, unknown>): string | null {
     if (!isObject(f) || !isText(f.name, 1, 200) || !isText(f.amount, 0, 200)) return 'one of its foods is not valid'
     if (!isGrams(f.protein) || !isGrams(f.carbs) || !isGrams(f.fat)) return 'one of its numbers is not valid'
     if (f.grams !== undefined && !isGrams(f.grams)) return 'one of its weights is not valid'
+    if (f.unknown !== undefined && f.unknown !== true) return 'one of its foods is not valid'
     if (f.calories !== undefined && !isNumber(f.calories, 0, LIMITS.calories)) return 'one of its calories is not valid'
     if (!Array.isArray(f.estimated) || typeof f.drawing !== 'string') return 'one of its foods is not valid'
   }

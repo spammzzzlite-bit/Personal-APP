@@ -89,6 +89,8 @@ function DayView({ world }: { world: World }) {
   const day = days.on(date)
   const dues = day.exams.filter((t) => !t.time)
   const said = date <= today && mode === 'did' && !planning
+  /** What of the line that is being written has no hour. */
+  const loose = cal.laid?.loose.filter((x) => x.date === date) ?? []
   const chip = (e: (typeof exams)[number]) => (
     <button key={e.todo.id} type="button" className="s-exam" data-role={e.role} aria-label={`${e.todo.text}, ${e.todo.date < today ? examWhen(e.todo, today) : e.days ? `in ${e.days} day${e.days > 1 ? 's' : ''}` : 'today'}`} onClick={() => cal.pickUp(e.todo)}>
       {e.todo.date >= today && <b>{e.days}</b>}<span><b>{e.todo.text}</b><small>{e.todo.date < today ? examWhen(e.todo, today) : e.days === 0 ? 'today' : e.days === 1 ? 'day left' : 'days left'}</small></span>
@@ -97,8 +99,9 @@ function DayView({ world }: { world: World }) {
   return (
     <>
       <div className="s-loose" data-own>
-        {(day.tasks.length > 0 || dues.length > 0) && (
+        {(day.tasks.length > 0 || dues.length > 0 || loose.length > 0) && (
           <div className="s-slide" role="group" aria-label="Without an hour">
+            {loose.map((x) => <span key={x.key} className="s-task s-task-new" style={inkOf(x.kind)}><b>{x.text}</b></span>)}
             {[...dues, ...day.tasks].map((t) => (
               <span key={t.id} className="s-task" data-done={!!t.done || undefined} data-big={isBig(t) || undefined} data-id={t.id} style={inkOf(t.kind)}>
                 {date <= today && <button type="button" className="s-tick" aria-pressed={!!t.done} aria-label={t.done ? `${t.text} is not done after all` : `${t.text} is done`} onClick={() => cal.tick(t)}><Check on={!!t.done} size={20} /></button>}

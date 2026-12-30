@@ -19,6 +19,8 @@ export interface Source {
   dim?: boolean
   /** Only being tried out. */
   ghost?: boolean
+  /** It has no numbers yet: one thin grey thread that leads nowhere. */
+  open?: boolean
   /** Its dashes don't run. */
   still?: boolean
 }
@@ -298,6 +300,19 @@ export class Threads {
 
     if (this.seek) this.drawSeekers(ctx, s, line)
 
+    for (const x of s.sources.filter((x) => x.open)) {
+      const g = ctx.createLinearGradient(s.x0, 0, s.x0 + wide * 0.8, 0)
+      g.addColorStop(0, this.paint.start)
+      g.addColorStop(0.5, this.paint.start)
+      g.addColorStop(1, 'transparent')
+      ctx.globalAlpha = this.looks.get(x.key)?.alpha ?? 1
+      ctx.strokeStyle = g
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(s.x0 - 6, x.y)
+      ctx.bezierCurveTo(s.x0 + wide * 0.26, x.y, s.x0 + wide * 0.5, x.y + 5, s.x0 + wide * 0.8, x.y + 13)
+      ctx.stroke()
+    }
     // Everything of one meal that goes to one end is a single stroke, so hundreds of threads cost next to nothing.
     const groups = new Map<string, Thread[]>()
     for (const t of this.threads.values()) {

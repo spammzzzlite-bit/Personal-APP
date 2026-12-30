@@ -3,7 +3,7 @@ import type { Lists } from '../data/format'
 import { backUp } from '../data/store'
 import { slotsOn } from '../calendar/days'
 import { shows } from '../daily/useHabits'
-import { kcalText, macros, mealsOn, readyFrom } from '../food/meals'
+import { kcalText, macros, mealsOn, readyFrom, withoutText } from '../food/meals'
 import { agoText, lastOf, musclesOf, nameFor } from '../health/workouts'
 import { daysBetween } from '../data/dates'
 import type { Taken } from '../health/useUndo'
@@ -37,7 +37,7 @@ const lately = ({ gym, today }: World) => {
 }
 const eatenToday = ({ food, today }: World) => {
   const foods = mealsOn(food.meals, today).flatMap((m) => m.foods)
-  return foods.length ? `${kcalText(foods)} today` : 'what you ate, day by day'
+  return foods.length ? [`${kcalText(foods)} today`, withoutText(foods)].filter(Boolean).join(', ') : 'what you ate, day by day'
 }
 
 const taken = (t: Taken | null, none: string) => (t ? `${t.what}, in ${t.where}` : none)

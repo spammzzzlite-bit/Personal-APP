@@ -8,7 +8,7 @@ import { aboutLesson, dayName, inDays, longDay, range } from '../calendar/say'
 import { SkyIcon, skyOf } from '../calendar/skies'
 import { longText, nightOf, nightsTo, spanText } from '../daily/sleep'
 import { mlText } from '../daily/useHabits'
-import { gramsOf, isRough, kcalOf, macros, mealsOn } from '../food/meals'
+import { gramsOf, isBlank, isRough, kcalOf, kcalText, macros, mealsOn, NONE_YET, withoutText } from '../food/meals'
 import { setText } from '../health/lifts'
 import type { Muscle } from '../health/muscles'
 import type { Step } from '../health/useUndo'
@@ -109,7 +109,7 @@ function Change({ s, world, date, small }: { s: Step; world: World; date: string
     const m = s.is as Meal
     const had = mealsOn(food.meals, date).flatMap((x) => x.foods)
     const all = [...had, ...m.foods]
-    const say = (foods: Meal['foods']) => `${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()} kcal`
+    const say = kcalText
     return <Part name={`Eaten ${day}`}><Big then={had.length ? say(all) : undefined}>{say(had.length ? had : m.foods)}</Big>{!small && <><h3>{m.name}</h3><Split foods={m.foods} /><p className="any-note">{m.foods.map((f) => [f.amount, f.name.toLowerCase()].filter(Boolean).join(' ')).join(', ')}</p></>}</Part>
   }
   if (s.list === 'workouts' && s.is) {
@@ -168,7 +168,7 @@ function Numbers({ world, date }: { world: World; date: string }) {
   const taken = new Set(day.doses.map((d) => d.supplement)).size
   const all: [string, string][] = [
     ...(day.sleep ? [[longText(nightOf(day.sleep).to - nightOf(day.sleep).from), 'sleep'] as [string, string]] : []),
-    ...(foods.length ? [[`${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()}`, 'kcal'] as [string, string]] : []),
+    ...(foods.length ? [isBlank(foods) ? ['?', NONE_YET] as [string, string] : [`${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()}`, ['kcal', withoutText(foods, 1)].filter(Boolean).join(' ')] as [string, string]] : []),
     ...(day.weight ? [[weightText(valueIn(day.weight, daily.unit)), daily.unit] as [string, string]] : []),
     ...(day.steps ? [[day.steps.count.toLocaleString(), 'steps'] as [string, string]] : []),
     ...(day.water ? [[mlText(day.water.ml).replace(/ \S+$/, ''), `${mlText(day.water.ml).split(' ').at(-1)} water`] as [string, string]] : []),
@@ -291,7 +291,7 @@ function ThingPane({ look, world, onGo }: { look: Extract<Look, { is: 'thing' }>
     case 'meals': case 'usuals': {
       const m = t.list === 'meals' ? itemOf(store, 'meals', t.id) : itemOf(store, 'usuals', t.id)
       if (!m) break
-      return <>{head(t.title, t.list === 'meals' ? `${day}, ${clockText((m as Meal).time)}` : 'A usual meal, not logged yet')}<Big>{isRough(m.foods) ? '~' : ''}{kcalOf(m.foods).toLocaleString()} kcal</Big><Split foods={m.foods} />{m.foods.slice(0, 5).map((f, i) => <p key={i} className="any-pair"><span>{f.name}</span><b>{f.amount}</b></p>)}{times}</>
+      return <>{head(t.title, t.list === 'meals' ? `${day}, ${clockText((m as Meal).time)}` : 'A usual meal, not logged yet')}<Big>{kcalText(m.foods)}</Big><Split foods={m.foods} />{m.foods.slice(0, 5).map((f, i) => <p key={i} className="any-pair"><span>{f.name}</span><b>{f.amount}</b></p>)}{times}</>
     }
     case 'weights': { const w = itemOf(store, 'weights', t.id); if (!w) break; return <>{head(t.title, `Weighed ${day}, with the four weeks before`)}<Dots world={world} date={date} value={valueIn(w, daily.unit)} /></> }
     case 'steps': return <>{head(t.title, `${day}, with the week before`)}<Bars days={days} values={days.map((d) => daily.stepsBy.get(d)?.count ?? 0)} /></>

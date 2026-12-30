@@ -10,7 +10,7 @@ import { step, useUndo } from '../health/useUndo'
 import { musclesOf, nameFor } from '../health/workouts'
 import { clamp, reducedMotion } from '../motion'
 import { newPiece } from '../wall/pieces'
-import { NOTHING, sameQuestion, type Question, type Rule } from './ask'
+import { tellingOf, NOTHING, sameQuestion, type Question, type Rule } from './ask'
 import { stretchOf, weeksOf } from './arrange'
 import { answers, Live } from './live'
 import { linesFor, middleOf, offersFor, type Offer } from './offers'
@@ -99,7 +99,13 @@ export function usePatterns() {
   }, [live])
   const sort = useCallback((sorted = !live.state.sorted) => live.set({ sorted: sorted && now.current.table.written > 0, hovered: null, pinned: null }), [live])
   /** What a question is about, to see it in the squares. */
-  const about = useCallback((q: Question) => q.rules.map((r) => r.row).find(isRow) ?? live.state.thing, [live])
+  const about = useCallback((q: Question) => {
+    const own = q.rules.map((r) => r.row).find(isRow)
+    if (own !== 'sky') return own ?? live.state.thing
+    // How a day was explains itself with itself: the squares show what was most different on those days.
+    const { table, shown } = now.current
+    return tellingOf(answerTo(table, q, stretchOf(table, live.state.back), shown)) ?? own
+  }, [live, answerTo])
   /** Brings a stretch of days onto the page. */
   const reveal = useCallback((q: Question) => {
     const { table: t } = now.current

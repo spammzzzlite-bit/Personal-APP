@@ -236,8 +236,9 @@ const DONE = new Set(['study', 'fun', 'walk', 'read', 'people', 'home', 'shop', 
 function laidOut(text: string, { today, hour, todos, calendar: { days }, gym: { store } }: World, now: number): Reading[] {
   const laid = layLine(text, { today, now, evening: hour >= EVENING }, store, days)
   if (!laid) return []
-  const past = laid.strokes.every((x) => x.past)
+  const past = [...laid.strokes, ...laid.loose].every((x) => x.past)
   const drafts = laid.strokes.map((x): Draft => ({ text: x.text, date: x.date, time: x.time, minutes: x.minutes, kind: x.kind, said: { day: true, time: !x.rough }, ...(x.rough ? { rough: true } : {}), ...(x.past ? { past: true } : {}) }))
+    .concat(laid.loose.map((x): Draft => ({ text: x.text, date: x.date, time: null, kind: x.kind, said: { day: true, time: false }, ...(x.past ? { past: true } : {}) })))
   const all = drafts.map((d) => ({ title: d.text, detail: draftWhen(d, today), area: areaOf(d.kind) }))
   return [{
     key: 'laid', area: 'calendar', sure: past ? 0.92 : 0.9, verb: past ? 'Log' : 'Add', title: `${past ? 'Done' : 'To do'}: ${join(all.map((x) => x.title))}`, detail: all.map((x) => `${x.title}, ${x.detail}`).join('. '),

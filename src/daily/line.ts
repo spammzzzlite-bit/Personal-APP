@@ -1,7 +1,7 @@
 import type { Lift, Meal, Supplement, Unit, Usual, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
 import { mealParts, parts, type PartId } from '../day/parts'
-import type { Ready } from '../food/meals'
+import { isKnown, type Ready } from '../food/meals'
 import { readLift } from '../health/lifts'
 import { muscles, starters, type Muscle } from '../health/muscles'
 import { minutesOf, parseDuration, timeOf } from '../health/workouts'
@@ -109,7 +109,7 @@ function half(workouts: Workout[]): 'a' | 'p' | undefined {
  * One workout: its muscles, and when and how long it was, in any order. The hours are read like everywhere (words/when.ts).
  * With no muscle in it `muscles` is empty, for "gym 6 to 7:30, chest and triceps". Null when any word is about something else.
  */
-function readGym(text: string, { workouts, latest }: Pick<Known, 'workouts' | 'latest'>): (Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> & { gym: boolean }) | null {
+export function readGym(text: string, { workouts, latest }: Pick<Known, 'workouts' | 'latest'>): (Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> & { gym: boolean }) | null {
   const rest = new Rest(` ${text.toLowerCase().replace(/(\d{1,2})(?=\s+(?:in the\s+)?(?:morning|evening|afternoon|night)\b)/, (n, _, at: number, all: string) => (Number(n) > 12 || /[:.-]$|\b(?:at|to|till)\s*$/.test(all.slice(0, at)) ? n : `at ${n}`)).replace(/\btonight\b/, 'at night')} `)
   let part = takePart(rest, true) as PartId | null
   // "push day 1:15" is how long. "legs 6:30" is when.
@@ -149,7 +149,7 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
   if (!/\p{L}{2}/u.test(name)) return null
   const asked = plain(name)
   const usual = known.usuals.find((u) => plain(u.name) === asked)
-  const had = usual ? null : known.meals.filter((m) => plain(m.name) === asked).sort((a, b) => a.changed.localeCompare(b.changed)).at(-1)
+  const had = usual ? null : known.meals.filter((m) => isKnown(m) && plain(m.name) === asked).sort((a, b) => a.changed.localeCompare(b.changed)).at(-1)
   const ready = usual ? { key: usual.id, name: usual.name, foods: usual.foods, usual: usual.id } : had ? { key: had.id, name: had.name, foods: had.foods, usual: had.usual } : null
   return { is: 'meal', words: text, name: ready?.name ?? name, slot, ready }
 }

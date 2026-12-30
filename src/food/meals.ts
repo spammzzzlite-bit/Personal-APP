@@ -21,12 +21,27 @@ export const guessText = (x: number, guess: boolean) => `${guess && x > 0 ? '~' 
 
 export const gramsOf = (foods: Food[]): Grams =>
   Object.fromEntries(macros.map(({ id }) => [id, tenth(foods.reduce((sum, f) => sum + f[id], 0))])) as Grams
-export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f[macro] > 0 && f.estimated.includes(macro))
+/** A meal, or a day, of which something has no numbers. Its sums are of the rest, and never said without it. */
+export const isOpen = (foods: Food[]) => foods.some((f) => f.unknown)
+/** Nothing of it has numbers. */
+export const isBlank = (foods: Food[]) => foods.length > 0 && foods.every((f) => f.unknown)
+export const NONE_YET = 'no numbers yet'
+/** "without poha and chai", beside every sum of a day it isn't in. */
+export function withoutText(foods: Food[], room = 2): string {
+  const names = foods.filter((f) => f.unknown).map((f) => (f.name.length > 26 ? `${f.name.slice(0, 24).trimEnd()}…` : f.name[0].toLowerCase() + f.name.slice(1)))
+  if (!names.length) return ''
+  const more = names.length - room
+  return `without ${more > 0 ? `${names.slice(0, room).join(', ')} and ${more} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]}`
+}
+/** What can be put into the log, or tried out again: it has its numbers. */
+export const isKnown = (m: { foods: Food[] }) => !isOpen(m.foods)
+export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f.unknown || (f[macro] > 0 && f.estimated.includes(macro)))
 export const kcalOf = (foods: Food[]) => Math.round(foods.reduce((sum, f) => sum + caloriesOf(f), 0))
 /** Calories are a guess when they are one themselves, or are worked out from one. */
-export const isRough = (foods: Food[]) => foods.some((f) => (f.calories === undefined ? macros.some(({ id }) => isGuess([f], id)) : f.estimated.includes('calories') && f.calories > 0))
-export const kcalText = (foods: Food[]) => `${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()} kcal`
+export const isRough = (foods: Food[]) => foods.some((f) => f.unknown || (f.calories === undefined ? macros.some(({ id }) => isGuess([f], id)) : f.estimated.includes('calories') && f.calories > 0))
+export const kcalText = (foods: Food[]) => (isBlank(foods) ? NONE_YET : `${isRough(foods) ? '~' : ''}${kcalOf(foods).toLocaleString()} kcal`)
 export const sumText = (foods: Food[]) => {
+  if (isBlank(foods)) return NONE_YET
   const g = gramsOf(foods)
   return `${kcalText(foods)}, ` + macros.map(({ id, name }) => `${guessText(g[id], isGuess(foods, id))} g ${name.toLowerCase()}`).join(', ')
 }
@@ -102,7 +117,7 @@ export function fitting(words: string, usuals: Usual[], meals: Meal[], count = 4
     else found.set(name, { ...now, times: now.times + 1, ...(last > now.last && !now.usual ? { foods: one.foods, last } : {}) })
   }
   usuals.forEach((u) => look(u, u.id))
-  meals.forEach((m) => look(m))
+  meals.filter(isKnown).forEach((m) => look(m))
   return [...found.values()].sort((a, b) => b.times - a.times || b.last.localeCompare(a.last)).slice(0, count)
 }
 

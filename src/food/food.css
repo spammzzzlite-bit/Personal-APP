@@ -893,3 +893,22 @@
   font-weight: 650;
   animation: fade 0.12s;
 }
+
+/* A meal by its words alone: it stands there in grey, and nothing counts it as none. */
+.flow-line[data-open] .flow-name b {
+  color: var(--mute);
+}
+.desk-words .open-meals {
+  align-items: center;
+}
+.desk-words .open-meals p {
+  margin: 0;
+}
+.table .tell > span {
+  flex: 1;
+  color: var(--mute);
+  font-size: 15px;
+}
+.count::placeholder {
+  color: var(--mute);
+}

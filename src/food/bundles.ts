@@ -2,6 +2,7 @@ import type { Food } from '../data/format'
 import { deskPlaces } from '../health/places'
 import type { Stage } from '../layout'
 import { splitOf } from './energy'
+import { isBlank } from './meals'
 import { ends, type End, type Source } from './threads'
 
 /** One thread is this much, in kcal. */
@@ -95,7 +96,7 @@ export function layFlow(stage: Stage, groups: Group[], seeks: boolean, held: { g
   }
   return {
     rows, tops, talls, ats, gap, start,
-    sources: groups.map((g, i) => ({ key: g.key, count: counts[i], y: rows[i].y, dim: g.dim, ghost: g.ghost, still: g.still })),
+    sources: groups.map((g, i) => ({ key: g.key, count: counts[i], y: rows[i].y, open: isBlank(g.foods), dim: g.dim, ghost: g.ghost, still: g.still })),
     seeking: seeks ? { y: y + (SEEKING - 48) / 2, tall: 48 } : null,
   }
 }

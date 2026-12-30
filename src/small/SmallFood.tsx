@@ -5,7 +5,7 @@ import { splitOf } from '../food/energy'
 import { About, Box, Composer, Slots, Table, Waiting } from '../food/FoodPanel'
 import { Aim, lenses, usePhotos } from '../food/FoodWorld'
 import { amountOf, useFoodBars } from '../food/foodBars'
-import { gramsOf, isGuess, kcalOf, kcalText, partText, sumGrams } from '../food/meals'
+import { gramsOf, isBlank, isGuess, kcalOf, kcalText, partText, sumGrams } from '../food/meals'
 import { PORTION, type FoodState, type Lens } from '../food/useFood'
 import { Viewfinder } from '../food/Viewfinder'
 import type { Food, Meal } from '../data/format'
@@ -85,7 +85,7 @@ function Measured({ food }: { food: FoodState }) {
         {lenses.map((l) => (
           <button key={l.id} type="button" aria-pressed={lens === l.id} {...still} onClick={() => food.setLens(l.id)}>
             <span>{l.id !== 'calories' && <i className={l.id} />}{l.name}</span>
-            <b>{l.id === 'calories' ? kcalText(foods).replace(' kcal', '') : `${isGuess(foods, l.id) ? '~' : ''}${sumGrams(grams[l.id])} g`}</b>
+            <b>{isBlank(foods) ? '–' : l.id === 'calories' ? kcalText(foods).replace(' kcal', '') : `${isGuess(foods, l.id) ? '~' : ''}${sumGrams(grams[l.id])} g`}</b>
           </button>
         ))}
       </div>
@@ -130,7 +130,7 @@ function OneMeal({ food, meal, from, to, most, onHold }: { food: FoodState; meal
     <li>
       <button type="button" className="s-meal-line" aria-label={`${meal.name}, ${kcalText(meal.foods)}. Open it`} onClick={() => food.edit(real)}>
         <b>{meal.name}</b><span>{amountOf(meal.foods, lens).replace(/ (protein|carbs|fat)$/, '')}</span>
-        <small>{aboutTime(meal.time, meal.rough)}, {(['protein', 'carbs', 'fat'] as const).map((id) => `${isGuess(meal.foods, id) ? '~' : ''}${sumGrams(g[id])} g ${id}`).join(', ')}</small>
+        <small>{aboutTime(meal.time, meal.rough)}{!isBlank(meal.foods) && ', '}{!isBlank(meal.foods) && (['protein', 'carbs', 'fat'] as const).map((id) => `${isGuess(meal.foods, id) ? '~' : ''}${sumGrams(g[id])} g ${id}`).join(', ')}</small>
       </button>
       <div className="s-run" data-own>
         <div className="s-part" style={{ marginLeft: `${(from / most) * 100}%`, width: `${((to - from) / most) * 100}%` }}><Colours foods={meal.foods} lens={lens} /></div>

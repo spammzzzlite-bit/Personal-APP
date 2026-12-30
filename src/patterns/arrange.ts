@@ -7,8 +7,8 @@ import { rowOf, weekdayAt, type Row, type RowId, type Table } from './rows'
  * A day is its place in the table everywhere; below 0 is before the first one, from `n` on is still to come.
  */
 
-/** The weeks on the page: a year, and while there is less than that, some weeks to come as well. */
-const [FEWEST, YEAR, AHEAD] = [34, 53, 4]
+/** The weeks on the page: a year at most. Until then what there is, large, with some weeks to come; the squares get smaller as days come in. */
+const [FEWEST, YEAR, AHEAD] = [14, 53, 6]
 export interface Weeks {
   /** The Monday at the top left. */
   from: number

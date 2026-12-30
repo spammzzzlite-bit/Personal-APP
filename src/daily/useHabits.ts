@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Dose, Food, Meal, Sleep, Steps, Supplement, Target, Unit, Water, Weight, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
-import { addDays, dateKey, dayText, daysBetween, minutesNow } from '../data/dates'
+import { addDays, dateKey, dayText, daysBetween, minutesNow, TURN } from '../data/dates'
 import { setChoice, useStore } from '../data/store'
 import { roughly } from '../day/parts'
 import { estimate } from '../food/estimate'
@@ -18,7 +18,7 @@ import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn,
 import { dayAside } from '../words/when'
 import { readLine, type Known, type Part } from './line'
 import { apart } from './apart'
-import { LATEST, longText, nightOf, nightsTo, offered, savedAs, usualOf, type Night } from './sleep'
+import { LATEST, longText, nightOf, nightsTo, offered, untilNow, savedAs, usualOf, type Night } from './sleep'
 
 /** What the bars along the bottom are about. */
 export const shows = [{ id: 'sleep', name: 'Sleep' }, { id: 'steps', name: 'Steps' }, { id: 'water', name: 'Water' }, { id: 'supplements', name: 'Supplements' }] as const
@@ -209,7 +209,14 @@ export function useHabits() {
   const nights = useMemo(() => nightsTo(sleptBy, day, 28), [sleptBy, day])
   const usual = useMemo(() => usualOf(nights), [nights])
   /** Your usual night, for a day without one. */
-  const offer = useMemo(() => (day === on && !sleptBy.has(on) ? offered(usualOf(nightsTo(sleptBy, on, 14)) ?? usual, latestOn(on)) : null), [day, on, sleptBy, usual, latestOn])
+  const [offer, early] = useMemo((): [Night | null, boolean] => {
+    if (day !== on || sleptBy.has(on)) return [null, false]
+    const habit = usualOf(nightsTo(sleptBy, on, 14)) ?? usual
+    const is = offered(habit, latestOn(on))
+    // The page is open in the morning, so you are up, also before your usual hour.
+    const now = !is && on === today && isMorning(minutesNow()) ? untilNow(habit, minutesNow()) : null
+    return [is ?? now, !!now]
+  }, [day, on, sleptBy, usual, latestOn, today])
   const rest = useCallback((night: Night | null, { date = on, done = true }: { date?: string; done?: boolean } = {}) => {
     if (night && !done) return setDreaming({ date, night })
     setDreaming(null)
@@ -485,6 +492,17 @@ export function useHabits() {
     setSaid(null)
   }, [today, setPinned, setSaid])
 
+  /** Nothing of all this was ever written down. */
+  const blank = !steps.length && !water.length && !sleeps.length && !doses.length && !weights.length && !pulling && !sliding && !dreaming
+  /** Before noon the night is what is new: as long as it isn't written down, the page asks for it. */
+  const morning = day === today && on === today && !pinned && !weeks && !text && !blank && !sleptBy.has(today) && !dreaming && isMorning(minutesNow())
+  /** The day before, with the cursor in the line: what wasn't written down last night. */
+  const toYesterday = useCallback(() => {
+    setPinned(addDays(today, -1))
+    setSaid(null)
+    setTimeout(() => document.querySelector<HTMLElement>('.headline input[data-line]')?.focus({ preventScroll: true }))
+  }, [today, setPinned, setSaid])
+
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
     const typing = el.tagName === 'INPUT'
@@ -508,6 +526,11 @@ export function useHabits() {
       keep()
       return true
     }
+    if (e.key === 'Enter' && morning && offer && !e.repeat && (inLine || (!typing && !editing && (!byTab() || el.tagName !== 'BUTTON')))) {
+      e.preventDefault()
+      rest(offer)
+      return true
+    }
     if (e.key === 'Enter' && (inLine || (text && !typing && (!byTab() || el.tagName !== 'BUTTON')))) {
       enter()
       return true
@@ -526,13 +549,11 @@ export function useHabits() {
       return true
     }
     return typing || !!el.closest('[data-arrows]')
-  }, [undo, asking, editing, text, pinned, weeks, cancelAsk, write, setPinned, keep, enter])
+  }, [undo, asking, editing, text, pinned, weeks, cancelAsk, write, setPinned, keep, enter, morning, offer, rest])
   useEffect(() => {
     if (store.problem) reset()
   }, [store.problem, reset])
 
-  /** Nothing of all this was ever written down. */
-  const blank = !steps.length && !water.length && !sleeps.length && !doses.length && !weights.length && !pulling && !sliding && !dreaming
   const trip = useMemo(() => journey(steps), [steps])
   /** The oldest day there is anything on, for how far the bars go back. */
   const first = useMemo(() => [...steps, ...water, ...doses, ...weights, ...sleeps].reduce((most, x) => Math.max(most, daysBetween(x.date, today)), 0), [steps, water, doses, weights, sleeps, today])
@@ -551,21 +572,23 @@ export function useHabits() {
   }, [list, dosesBy])
 
   return useMemo(() => ({
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
-    choose, look, leave, undo, forget, key,
+    choose, look, leave, undo, forget, key, toYesterday,
   }), [
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, write, without, enter, cancelAsk, setHovered, setBack,
-    choose, look, leave, undo, forget, key,
+    choose, look, leave, undo, forget, key, toYesterday,
   ])
 }
+/** From when the day begins until noon. */
+export const isMorning = (minutes: number) => minutes >= TURN * 60 && minutes < 720
 export type Habits = ReturnType<typeof useHabits>
 const withRough = ({ time, rough }: { time: string; rough: boolean }) => ({ time, ...(rough ? { rough } : {}) })

@@ -19,14 +19,15 @@ const inField = (e: Event) => e.target instanceof Element && e.target.matches(FI
 export function Catching({ it, off, own, wall, small }: { it: LaterState; off: boolean; own: boolean; wall: boolean; small: boolean }) {
   const { live, keep } = it
   const [over, setOver] = useState(false)
-  const latest = useRef({ own, wall, keep })
-  latest.current = { own, wall, keep }
+  const latest = useRef({ own, wall, keep, off })
+  latest.current = { own, wall, keep, off }
   useEffect(() => {
-    if (off) return
     const take = (from: DataTransfer | null, words: boolean): boolean => {
       const text = from?.getData('text/plain') || from?.getData('text/uri-list').split('\n').find((l) => !l.startsWith('#')) || ''
       if (isRefused(text)) { live.set({ kept: null, says: { text: 'That is no web address, so it isn’t kept.', key: performance.now() } }); return words }
       if (!hasLink(text) && !(words && text.trim().length > 1)) return false
+      // Nothing goes over a file that can't be read, and it isn't kept in secret either.
+      if (latest.current.off) { live.set({ kept: null, says: { text: 'This isn’t kept: your data can’t be read right now. Bring back a copy first, in Backups.', key: performance.now(), long: true } }); return true }
       const draft = readPaste(text)
       if (!draft) return false
       latest.current.keep(withTitle(draft, from?.getData('text/html') ?? ''))
@@ -70,7 +71,7 @@ export function Catching({ it, off, own, wall, small }: { it: LaterState; off: b
     const all = [['paste', onPaste], ['dragstart', begins], ['dragend', ends], ['dragover', onOver], ['dragleave', onLeave], ['drop', onDrop]] as [string, EventListener][]
     for (const [name, f] of all) window.addEventListener(name, f, true)
     return () => { for (const [name, f] of all) window.removeEventListener(name, f, true) }
-  }, [off, live])
+  }, [live])
   return (
     <>
       {over && <div className="lt-drop on-desk of-later" role="status"><p>Let go to keep it for later</p></div>}
@@ -91,11 +92,11 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
   latest.current = it
   useEffect(() => {
     if ((!kept && !says) || held) return
-    const timer = setTimeout(() => live.set({ kept: null, says: null }), kept ? SAYS : 4000)
+    const timer = setTimeout(() => live.set({ kept: null, says: null }), kept || says?.long ? SAYS : 4000)
     return () => clearTimeout(timer)
   }, [kept, says, held, live])
   useEffect(() => {
-    if (!shown) return
+    if (!shown || kept?.apart) return
     let pressed = -QUICK
     let mine = false
     const onKey = (e: KeyboardEvent) => {
@@ -118,7 +119,7 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [shown, kept?.id])
+  }, [shown, kept?.id, kept?.apart])
   /** On Home it stands where what was just done is said, and not over the dial (front/Front.tsx). */
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => { const el = document.getElementById('dl-kept'); if (el !== slot) setSlot(el) })
@@ -129,8 +130,9 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
     <div className="lt-kept on-desk" data-home={!!slot || undefined} data-small={small || undefined} role="status" key={kept?.key ?? says!.key} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
       {shown ? (
         <>
-          <p><span>{kept!.says}{parts > 1 && `, ${parts} parts`}</span><b>{nameOf(slip)}</b></p>
-          <button type="button" className="lt-turn" aria-pressed={!!slip.must} {...still} onClick={() => it.turnKept()}>Must learn{!small && <kbd>M</kbd>}</button>
+          <p><span>{kept!.says}{!kept!.apart && parts > 1 && `, ${parts} parts`}</span><b>{kept!.apart ? kept!.apart.names : nameOf(slip)}</b></p>
+          {!kept!.apart && !slip.name && parts > 1 && slip.parts!.every((p) => p.link) && <button type="button" className="act lt-apart" {...still} onClick={() => it.keepApart(slip)}>Keep them apart</button>}
+          {!kept!.apart && <button type="button" className="lt-turn" aria-pressed={!!slip.must} {...still} onClick={() => it.turnKept()}>Must learn{!small && <kbd>M</kbd>}</button>}
           <button type="button" className="quiet" {...still} onClick={() => it.unkeep()}>Undo</button>
         </>
       ) : <p><b>{says!.text}</b></p>}

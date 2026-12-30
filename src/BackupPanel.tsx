@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { countText, differsText, kindText, shortCount, whenText } from './copies'
 import { countsOf } from './data/format'
-import { backUp, restore, useStore } from './data/store'
+import { backUp, keepAlsoIn, restore, useStore } from './data/store'
 
 /** Where your data is, and every copy of it. Each is one click away. */
 export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
@@ -89,6 +89,7 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
       ) : (
         <p className="backups-none">No copies yet. The app also makes one by itself on each day you use it.</p>
       )}
+      {!store.problem && <SecondPlace busy={busy} run={run} />}
       <div className="backups-more">
         {!store.problem && <a className="quiet" href="/api/download" download>Download a copy</a>}
         <button type="button" className="quiet" onClick={() => chooser.current?.click()}>Restore from a file</button>
@@ -98,5 +99,40 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
         <input ref={chooser} type="file" accept=".json,application/json" hidden onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = '' }} />
       </div>
     </div>
+  )
+}
+
+/** Programs that send what is in their folder somewhere else. The app doesn't, but they would. */
+const SENDS = /\b(onedrive|dropbox|google drive|icloud)/i
+/** One more folder that gets every copy, like a stick. Nothing is sent: the laptop writes there itself. */
+function SecondPlace({ busy, run }: { busy: boolean; run: (job: () => Promise<void>) => Promise<void> }) {
+  const { second } = useStore()
+  const [text, setText] = useState<string | null>(null)
+  const [no, setNo] = useState<string | null>(null)
+  const set = (at: string | null) => run(async () => {
+    const why = await keepAlsoIn(at)
+    setNo(why)
+    if (!why) setText(null)
+  })
+  const sends = (text ?? second?.at ?? '').match(SENDS)?.[1]
+  if (text === null) return (
+    <div className="backups-second">
+      {second ? (
+        <>
+          <p><b>Also kept in {second.at}</b><small>{second.trouble && <>{second.trouble}<br /></>}{second.last ? `The last copy there is from ${whenText(second.last).replace('Today', 'today').replace('Yesterday', 'yesterday')}.` : 'No copy is there yet.'}{sends && ` ${sends} may send that folder on by itself.`}</small></p>
+          <span><button type="button" className="quiet" onClick={() => setText(second.at)}>Change</button><button type="button" className="quiet" disabled={busy} title="What is there stays there" onClick={() => set(null)}>Stop</button></span>
+        </>
+      ) : <button type="button" className="quiet" onClick={() => setText('')}>Also keep a copy in another folder, like a stick</button>}
+    </div>
+  )
+  return (
+    <form className="backups-second" onSubmit={(e) => { e.preventDefault(); void set(text) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setText(null); setNo(null) } }}>
+      <label>
+        Also keep a copy in
+        <input autoFocus value={text} maxLength={1000} spellCheck={false} autoComplete="off" placeholder="E:\Copies" onChange={(e) => { setText(e.target.value); setNo(null) }} />
+      </label>
+      <button type="submit" className="solid" disabled={busy || !text.trim()}>Keep</button>
+      <small role={no ? 'alert' : undefined}>{no ?? `A folder that is there already. One copy a day goes there, and each one you make, with the pictures inside.${sends ? ` ${sends} may send that folder on by itself.` : ''}`}</small>
+    </form>
   )
 }

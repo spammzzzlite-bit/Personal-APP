@@ -105,9 +105,8 @@ export function Drawer({ it, side, w, h, k, small = false }: { it: LaterState; s
 
   const lift = lifted ? Math.min(wants(lifted), base - up[i] - 8) : 0
   const inset = lifted ? narrower(up[i]) : 0
-  /** About as high as it is when it is out: near its place, but whole. */
-  const tall = lifted ? 196 + (small ? 46 : 0) + (lifted.parts?.length ?? 0) * 35 + (nameOf(lifted).length > (small ? 24 : 32) ? 31 : 0) + (lifted.note ? 24 : 0) : 0
-  const top = lifted ? clamp(base - up[i] - 270, 10, Math.max(10, base + FRONT - 16 - tall)) : 0
+  /** Near its place, but whole: the air over it gives way before it does. */
+  const air = lifted ? Math.max(0, base - up[i] - 280) : 0
   const sideways = dx ? `translate(${dx.toFixed(1)}px, ${(-Math.abs(dx) * 0.05).toFixed(1)}px) rotate(${(dx * 0.012).toFixed(2)}deg)` : undefined
   return (
     <section className="lt-drawer" data-over={over === side || undefined} data-moving={dx ? '' : undefined} style={{ width: w, height: h }} aria-label={SIDES.find((s) => s.id === side)!.name}>
@@ -130,8 +129,10 @@ export function Drawer({ it, side, w, h, k, small = false }: { it: LaterState; s
         {lifted && !isOut && !!dx && <div className="lt-lift lt-carried" style={{ top: base - up[i] - lift, left: inset, right: inset, height: lift + 46, transform: sideways }}><Peek it={it} slip={lifted} room={lift + 20} /></div>}
         {!n && <p className="lt-nothing">{text.trim() ? 'Nothing on this side fits.' : side === 'must' ? 'What you have to learn stands here. Pull something over, or press M on it.' : 'What you might learn stands here.'}</p>}
         {isOut && (
-          <div className="lt-card" role="group" aria-label={nameOf(lifted)} data-pulled={pulled || undefined} key={lifted.id} style={{ top, maxHeight: base + FRONT - top - 8, transform: sideways }} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, a, textarea, ol')) press(e, lifted) }}>
+          <div className="lt-out-of" style={{ height: base + FRONT - 18 }}><i style={{ flexBasis: air }} />
+          <div className="lt-card" role="group" aria-label={nameOf(lifted)} data-pulled={pulled || undefined} key={lifted.id} style={{ transform: sideways }} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button, a, textarea, ol')) press(e, lifted) }}>
             <Whole key={`${nameOf(lifted)}/${lifted.note}`} it={it} slip={lifted} small={small} />
+          </div>
           </div>
         )}
       </div>

@@ -21,7 +21,6 @@ import { endOf, roleOf } from '../todos/words'
 import { clamp } from '../motion'
 import { valueIn, weightText } from '../weight/trend'
 import type { None } from './evening'
-import { keepMeal } from './keep'
 import { finish } from './Stroke'
 import type { Facts } from './facts'
 import { fit } from './plan'
@@ -193,7 +192,7 @@ const Ate: Part = (p) => {
   // The words go to the line of Daily, on the day this is about, and stand there again when you come back to them.
   useEffect(() => { daily.look(date); if (text) tell(text); return () => { daily.write(''); daily.look(world.today) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   /** Claude can't answer, or takes long: the meal is kept with its words alone. */
-  const keep = () => { keepMeal(food, text.trim(), timeOf(Math.round(hourOf(at) * 60)), date); setText(''); was.current = ''; daily.write(''); onLog('food'); onDone() }
+  const keep = () => { food.keepNamed(text.trim(), timeOf(Math.round(hourOf(at) * 60)), date); setText(''); was.current = ''; daily.write(''); onLog('food'); onDone() }
   let room = (p.slim ? 9999 : ROOM) - 130
   const offers = (food.offers[what] ?? []).slice(0, 4).filter((o) => (room -= Math.min(26, o.name.length) * 8.6 + 48) > 0)
   return (

@@ -54,7 +54,7 @@ export function layDone(text: string, at: Now & { date: string }, store: Store, 
   const several = layPast(text, at, store, days)
   if (several) return several
   const one = doneDraft(text, at, store, days)
-  return one && { date: one.draft.date, strokes: [strokeOf(one.draft, store)], left: [] }
+  return one && { date: one.draft.date, strokes: [strokeOf(one.draft, store)], loose: [], left: [] }
 }
 
 /** Several things in one line where nothing says whether you plan or write down: a past verb does, and in the evening hours that are over. Null when it is one thing. */
@@ -65,14 +65,16 @@ export function layLine(text: string, { today, now, evening }: Now & { evening: 
   if (did.length && did.length < words.length && !/^\S+$/.test(words.at(-1)!)) {
     const rest = words.filter((w) => !DID.test(w))
     const plan = layDay([...rest, ...rest].join(', '), { today, now, date: today, start: null, done: false }, store, days)
-    const ahead = plan?.strokes.slice(0, rest.length)
-    if (ahead?.every((s) => s.date > today)) {
+    // It was read twice over, because one thing alone isn't laid.
+    const once = <T,>(list: T[] = []) => list.slice(0, list.length / 2)
+    const [ahead, loose] = [once(plan?.strokes), once(plan?.loose)]
+    if (ahead.length + loose.length === rest.length && [...ahead, ...loose].every((s) => s.date > today)) {
       const was = layDone(did.join(', '), { today, now, date: today }, store, days)
-      return was && { date: today, strokes: [...was.strokes, ...ahead], left: [] }
+      return was && { date: today, strokes: [...was.strokes, ...ahead], loose: [...was.loose, ...loose], left: [] }
     }
   }
   const at = { today, now, date: today }
   const [plan, was] = [layDay(text, { ...at, start: null, done: false }, store, days, slid), evening || did.length ? layPast(text, at, store, days, slid) : null]
-  const best = was?.strokes.every((x) => x.past) ? was : plan
-  return best && best.strokes.length > 1 && !best.left.length ? best : null
+  const best = was && [...was.strokes, ...was.loose].every((x) => x.past) ? was : plan
+  return best && best.strokes.length + best.loose.length > 1 && !best.left.length ? best : null
 }

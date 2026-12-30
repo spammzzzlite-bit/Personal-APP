@@ -103,8 +103,31 @@ export function useLater() {
     hush('later')
     live.set({ kept: { ...kept, moved: !kept.moved } })
   }, [live, find, move, undo])
+  /** Several addresses that only came together become one thing each. */
+  const keepApart = useCallback((s: Slip) => {
+    const at = new Date().toISOString()
+    const { parts = [], name: _, link: __, note, ...rest } = s
+    const seen: Slip[] = []
+    const steps = parts.flatMap((p, i) => {
+      if (seen.some((x) => sameAddress(x.link!, p.link!))) return []
+      // One that is there already only comes to the front, as always.
+      const had = now.current.all.find((x) => x.id !== s.id && x.link && sameAddress(x.link, p.link!))
+      const is: Slip = had ? { ...had, date: s.date, time: s.time, done: null, changed: at } : { ...rest, id: crypto.randomUUID(), ...(p.text ? { name: p.text } : {}), link: p.link, ...(note && !i ? { note } : {}), done: null, created: new Date(Date.parse(at) - i).toISOString(), changed: at }
+      seen.push(is)
+      return [step('slips', had ?? null, is)]
+    })
+    act([step('slips', s, null), ...steps], `${seen.length} things kept for later.`, 'One thing again.')
+    hush('later')
+    live.set({ at: null, out: null, kept: { id: seen[0].id, says: `Kept apart, ${seen.length} things`, key: performance.now(), apart: { names: seen.map(nameOf).join(', '), of: s.id } } })
+  }, [act, live])
   /** Takes back that it was just kept. */
   const unkeep = useCallback(() => {
+    const apart = live.state.kept?.apart
+    if (apart) {
+      undo()
+      hush('later')
+      return live.set({ at: null, out: null, kept: { id: apart.of, says: 'One thing again', key: performance.now() } })
+    }
     if (live.state.kept?.moved) undo()
     undo()
     hush('later')
@@ -222,10 +245,10 @@ export function useLater() {
   const status = newest ? `Kept last: ${nameOf(newest)}` : 'Links and things to come back to'
   return useMemo(() => ({
     store, today, said, turn, undoable, undo, forget, leave, key, views: null, status, live, all, open, newest: newest as Slip | undefined, sites, lengths, find, standing,
-    keep, keepText, turnKept, unkeep, rename, write, move, tick, finish, letGo, look, pull, set, enter,
+    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, look, pull, set, enter,
   } satisfies Module & Record<string, unknown>), [
     store, today, said, turn, undoable, undo, forget, leave, key, status, live, all, open, newest, sites, lengths, find, standing,
-    keep, keepText, turnKept, unkeep, rename, write, move, tick, finish, letGo, look, pull, set, enter,
+    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, look, pull, set, enter,
   ])
 }
 export type LaterState = ReturnType<typeof useLater>

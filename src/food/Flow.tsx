@@ -6,7 +6,7 @@ import type { Stage } from '../layout'
 import { clamp, reducedMotion, useFrame } from '../motion'
 import { Empty } from '../desk/kit'
 import { Roll } from '../Roll'
-import { amountBeside, eaten, gramsOf, sumGrams, isGuess, kcalText, macros, partText } from './meals'
+import { amountBeside, eaten, gramsOf, sumGrams, isBlank, isGuess, isOpen, kcalText, NONE_YET, macros, partText } from './meals'
 import { flowPlaces, layFlow, type Group } from './bundles'
 import { splitOf } from './energy'
 import { Threads, type End } from './threads'
@@ -21,6 +21,8 @@ interface Line {
   name: string
   note: string
   meal?: Meal
+  /** It has no numbers yet. */
+  open?: boolean
   /** Can be pulled, and how much of it there is now. */
   times?: number
 }
@@ -30,7 +32,7 @@ const SOON: Group[] = [['Lunch', 30, 78, 16], ['Dinner', 38, 60, 24]].map(([name
 const TRIES = ['2 rotis, dal and a lassi', 'oats, a banana and milk', 'chicken biryani']
 /** The day as threads: every meal, or every food of the one that is open, runs to its protein, carbs and fat. */
 export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodState; hour: number; here: () => number }) {
-  const { draft, shown, asking, near, tryout, lens, pulling, today } = food
+  const { draft, shown, asking, near, tryout, lens, pulling, today, filled } = food
   const box = useMemo(() => flowPlaces(stage), [stage])
   const canvas = useRef<HTMLCanvasElement>(null)
   const threads = useRef<Threads | null>(null)
@@ -44,7 +46,7 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
     const groups: Group[] = []
     const lines: Line[] = []
     const note = (foods: Group['foods'], more = '') =>
-      lens === 'calories' ? `${kcalText(foods)}${more}` : `${grams(gramsOf(foods)[lens], isGuess(foods, lens))} ${lens}`
+      isBlank(foods) ? `${NONE_YET}${more}` : lens === 'calories' ? `${kcalText(foods)}${more}` : `${grams(gramsOf(foods)[lens], isGuess(foods, lens))} ${lens}`
     if (draft) {
       const others = shown.filter((m) => m.id !== draft.of?.id)
       if (others.length) {
@@ -62,8 +64,8 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
     const all = shown.map((m) => ({ time: m.time, m }))
     for (const { m } of all) {
       const pulled = pulling?.id === m.id ? pulling.times : 1
-      groups.push({ key: m.id, foods: m.foods, dim: !!tryout })
-      lines.push({ key: m.id, name: m.name, note: pulled === 1 ? note(m.foods, `, ${aboutTime(m.time, m.rough)}`) : `${partText(pulled)} × of it, ${note(m.foods)}`, meal: m, times: pulled })
+      groups.push({ key: m.id, foods: m.foods, dim: !!tryout, ...(filled.has(m.id) ? { ghost: true } : {}) })
+      lines.push({ key: m.id, name: m.name, open: isBlank(m.foods), note: filled.has(m.id) && isOpen(food.meals.find((x) => x.id === m.id)!.foods) ? `${note(m.foods)}, a guess to keep` : pulled === 1 ? note(m.foods, `, ${aboutTime(m.time, m.rough)}`) : `${partText(pulled)} × of it, ${note(m.foods)}`, meal: m, ...(isBlank(m.foods) ? {} : { times: pulled }) })
     }
     if (tryout) {
       const at = all.filter((x) => x.time <= tryout.time).length
@@ -71,7 +73,7 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
       lines.splice(at, 0, { key: `try ${tryout.key}`, name: tryout.name, note: note(tryout.foods) })
     }
     return { groups, lines }
-  }, [draft, shown, tryout, lens, pulling])
+  }, [draft, shown, tryout, lens, pulling, filled, food.meals])
   const seeks = asking === 'new'
   const blank = !food.meals.length && !draft && !tryout && !seeks
   const layout = useMemo(() => layFlow(stage, blank ? SOON : groups, seeks, held, blank ? 170 : 0), [stage, groups, seeks, held, blank])
@@ -183,7 +185,7 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
         const row = layout.rows.find((r) => r.key === line.key)!
         const ghost = line.key.startsWith('try ')
         return (
-          <div key={line.key} className="flow-line" data-near={lit === line.key || undefined} data-back={(!!lit && lit !== line.key) || (!lit && line.key === REST) || (!lit && !!tryout && !ghost) || undefined} data-ghost={ghost || undefined} data-held={!!held || undefined} style={{ transform: `translateY(${row.at.toFixed(1)}px)` }}>
+          <div key={line.key} className="flow-line" data-near={lit === line.key || undefined} data-back={(!!lit && lit !== line.key) || (!lit && line.key === REST) || (!lit && !!tryout && !ghost) || undefined} data-ghost={ghost || undefined} data-open={line.open || undefined} data-held={!!held || undefined} style={{ transform: `translateY(${row.at.toFixed(1)}px)` }}>
             <button
               type="button" className="flow-name" style={{ width: box.x0 - 22 }} tabIndex={ghost ? -1 : undefined} aria-label={`${line.name}, ${line.note}`}
               onPointerDown={(e) => e.preventDefault()} onPointerEnter={() => setNear(line.key)} onPointerLeave={() => setNear(null)} onFocus={() => setNear(line.key)} onBlur={() => setNear(null)}
@@ -223,7 +225,7 @@ export function Flow({ stage, food, hour, here }: { stage: Stage; food: FoodStat
             onClick={() => food.setLens(lens === id ? 'calories' : macro)}
           >
             <span>{name}</span>
-            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : `0 ${unit}`}</b>
+            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : foods.some((f) => f.unknown) ? '–' : `0 ${unit}`}</b>
             <span>{own ? (tryout && !lit ? `on top of ${sumGrams(all)} ${unit}` : `of ${sumGrams(all)} ${unit}`) : ' '}</span>
           </button>
         )

@@ -63,6 +63,7 @@ numbers yourself and use your saved meals.
   - What you usually have stands under Breakfast, Lunch, Snacks and Dinner. One click logs it; the pencil changes it first; `+` is for something else.
   - Each meal runs in threads to its protein, carbs and fat. Click a meal to open it, or pull the lower edge of its bar for more or less of it.
   - Calories, Protein, Carbs and Fat at the top right choose what the page is about. "Set a target" puts a line on the bars at the bottom, which you can pull.
+  No time for numbers? "Keep it, numbers later" keeps the words as a meal, and one click later asks for all of them.
 - **Daily** has sleep, weight, water, steps and supplements in one line. Type anything about the day at the top left, like `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine`, and press `Enter`.
   - Or take hold of it: pull the two ends of the night, the point on the weight, the water in the glass, the end of the coil of steps. Or click a number and type it.
   - Click a supplement, or throw it into the glass. `+` puts something on your list, the pencil changes it. "Took all" does the rest of the list.
@@ -85,7 +86,7 @@ replacing the app doesn't touch it. The pictures on your wall are beside it in `
 laptop. Photos of meals are sent to Claude for the estimate and not kept.
 
 **Backups**, at the top of every page, makes a backup, restores one in a click, and can undo a restore. One is also made
-automatically the first time you open the app each day. They are in `Personal App\backups`. For a copy somewhere else, use "Download a copy":
+automatically the first time you open the app each day. They are in `Personal App\backups`. "Also keep a copy in another folder" names one more place, like a stick (`E:\Copies`): one copy a day goes there too, whole, with the pictures. For a copy somewhere else, use "Download a copy":
 it is one file with your pictures inside.
 
 ## How it is put together
@@ -93,6 +94,7 @@ it is one file with your pictures inside.
 | Where | What |
 | --- | --- |
 | `server/files.ts` | Reads and writes the data file, the pictures and the backups. |
+| `server/second.ts` | The second place for the copies, one folder you name. |
 | `server/claude.ts` | Asks Claude Code to estimate a meal. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
