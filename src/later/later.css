@@ -727,10 +727,12 @@
 .s-later-page .lt-how > p {
   max-width: 270px;
 }
-.s-later-drawer .lt-card {
+.s-later-drawer .lt-out-of {
   right: 0;
   left: 0;
-  padding: 14px 14px 14px;
+}
+.s-later-drawer .lt-card {
+  padding: 14px;
 }
 .s-later-drawer .lt-top {
   flex-wrap: wrap;

@@ -48,6 +48,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   (`sweep` in `server/files.ts`). So every undo and every restore still finds its pictures.
 - Backups are in `Personal App\backups`: one automatic each day (30 kept), the ones made by hand (all kept), and one made
   before every restore (10 kept), which is what makes a restore undoable.
+- **A second place** (`server/second.ts`): one folder he names, on this laptop, a stick or a drive, never a network. The same daily job writes there, and "Back up now". Each copy is whole, with its pictures, for "Restore from a file". It keeps a list of what it wrote and
+  only ever clears away those. A missing stick is said calmly, holds up nothing, and no folder is made in its place.
 
 ## The format (`src/data/format.ts`)
 
@@ -92,6 +94,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - Push, pull and leg day are one click. Quick picks are combinations trained at least twice in 90 days, topped up with those three. They stand in fixed places (`picksInPlace`): a log never moves a button.
 - **What was planned is the first answer** (`plans.ts`): its pick is dashed, and it has the planned hour and length. A workout with other muscles leaves that plan open, everywhere (`keptBy`).
 - One line does it too, typed anywhere: `push day 1h evening, bench 70x8`. The headline and the body show what it means before Enter.
+- **That line is read piece by piece** (`bits.ts`): what is understood counts and paints the body at once, only what isn't clear is underlined, with the nearest sensible reading as one click (`bench 700x8` → "70 × 8?" from the last bench).
+  `Enter` logs the rest and leaves that piece in the line, to go to the same workout. A number far off the last one is asked about, never changed. None of this is ever offered to the Calendar (`isGyms`). `tests/lines.test.ts` is its table.
 - Pointing at a past day shows the body as it was then. Clicking it stays there to edit, delete or add.
 - A log can't start in the future. If the usual hour is already over, a new one stands there, with a `~`, and not at the time it is now.
 - **Best lifts** (`lifts.ts`, `BestLifts.tsx`) are optional: one line like `bench 70x8`, the best set, not every set. What was done last time with these muscles is offered with one click, and a
@@ -114,6 +118,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   first. Logging something doesn't change what stands there today. What hasn't begun yet can't be clicked.
 - A click on a meal opens it into its foods, in the same page: the numbers in a table, the name, the day and the time as in the gym. Closing it without a change needs no question.
 - Entering numbers by hand and the usual meals must work in every state: offline, signed out, or while Claude is still thinking.
+- **"Keep it, numbers later"**: any words are a meal without numbers (`unknown` on its food, its zeros mean nothing). A thin grey thread, "~" and "without poha and chai" beside every sum, a dashed end on its bar; Patterns leaves that day out, and it is never
+  offered again as if its numbers were known. One click asks Claude for all of them, the guesses run in as dashes, the next click keeps them. A new place that adds up meals goes through `meals.ts` (`kcalText`, `isRough`, `withoutText`).
 - Photos are made smaller in the browser, sent to Claude, and never saved.
 
 ## Claude's estimates (`server/claude.ts`)
@@ -145,6 +151,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   A meal nobody knows doesn't hold up the rest: what is known is logged at once, and the meal stays in the line (`apart.ts`).
 - **Sleep** (`sleep.ts`): the day you got up is its day. "As usual" offers your usual night, as a dotted line, roughly (`~`). The nights before hang there faintly, so how alike they are is something you see. From 4 nights on it says
   "Usually about 1:40 to 9:20, give or take 30 min" (medians, round the clock). That is all it says: no score, no target, no too late or too little.
+- **Before noon, without a night, the headline is "How did you sleep?"** `Enter` keeps your usual night, up to now when you are up earlier. Beside it "Yesterday", with the cursor in the line.
 - **Weight**: the line is a smoothed trend (`trend.ts`), each weigh-in hangs on it as a dot. Up and down look equally good, and nothing says a change was good or bad. One weigh-in a day; a second one replaces it. Each keeps the unit it
   was typed in, kg or lb. 4 weeks, 3 months and a year are only offered once there is that much. Before the first weigh-in the line is faint, because nothing is known there.
 - **Water**: +250, +500 and +1 l pour, or pull the surface. A number is the day's total. **Steps**: the day's total too. Steps add up to real walks (`steps/walks.ts`). A finished one hangs a postcard on the Wall, and undoing the log takes it
@@ -194,6 +201,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - `arrange.ts` is where every day stands and how strong it is (`weeksOf`, `stepsOf`, `pilesOf`, `layPiles`), only numbers with tests. `Squares.tsx` draws it for both layouts. A square keeps its day, so it flies wherever that day belongs.
 - **Sort** (`S`): with a question two piles, the days that fit and the others, in bars from less to more of what is shown; without one a pile for each kind of day. S pressed as the first letter of a word ("slept") is given back to the word.
 - The scale under the grid is the question too: pull its ends, or click a step, a weekday, a month, or drag over days. Answers are about all days on the page, a year at most, in a small window as well, which only shows fewer weeks at once.
+- While there are few weeks the days are large, with six weeks to come; they get smaller as history needs the room. A question about how days were shows what differed most, not itself. "Why" is always answered with that it can't say why.
 - What stays true: counts always said, silence with too few days, "It can't say why", today not counted until it is said how it was. No streaks: a full week is never remarked on.
 
 ## Later (`src/later/`)
@@ -203,6 +211,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - `read.ts` reads what is pasted: several lines, or "… 1. … 2. …", are one thing with its parts. No word gets lost: the rest is the note. A line there needs a row in `tests/later.test.ts`. `pasted.ts` remembers a paste that a field made one line of.
 - **No network.** A name comes from the words beside it, else from the address (`sites.ts`), else from the site. The address is kept exactly, only http and https, and opens with `noopener noreferrer`.
 - The same address again brings the slip to the front. "Done with it" keeps it to be found by typing; "Let go" takes it away. Both have undo.
+- What people write around a link is no name (`chat.ts`): openings, praise and emoji go, who sent it and what it is for go to the note, and with only chatter left the address says the name. Several links without a name can be kept apart with one click, and undone.
+- With a file that can't be read a pasted link isn't kept, and that is said.
 - `lay.ts` is where the slips stand, only numbers with tests. `Drawer.tsx` draws a side of it for both layouts; a small window shows one side at a time. `P` pulls one by chance, never one of the last five; by length only when a paste said one.
 - `P` and `M` act at once and are given back to the word when a letter follows ("pm"), as `S` in Patterns.
 
@@ -256,6 +266,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - A rough answer finds a free place in that part of the day by itself (`freeIn`), never in the future for what you did. Plans that didn't happen take no room there.
 - **A line of several things lies along the day** while you write it (`lay.ts`): "study physics 2h evening, gaming 1h, gym 45 min". What says nothing about when goes behind the one before it. Pull one, and what follows comes along. Enter saves all, one undo.
   It is only such a line when its parts say how long or when: "buy milk, eggs" stays one thing. More than three exams and deadlines are a list, each with its name.
+- **A line may be mixed**: what has an hour or a length lies along the day, the rest goes to Any time and is seen there first. With only one of them lying, each part must be something of its own ("call mom, dad 5pm" is one).
 - Gym under "I did", with what you trained, is a real workout in Health. Without it, it is only a done to-do. Ticking a plan for the gym asks the same.
 - **Click a thing to open it; the circle beside its name says it happened.** The two are never the same click. Changes to what is there count at once, with undo.
 - **Plan tomorrow** is tomorrow's own day, at any hour, with one row of suggestions under it (`ideas`): what is left from today, then what was done on that weekday last week and isn't planned yet.
