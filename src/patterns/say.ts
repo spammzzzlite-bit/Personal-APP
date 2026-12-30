@@ -175,6 +175,16 @@ export function wonderedText(c: Compared, a: Answer, u: Units): { what: string; 
   const { name } = rowOf(c.id)
   return { what: c.few ? `${name}: too few days to say` : clear ? moreOrLess(c) : `${name}: not clearly different`, ...(c.few ? { lit: '', others: '', from: '' } : findingText(c, u)) }
 }
+/**
+ * What came out, for the one sentence under the question: of `thing`, which the squares show, and while that is what is asked about,
+ * of what differs most clearly. `more` are the others that differ. Or why there is nothing to say.
+ */
+export function found(a: Answer, q: Question, thing: RowId | null): { main: Compared | null; more: Compared[]; none: string | null } {
+  if (a.lit < ENOUGH || a.others < ENOUGH) return { main: null, more: [], none: silence(a, q) }
+  const at = thing ? a.rows.get(thing) : undefined
+  const main = (at && !at.asked ? at : a.clear[0]) ?? null
+  return { main, more: a.clear.filter((c) => c !== main).slice(0, 4), none: main ? null : silence(a, q) }
+}
 /** Why there is nothing to say, or null when there is. */
 export function silence(a: Answer, q: Question): string | null {
   const only = (n: number) => (n === 1 ? 'Only 1 day' : `Only ${n} days`)

@@ -1,55 +1,73 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type Ref } from 'react'
 import { Choice, still } from '../calendar/Answers'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { dayName } from '../calendar/say'
 import { SkyIcon, skies } from '../calendar/skies'
 import { Cross, Line, Switch } from '../desk/kit'
-import type { PanelProps } from '../desk/module'
+import type { Links, PanelProps } from '../desk/module'
 import { Drop } from '../health/Drop'
-import { deskPlaces } from '../health/places'
 import { Said, Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
-import { sameQuestion, ENOUGH, rulesOn, type Answer, type Compared, type Question } from './ask'
-import { stretchOf, useLive } from './live'
+import { HEAD } from '../layout'
+import { stretchOf } from './arrange'
+import { sameQuestion, ENOUGH, rulesOn, type Answer, type Question } from './ask'
+import { useLive } from './live'
+import { BAND } from './places'
 import { meant, readValue } from './read'
 import { fromNumber, isRow, rowOf, type RowId } from './rows'
-import { days, findingText, join, moreOrLess, nameOfQuestion, restText, sentence, shortDate, silence, valueText, WONDERED, wonderedText } from './say'
+import { days, found, join, moreOrLess, nameOfQuestion, plain, restText, sentence, shortDate, silence, valueText, WONDERED, wonderedText, type Part } from './say'
 import { BEGINS, type Patterns } from './usePatterns'
 
-/** The left of Patterns: the question as a sentence you can change word by word, what differs on those days, and what you kept. */
-export function PatternsPanel({ stage, title, onBackups, it }: PanelProps & { it: Patterns }) {
-  const { live, table, store, begun } = it
-  const q = useLive(live, (s) => s.q)
-  const span = useLive(live, (s) => s.span)
-  const back = useLive(live, (s) => s.back)
+/** The words over the squares: the question as a sentence you can change word by word, and at once what those days had in common. */
+export function PatternsPanel({ title, onBackups, it, links }: PanelProps & { it: Patterns }) {
+  const { store, begun } = it
   useSomewhere('.patterns h1')
   if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
-  const asking = q.rules.length > 0
-  const a = asking ? it.answerTo(table, q, stretchOf(table, span, back), it.shown) : null
   return (
-    <div className="desk-column pat-column" style={{ height: deskPlaces(stage).base - 82 }}>
-      <div className="desk-head">
-        <h1 ref={title} tabIndex={-1} className={asking ? 'pat-asks' : undefined}>{a ? <Sentence it={it} q={q} count={a.lit} /> : 'What goes together?'}</h1>
-        {a ? <p>{restText(a, q)} <button type="button" className="quiet" {...still} onClick={it.clear}>Clear</button></p>
-          : <p>{!table.written ? 'Here you ask your days a question.' : begun ? `${days(table.written)} written down. Which of them were alike?` : `${days(table.written)} written down so far. From ${BEGINS} on you can ask them something.`}</p>}
-        <Said store={store} said={it.said} undoable={it.undoable} undo={it.undo} />
-      </div>
-      {begun && <>
-        <Ask it={it} />
-        {a && <Acts it={it} q={q} />}
-        {a ? <Findings it={it} a={a} q={q} /> : <Offers it={it} />}
-        <Kept it={it} q={q} />
-      </>}
+    <div className="pat-head" style={{ height: BAND - HEAD - 14 }}>
+      <div className="pat-words"><Asked it={it} links={links} title={title} /></div>
+      {begun && <div className="pat-ask"><Ask it={it} /></div>}
+      <Said store={store} said={it.said} undoable={it.undoable} undo={it.undo} />
     </div>
+  )
+}
+/** The headline, what is under it and what can be done, for the large page and a small window. */
+export function Asked({ it, links, title }: { it: Patterns; links: Links; title?: Ref<HTMLHeadingElement> }) {
+  const { live, table, begun, today } = it
+  const q = useLive(live, (s) => s.q)
+  const back = useLive(live, (s) => s.back)
+  const thing = useLive(live, (s) => s.thing)
+  const a = q.rules.length ? it.answerTo(table, q, stretchOf(table, back), it.shown) : null
+  if (a) {
+    const parts = sentence(q, a.lit, table)
+    return (
+      <>
+        <h1 ref={title} tabIndex={-1} className="pat-asks" data-long={plain(parts).length > 84 || undefined}><Sentence it={it} q={q} parts={parts} /></h1>
+        <Finding it={it} a={a} q={q} thing={thing} />
+        <Acts it={it} q={q} />
+      </>
+    )
+  }
+  const left = BEGINS - table.written
+  return (
+    <>
+      <h1 ref={title} tabIndex={-1}>What goes together?</h1>
+      <p>{begun ? `${days(table.written)} written down. Ask which of them were alike.` : table.written ? `${days(table.written)} written down. ${left === 1 ? 'One more' : `${left} more`}, and you can ask what they share.` : `A square for every day. From ${BEGINS} on you can ask what your good ones share.`}</p>
+      {begun ? <Ways it={it} /> : (
+        <div className="acts pat-acts">
+          <button type="button" className="solid" {...still} onClick={() => links.go('health', 'daily')}>Write today down</button>
+          <button type="button" className="act" {...still} onClick={() => links.day(today)}>Say how it was</button>
+        </div>
+      )}
+    </>
   )
 }
 
 /** A number stays on one line with its unit. */
 export const held = (text: string) => text.replace(/ (?=\d)|(?<=\d) /g, '\u00a0')
 /** Each part of the question is a word. A click on it shows what else it could be. */
-function Sentence({ it, q, count }: { it: Patterns; q: Question; count: number }) {
+function Sentence({ it, q, parts }: { it: Patterns; q: Question; parts: Part[] }) {
   const [open, setOpen] = useState<string | null>(null)
-  const parts = sentence(q, count, it.table)
   return (
     <>
       {parts.map((p, i) => {
@@ -128,7 +146,7 @@ function DatesChange({ it, from, to }: { it: Patterns; from: string; to: string 
   )
 }
 
-/** The question can be typed, too. What it understood lights up in the rows before Enter. */
+/** The question can be typed, too. What it understood lights up in the squares before Enter. */
 export function Ask({ it }: { it: Patterns }) {
   const { live, table, reads } = it
   const q = useLive(live, (s) => s.q)
@@ -155,85 +173,72 @@ export function Ask({ it }: { it: Patterns }) {
 }
 
 const WHEN = [{ id: 'same', name: 'Those days' }, { id: 'after', name: 'The day after' }] as const
-export function Acts({ it, q }: { it: Patterns; q: Question }) {
-  const kept = it.finds.some((f) => sameQuestion({ rules: f.rules, after: !!f.after }, q))
+function Acts({ it, q }: { it: Patterns; q: Question }) {
+  const kept = it.finds.find((f) => sameQuestion({ rules: f.rules, after: !!f.after }, q))
   return (
     <div className="acts pat-acts">
       <Switch label="Which days to look at" at={q.after ? 'after' : 'same'} all={WHEN} onPick={(id) => it.setAfter(id === 'after')} />
-      {kept ? <button type="button" className="act" {...still} onClick={it.hang}>Hang on the Wall</button> : <button type="button" className="act" {...still} onClick={it.keep}>Keep this</button>}
+      <button type="button" className="act" aria-pressed={!!kept} {...still} onClick={() => (kept ? it.letGo(kept) : it.keep())}>{kept ? 'Kept' : 'Keep this'}</button>
+      {kept && <button type="button" className="act" {...still} onClick={it.hang}>Hang on the Wall</button>}
+      <button type="button" className="act" {...still} onClick={it.clear}>Clear</button>
     </div>
   )
 }
 
-/** The two or three rows that differ most clearly, with both numbers and both counts. Or that there are none. */
-function Findings({ it, a, q }: { it: Patterns; a: Answer; q: Question }) {
-  const { live, table } = it
-  const look = useLive(live, (s) => s.look)
-  const wondered = look && a.rows.get(look)
-  const quiet = silence(a, q)
-  const none = wondered && a.lit >= ENOUGH && a.others >= ENOUGH ? null : quiet
-  const list: Compared[] = none ? [] : [...(wondered ? [wondered] : []), ...a.clear.filter((c) => c !== wondered)].slice(0, 3)
-  const seen = [...a.rows.values()].filter((c) => !c.asked && !c.few).length
-  const few = a.lit < ENOUGH || a.others < ENOUGH || !seen
+/**
+ * What came out, in one sentence with both numbers: of the thing the squares show, and while that is the one you ask about, of what
+ * differs most clearly. The others that differ are words to go on to. Or why there is nothing to say.
+ */
+function Finding({ it, a, q, thing }: { it: Patterns; a: Answer; q: Question; thing: RowId | null }) {
+  const { table } = it
+  const { main, more, none } = found(a, q, thing)
+  const f = main && wonderedText(main, a, table)
   return (
-    <section className="pat-found" aria-live="polite">
-      {none ? <p className="pat-none">{none}</p> : (
-        <ul>
-          {list.map((c) => {
-            const f = c === wondered ? wonderedText(c, a, table) : { what: moreOrLess(c), ...findingText(c, table) }
-            return (
-              <li key={c.id}>
-                <button
-                  type="button" className={`pat-finding of-${rowOf(c.id).area}`} {...still} onPointerEnter={() => live.set({ near: c.id })} onPointerLeave={() => live.set({ near: null })} onFocus={() => live.set({ near: c.id })} onBlur={() => live.set({ near: null })}
-                  onClick={() => live.set({ about: { row: c.id, held: true } })}
-                >
-                  <b>{f.what}</b>{f.lit && <span className="pat-both"><b>{f.lit}</b>, {f.others}</span>}
-                  {f.from && <small>{f.from}</small>}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+    <>
+      <p className="pat-answer" aria-live="polite">
+        {f ? <><b>{f.what}{f.lit && !f.what.includes(':') ? ':' : '.'}</b>{f.lit && <> {held(f.lit)}, {held(f.others)}{f.from && ` (${f.from})`}.</>}</> : <b>{none}</b>}
+        {more.length > 0 && <> {main && a.clear.includes(main) ? 'Also' : 'Clearly different'}: {more.map((c, i) => <span key={c.id}>{i > 0 && ', '}<button type="button" className="quiet" {...still} onClick={() => it.show(c.id)}>{moreOrLess(c).toLowerCase()}</button></span>)}.</>}
+      </p>
+      <p className="pat-rest">{restText(a, q)}{a.clear.length > 0 && ' It can’t say why.'}</p>
+    </>
+  )
+}
+
+/** Ways to begin, made from your own days, and the questions you kept. */
+function Ways({ it }: { it: Patterns }) {
+  const { offers, finds } = it
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="acts pat-acts">
+      {offers.map((o) => <button key={o.id} type="button" className="act pat-offer" {...still} onClick={() => it.play(o)}>{o.name} <span>{o.lit}</span></button>)}
+      {finds.length > 0 && (
+        <span className="answer">
+          <button type="button" className="act" aria-expanded={open} {...still} onClick={() => setOpen(!open)}>Kept <span>{finds.length}</span></button>
+          {open && <Drop label="Questions you kept" onClose={() => setOpen(false)}><Kept it={it} onOpen={() => setOpen(false)} /></Drop>}
+        </span>
       )}
-      {!few && <p className="pat-why">{!a.clear.length ? `Looked at ${seen === 1 ? 'one other row' : `${seen} other rows`}.` : 'What went together. It can’t say why.'}</p>}
-    </section>
+    </div>
   )
 }
-
-/** Ways to begin, made from your own days. A click draws the line. */
-function Offers({ it }: { it: Patterns }) {
-  if (!it.offers.length) return null
-  return (
-    <section className="pat-offers">
-      <h2>To begin with</h2>
-      {it.offers.map((o) => <button key={o.id} type="button" className="pat-offer" {...still} onClick={() => it.play(o)}><b>{o.name}</b><span>{days(o.lit)}</span></button>)}
-    </section>
-  )
-}
-
-/** The questions you kept, each with how it stands today. Pointing at one shows it in the rows, a click asks it. */
-export function Kept({ it, q }: { it: Patterns; q: Question }) {
+/** The questions you kept, each with how it stands today. Pointing at one shows it in the squares, a click asks it. */
+function Kept({ it, onOpen }: { it: Patterns; onOpen: () => void }) {
   const { finds, table, live, shown, answerTo } = it
-  const span = useLive(live, (s) => s.span)
   const list = useMemo(() => [...finds].sort((a, b) => a.created.localeCompare(b.created)).map((f) => {
     const own: Question = { rules: f.rules, after: !!f.after }
     const known = f.rules.every((r) => isRow(r.row) || r.row === 'weekday' || r.row === 'dates')
-    const a = answerTo(table, own, stretchOf(table, span, 0), shown)
+    const a = answerTo(table, own, stretchOf(table), shown)
     const none = silence(a, own)
     return { f, own, known, name: known ? nameOfQuestion(own, table) : f.text, says: !known ? 'This version can’t ask that.' : !a.lit ? 'No day like that in these.' : a.lit < ENOUGH || a.others < ENOUGH ? `${days(a.lit)}, too few to say` : none ? `${days(a.lit)}, nothing clearly different` : `${days(a.lit)}: ${join(a.clear.slice(0, 2).map((c) => moreOrLess(c).toLowerCase()))}` }
-  }), [finds, table, span, shown, answerTo])
-  if (!list.length) return null
+  }), [finds, table, shown, answerTo])
+  useEffect(() => () => live.set({ tryout: null }), [live])
   return (
-    <section className="pat-kept">
-      <h2>Kept</h2>
-      <ul data-scroll>
-        {list.map(({ f, own, known, name, says }) => (
-          <li key={f.id} data-on={sameQuestion(own, q) || undefined}>
-            <button type="button" className="pat-line-kept" disabled={!known} aria-pressed={sameQuestion(own, q)} {...still} onPointerEnter={() => live.set({ tryout: own })} onPointerLeave={() => it.write(live.state.text)} onClick={() => it.open(own)}><b>{name}</b><span>{says}</span></button>
-            <button type="button" className="lift-drop" aria-label={`Don’t keep ${name}`} {...still} onClick={() => it.letGo(f)}><Cross /></button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <ul className="pat-kept" data-scroll>
+      {list.map(({ f, own, known, name, says }) => (
+        <li key={f.id}>
+          <button type="button" className="pat-line-kept" disabled={!known} {...still} onPointerEnter={() => live.set({ tryout: own })} onPointerLeave={() => live.set({ tryout: null })} onClick={() => { onOpen(); it.open(own) }}><b>{name}</b><span>{says}</span></button>
+          <button type="button" className="lift-drop" aria-label={`Don’t keep ${name}`} {...still} onClick={() => it.letGo(f)}><Cross /></button>
+        </li>
+      ))}
+    </ul>
   )
 }

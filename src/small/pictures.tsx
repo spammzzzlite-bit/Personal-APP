@@ -10,7 +10,6 @@ import { minutesOf } from '../health/workouts'
 import { hourX, type Stage } from '../layout'
 import { plotOf } from '../money/flight'
 import { clamp, lerp, progress } from '../motion'
-import { patternPlaces, roomyRows } from '../patterns/places'
 import { areaOf } from '../todos/words'
 import { boxOf, lettering } from '../wall/pieces'
 import { wallPlaces } from '../wall/places'
@@ -201,20 +200,13 @@ function Threads({ it, world: { today, outreach }, w, y0, y1, land }: Pic) {
   )
 }
 /** Rows of the last four weeks, one for everything you write down. On a small field they are beside the words. */
-function Days({ it, world: { patterns }, w, h, y0, y1, land }: Pic) {
+function Days({ it, w, h, y0, y1 }: Pic) {
   const rows = it.rows.length ? it.rows : SAMPLE.rows
-  const t = land?.t ?? 0
   const side = besideIn(w)
   const x = side * daysAt(w) + 22 * (1 - side)
   const own = { x, y: lerp(y0 + 4, 20, side), w: w - x, h: Math.max(20, lerp(y1 - y0 - 18, h - 36, side)) }
-  const shown = patterns.shown
-  const page = land && patternPlaces(land.stage, roomyRows(shown, patterns.live.state.q.rules, patterns.live.state.q.rules.length ? null : (patterns.way?.q.rules[0].row as (typeof shown)[number]) ?? null))
-  const room = between(own, page && on(land, page.lane, 0, page.wide, 1), t)
-  const at = rowsIn(own, rows.length, clamp(own.h * 0.035, 3, 10)).map((r, i) => {
-    const lane = page?.lanes[shown.indexOf(rows[i].id as (typeof shown)[number])]
-    return lane ? { y: lerp(r.y, lane.top + 5.5 - land!.dy, t), h: lerp(r.h, lane.high - 11, t) } : r
-  })
-  return <g data-faint={!it.rows.length || undefined}>{daysIn(room, at, rows).map((r) => <g key={r.id} className={`of-${r.area}`}><path className="none" d={r.none} /><path className="some" d={r.d} /></g>)}</g>
+  const at = rowsIn(own, rows.length, clamp(own.h * 0.035, 3, 10))
+  return <g data-faint={!it.rows.length || undefined}>{daysIn(own, at, rows).map((r) => <g key={r.id} className={`of-${r.area}`}><path className="none" d={r.none} /><path className="some" d={r.d} /></g>)}</g>
 }
 
 /** The hours along the Calendar's field, from edge to edge. */

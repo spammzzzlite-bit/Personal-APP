@@ -12,7 +12,7 @@ import { cents, duesOf, fold, nameText, oweText, ownOf } from '../money/sums'
 import { dayName, inOrder, isOpen, saidWay } from '../outreach/leads'
 import { stageOf } from '../outreach/stages'
 import { axisFor, hanging, knotsOf, lively, reach, strands, xOf } from '../outreach/strands'
-import { stretchOf } from '../patterns/live'
+import { stretchOf } from '../patterns/arrange'
 import { days as daysText, findingText, moreOrLess, plain, sentence, silence } from '../patterns/say'
 import { dayIn } from '../todos/when'
 import { Bars, Big, Head, Pair, Part, W } from './bits'
@@ -190,16 +190,17 @@ export function LeadPane({ lead: l, was, news, world: { today } }: { lead: Lead;
 
 /* ---------- Patterns ---------- */
 
-/** A kept question with its answer, over the last four weeks. */
+/** A kept question with its answer, over the days Patterns shows, a year at most. */
 export function FindPane({ find: f, world: { patterns: { table, answerTo, shown } } }: { find: Find; world: World }) {
-  const { words, all, none } = useMemo(() => {
+  const { words, all, none, over } = useMemo(() => {
     const q = { rules: f.rules, after: !!f.after }
-    const a = answerTo(table, q, stretchOf(table, '28', 0), shown)
-    return { words: plain(sentence(q, a.lit, table)), all: a.clear.slice(0, 4).map((c) => ({ name: moreOrLess(c), ...findingText(c, table) })), none: silence(a, q) }
+    const over = stretchOf(table)
+    const a = answerTo(table, q, over, shown)
+    return { words: plain(sentence(q, a.lit, table)), all: a.clear.slice(0, 4).map((c) => ({ name: moreOrLess(c), ...findingText(c, table) })), none: silence(a, q), over: over.n }
   }, [f, table, answerTo, shown])
   return (
     <>
-      <Head title={`${words}${all.length ? ':' : ''}`} note={`From the last ${daysText(Math.min(28, table.n))}`} />
+      <Head title={`${words}${all.length ? ':' : ''}`} note={`From the last ${daysText(over)}`} />
       {all.map((x) => <Part key={x.name} name={x.name}><p className="any-big"><b>{x.lit}</b></p><p className="any-note">{x.others}{x.from && `, ${x.from}`}</p></Part>)}
       {none && <p className="any-note">{none}</p>}
     </>
