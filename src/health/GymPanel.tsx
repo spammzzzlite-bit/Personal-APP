@@ -1,9 +1,9 @@
-import { useMemo, useState, type Ref } from 'react'
+import { useMemo, useRef, useState, type Ref } from 'react'
 import { dayText, daysBetween, minutesNow } from '../data/dates'
 import type { Lift, Workout } from '../data/format'
 import type { Stage } from '../layout'
 import { Figure } from '../art/Figure'
-import { Choice, Exact, Fact, long } from '../calendar/Answers'
+import { Choice, Exact, Fact, long, still } from '../calendar/Answers'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { partOf, parts, possible, roughly } from '../day/parts'
 import { Drop } from './Drop'
@@ -12,6 +12,7 @@ import { LiftEditor, LiftList } from './BestLifts'
 import type { Muscle } from './muscles'
 import { Said, Unreadable } from './Said'
 import { deskPlaces } from './places'
+import type { Bit } from './bits'
 import { useSomewhere } from './useDays'
 import { savable, type Gym } from './useGym'
 import { aboutTime, agoText, clockText, durationText, inWeeks, lastOf, minutesOf, musclesOf, nameFor, on, picksInPlace, timeOf } from './workouts'
@@ -39,15 +40,24 @@ export function GymPanel({ stage, gym, title, onBackups }: { stage: Stage; gym: 
   )
 }
 
+function marked(line: string, bits: Bit[]) {
+  let at = 0
+  return [...bits.flatMap((b) => { const was = at; at = b.to; return [line.slice(was, b.from), <u key={b.from}>{line.slice(b.from, b.to)}</u>] }), line.slice(at)]
+}
 /** A whole workout in one line. What it means stands in the headline, and lights up on the body. */
 function Typing({ gym }: { gym: Gym }) {
   const { line, typed } = gym
   // A word you are in the middle of isn't a riddle yet.
   const [stuck, setStuck] = useState(false)
+  const under = useRef<HTMLSpanElement>(null)
+  const offer = typed?.offer ?? typed?.bits.find((b) => b.offer)?.offer
   return (
     <form className="gym-line" onSubmit={(e) => { e.preventDefault(); gym.enterLine() }}>
       <div className="lift-line" data-puzzled={(stuck && !!typed?.why) || undefined}>
-        <input data-line value={line} maxLength={200} autoComplete="off" spellCheck={false} placeholder="push day 1h evening" aria-label="A workout in one line" onFocus={() => gym.setHovered(null)} onChange={(e) => { gym.write(e.target.value); setStuck(false) }} onKeyDown={(e) => e.key === 'Enter' && setStuck(true)} />
+        {/* The same words behind the field, for the stroke under what isn't clear. */}
+        <span className="gym-under" aria-hidden="true"><span ref={under}>{marked(line, typed?.bits.filter((b) => b.to && (stuck || b.offer || b.to < line.trimEnd().length)) ?? [])}</span></span>
+        <input data-line onScroll={(e) => { if (under.current) under.current.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)` }} value={line} maxLength={200} autoComplete="off" spellCheck={false} placeholder="push day 1h evening" aria-label="A workout in one line" onFocus={() => gym.setHovered(null)} onChange={(e) => { gym.write(e.target.value); setStuck(false) }} onKeyDown={(e) => e.key === 'Enter' && setStuck(true)} />
+        {offer && <button type="button" className="gym-offer" {...still} onClick={() => { gym.write(offer.line); setStuck(false) }}>{offer.name}</button>}
         {line.trim() && <button type="submit" className="lift-add" onPointerDown={(e) => e.preventDefault()} onClick={() => setStuck(true)}>Log</button>}
       </div>
     </form>
@@ -72,7 +82,7 @@ export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement>
   const lifted = (list: Lift[]) => list.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`).join(', ')
   const [heading, note] = meant ? [named(meant.muscles), `${meant.date === today ? 'Today' : dayText(meant.date, today)}, ${aboutTime(meant.start, meant.rough)} for ${durationText(meant.minutes)}${meant.lifts.length ? `, ${lifted(meant.lifts)}` : ''}. Enter logs it.`]
     : typed?.to ? [lifted(typed.part!.lifts), `Goes to ${lower(nameFor(musclesOf(typed.to)))}, ${typed.to.date === today ? 'today' : dayText(typed.to.date, today)}. Enter adds it.`]
-    : typed?.why ? ['What did you train?', typed.why]
+    : typed?.why ? [(typed.offer ?? typed.bits.find((b) => b.offer)?.offer)?.name ?? 'What did you train?', typed.why]
     : done.length === 1
       ? [named(musclesOf(done[0])), `${dayName}, ${whenText(done[0])}.`]
       : done.length
@@ -85,10 +95,18 @@ export function About({ gym, title }: { gym: Gym; title: Ref<HTMLHeadingElement>
                 : last ? `${click()} the muscles. Last time was ${lower(nameFor(musclesOf(last)))}, ${agoText(daysBetween(last.date, today), last.date, today)}.`
                   : `${click()} the muscles, or one of these.`,
             ]
+  const odd = typed?.bits.find((b) => b.offer || b.sure) ?? typed?.bits[0]
+  if (odd && meant) return (
+    <>
+      <h1 ref={title} tabIndex={-1} className={sized(heading)}>{heading}</h1>
+      <p className="gym-meant">{note}</p>
+      <p className="gym-odd"><span>“{odd.words}” waits. {odd.why}</span>{odd.sure && <button type="button" className="quiet" {...still} onClick={() => gym.itIs(odd.sure!)}>It’s right</button>}</p>
+    </>
+  )
   return (
     <>
       <h1 ref={title} tabIndex={-1} className={sized(heading)}>{heading}</h1>
-      {weeks.length > 0 && !done.length && !typed ? <p>{weeks.length === 1 ? 'One workout' : `${weeks.length} workouts`} in these four weeks, {durationText(weeks.reduce((sum, w) => sum + w.minutes, 0))} in all.</p> : <p>{note}{!typed && wants?.muscles && over && steady && <> <button type="button" className="quiet" onClick={() => gym.pick(wants.muscles!)}>It was like that</button></>}</p>}
+      {weeks.length > 0 && !done.length && !typed ? <p>{weeks.length === 1 ? 'One workout' : `${weeks.length} workouts`} in these four weeks, {durationText(weeks.reduce((sum, w) => sum + w.minutes, 0))} in all.</p> : <p>{note}{odd?.sure && <> <button type="button" className="quiet" {...still} onClick={() => gym.itIs(odd.sure!)}>It’s right</button></>}{!typed && wants?.muscles && over && steady && <> <button type="button" className="quiet" onClick={() => gym.pick(wants.muscles!)}>It was like that</button></>}</p>}
       {typed ? null : done.length > 1 ? (
         <ul className="several">
           {done.map((w) => (

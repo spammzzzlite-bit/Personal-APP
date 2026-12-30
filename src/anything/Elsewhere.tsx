@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { asOne, type Undoer } from '../health/useUndo'
+import { isGyms } from '../health/useGym'
 import { useLive } from '../patterns/live'
 import { askedIn, elsewhere, lineOn, whereOf } from './belongs'
 import type { World } from './world'
@@ -12,7 +13,8 @@ const fieldWith = (text: string) => [...document.querySelectorAll('input')].find
 export function Elsewhere({ world, here, k = 1, onDone }: { world: World; here: Undoer; k?: number; onDone: (by: Undoer[], said: string) => void }) {
   // The line of Patterns is drawn on its own.
   useLive(world.patterns.live, (s) => (here === 'patterns' ? s.text : ''))
-  const line = lineOn(here, world)
+  // What of a workout isn't clear is asked in the gym itself.
+  const line = here === 'gym' && isGyms(world.gym.typed) ? null : lineOn(here, world)
   const text = line?.text.trim() ? line.text : ''
   /** You said they stay where they are. */
   const [left, setLeft] = useState('')

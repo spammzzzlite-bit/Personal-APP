@@ -109,7 +109,7 @@ function half(workouts: Workout[]): 'a' | 'p' | undefined {
  * One workout: its muscles, and when and how long it was, in any order. The hours are read like everywhere (words/when.ts).
  * With no muscle in it `muscles` is empty, for "gym 6 to 7:30, chest and triceps". Null when any word is about something else.
  */
-function readGym(text: string, { workouts, latest }: Pick<Known, 'workouts' | 'latest'>): (Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> & { gym: boolean }) | null {
+export function readGym(text: string, { workouts, latest }: Pick<Known, 'workouts' | 'latest'>): (Omit<Extract<Part, { is: 'gym' }>, 'is' | 'words' | 'lifts'> & { gym: boolean }) | null {
   const rest = new Rest(` ${text.toLowerCase().replace(/(\d{1,2})(?=\s+(?:in the\s+)?(?:morning|evening|afternoon|night)\b)/, (n, _, at: number, all: string) => (Number(n) > 12 || /[:.-]$|\b(?:at|to|till)\s*$/.test(all.slice(0, at)) ? n : `at ${n}`)).replace(/\btonight\b/, 'at night')} `)
   let part = takePart(rest, true) as PartId | null
   // "push day 1:15" is how long. "legs 6:30" is when.
