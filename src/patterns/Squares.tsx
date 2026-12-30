@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { still } from '../calendar/Answers'
 import { dayName } from '../calendar/say'
 import { SkyIcon, skies } from '../calendar/skies'
@@ -7,7 +7,7 @@ import { hold } from '../desk/kit'
 import { shortAt } from '../daily/sleep'
 import { clamp } from '../motion'
 import { homeOf, layPiles, lineOf, longOf, pilesOf, placeOf, ruleOf, stepOf, stepsOf, strengthOf, stretchOf, valueAt, weeksOf, type Laid, type Pile, type Steps, type Weeks } from './arrange'
-import { FITS, OPEN, OTHER, rulesOn, sideOf, type Answer, type Question, type Stretch } from './ask'
+import { FITS, LEAST, OPEN, OTHER, rulesOn, sideOf, type Answer, type Question, type Stretch } from './ask'
 import { useLive } from './live'
 import { dateAt, dayNumber, rowOf, type Row, type RowId, type Table } from './rows'
 import { days, dayValue, rangeText, typicalText, valueText } from './say'
@@ -67,6 +67,14 @@ export function spotOf(i: number, { weeks }: Seen, plot: Plot, sorting: Sorting 
 /** The colour of the page it is written on. How a day was belongs to none of them, and is ink. */
 export const inkOf = (id: RowId | null) => `pat-${!id || id === 'sky' || id === 'done' ? 'ink' : id === 'gym' ? 'gym' : id === 'calories' || id === 'protein' ? 'food' : rowOf(id).area === 'health' ? 'daily' : rowOf(id).area}`
 
+interface One { day?: string; is: string; strong?: number; today: boolean; lit?: string; gone: boolean; far: boolean; x: number; y: number; k: number; from: number; wait: number }
+/** One day. While a line is pulled only the ones that cross it are drawn again. */
+const Square = memo(({ day, is, strong, today, lit, gone, far, x, y, k, from, wait }: One) => (
+  <span
+    className="pat-sq" data-day={day} data-is={is} data-s={strong} data-lit={lit} data-today={today || undefined} data-gone={gone || undefined} data-far={far || undefined}
+    style={{ translate: `${x.toFixed(1)}px`, transform: `translateY(${y.toFixed(1)}px)${k === 1 ? '' : ` scale(${k.toFixed(3)})`}`, '--d': from, '--o': wait } as CSSProperties}
+  ><i /></span>
+))
 /** All squares. Each keeps its day, so it goes along wherever that day belongs now. */
 export function Squares({ seen, plot, sorting }: { seen: Seen; plot: Plot; sorting: Sorting | null }) {
   const { it: { live, table }, weeks, over, id, row, steps, answer, sorted } = seen
@@ -102,12 +110,11 @@ export function Squares({ seen, plot, sorting }: { seen: Seen; plot: Plot; sorti
     const [x, y, k] = at ? [plot.piles.x + at[0], plot.piles.y + at[1], sorting!.laid.pitch / plot.pitch] : [plot.x + (col - plot.shift) * plot.pitch, plot.y + line * plot.pitch, 1]
     const date = i < table.n ? dateAt(table, i) : undefined
     cells.push(
-      <span
-        key={i} className="pat-sq" data-day={date} data-is={i >= table.n ? 'soon' : step < 0 ? 'blank' : step ? 'some' : 'none'} data-s={step > 0 ? strengthOf(steps!, step) : undefined}
-        data-lit={sorting || state === null ? undefined : state === FITS ? 'yes' : state === OTHER || state === OPEN ? 'no' : 'unknown'}
-        data-today={i === table.n - 1 || undefined} data-gone={(sorting && !at) || undefined} data-far={(!sorting && (col < plot.shift || col >= plot.shift + plot.cols)) || undefined}
-        style={{ translate: `${x.toFixed(1)}px`, transform: `translateY(${y.toFixed(1)}px)${k === 1 ? '' : ` scale(${k.toFixed(3)})`}`, '--d': Math.round(Math.hypot(col - today[0], line - today[1])), '--o': (col % 7) + line } as CSSProperties}
-      ><i /></span>,
+      <Square
+        key={i} day={date} is={i >= table.n ? 'soon' : step < 0 ? 'blank' : step ? 'some' : 'none'} strong={step > 0 ? strengthOf(steps!, step) : undefined} today={i === table.n - 1}
+        lit={sorting || state === null ? undefined : state === FITS ? 'yes' : state === OTHER || state === OPEN ? 'no' : 'unknown'} gone={!!sorting && !at} far={!sorting && (col < plot.shift || col >= plot.shift + plot.cols)}
+        x={x} y={y} k={k} from={Math.round(Math.hypot(col - today[0], line - today[1]))} wait={(col % 7) + line}
+      />,
     )
   }
   return <div ref={el} className={`pat-squares ${inkOf(id)}`} style={{ '--p': `${plot.pitch}px` } as CSSProperties}>{cells}</div>
@@ -127,9 +134,10 @@ export function Reading({ seen, plot, sorting, width }: { seen: Seen; plot: Plot
   const sky = note && skies.find((s) => s.id === note.sky)
   const text = id ? dayValue(table, id, i) : '–'
   const left = clamp(at.x, 130, width - 130)
+  const ring = at.size * 1.12
   return (
     <>
-      <i className="pat-ring" style={{ translate: `${(at.x - at.size / 2).toFixed(1)}px`, transform: `translateY(${(at.y - at.size / 2).toFixed(1)}px)`, width: at.size, height: at.size }} />
+      <i className="pat-ring" style={{ transform: `translate(${(at.x - ring / 2).toFixed(1)}px, ${(at.y - ring / 2).toFixed(1)}px)`, width: ring, height: ring }} />
       {hovered && date !== pinned && (
         <p className="pat-tip" role="status" style={{ left, top: at.y - at.size / 2 - 7 }}>
           <b>{text === '–' ? 'Nothing written' : id === 'sky' ? sky?.name : text}</b>
@@ -263,7 +271,7 @@ export function PileWords({ seen, plot, sorting }: { seen: Seen; plot: Plot; sor
   const { x, y, h } = plot.piles
   const typically = (list: number[]) => {
     const side = sideOf(row!, list)
-    if (!side.n || id === 'sky' && !answer) return ''
+    if (side.n < LEAST || (id === 'sky' && !answer)) return ''
     return rowOf(id!).often ? `${rowOf(id!).name.toLowerCase()} on ${side.some}` : `typically ${typicalText(id!, side, table)}`
   }
   return (

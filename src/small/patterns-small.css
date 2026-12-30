@@ -130,7 +130,7 @@
 }
 .small-app .s-pat-dock.desk-words {
   width: auto;
-  padding: 0;
+  padding: 0 16px;
 }
 .s-pat-dock .write {
   margin-top: 0;

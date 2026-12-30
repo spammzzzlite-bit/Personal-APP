@@ -229,7 +229,7 @@ export function usePatterns() {
     const at = performance.now()
     if (/^[\p{L}\p{N}<>]$/u.test(e.key)) {
       // S sorts at once. When more letters follow it was the beginning of a word, like "slept".
-      if (!s.text && e.key.toLowerCase() === 's' && at - pressedS.current > QUICK && now.current.table.written) {
+      if (!s.text && e.key.toLowerCase() === 's' && now.current.table.written) {
         pressedS.current = at
         sort()
         return true

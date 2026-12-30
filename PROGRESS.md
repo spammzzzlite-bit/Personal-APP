@@ -16,7 +16,7 @@ Three home pages were built: a mosaic of colour fields (in the app now), a dial 
 1. Finish the dial in place of the mosaic (`src/front/`), large and small. Keep what is not the mosaic's look: the evening questions (`walk.ts`, `Ask.tsx`, `evening.ts`), undo, the shared rule for what comes next.
 2. The colour columns of the pages came from the mosaic. Bring the pages to the dial's restraint: neutral ground, fine lines, one accent.
 3. Pictures of one or two other professional home pages beside the dial, with an honest pick: a score (nine quiet lines through the hours, with a playhead) and an index (nine precise rows, each with its last 28 days, that open in place).
-4. Patterns again, as a calm grid of days like GitHub's contribution graph: minimal, creative, fun, everything can be played with. What it is for stays: seeing what good days share.
+4. Patterns as a grid of days: done, see "Patterns" in CLAUDE.md. Still to do: see it move in a real browser.
 5. A third review that judges every page against "professional", then the last polish.
 
 ## Bugs put right (saved outputs that changed on purpose)
@@ -47,7 +47,7 @@ Stopped here because the free credit no longer covered all of the work. Next, in
 - **College.** The headline is where the semester can still end; what has settled so far stands under it. A number in a beam always says what it is. Sure is filled, supposed is dashed and says "if", open is an outline. What ifs are never saved. A subject counts for the SGPA once its grade can't change any more, or once what is left is supposed; the span stands beside it. Cut-offs are a guess until set, and say so. No ranking, no red for bad, no forecast.
 - **Money.** Your own part counts. Paying back is neither spent nor earned. Everything is said before Enter, and nothing is saved from a line with something unreadable. A limit only once set. The currency is only a sign.
 - **Outreach.** Nothing is ever sent. The knot at the end of a thread is the next step; letting it go before today asks what happened.
-- **Patterns.** A typed question is a new one, and "and" adds to it. "sleep vs spending" and "do i sleep better when i train" work, and what was wondered about is answered also when nothing differs. At rest one row stands out with its line ready to pull. Counts are always said, silence with too few days (4 values, 5 days), never a cause. "At least" and "at most" include the number.
+- **Patterns.** A typed question is a new one, and "and" adds to it. "sleep vs spending" and "do i sleep better when i train" work, and what was wondered about is answered also when nothing differs. It is a grid of days since 30 December, see CLAUDE.md. Counts are always said, silence with too few days (4 values, 5 days), never a cause. "At least" and "at most" include the number.
 - **The line for everything** has no parsers of its own, it uses those of the pages. `tests/anything.test.ts` holds real lines with their first reading: add to it when a parser or the ranking changes. A new key belongs in `shortcuts.ts`, a new list in `thingsOf`, `goTo` and the pane.
 - **The main page.** All names stand on one line. What has an hour stands at its hour. From 8 PM the line names what isn't written down, and only what was written down in the last 14 days. No "missed".
 - **Small windows.** Nothing pulled sideways changes before it is clear that the hand doesn't scroll (`along()`). A box in a sheet is closed by the sheet. What is drawn in the dock needs its own `of-<area>`.

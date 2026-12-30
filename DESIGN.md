@@ -22,11 +22,13 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 Home is nine loud fields of pigment. Go into one, and it fills the window and folds up: its pigment draws back into the corner that holds the header and the words, and what is under it is paper, on which the page's one drawing stands. Go
 back, and it unfolds. So a page is loud where you read what it says, and quiet where you work.
 
-**Pigment** (`foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on the field's own colour. The Calendar and the weeks of Daily read across, so theirs is a band. Patterns has it down to its dates, the Wall only behind its words. On a small
+**Pigment** (`foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on the field's own colour. The Calendar and the weeks of Daily read across, so theirs is a band. Patterns has a band too, because a year reads across. The Wall has it only behind its words. On a small
 window it is the head of the page (`Crest`), edge to edge. Whatever stands on it is inside `.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
 
 **Paper.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each page's paper has a breath of its pigment. They come from
 `pageAt` in `src/day/theme.ts`: light by day, dark from 8 PM to 6 AM. Every text has at least 4.5 to 1 on what it stands on (`tests/pages.test.ts` checks it for all nine, by day and by night).
+
+**Patterns is one grid** (`src/patterns/Squares.tsx`): a square a day, weeks as columns, Mondays on top. It shows one thing at a time in five strengths of the colour of the page that thing is written on. Shape says the rest, so it holds without colours: a full square fits the question, a small one doesn't, grey without colour is none, a dot is nothing written, an outline is still to come. Nothing is drawn beside it but names, months, a few weekdays, the scale and Sort.
 
 **One colour a page.** Gym oxblood, Food clay, Daily wine, the Wall bone, College cobalt, the Calendar ink on bone, Money ochre, Outreach forest, Patterns ink. `--m0` to `--m4` go from now to longest ago, or from most to least. `--area` and `--on-area` are for the main button,
 `--area-line`, `--area-tint` and `--area-full` for things that stand on the page. `.of-college` and the others (`src/desk/kit.css`) are the same colour where an area shows on another page; there all of Health is red.
