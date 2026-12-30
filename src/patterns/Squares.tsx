@@ -8,6 +8,7 @@ import { shortAt } from '../daily/sleep'
 import { clamp } from '../motion'
 import { homeOf, layPiles, lineOf, longOf, pilesOf, placeOf, ruleOf, stepOf, stepsOf, strengthOf, stretchOf, valueAt, weeksOf, type Laid, type Pile, type Steps, type Weeks } from './arrange'
 import { FITS, LEAST, OPEN, OTHER, rulesOn, sideOf, type Answer, type Question, type Stretch } from './ask'
+import type { Ways } from './along'
 import { useLive } from './live'
 import { dateAt, dayNumber, rowOf, type Row, type RowId, type Table } from './rows'
 import { days, dayValue, rangeText, typicalText, valueText } from './say'
@@ -125,6 +126,7 @@ export function Reading({ seen, plot, sorting, width }: { seen: Seen; plot: Plot
   const { it: { live, table, today }, id } = seen
   const hovered = useLive(live, (s) => (s.hand ? null : s.hovered))
   const pinned = useLive(live, (s) => s.pinned)
+  const among = useLive(live, (s) => s.among)
   const date = hovered ?? pinned
   if (!date) return null
   const i = dayNumber(date) - dayNumber(table.start)
@@ -138,7 +140,7 @@ export function Reading({ seen, plot, sorting, width }: { seen: Seen; plot: Plot
   return (
     <>
       <i className="pat-ring" style={{ transform: `translate(${(at.x - ring / 2).toFixed(1)}px, ${(at.y - ring / 2).toFixed(1)}px)`, width: ring, height: ring }} />
-      {hovered && date !== pinned && (
+      {hovered && !among && date !== pinned && (
         <p className="pat-tip" role="status" style={{ left, top: at.y - at.size / 2 - 7 }}>
           <b>{text === '–' ? 'Nothing written' : id === 'sky' ? sky?.name : text}</b>
           <span>{date === today ? 'Today' : dayText(date, today)}{i >= table.over ? ', isn’t over yet' : note?.text ? `. ${note.text}` : ''}</span>
@@ -176,15 +178,16 @@ export function Things({ seen, className = '' }: { seen: Seen; className?: strin
 
 const SKY = ['rough', 'grey', 'okay', 'good', 'golden']
 /** A number where there is little room. */
-const short = (id: RowId, v: number, t: Table) => (id === 'sky' ? SKY[v - 1] : id === 'bed' ? shortAt(v) : id === 'classes' || id === 'letters' || id === 'done' ? String(v) : id === 'steps' || id === 'calories' ? Math.round(v).toLocaleString() : id === 'gym' || id === 'study' ? valueText(id, v, t, true).replace(' min', ' m') : valueText(id, v, t, true))
+export const short = (id: RowId, v: number, t: Table) => (id === 'sky' ? SKY[v - 1] : id === 'bed' ? shortAt(v) : id === 'classes' || id === 'letters' || id === 'done' ? String(v) : id === 'steps' || id === 'calories' ? Math.round(v).toLocaleString() : id === 'gym' || id === 'study' ? valueText(id, v, t, true).replace(' min', ' m') : valueText(id, v, t, true))
 /** What the steps begin at stands between them, and where a step is one number it stands under it. */
 const single = (s: Steps) => rowOf(s.id).whole && s.cuts.every((c, i) => !i || c === s.cuts[i - 1] + 1)
 
 /**
  * Less to more: the steps of the colour, and at both ends a line to pull. What is between the lines are the days that fit. A click on a
- * step lights just those days. `k` is how large the page is drawn.
+ * step lights just those days. `k` is how large the page is drawn. Under the dots it is their line, each step as long as it really is,
+ * with `along` and the words there is room for.
  */
-export function Scale({ seen, wide, k }: { seen: Seen; wide: number; k: number }) {
+export function Scale({ seen, wide, k, along }: { seen: Seen; wide: number; k: number; along?: { axis: Ways & { breaks: number[] }; labels: { x: number; text: string }[] } }) {
   const { it, id, steps, answer } = seen
   const { live, table } = it
   const q = useLive(live, (s) => s.q)
@@ -203,7 +206,16 @@ export function Scale({ seen, wide, k }: { seen: Seen; wide: number; k: number }
   const one = Math.min(wide / long, 72)
   const zero = steps.none ? 1 : 0
   const line = lineOf(q, id)
-  const [from, to] = [placeOf(steps, 'from', line?.from ?? null), placeOf(steps, 'to', line?.to ?? null)]
+  const names = single(steps)
+  const ways: Ways = along?.axis ?? {
+    wide: long * one, spans: Array.from({ length: long }, (_, b) => [b * one, (b + 1) * one]),
+    place: (side, v) => placeOf(steps, side, v) * one, value: (side, x) => valueAt(steps, side, x / one),
+  }
+  const labels = along?.labels ?? [
+    ...(zero ? [{ x: one / 2, text: 'none' }] : []),
+    ...(names ? steps.cuts.map((c, j) => ({ x: (j + zero + 0.5) * one, text: short(id, c, table) })) : steps.cuts.slice(1).map((c, j) => ({ x: (j + 1 + zero) * one, text: short(id, c, table) }))),
+  ]
+  const [from, to] = [ways.place('from', line?.from ?? null), ways.place('to', line?.to ?? null)]
   const { step, big, name } = rowOf(id)
   const on = rulesOn(q, id)
   const say = on.length ? on.map((r) => rangeText(id, r.from, r.to, table)).join(', ') : 'all of them'
@@ -212,7 +224,7 @@ export function Scale({ seen, wide, k }: { seen: Seen; wide: number; k: number }
     const before = live.state.q
     hold(e, k, {
       cursor: 'ew',
-      move: ({ dx }) => { setHand(side); live.set({ hand: { x: 0, y: 0, big: '', small: '' }, hovered: null }); it.edge(id, side, valueAt(steps, side, start + dx / one), false, before) },
+      move: ({ dx }) => { setHand(side); live.set({ hand: { x: 0, y: 0, big: '', small: '' }, hovered: null }); it.edge(id, side, ways.value(side, start + dx), false, before) },
       end: () => { setHand(null); live.set({ hand: null }); it.ask(live.state.q, before) },
       cancel: () => { setHand(null); live.set({ hand: null, q: before }) },
     })
@@ -231,29 +243,29 @@ export function Scale({ seen, wide, k }: { seen: Seen; wide: number; k: number }
     if (next !== null) next = clamp(next, bounds[0], bounds[1])
     it.edge(id, side, next, false, was.current)
   }
-  const names = single(steps)
   const lit = (n: number) => !on.length || on.some((r) => { const v = n ? steps.cuts[n - 1] : 0; const next = n ? steps.cuts[n] ?? steps.most : 0; return (r.from === null || (rowOf(id).whole || !n ? v >= r.from : next > r.from)) && (r.to === null || v <= r.to) })
   return (
-    <div className={`pat-scale ${inkOf(id)}`} data-names={names || undefined} data-held={hand ? '' : undefined} style={{ width: long * one, '--one': `${one}px` } as CSSProperties} role="group" aria-label={`${name}, from less to more`}>
-      {Array.from({ length: long }, (_, b) => {
+    <div className={`pat-scale ${inkOf(id)}`} data-held={hand ? '' : undefined} style={{ width: ways.wide }} role="group" aria-label={`${name}, from less to more`}>
+      {ways.spans.map(([left, right], b) => {
         const n = b + 1 - zero
         const rule = ruleOf(steps, n)
         const text = rangeText(id, rule.from, rule.to, table)
         return (
           <button
-            key={b} type="button" className="pat-step" data-s={n ? strengthOf(steps, n) : 0} data-off={!lit(n) || undefined} aria-label={`Only ${text}`} {...still}
+            key={b} type="button" className="pat-step" data-s={n ? strengthOf(steps, n) : 0} data-off={!lit(n) || undefined} aria-label={`Only ${text}`} style={{ left, width: right - left }} {...still}
             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !e.buttons) live.set({ tryout: { rules: [...live.state.q.rules.filter((r) => r.row !== id), { row: id, ...rule }], after: live.state.q.after } }) }}
             onPointerLeave={() => it.write(live.state.text)}
             onClick={() => (on.length === 1 && on[0].from === rule.from && on[0].to === rule.to ? it.without(id) : it.rule(id, [rule]))}
-          ><i />{(names || !n) && <small>{n ? short(id, steps.cuts[n - 1], table) : 'none'}</small>}</button>
+          ><i /></button>
         )
       })}
-      {!names && steps.cuts.slice(1).map((c, j) => <small key={c} className="pat-cut" style={{ left: (j + 1 + zero) * one }}>{short(id, c, table)}</small>)}
+      {labels.map((l) => <small key={l.x} className="pat-cut" style={{ left: l.x }}>{l.text}</small>)}
+      {along?.axis.breaks.map((x) => <i key={x} className="pat-break" style={{ left: x }} />)}
       {(['from', 'to'] as const).map((side) => {
         const v = side === 'from' ? line?.from ?? null : line?.to ?? null
         return (
           <span
-            key={side} className="pat-pull" data-side={side} data-on={v !== null || undefined} style={{ left: (side === 'from' ? from : to) * one }} role="slider" tabIndex={0} data-arrows
+            key={side} className="pat-pull" data-side={side} data-on={v !== null || undefined} style={{ left: side === 'from' ? from : to }} role="slider" tabIndex={0} data-arrows
             aria-label={`${name}, ${side === 'from' ? 'at least' : 'at most'}`} aria-valuemin={Math.round(steps.cuts[0])} aria-valuemax={Math.round(steps.most)} aria-valuenow={v ?? Math.round(side === 'from' ? steps.cuts[0] : steps.most)} aria-valuetext={v === null ? 'No line. The arrow keys draw one' : say}
             onPointerDown={(e) => pull(e, side)} onKeyDown={(e) => keys(e, side)} onKeyUp={commit} onBlur={commit}
           ><i /></span>

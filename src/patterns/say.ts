@@ -195,10 +195,13 @@ export function silence(a: Answer, q: Question): string | null {
   const rest = [...a.rows.values()].filter((c) => !c.asked)
   return !rest.length ? 'There is no other row yet to hold against it.' : rest.every((c) => c.few) ? 'The other rows have too few days to say anything.' : 'Nothing else was clearly different on those days.'
 }
+const MISSING: Partial<Record<RowId, string>> = { sky: 'no word on how it was', sleep: 'no night written down', bed: 'no night written down', weight: 'no weigh-in', water: 'no water written down', steps: 'no steps written down', calories: 'no meal', protein: 'no meal' }
+/** Why so many days aren't on the line of a row. */
+export const missingText = (id: RowId, n: number) => (MISSING[id] ? `${days(n)} ${n === 1 ? 'has' : 'have'} ${MISSING[id]}` : `${days(n)} ${n === 1 ? 'says' : 'say'} nothing about ${WONDERED[id]}`)
 /** What the days are that aren't lit. */
 export function restText(a: Answer, q: Question): string {
   const about = q.rules.filter((r) => isRow(r.row)).map((r) => rowOf(r.row as RowId))
-  const missing = about.length === 1 ? { sky: 'no word on how it was', sleep: 'no night written down', bed: 'no night written down', weight: 'no weigh-in', water: 'no water written down', steps: 'no steps written down', calories: 'no meal', protein: 'no meal' }[about[0].id as string] ?? 'nothing known' : 'something not written down'
+  const missing = about.length === 1 ? MISSING[about[0].id] ?? 'nothing known' : 'something not written down'
   const [one, have, out] = a.unknown === 1 ? ['One day', q.after ? 'comes after one with' : 'has', 'is'] : [`${a.unknown} days`, q.after ? 'come after ones with' : 'have', 'are']
   return [a.others ? `The others are ${days(a.others)}.` : '', a.unknown ? `${one} ${have} ${missing} and ${out} left out.` : ''].filter(Boolean).join(' ')
 }

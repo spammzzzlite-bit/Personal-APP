@@ -13,6 +13,8 @@ export interface State {
   /** How many days ago the last week on the page is, in whole weeks. */
   back: number
   hovered: string | null
+  /** The hand is among the dots, so what is said of the day stands there. */
+  among: boolean
   pinned: string | null
   text: string
   /** Enter was pressed, and some of it couldn't be read. */
@@ -20,7 +22,7 @@ export interface State {
   /** A line in your hand, and where the hand is. */
   hand: { x: number; y: number; big: string; small: string } | null
 }
-const START: State = { q: NOTHING, tryout: null, thing: null, sorted: false, back: 0, hovered: null, pinned: null, text: '', stuck: false, hand: null }
+const START: State = { q: NOTHING, tryout: null, thing: null, sorted: false, back: 0, hovered: null, among: false, pinned: null, text: '', stuck: false, hand: null }
 
 /**
  * What changes with every move of the hand. It is kept outside of React's own state, because App holds every page: like this a

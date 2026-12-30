@@ -43,6 +43,7 @@
   --m0: var(--at-outreach);
 }
 .pat-squares,
+.pat-dots,
 .pat-scale {
   --s1: color-mix(in oklab, var(--m0) 25%, var(--desk));
   --s2: color-mix(in oklab, var(--m0) 44%, var(--desk));
@@ -473,6 +474,107 @@
   text-overflow: ellipsis;
 }
 
+/* The same days on a line */
+.pat-dots,
+.pat-axis,
+.pat-dot,
+.pat-dot-ring,
+.pat-dots-line,
+.pat-dots-words,
+.pat-typical {
+  position: absolute;
+}
+.pat-dots {
+  border-radius: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 0.2s;
+}
+.pat-dots[data-gone] {
+  opacity: 0;
+  pointer-events: none;
+}
+.pat-dots:has(.pat-dot-ring):focus-visible {
+  outline: none;
+}
+.pat-dots .pat-tip {
+  position: absolute;
+}
+.pat-dot {
+  top: calc(var(--p) * -0.5);
+  left: calc(var(--p) * -0.5);
+  width: var(--p);
+  height: var(--p);
+  pointer-events: none;
+  transition: transform 0.38s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.pat-dot i {
+  position: absolute;
+  inset: 1.25px;
+  border-radius: 50%;
+  background: var(--s, var(--patterns-none));
+  transition:
+    background-color 0.2s,
+    opacity 0.2s,
+    scale 0.2s;
+}
+.pat-dot[data-light] i {
+  opacity: 0.8;
+  scale: 0.62;
+}
+.pat-dot-ring {
+  top: calc(var(--p) * -0.5 - 2px);
+  left: calc(var(--p) * -0.5 - 2px);
+  width: calc(var(--p) + 4px);
+  height: calc(var(--p) + 4px);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+  pointer-events: none;
+}
+.pat-dots-line {
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--rule);
+}
+.pat-dots-words,
+.pat-typical {
+  color: var(--mute);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pat-dots-words {
+  left: 0;
+}
+.pat-dots-words[data-right] {
+  right: 0;
+  left: auto;
+}
+.pat-typical i {
+  position: absolute;
+  top: -4px;
+  left: -1px;
+  width: 2px;
+  height: 9px;
+  border-radius: 1px;
+  background: var(--mute);
+}
+.pat-typical span {
+  position: absolute;
+  top: 5px;
+  transform: translateX(var(--by));
+}
+.pat-typical[data-clear] {
+  color: var(--on-desk);
+}
+.pat-typical[data-clear] i {
+  background: var(--on-desk);
+}
+
 /* Months and days of the week */
 .pat-edges button {
   color: var(--mute);
@@ -621,13 +723,12 @@
 }
 .pat-scale {
   position: relative;
-  display: flex;
   flex: none;
   height: 44px;
 }
 .pat-step {
-  position: relative;
-  width: var(--one);
+  position: absolute;
+  top: 0;
   height: 44px;
 }
 .pat-step i {
@@ -650,7 +751,6 @@
   scale: 1 1.25;
   opacity: 1;
 }
-.pat-step small,
 .pat-cut {
   position: absolute;
   top: 26px;
@@ -659,14 +759,17 @@
   font-variant-numeric: tabular-nums;
   line-height: 16px;
   white-space: nowrap;
-}
-.pat-step small {
-  right: 0;
-  left: 0;
-  text-align: center;
-}
-.pat-cut {
   transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Behind it nothing stands at its distance any more. */
+.pat-break {
+  position: absolute;
+  top: 2px;
+  width: 13px;
+  height: 20px;
+  margin-left: -6.5px;
+  background: var(--desk);
   pointer-events: none;
 }
 .pat-pull {
@@ -771,6 +874,9 @@
 @media (prefers-reduced-motion: reduce) {
   .pat-sq,
   .pat-sq i,
+  .pat-dots,
+  .pat-dot,
+  .pat-dot i,
   .pat-foot,
   .pat-squares[data-wave] .pat-sq i {
     transition: none !important;
