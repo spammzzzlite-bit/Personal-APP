@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLive } from './live'
 import { remember, withTitle } from './pasted'
 import { hasLink, isRefused, readPaste } from './read'
@@ -118,11 +119,14 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [shown, kept?.id])
+  /** On Home it stands where what was just done is said, and not over the dial (front/Front.tsx). */
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => { const el = document.getElementById('dl-kept'); if (el !== slot) setSlot(el) })
   const still = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() }
   if (!shown && !says) return null
   const parts = slip?.parts?.length ?? 0
-  return (
-    <div className="lt-kept on-desk" data-small={small || undefined} role="status" key={kept?.key ?? says!.key} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+  const strip = (
+    <div className="lt-kept on-desk" data-home={!!slot || undefined} data-small={small || undefined} role="status" key={kept?.key ?? says!.key} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
       {shown ? (
         <>
           <p><span>{kept!.says}{parts > 1 && `, ${parts} parts`}</span><b>{nameOf(slip)}</b></p>
@@ -132,4 +136,5 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
       ) : <p><b>{says!.text}</b></p>}
     </div>
   )
+  return slot ? createPortal(strip, slot) : strip
 }

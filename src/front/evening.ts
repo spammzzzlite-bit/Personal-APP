@@ -6,7 +6,7 @@ import type { Said } from './facts'
 
 /** One part of the day that isn't written down, and where it is written. */
 export interface Blank {
-  id: 'night' | 'weight' | 'water' | 'steps' | 'supplements' | 'meals' | 'gym' | 'spent' | 'sky'
+  id: 'night' | 'weight' | 'water' | 'steps' | 'supplements' | 'meals' | 'gym' | 'did' | 'spent' | 'sky'
   words: string
 }
 interface Kept {
@@ -28,16 +28,17 @@ const LOOK = 14
 const OFTEN = 4
 
 /** What you said there was none of today. */
-export type None = 'weight' | 'water' | 'steps' | 'supplements' | 'breakfast' | 'lunch' | 'dinner' | 'gym' | 'spent'
+export type None = 'weight' | 'water' | 'steps' | 'supplements' | 'breakfast' | 'lunch' | 'dinner' | 'gym' | 'spent' | 'did'
 export const noneText: Record<None, string> = {
-  weight: 'No weigh-in today.', water: 'No water today.', steps: 'Steps not counted today.', supplements: 'Nothing taken today.', breakfast: 'No breakfast today.', lunch: 'No lunch today.', dinner: 'No dinner today.', gym: 'No gym today.', spent: 'Nothing spent today.',
+  weight: 'No weigh-in today.', water: 'No water today.', steps: 'Steps not counted today.', supplements: 'Nothing taken today.', breakfast: 'No breakfast today.', lunch: 'No lunch today.', dinner: 'No dinner today.', gym: 'No gym today.', spent: 'Nothing spent today.', did: 'Nothing else today.',
 }
-/** It is kept as a choice, "2026-12-17 gym lunch", and only counts for that day: nothing is made up in a log for it. */
+/** It is kept as a choice, "2026-12-17 gym lunch; 2026-12-16 spent", and only counts for its day: nothing is made up in a log for it. */
 export const NONE = 'none-today'
-export const nonesOn = (settings: Setting[], today: string) => {
-  const [date, ...ids] = settings.find((s) => s.id === NONE)?.value.split(' ') ?? []
-  return date === today ? ids : []
-}
+const nones = (settings: Setting[]) => (settings.find((s) => s.id === NONE)?.value ?? '').split(';').map((x) => x.trim().split(' ')).filter(([date]) => date)
+export const nonesOn = (settings: Setting[], date: string) => nones(settings).find(([d]) => d === date)?.slice(1) ?? []
+/** The choice with one more in it. The last three days are kept, as an evening can be finished the day after. */
+export const withNone = (settings: Setting[], date: string, what: None) =>
+  [[date, ...new Set([...nonesOn(settings, date), what])], ...nones(settings).filter(([d]) => d !== date)].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3).map((x) => x.join(' ')).join('; ')
 
 /** The meals of today that aren't there yet, of those you usually have. */
 export function mealsLeft(meals: Meal[], today: string, none: string[] = []) {
@@ -66,6 +67,8 @@ export function blanksOf(kept: Kept, today: string, none: string[] = []): Blank[
   // Only on a day you planned it for, or usually go on.
   const planned = kept.todos.some((t) => t.date === today && t.kind === 'gym' && !t.done)
   if (!kept.workouts.some((w) => w.date === today) && (planned || [7, 14].some((n) => kept.workouts.some((w) => w.date === addDays(today, -n))))) out.push({ id: 'gym', words: 'what you trained' })
+  // For whoever plans or writes down what he does at all.
+  if (kept.todos.some((t) => (t.date >= from && t.date <= today) || (t.done && t.done.date >= from && t.done.date <= today))) out.push({ id: 'did', words: 'what else you did' })
   if (often(kept.spends)) out.push({ id: 'spent', words: 'what you spent' })
   if (open(kept.days)) out.push({ id: 'sky', words: 'how it was' })
   return out.filter((b) => !none.includes(b.id))

@@ -11,8 +11,14 @@ import type { Undoer } from '../health/useUndo'
 import { minutesOf, timeOf } from '../health/workouts'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
+import { waysOf } from '../anything/readers'
+import { usualOf, nightsTo, offered } from '../daily/sleep'
+import type { Stroke as Lying } from '../calendar/lay'
+import { firstOf } from '../calendar/say'
+import { useLive } from '../later/live'
 import { AddLine } from '../todos/AddLine'
 import { areaOf } from '../todos/words'
+import { isAsked } from '../words/ask'
 import { Asked, Digits } from './Asked'
 import { Engraved, inkOf, Ring, Rim, Whole } from './Dial'
 import { endOf } from './evening'
@@ -23,7 +29,7 @@ import { finish, Stroke } from './Stroke'
 import { around, places, thingsOn, under, type PlaceId, type Thing } from './things'
 import { PLACES, angleAt, angleOf, band, coasts, cut, DAY, frameOf, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, slotAt, TRACK, turnOf } from './turn'
 import { useWalkOn } from './walk'
-import { stopsOf, usualHours } from './wind'
+import { SHORT, stopsOf, usualHours, type StopId } from './wind'
 import './front.css'
 
 /** The dial has weight: it takes a moment to come and rocks once as it falls into its detent. */
@@ -65,6 +71,9 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const { today, todos } = world
   const it = useFacts(world, data)
   const now = world.hour
+  const { calendar: cal } = world
+  // Typed here, words are read as in Ctrl K.
+  todos.reads.current = (text) => waysOf(text, world)
   const small = !!slim
   const shape = useMemo(() => shapeOf(stage, small), [stage, small])
   const { cx, cy, R, ring, edge, zoom, deep, slot: wideSlot } = shape
@@ -108,37 +117,56 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   const near = useMemo(() => things.filter((x) => Math.abs(x.at - middle) < 11), [things, middle])
   const stops = useMemo(() => [...things.map((x) => x.at), now].sort((a, b) => a - b), [things, now])
 
-  /* The evening */
-  const blank = useMemo(() => stopsOf(it.blanks, it.left.split(' '), usualHours(world), five), [it.blanks, it.left, five]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** What was just kept for later is said here too, by the drawer itself (later/Catching.tsx). */
+  const keeps = useLive(world.later.live, (s) => !!s.kept || !!s.says)
+
+  /* The evening, today's or one that is being finished: `back` days before. */
+  const [back, setBack] = useState(0)
+  const date = addDays(today, -back)
+  const off = -back * DAY
+  const lacks = useMemo(() => (back ? it.openOn(date) : { blanks: it.blanks, left: it.left }), [back, date, it.openOn, it.blanks, it.left]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stopsOn = (of: typeof lacks, back: number) => stopsOf(of.blanks, of.left.split(' '), usualHours(world), back ? DAY : five).map((s) => (back ? { ...s, at: s.at - back * DAY } : s))
+  const blank = useMemo(() => stopsOn(lacks, back), [lacks, back, five]) // eslint-disable-line react-hooks/exhaustive-deps
   const ids = useMemo(() => blank.map((s) => s.id), [blank])
   /** Where each question stands. It stays there once it is answered. */
   const stood = useRef(new Map<string, number>())
-  const { asked, asking, over: ended, list, begin, key: askKey } = useWalkOn({ world, it, open: ids, here, onLog, onBegin: useCallback(() => { stood.current.clear(); setHeld(null); setChosen(false) }, []) })
+  const words = useRef(new Map<string, string>())
+  const { asked, asking, close, over: ended, list, begin, key: askKey } = useWalkOn<StopId>({ world, date, open: ids, here, onLog, onBegin: useCallback(() => { stood.current.clear(); setHeld(null); setChosen(false) }, []) })
+  /** Tonight's questions, or those of a day that is over. */
+  const ask = useCallback((days = 0) => {
+    if (days !== back) words.current.clear()
+    setBack(days)
+    begin(days ? stopsOn(it.openOn(addDays(today, -days)), days).map((s) => s.id) : undefined)
+  }, [back, begin, it.openOn, today, five]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (back && !asked && !ended) setBack(0) }, [back, asked, ended])
+  /** What you did as it is being typed into a question. */
+  const [lying, setLying] = useState<Lying[] | null>(null)
   // Where its outline lies already, or else at its own hour.
-  for (const s of blank) if (!stood.current.has(s.id)) stood.current.set(s.id, things.find((x) => x.usual && ('night' in x.usual ? s.id === 'night' : x.usual.slot === s.id))?.at ?? s.at)
+  for (const s of blank) if (!stood.current.has(s.id)) stood.current.set(s.id, (!back && things.find((x) => x.usual && ('night' in x.usual ? s.id === 'night' : x.usual.slot === s.id))?.at) || s.at)
   /** The open places as they lie on the rim. Your usual meals and night are there as outlines already, and what has an hour of its own lies at it once it is written. */
-  const marks = useMemo(() => (turn !== 0 || !it.evening ? [] : [...new Set([...ids, ...(list ?? [])])].flatMap((id) => {
+  const marks = useMemo(() => (turn !== -back || !(it.evening || back) ? [] : [...new Set([...ids, ...(list ?? [])])].flatMap((id) => {
     const full = !ids.includes(id)
     const at = stood.current.get(id) ?? 0
-    if (full ? !['water', 'steps', 'spent', 'sky'].includes(id) : things.some((x) => x.usual && ('night' in x.usual ? id === 'night' : x.usual.slot === id))) return []
+    if (full ? !['water', 'steps', 'did', 'spent', 'sky'].includes(id) : !back && things.some((x) => x.usual && ('night' in x.usual ? id === 'night' : x.usual.slot === id))) return []
     return [{ id, at, full }]
-  })), [turn, it.evening, ids, list, things])
+  })), [turn, back, it.evening, ids, list, things])
   const spots = useMemo(() => marks.map((m) => m.at), [marks])
   const spot = asked ? stood.current.get(asked) ?? now : null
   const notch = useRef<((by: 1 | -1) => void) | null>(null)
-  const usualNight = world.daily.offer
+  const { sleptBy, latestOn } = world.daily
+  const usualNight = back ? offered(usualOf(nightsTo(sleptBy, date, 14)), latestOn(date)) : world.daily.offer
   const [night, setNight] = useState<{ value: Night; part: 'from' | 'to'; usual: boolean }>({ value: { from: 0, to: 480 }, part: 'to', usual: false })
   const sleeping = asked === 'night'
 
-  const live = useRef({ stops, now, away, here, held, sleeping, asked })
-  live.current = { stops, now, away, here, held, sleeping, asked }
+  const live = useRef({ stops, now, away, here, held, sleeping, asked, off })
+  live.current = { stops, now, away, here, held, sleeping, asked, off }
 
   /* Drawn straight from the values, without React in between. */
   useLayoutEffect(() => {
     let was = t.get()
     const paint = () => {
       rim.current?.setAttribute('transform', `rotate(${(-angleOf(t.get())).toFixed(3)})`)
-      if (wound.current) wound.current.setAttribute('d', live.current.asked && t.get() > 6.02 ? band(R - 4, R + 0.5, angleOf(6), angleOf(Math.min(t.get(), 29.9))) : '')
+      if (wound.current) wound.current.setAttribute('d', live.current.asked && t.get() - live.current.off > 6.02 ? band(R - 4, R + 0.5, angleOf(6), angleOf(Math.min(t.get() - live.current.off, 29.9))) : '')
     }
     const paintRing = () => inside.current?.setAttribute('transform', `rotate(${(-inner.get()).toFixed(3)})`)
     const paintNeedle = () => flap.current?.setAttribute('transform', `rotate(${needle.get().toFixed(2)})`)
@@ -218,26 +246,33 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (asked === 'night') {
       const value = usualNight ?? { from: 0, to: 480, rough: true }
       setNight({ value, part: 'to', usual: !!usualNight })
-      return roll(value.to / 60)
+      return roll(value.to / 60 + off)
     }
     if (spot !== null) roll(spot)
     else if (walked.current) { setAway(false); roll(live.current.now) }
   }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { walked.current = !!asked }, [asked])
   /** The end of the night under the mark goes with the dial. */
-  const settled = sleeping && !moving ? Math.round(quarter(at) * 60) : null
+  const settled = sleeping && !moving ? Math.round(quarter(at - off) * 60) : null
   useEffect(() => {
     if (settled === null) return
     setNight((n) => {
       if (Math.abs(n.value[n.part] - settled) < 8) return n
       const { from, to } = n.value
-      const latest = world.daily.latestOn(today)
+      const latest = latestOn(date)
       const value = n.part === 'from' ? { from: clamp(settled, -240, to - 60), to } : { from, to: clamp(settled, Math.max(240, from + 60), Math.min(900, latest)) }
-      if (value[n.part] !== settled) roll(value[n.part] / 60)
+      if (value[n.part] !== settled) roll(value[n.part] / 60 + off)
       return { ...n, value, usual: false }
     })
   }, [settled]) // eslint-disable-line react-hooks/exhaustive-deps
-  const take = useCallback((part: 'from' | 'to') => { setNight((n) => ({ ...n, part })); roll(night.value[part] / 60) }, [night.value, roll])
+  const take = useCallback((part: 'from' | 'to') => { setNight((n) => ({ ...n, part })); roll(night.value[part] / 60 + off) }, [night.value, off, roll])
+  // What you did comes into view as you type it.
+  useEffect(() => {
+    if (asked !== 'did') return
+    if (!lying?.length) return roll(spot ?? live.current.now)
+    const [a, b] = [lying[0], lying.at(-1)!].map((s) => daysBetween(today, s.date) * DAY + minutesOf(s.time) / 60)
+    roll((a + b) / 2)
+  }, [lying]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* A page pulled down with a finger lets Home close in around it. */
   const pulledBy = slim?.pulled ?? null
@@ -280,13 +315,22 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   /** What you type goes to its hour while you type it. */
   const { draft } = todos
   const writes = here && todos.text !== null && !todos.picked
-  const goal = writes && draft?.time ? daysBetween(today, draft.date) * DAY + minutesOf(draft.time) / 60 : null
+  const hourIn = (s: { date: string; time: string }) => daysBetween(today, s.date) * DAY + minutesOf(s.time) / 60
+  /** Several things lie on the rim before they are saved, and a question is none of them. */
+  const query = writes && isAsked(todos.text!)
+  const row = writes && !query ? cal.laid?.strokes ?? null : null
+  const goal = query ? null : row ? hourIn(row[0]) : writes && draft?.time ? hourIn({ date: draft.date, time: draft.time }) : null
   useEffect(() => { if (goal !== null) turnTo(goal) }, [goal, turnTo])
   /** Added, it is what the mark goes to. */
-  const added = useCallback((made: unknown) => {
-    if (made && goal !== null) laid.current = { id: null, hour: goal, had: new Set(todos.list.map((x) => x.id)) }
+  const save = useCallback(() => {
+    if (query || !(draft || row)) return
+    if (goal !== null) laid.current = { id: null, hour: goal, had: new Set(todos.list.map((x) => x.id)) }
+    // As in the Calendar: several things at once, and what was trained goes to Gym.
+    cal.putUp()
     onLog('todos')
-  }, [goal, todos.list, onLog])
+  }, [query, draft, row, goal, cal, todos.list, onLog])
+  // The evening is over until you do something else.
+  useEffect(() => { if (ended && (away || chosen || todos.text !== null)) close() }, [ended, away, chosen, todos.text, close])
   /** What was just done is said until you turn on to something else. */
   const spoke = logged?.said ?? null
   const spokeAt = useRef<{ said: string | null; at: number | null }>({ said: null, at: null })
@@ -342,6 +386,17 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     setHeld(null)
     turnTo(to)
   }, [held, t, lay, turnTo])
+  /** What is typed on another day belongs to it, also where something lies already. */
+  const planOn = useCallback((first: string) => todos.begin(first, { date: addDays(today, turnOf(t.get())), ...(turnOf(t.get()) < 0 ? { done: true } : {}) }), [t, todos, today])
+  /** The evening goes on into tomorrow: the dial turns to its first free hour, and what you type lies there. */
+  const [ahead, setAhead] = useState(false)
+  const planTomorrow = useCallback(() => {
+    const { gaps } = cal.days.on(addDays(today, 1))
+    const free = gaps.find(([a, b]) => a <= 9 && b >= 10) ? 9 : gaps[0]?.[0] ?? 9
+    setAhead(true)
+    turnTo(DAY + Math.ceil(free * 4) / 4)
+  }, [cal.days, today, turnTo])
+  useEffect(() => { if (ahead && !moving && turn !== 1) setAhead(false) }, [ahead, moving, turn])
   const plan = useCallback((first = '') => {
     const to = quarter(t.get())
     todos.begin(first, { date: addDays(today, turnOf(to)), time: timeAt(to), ...(to < now ? { done: true } : {}) })
@@ -379,19 +434,30 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (thing) return { hour: thing.hour === null ? 'Any time' : clock(thing.hour, true), day: pointed ? dayName(turnOf(thing.at)) : day, big: thing.title, line: thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
     if (away) {
       const past = at < now
+      if (ahead && turn === 1) {
+        const first = firstOf(cal.days.on(addDays(today, 1)))
+        return { hour, day, big: 'Plan tomorrow', line: `${first ? `It starts with ${cut(first.title, 30, 1)} at ${clock(first.at, true)}.` : 'Nothing is planned yet.'} Type what you want to do, and it lies at its hour.`, acts: [{ key: 'add', text: 'Plan something', by: 'Enter', does: () => planOn('') }, { key: 'cal', text: 'Plan it in the Calendar', does: () => { enter('calendar'); cal.plan(true) } }] }
+      }
+      if (turn < 0 && it.openOn(addDays(today, turn)).blanks.length) return { hour, day, big: 'Nothing written here', line: 'Type what you did then, and it lies here.', acts: [{ key: 'write', text: 'Write the day down', by: 'Enter', does: () => ask(-turn) }, { key: 'add', text: `Something at ${hour}`, does: () => plan() }] }
       return { hour, day, big: past ? 'Nothing written here' : 'Free', line: past ? 'Type what you did then, and it lies here.' : 'Type something, and it lies here.', acts: [{ key: 'add', text: past ? 'Write it down' : 'Plan something here', by: past ? undefined : 'Enter', does: () => plan() }] }
     }
     const add: Act = { key: 'add', text: 'Plan something', does: () => todos.begin() }
     if (it.empty) return { hour, day, big: 'Begin with any one thing', line: 'Type what you have to do, like “Pay rent 8pm”, and it lies at its hour.', acts: [{ ...add, by: 'or just type' }, { key: 'ask', text: 'Write something down', does: onAsk }] }
     const first = data.focus?.todo && data.focus.state !== 'done' && !it.lesson ? data.focus.todo : undefined
     const quick = quickOf(world)
-    if (ended) { const end = endOf(it.blanks); return { hour, day, big: end.big, line: end.line, acts: writing ? [{ key: 'write', text: 'Go on', by: 'Enter', does: begin }, add] : [add] } }
-    if (writing) return { hour, day, big: it.said.calendar.big, line: `${it.doing ? `${it.doing}. ` : ''}What isn’t written down yet lies open on the dial.`, acts: [{ key: 'write', text: 'Begin', by: 'Enter', does: begin }, ...(first ? [{ ...tick(first), text: `Done: ${cut(first.text, 20, 1)}` }] : []), ...quick] }
+    if (ended) {
+      const end = endOf(lacks.blanks)
+      const more = lacks.blanks.length > 0
+      const on: Act = { key: 'on', text: 'Plan tomorrow', does: planTomorrow }
+      return { hour, day, big: back && !more ? `That’s ${dayName(-back)[0].toLowerCase() === 'y' ? 'yesterday' : dayName(-back)}` : end.big, line: end.line, acts: back ? [...(more ? [{ key: 'write', text: 'Go on', by: 'Enter', does: () => ask(back) }] : []), add] : [{ ...on, by: 'Enter' }, ...(more ? [{ key: 'write', text: 'What is still open', does: () => ask() }] : []), add] }
+    }
+    if (writing) return { hour, day, big: it.said.calendar.big, line: `${it.doing ? `${it.doing}. ` : ''}What isn’t written down yet lies open on the dial.`, acts: [{ key: 'write', text: 'Begin', by: 'Enter', does: () => ask() }, ...(first ? [{ ...tick(first), text: `Done: ${cut(first.text, 20, 1)}` }] : []), ...quick] }
     const { big, line } = it.said[it.loud]
-    const then = it.loud === 'calendar' ? line : `${line} ${it.said.calendar.big}.`
-    if (first) return { hour, day, big, line: then, todo: first, acts: [tick(first), change(first), add, ...quick] }
+    const then = it.loud === 'calendar' ? line : it.after || `${line} ${it.said.calendar.big}.`
+    const again: Act[] = it.yesterday ? [{ key: 'back', text: 'Finish yesterday', quiet: true, does: () => ask(1) }] : []
+    if (first) return { hour, day, big, line: then, todo: first, acts: [tick(first), change(first), ...again, add, ...quick] }
     const own = it.loud === 'calendar' ? [] : sections[places.indexOf(it.loud)].acts
-    return { hour, day, big, line: then, acts: [...(it.lesson ? [{ key: 'in', text: 'Open College', does: () => { enter('college'); world.links.subject(it.lesson!.lesson.name) } }] : own.slice(0, 1)), add, ...quick] }
+    return { hour, day, big, line: then, acts: [...(it.lesson ? [{ key: 'in', text: 'Open College', does: () => { enter('college'); world.links.subject(it.lesson!.lesson.name) } }] : own.slice(0, 1)), add, ...again, ...quick] }
   })()
 
   /* Keys */
@@ -405,13 +471,14 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     const up = { ArrowUp: 1, ArrowDown: -1 }[k] as 1 | -1 | undefined
     if (asked) {
       if (sleeping && way) {
-        goalRef.current = (moving && goalRef.current !== null ? goalRef.current : night.value[night.part] / 60) + way * 0.25
+        goalRef.current = (moving && goalRef.current !== null ? goalRef.current : night.value[night.part] / 60 + off) + way * 0.25
         return turnTo(goalRef.current), true
       }
       if (sleeping && up) return take(night.part === 'to' ? 'from' : 'to'), true
       if (up && notch.current) return notch.current(up), true
       return askKey(e)
     }
+    if (todos.text !== null && !todos.picked && k === 'Enter' && target.matches('[data-todo]')) return save(), true
     if (todos.text !== null || target.closest('input, textarea, [role="dialog"], header')) return false
     if (way) {
       const from = moving && goalRef.current !== null ? goalRef.current : t.get()
@@ -459,7 +526,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (!chosen && k === 'm' && thing?.todo && !thing.todo.done) return turnTo(thing.at), hold(thing.todo), true
     if (k === 'Delete' && thing?.todo) return todos.remove(thing.todo), onLog('todos'), true
     // What you begin to type while the dial is turned to an open hour goes there.
-    if (/^[\p{L}\p{N}]$/u.test(k) && away && !on) return plan(k), true
+    if (/^[\p{L}\p{N}]$/u.test(k) && away && !ahead && (!on || (on.as === 'night' && Math.abs(on.at - at) > 0.06))) return plan(k), true
+    if (/^[\p{L}\p{N}]$/u.test(k) && away && turn) return planOn(k), true
     return false
   }
 
@@ -599,8 +667,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   // In a small window the row goes on under the thumb.
   const acts = small ? said.acts : said.acts.filter((a, i) => (room -= wideOf(a, !i) + 10) > 0)
   const line = !away && !about && !thing && !writing && it.evening && tomorrow && typeof said.line === 'string' && !said.line.includes('omorrow') ? `${said.line} Tomorrow starts with ${tomorrow.title} at ${clock(tomorrow.hour!, true)}.` : said.line
-  const ghost = (from: number, long: number, text = '') => (
-    <g className="dl-ghost" style={hand}>
+  const ghost = (from: number, long: number, text = '', ink = hand) => (
+    <g className="dl-ghost" style={ink}>
       <path d={long ? band(R - TRACK.band[1], R - TRACK.band[0], angleOf(from), angleOf(from + long), 1.5) : band(R - TRACK.mark - 10, R - TRACK.mark + 10, angleOf(from) - 0.18, angleOf(from) + 0.18)} />
       {text && long >= 0.75 && <text transform={`rotate(${angleOf(from + long / 2)})`} y={-R + 38}>{cut(text, long * 236 - 20, 8.4)}</text>}
     </g>
@@ -616,18 +684,24 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
               <path ref={wound} className="dl-wound" />
               <path className="dl-now" d={band(R - TRACK.tick, R, angleOf(now) - 0.045, angleOf(now) + 0.045)} />
               <Rim shape={shape} things={near} blanks={spots} on={!about ? on?.key ?? null : null} held={held?.id ?? pulled?.todo.id ?? null} onPick={pick} onOver={over} />
-              {marks.map((m) => <circle key={m.id} className="dl-blank" data-full={m.full || undefined} data-on={m.id === asked || undefined} cy={-(R - TRACK.mark)} r={6} transform={`rotate(${angleOf(m.at)})`} />)}
+              {marks.map((m) => (
+                <g key={m.id} transform={`rotate(${angleOf(m.at)})`}>
+                  <circle className="dl-blank" data-full={m.full || undefined} data-on={m.id === asked || undefined} cy={-(R - TRACK.mark)} r={6} />
+                  <text className="dl-out" data-blank x={13} y={-(R - TRACK.mark) + 5.5}>{cut(SHORT[m.id], ((Math.min(...spots.filter((s) => s > m.at + 0.05), ...near.filter((x) => x.as !== 'band' && x.at > m.at).map((x) => x.at), m.at + 1) - m.at) * angleOf(1) * Math.PI / 180) * (R - TRACK.mark) - 18, 7)}</text>
+                </g>
+              ))}
               {sleeping && (() => {
-                const ends = { from: night.value.from / 60, to: night.value.to / 60, [night.part]: moving ? at : night.value[night.part] / 60 }
+                const ends = { from: night.value.from / 60, to: night.value.to / 60, [night.part]: moving ? at - off : night.value[night.part] / 60 }
                 return ends.to > ends.from && <path className="dl-slept" style={inkOf('daily')} d={band(R - TRACK.band[1], R - TRACK.band[0], angleOf(ends.from), angleOf(ends.to))} />
               })()}
+              {(lying ?? (row && row.length > 1 ? row : [])).map((s) => <g key={s.key}>{ghost(hourIn(s), s.minutes / 60, s.text, inkOf(placeOf(s.kind)))}</g>)}
               {pulled && <>{ghost(pulled.at, wide, pulled.todo.text)}<g transform={`rotate(${angleOf(pulled.at)})`} className="dl-at"><path d={`M0 ${-R + TRACK.tick}V${-R - 14}`} /><text y={-R - 22}>{clock(hourOf(pulled.at), true)}</text></g></>}
             </g>
             <circle r={ring} className="dl-well" />
             <g ref={inside} className="dl-ring"><Ring shape={shape} low={(stage.h - cy) / zoom} sections={sections} on={slot} over={overSlot} onOpen={openSlot} onOver={setOverSlot} /></g>
             <circle r={ring - deep} className="dl-hub" />
             <circle r={ring} className="dl-edge" />
-            {(held || goal !== null) && ghost(0, wide, held?.text ?? draft?.text)}
+            {(held || (goal !== null && !row)) && ghost(0, wide, held?.text ?? draft?.text)}
           </g>
           <g className="dl-mark">
             <path d={`M${cx} ${top + 4}V${edge - 14}`} />
@@ -642,7 +716,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
           </div>
         )}
         {(!small || (shape.slim === 'beside' && top > 300)) && <Whole things={things} open={blank} at={at} now={now} away={away || !!asked} seen={[at + seen[0], at + seen[1]]} onTurn={onTurn} />}
-        {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} left={left} right={right} night={{ ...night, take }} notch={notch} slim={small} /> : (
+        {asking ? <Asked way={asking} at={spot ?? now} world={world} it={it} date={date} words={words} onLay={setLying} left={left} right={right} night={{ ...night, take }} notch={notch} slim={small} /> : (
           <>
             <div className="dl-hour" style={left}>
               <p className="dl-digits" style={small ? { fontSize: digitsIn(said.hour, shape.slim === 'over' ? cx - 28 : left.width, 62 * Math.max(1, zoom)) } : said.hour.length > 7 && !/[AP]M$/.test(said.hour) ? { fontSize: 72 } : undefined}><Digits text={said.hour} /></p>
@@ -650,14 +724,14 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
               {away && !held && (small || !writes) && <button type="button" className="dl-word" onClick={() => turnTo(now)}>Back to now</button>}
             </div>
             <div className="dl-says" style={right}>
-              {writes && !small ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} onAdd={added} /></div> : (
+              {writes && !small ? <div className="dl-add" style={{ '--size': `${Math.min(84, (right.width - 8) / lengthOf(todos.text ?? '')).toFixed(1)}px` } as CSSProperties}><AddLine todos={todos} laid={cal.laid} asked={query} onSave={save} /></div> : (
                 <>
                   <h1 ref={title} tabIndex={-1} style={{ fontSize: set.size }}>
                     {said.todo ? <Stroke rows={set.lines} k={stage.k} label={said.todo.text} onDone={() => { does(said.todo!); onLog('todos') }} onOpen={() => todos.pick(said.todo!)} /> : set.lines.map((l) => <span key={l}>{l} </span>)}
                   </h1>
-                  {logged && says && !held && !pulled && !chosen && !pointed && overSlot === null ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
+                  {keeps && here ? <div id="dl-kept" className="dl-about" data-said /> : logged && says && !held && !pulled && !chosen && !pointed && overSlot === null ? <p className="dl-about" data-said role="status">{logged.said}{logged.undoable > 0 && <button type="button" className="dl-word" onClick={logged.undo}>Undo</button>}</p> : <p className="dl-about">{line}</p>}
                   <div className="dl-acts">
-                    {acts.map((a, i) => <button key={a.key} type="button" data-first={!i || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && !small && <kbd>{a.by}</kbd>}</button>)}
+                    {acts.map((a, i) => <button key={a.key} type="button" data-first={(!i && !a.quiet) || undefined} data-quiet={a.quiet || undefined} data-id={a.key === 'change' ? (said.todo ?? thing?.todo)?.id : undefined} onClick={() => act(a)}>{a.text}{a.by && !i && !small && <kbd>{a.by}</kbd>}</button>)}
                   </div>
                 </>
               )}

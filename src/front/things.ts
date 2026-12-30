@@ -1,7 +1,7 @@
 import type { World } from '../anything/world'
 import { examSpan } from '../calendar/days'
 import { longText, nightOf, nightsTo, offered, spanText, usualOf, type Night } from '../daily/sleep'
-import { addDays } from '../data/dates'
+import { addDays, dayText } from '../data/dates'
 import { clock } from '../data/derive'
 import type { Meal, Todo } from '../data/format'
 import { kcalText } from '../food/meals'
@@ -79,7 +79,7 @@ export function thingsOn(w: World, turn: number, hour: number): Thing[] {
     const at = examSpan(t)
     const it = { key: t.id, place: 'college' as const, title: t.text, todo: t, done: !!t.done }
     if (at) put({ ...it, as: at[1] > at[0] ? 'band' : 'baton', at: base + at[0], to: base + at[1], hour: at[0], about: at[1] > at[0] ? `Until ${clock(at[1], true)}.` : 'Due then.' })
-    else free.push({ ...it, as: 'baton', at: 0, to: 0, hour: null, about: 'On this day.', date })
+    else free.push({ ...it, as: 'baton', at: 0, to: 0, hour: null, about: t.date < today ? `Open, ${dayText(t.date, today)}.` : 'On this day.', date })
   }
   const soon = Math.ceil(hour * 2) / 2
   day.tasks.forEach((t, i) => {
@@ -127,9 +127,9 @@ export function around(w: World, turn: number, hour: number): Thing[] {
   return moved.map((t) => (lane.has(t) ? { ...t, lane: lane.get(t) } : t))
 }
 
-/** What stands under the mark: what begins there, or else what is going on then. The night only where you get up. */
+/** What stands under the mark: what begins there, or else what is going on then, also your sleep. */
 export function under(things: Thing[], t: number): Thing | null {
   const near = things.reduce<Thing | null>((best, x) => (Math.abs(x.at - t) < Math.abs((best?.at ?? Infinity) - t) ? x : best), null)
   if (near && Math.abs(near.at - t) < 0.055) return near
-  return things.filter((x) => x.as === 'band' && x.at <= t && t < x.to).at(-1) ?? null
+  return things.filter((x) => x.as === 'band' && x.at <= t && t < x.to).at(-1) ?? things.find((x) => x.as === 'night' && x.to <= t && t < x.at) ?? null
 }

@@ -572,6 +572,44 @@
   background: var(--desk);
   color: var(--on-desk);
 }
+.lt-kept[data-home] {
+  transform: none;
+  position: static;
+  gap: 12px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dial-ink);
+  animation: none;
+}
+.lt-kept[data-home] p {
+  display: flex;
+  flex: 0 1 auto;
+  gap: 8px;
+}
+.lt-kept[data-home] p span,
+.lt-kept[data-home] p b {
+  flex: 0 1 auto;
+  font: 500 17px/26px var(--plain);
+  white-space: nowrap;
+}
+.lt-kept[data-home] p b {
+  font-weight: 650;
+}
+.lt-kept[data-home] :is(.lt-turn, .quiet) {
+  height: 26px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--dial-ink);
+  font: 650 17px/26px var(--plain);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .lt-kept .quiet {
   flex: none;
   font-size: 15px;

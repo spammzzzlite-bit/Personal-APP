@@ -10,7 +10,7 @@ import { still } from '../calendar/Answers'
 import { headline } from '../data/copy'
 import { homeLine } from '../calendar/say'
 import { clock, derive } from '../data/derive'
-import { addDays, LAST } from '../data/dates'
+import { addDays, dayText, LAST } from '../data/dates'
 import { useFacts } from '../front/facts'
 import { Plus, Switch } from '../desk/kit'
 import { kcalText } from '../food/meals'
@@ -70,7 +70,7 @@ export function TodaySheets({ world }: { world: World }) {
   const { picked, text } = todos
   if (cal.noting) return <Sheet label="A line about the day" quiet onClose={() => cal.setNoting(null)}><LineBox stage={plainStage()} cal={cal} date={cal.noting} /></Sheet>
   if (text === null) return null
-  return <Sheet key={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} quiet={!!picked || (!!cal.taken && cal.taken !== 'todo' && cal.taken !== 'other')} onClose={() => putAway(world)}><ItemBox stage={plainStage()} cal={cal} home={picked ? () => undefined : undefined} /></Sheet>
+  return <Sheet key={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} quiet={!!picked || (!!cal.taken && cal.taken !== 'todo' && cal.taken !== 'other')} onClose={() => putAway(world)}><ItemBox stage={plainStage()} cal={cal} home={picked ? () => undefined : undefined} />{!picked && !cal.laid && todos.ways.length > 1 && <button type="button" className="quiet s-more-link" {...still} onClick={todos.flip}>{todos.draft?.past ? 'Still to do?' : 'Done already?'}</button>}</Sheet>
 }
 /** Closes what is being written. What you had typed isn't lost: undo brings it back. */
 export function putAway({ todos, calendar: cal }: World) {
@@ -109,7 +109,7 @@ function DayLine({ row: r, world, lit, first }: { row: Row; world: World; lit: b
     links.health('daily', world.today)
   }
   const when = r.at === null ? (first ? 'Any time' : '') : `${r.rough ? '~' : ''}${clock(r.at, true)}`
-  const small = [r.to !== undefined && r.at !== null ? durationText(Math.round((r.to - r.at) * 60)) : '', r.note ?? '', r.meal ? kcalText(r.meal.foods) : '', r.as === 'due' ? 'due today' : r.as === 'exam' ? 'exam' : '', r.todo?.routine ? 'daily' : ''].filter(Boolean).join(', ')
+  const small = [r.to !== undefined && r.at !== null ? durationText(Math.round((r.to - r.at) * 60)) : '', r.note ?? '', r.meal ? kcalText(r.meal.foods) : '', r.as === 'due' ? (r.todo && r.todo.date < world.today ? `open, ${dayText(r.todo.date, world.today)}` : 'due today') : r.as === 'exam' ? 'exam' : '', r.todo?.routine ? 'daily' : ''].filter(Boolean).join(', ')
   return (
     <li className="s-line" data-as={r.as} data-off={r.off || undefined} data-lit={lit || undefined} style={inks(r.area)}>
       <time>{when}</time>

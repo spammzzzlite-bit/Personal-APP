@@ -1,11 +1,11 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { World } from '../anything/world'
 import { back, front } from '../art/figureShapes'
 import type { View } from '../art/Figure'
 import { EVENING } from '../calendar/useCalendar'
 import { headline } from '../data/copy'
 import { homeLine, nextOn } from '../calendar/say'
-import { addDays, daysBetween } from '../data/dates'
+import { addDays, dayText, daysBetween } from '../data/dates'
 import { clock, type Snapshot } from '../data/derive'
 import { mlText } from '../daily/useHabits'
 import { longText } from '../daily/sleep'
@@ -27,7 +27,7 @@ export const leads: Record<FieldId, { name: string; area: AreaId; place?: Place 
   money: { name: 'Money', area: 'money' }, outreach: { name: 'Outreach', area: 'outreach' }, patterns: { name: 'Patterns', area: 'patterns' }, later: { name: 'Later', area: 'later' },
 }
 /** Where what isn't written down yet is written. */
-export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', meals: 'food', gym: 'gym', spent: 'money', sky: 'calendar' }
+export const homeOf: Record<Blank['id'], FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', meals: 'food', gym: 'gym', did: 'calendar', spent: 'money', sky: 'calendar' }
 /** One enormous word or number, and a small plain line under it. `brief` says in a word or two what the number is, where the line has no room. */
 export interface Said { big: string; line: string; brief?: string }
 const FIRST: Record<FieldId, Said> = {
@@ -47,6 +47,7 @@ const whole = (s: string) => s.replace(/(\d) (?=ml|l\b|kg|lb|g\b|steps|min|h\b|k
 const upper = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 const cut = (t: string, most: number) => (t.length <= most ? t : `${t.slice(0, most - 1).trimEnd()}…`)
 const DAYS = 28
+const NOON = 12
 const ROWS: RowId[] = ['sleep', 'water', 'steps', 'calories', 'gym', 'study', 'done', 'spent', 'letters']
 
 /** Everything the fields say and draw, from what is saved. */
@@ -56,6 +57,14 @@ export function useFacts(world: World, data: Snapshot) {
   const empty = useMemo(() => untouched(store), [store])
   const evening = hour >= EVENING
   const blanks = useMemo(() => (evening && !empty ? blanksOf(store, today, nonesOn(store.settings, today)) : []), [evening, empty, store, today])
+  /** What a day that is over still lacks, with the meals by name. */
+  const openOn = useCallback((date: string) => {
+    if (empty) return { blanks: [], left: '' }
+    const none = nonesOn(store.settings, date)
+    return { blanks: blanksOf(store, date, none), left: mealsLeft(store.meals, date, none).join(' ') }
+  }, [empty, store])
+  /** You fell asleep over it: until noon the evening before can still be finished. */
+  const yesterday = useMemo(() => hour < NOON && !!openOn(addDays(today, -1)).blanks.length, [hour < NOON, openOn, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const missing = (...ids: string[]) => {
     const all = blanks.filter((b) => ids.includes(b.id)).map((b) => b.words)
     return !all.length ? '' : all.length > 3 ? 'Not written down yet.' : `Not yet: ${listed(all)}.`
@@ -79,7 +88,9 @@ export function useFacts(world: World, data: Snapshot) {
   const slot = slots.find((s) => s.id === slotOf(timeOf(Math.round(hour * 60) % 1440)))!
   const usual = useMemo(() => food.offers[slot.id]?.filter((o) => !eaten.some((m) => m.name === o.name)) ?? [], [food.offers, slot, eaten])
   const hungry = food.meals.length > 0 && hour >= slot.at - 0.5 && !eaten.some((m) => slotOf(m.time) === slot.id) && slot.id !== 'snack'
-  const due = college.coming.find((c) => c.days >= 0) ?? null
+  const due = college.coming.find((c) => c.todo.date >= today) ?? null
+  /** A deadline whose day is over and that is still open. */
+  const late = college.coming.find((c) => c.todo.date < today) ?? null
   const bill = money.coming[0] ?? null
   const { focus } = data
 
@@ -95,6 +106,8 @@ export function useFacts(world: World, data: Snapshot) {
 
   /** What is on right now, for where the big words are about something else. */
   let doing = ''
+  /** What comes after what is on, in one sentence. */
+  let after = ''
   const said = ((): Record<FieldId, Said> => {
     if (empty) return FIRST
     const words = headline('home', data)
@@ -121,7 +134,7 @@ export function useFacts(world: World, data: Snapshot) {
       daily: night ? { big: longText(night.to - night.from), line: missing('weight', 'water', 'steps', 'supplements') || whole(`${upper(others.join(', '))}.`), brief: 'slept' }
         : daily.used ? { big: ml ? mlText(ml) : steps ? steps.toLocaleString() : 'Last night?', line: missing('night', 'weight', 'water', 'steps', 'supplements') || (others.length ? whole(`${upper(others.join(', '))}.`) : 'Nothing written down yet today.'), brief: ml ? 'of water' : steps ? 'steps' : undefined } : FIRST.daily,
       wall: wall.lit?.text ? { big: wall.lit.text, line: '' } : wall.lit ? { big: '', line: '' } : FIRST.wall,
-      college: due && due.days <= 21 ? { big: due.days === 0 ? 'Today' : due.days === 1 ? 'Tomorrow' : `${due.days} days`, line: `${cut(due.todo.text, 40)}.${college.stands ? ` SGPA ${college.stands}.` : ''}`, brief: due.days > 1 ? `to ${cut(due.todo.text, 26)}` : cut(due.todo.text, 28) } : college.courses.length ? { big: college.status.replace(/ so far$/, ''), line: 'Nothing due that is written down.' } : FIRST.college,
+      college: due && due.days <= 21 ? { big: due.days === 0 ? 'Today' : due.days === 1 ? 'Tomorrow' : `${due.days} days`, line: `${cut(due.todo.text, 40)}.${college.stands ? ` SGPA ${college.stands}.` : ''}`, brief: due.days > 1 ? `to ${cut(due.todo.text, 26)}` : cut(due.todo.text, 28) } : college.courses.length ? { big: college.status.replace(/ so far$/, ''), line: late ? `${cut(late.todo.text, 40)}: open, ${dayText(late.todo.date, today)}.` : 'Nothing due that is written down.' } : FIRST.college,
       money: month ? { big: month[1], line: `in ${month[2]}${money.limit ? `, of ${money.text(money.limit)}` : ''}.${bill && bill.date <= addDays(today, 3) ? ` ${cut(bill.bill.what, 20)} is due.` : ''}`, brief: `in ${month[2]}` } : money.spends.length ? { big: money.text(0), line: `${money.status}.` } : FIRST.money,
       outreach: names.length ? { big: String(names.length), line: `to write to: ${listed(names)}.`, brief: 'to write to' } : outreach.leads.length ? { big: String(outreach.letters.all), line: 'open, and nobody waits for you.', brief: 'open' } : FIRST.outreach,
       patterns: patterns.table.written ? { big: `${patterns.table.written} day${patterns.table.written === 1 ? '' : 's'}`, line: 'written down.', brief: 'written down' } : FIRST.patterns,
@@ -133,13 +146,14 @@ export function useFacts(world: World, data: Snapshot) {
     else {
       of[loud] = { big: words.title, line: of[loud].line }
       const far = words.note.replace(/(?:^| )Then .*$/, '')
+      after = next ? `Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : 'It is the last thing with an hour today.'
       of.calendar = next ? { big: `Then ${cut(next.title, 26)} at ${clock(next.at)}`, line: far } : { big: 'Nothing after that', line: far }
     }
     return of
   })()
 
   const list = {
-    empty, evening, blanks, loud, doing, rows, usual, due, lesson, day: days, said: JSON.stringify(said),
+    empty, evening, blanks, openOn, yesterday, loud, doing, after, rows, usual, due, lesson, day: days, said: JSON.stringify(said),
     /** The meals of today that are still to be written down. */
     left: mealsLeft(food.meals, today, nonesOn(store.settings, today)).join(' '),
     /** What fills the glass: what you want to drink, or three litres. */

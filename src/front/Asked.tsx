@@ -5,16 +5,27 @@ import { Check } from '../calendar/Icon'
 import { skies, SkyIcon } from '../calendar/skies'
 import { litres, mlText } from '../daily/useHabits'
 import { atText, longText, type Night } from '../daily/sleep'
-import { addDays } from '../data/dates'
+import { layDone } from '../calendar/line'
+import { saidOf, stepsOf } from '../calendar/laid'
+import type { Stroke } from '../calendar/lay'
+import { usualMinutes } from '../calendar/days'
+import { whatsFor } from '../calendar/pieces'
+import { addDays, minutesNow } from '../data/dates'
+import type { Todo } from '../data/format'
 import { clock } from '../data/derive'
 import { kcalText } from '../food/meals'
-import { picksInPlace } from '../health/workouts'
+import { step } from '../health/useUndo'
+import { clockText, durationText, picksInPlace, timeOf } from '../health/workouts'
+import { dayIn } from '../todos/when'
+import { endOf, roleOf } from '../todos/words'
 import { clamp } from '../motion'
 import { valueIn, weightText } from '../weight/trend'
 import type { None } from './evening'
+import { keepMeal } from './keep'
+import { finish } from './Stroke'
 import type { Facts } from './facts'
 import { fit } from './plan'
-import { cut } from './turn'
+import { cut, hourOf } from './turn'
 import type { Way } from './walk'
 import { QUESTIONS, type StopId } from './wind'
 
@@ -28,6 +39,12 @@ export interface AskedProps {
   at: number
   world: World
   it: Facts
+  /** The day it is about: today, or one that wasn't finished. */
+  date: string
+  /** What was typed into each question and not saved yet. */
+  words: RefObject<Map<string, string>>
+  /** What you did as the words stand, for the rim. */
+  onLay: (strokes: Stroke[] | null) => void
   /** Where the two halves stand. */
   left: { left: number; top: number; width: number }
   right: { left: number; top: number; width: number; height?: number }
@@ -38,6 +55,13 @@ export interface AskedProps {
   slim: boolean
 }
 interface Half { value: ReactNode; under: ReactNode; say: ReactNode; children?: ReactNode; word?: string; run: () => void }
+
+/** The words of a question, which wait for you when you go on and come back. */
+function useWords({ words, way: { what } }: AskedProps) {
+  const [text, set] = useState(() => words.current.get(what) ?? '')
+  return [text, (t: string) => { words.current.set(what, t); set(t) }] as const
+}
+const dayOf = ({ date, world: { today } }: AskedProps) => (date === today ? 'today' : dayIn(date, today))
 
 /** Most often one press answers these, so the keys of a phone stay away until you want to type. */
 const TELL = new Set<StopId>(['breakfast', 'lunch', 'dinner', 'gym'])
@@ -79,10 +103,10 @@ type Part = (p: AskedProps) => ReactNode
 
 /** The dial itself is the answer: turn it until the mark is where you got up, and where you fell asleep. */
 const Slept: Part = (p) => {
-  const { way: { onLog, onDone }, world: { daily, today }, night: { value, part, usual, take } } = p
+  const { way: { onLog, onDone }, world: { daily }, date, night: { value, part, usual, take } } = p
   return (
     <Frame
-      {...p} value={<Digits text={atText(value[part])} />} under={`${part === 'to' ? 'Got up' : 'Fell asleep'}, ${longText(value.to - value.from)} of sleep`} word="That’s right" run={() => { daily.rest(value, { date: today }); onLog('daily'); onDone() }}
+      {...p} value={<Digits text={atText(value[part])} />} under={`${part === 'to' ? 'Got up' : 'Fell asleep'}, ${longText(value.to - value.from)} of sleep`} word="That’s right" run={() => { daily.rest(value, { date }); onLog('daily'); onDone() }}
       say={usual ? p.slim ? 'Your usual one. Or turn the dial.' : 'Your usual night. If it was another, turn the dial to when it was.' : 'Turn the dial to when it was.'}
     >
       <Option on={part === 'from'} onClick={() => take('from')}>Fell asleep <b>{atText(value.from)}</b></Option>
@@ -92,12 +116,14 @@ const Slept: Part = (p) => {
 }
 
 const Drank: Part = (p) => {
-  const { way: { onLog, onDone, onNone }, world: { daily, today }, notch, it } = p
-  const [ml, setMl] = useState(0)
-  const add = (by: number) => setMl((v) => clamp(v + by, 0, 9000))
+  const { way: { onLog, onDone, onNone }, world: { daily }, date, notch, it } = p
+  const [text, setText] = useWords(p)
+  const ml = Number(text)
+  const setMl = (v: number) => setText(String(v))
+  const add = (by: number) => setMl(clamp(ml + by, 0, 9000))
   notch.current = (by) => add(by * 250)
   return (
-    <Frame {...p} value={<Digits text={ml < 1000 ? mlText(ml) : litres(ml)} />} under="of water today" word={ml ? 'Next' : 'None today'} run={() => { if (ml) { daily.put('water', ml, { date: today }); onLog('daily') } else onNone('water'); onDone() }} say={p.slim ? 'Add up what you drank.' : 'Add up what you drank, or turn the wheel.'}>
+    <Frame {...p} value={<Digits text={ml < 1000 ? mlText(ml) : litres(ml)} />} under={`of water ${dayOf(p)}`} word={ml ? 'Next' : `None ${dayOf(p)}`} run={() => { if (ml) { daily.put('water', ml, { date }); setMl(0); onLog('daily') } else onNone('water'); onDone() }} say={p.slim ? 'Add up what you drank.' : 'Add up what you drank, or turn the wheel.'}>
       {[250, 500, 1000].map((m) => <Option key={m} onClick={() => add(m)}>{m === 1000 ? '+1 l' : `+${m} ml`}</Option>)}
       <Option onClick={() => setMl(it.glass)}>{`All ${litres(it.glass)}`}</Option>
     </Frame>
@@ -108,14 +134,14 @@ const typed = (t: string) => { const n = Number(t.replace(/,(?=\d{3}(?!\d))/g, '
 /** One number, typed where the time stands otherwise. The pale one is what is usual. */
 function Count({ p, unit, usual, step, none, save, say, no }: { p: AskedProps; unit: string; usual: number; step: number; none: None; save: (v: number) => void; say: string; no: string }) {
   const { way: { onLog, onDone, onNone }, notch } = p
-  const [text, setText] = useState('')
+  const [text, setText] = useWords(p)
   const value = typed(text)
   const shown = usual.toLocaleString(undefined, { maximumFractionDigits: 1 })
   const add = (by: number) => setText(String(Math.max(0, Math.round(((value || usual) + by) * 10) / 10)))
   notch.current = (by) => add(by * step)
   return (
     <Frame
-      {...p} under={unit} say={say} word={value ? 'Next' : no} run={() => { if (value) { save(value); onLog('daily') } else onNone(none); onDone() }}
+      {...p} under={unit} say={say} word={value ? 'Next' : no} run={() => { if (value) { save(value); setText(''); onLog('daily') } else onNone(none); onDone() }}
       value={<input inputMode="decimal" autoComplete="off" spellCheck={false} aria-label={unit} value={text} placeholder={shown} onChange={(e) => setText(e.target.value.replace(/[^\d.,]/g, '').slice(0, 7))} />}
     >
       <Option onClick={() => setText(String(usual))}>As usual, {shown}</Option>
@@ -125,37 +151,38 @@ function Count({ p, unit, usual, step, none, save, say, no }: { p: AskedProps; u
   )
 }
 const Walked: Part = (p) => {
-  const { daily, today } = p.world
-  const usual = useMemo(() => { const all = Array.from({ length: 13 }, (_, i) => daily.stepsBy.get(addDays(today, i - 13))?.count ?? 0).filter(Boolean).sort((a, b) => a - b); return Math.round((all[all.length >> 1] ?? 7000) / 100) * 100 }, [daily.stepsBy, today])
-  return <Count p={p} unit="steps today" usual={usual} step={500} none="steps" no="Not counted" save={(v) => daily.put('steps', v, { date: today })} say="Type them. The pale number is what is usual." />
+  const { world: { daily }, date } = p
+  const usual = useMemo(() => { const all = Array.from({ length: 13 }, (_, i) => daily.stepsBy.get(addDays(date, i - 13))?.count ?? 0).filter(Boolean).sort((a, b) => a - b); return Math.round((all[all.length >> 1] ?? 7000) / 100) * 100 }, [daily.stepsBy, date])
+  return <Count p={p} unit={`steps ${dayOf(p)}`} usual={usual} step={500} none="steps" no="Not counted" save={(v) => daily.put('steps', v, { date })} say="Type them. The pale number is what is usual." />
 }
 const Weighed: Part = (p) => {
-  const { daily, today } = p.world
-  return <Count p={p} unit={`${daily.unit} today`} usual={daily.last ? Number(weightText(valueIn(daily.last, daily.unit))) : 70} step={0.1} none="weight" no="Didn’t weigh" save={(v) => daily.weigh(v, { date: today })} say="Type it. The pale number is from last time." />
+  const { world: { daily }, date } = p
+  return <Count p={p} unit={`${daily.unit} ${dayOf(p)}`} usual={daily.last ? Number(weightText(valueIn(daily.last, daily.unit))) : 70} step={0.1} none="weight" no="Didn’t weigh" save={(v) => daily.weigh(v, { date })} say="Type it. The pale number is from last time." />
 }
 
 const ROOM = 720
 const Took: Part = (p) => {
-  const { way: { onLog, onDone, onNone }, world: { daily, today }, at } = p
-  const left = daily.missing(today)
+  const { way: { onLog, onDone, onNone }, world: { daily }, date, at } = p
+  const left = daily.missing(date)
   // As many as there is room for in one row; the others together.
   let room = (p.slim ? 9999 : ROOM) - 260
   const shown = daily.list.filter((s) => (room -= s.name.length * 8.6 + 62) > 0)
   const rest = daily.list.slice(shown.length)
-  const mark = (list: typeof daily.list, on: boolean) => { daily.mark(list.map((s) => ({ id: s.id, date: today })), on); onLog('daily') }
+  const mark = (list: typeof daily.list, on: boolean) => { daily.mark(list.map((s) => ({ id: s.id, date })), on); onLog('daily') }
   return (
-    <Frame {...p} value={<Digits text={clock(at, true)} />} under="about when you usually do" word={left.length ? (left.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (left.length) { daily.tookAll(today); onLog('daily') } onDone() }} say={left.length === daily.list.length ? (p.slim ? 'Press only what you had, or all of it.' : 'Press only what you had, or take all of it with Enter.') : left.length ? (p.slim ? 'Skip leaves it as it is.' : 'Tab leaves it as it is.') : 'All of it.'}>
+    <Frame {...p} value={<Digits text={clock(hourOf(at), true)} />} under="about when you usually do" word={left.length ? (left.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (left.length) { daily.tookAll(date); onLog('daily') } onDone() }} say={left.length === daily.list.length ? (p.slim ? 'Press only what you had, or all of it.' : 'Press only what you had, or take all of it with Enter.') : left.length ? (p.slim ? 'Skip leaves it as it is.' : 'Tab leaves it as it is.') : 'All of it.'}>
       {shown.map((s) => { const on = !left.includes(s); return <Option key={s.id} on={on} onClick={() => mark([s], !on)}><Check on={on} size={20} />{s.name}</Option> })}
       {rest.length > 0 && (() => { const on = rest.every((s) => !left.includes(s)); return <Option on={on} onClick={() => mark(rest, !on)}><Check on={on} size={20} />{rest.length} more</Option> })()}
-      {left.length === daily.list.length && <Option onClick={() => { onNone('supplements'); onDone() }}>None today</Option>}
+      {left.length === daily.list.length && <Option onClick={() => { onNone('supplements'); onDone() }}>None {dayOf(p)}</Option>}
     </Frame>
   )
 }
 
 /** One meal, with the ones you often have then, or in your own words. */
 const Ate: Part = (p) => {
-  const { way: { what, onLog, onDone, onNone }, world: { food, daily, today }, at } = p
-  const [text, setText] = useState('')
+  const { way: { what, onLog, onDone, onNone }, world, date, at } = p
+  const { food, daily } = world
+  const [text, setText] = useWords(p)
   const tell = (t: string) => { setText(t); daily.write(!t.trim() ? '' : /^(breakfast|lunch|dinner|snack)\b/i.test(t.trim()) ? t : `${what} ${t}`) }
   const meal = text.trim() ? daily.parts.find((x) => x.is === 'meal') : undefined
   const guess = meal?.is === 'meal' ? daily.foodsOf(meal) : null
@@ -163,12 +190,15 @@ const Ate: Part = (p) => {
   // What was typed is in: on to the next.
   const was = useRef(daily.text)
   useEffect(() => { if (was.current && !daily.text && text) { setText(''); onLog('daily'); onDone() } was.current = daily.text }, [daily.text, text, onLog, onDone])
-  useEffect(() => () => daily.write(''), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // The words go to the line of Daily, on the day this is about, and stand there again when you come back to them.
+  useEffect(() => { daily.look(date); if (text) tell(text); return () => { daily.write(''); daily.look(world.today) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Claude can't answer, or takes long: the meal is kept with its words alone. */
+  const keep = () => { keepMeal(food, text.trim(), timeOf(Math.round(hourOf(at) * 60)), date); setText(''); was.current = ''; daily.write(''); onLog('food'); onDone() }
   let room = (p.slim ? 9999 : ROOM) - 130
   const offers = (food.offers[what] ?? []).slice(0, 4).filter((o) => (room -= Math.min(26, o.name.length) * 8.6 + 48) > 0)
   return (
     <Frame
-      {...p} value={<Digits text={clock(at, true)} />} under={offers.length ? 'about when you usually have it' : 'about'} word={text.trim() ? 'Write it down' : 'Next'} run={() => { if (text.trim()) daily.enter(); else onDone() }}
+      {...p} value={<Digits text={clock(hourOf(at), true)} />} under={offers.length ? 'about when you usually have it' : 'about'} word={text.trim() ? 'Write it down' : 'Next'} run={() => { if (text.trim()) daily.enter(); else onDone() }}
       say={(
         <span className="dl-line">
           <input autoComplete="off" spellCheck={false} value={text} aria-label={QUESTIONS[what]} placeholder="In your own words, like 2 rotis and dal" onChange={(e) => tell(e.target.value)} />
@@ -176,20 +206,21 @@ const Ate: Part = (p) => {
         </span>
       )}
     >
-      {offers.map((o) => <Option key={o.key} title={kcalText(o.foods)} onClick={() => { food.logAgain(o, { date: today, slot: what as 'lunch' }); onLog('food'); onDone() }}>{cut(o.name, 26, 1)}</Option>)}
+      {text.trim() && (daily.trouble || daily.asking) ? <Option onClick={keep}>Keep it, numbers later</Option> : null}
+      {offers.map((o) => <Option key={o.key} title={kcalText(o.foods)} onClick={() => { food.logAgain(o, { date, slot: what as 'lunch' }); onLog('food'); onDone() }}>{cut(o.name, 26, 1)}</Option>)}
       <Option onClick={() => { onNone(what as None); onDone() }}>Didn’t have it</Option>
     </Frame>
   )
 }
 
 const Trained: Part = (p) => {
-  const { way: { onLog, onDone, onNone }, world: { gym, daily, today }, at } = p
-  const picks = useMemo(() => picksInPlace(gym.workouts, today, 4), [gym.workouts, today])
-  const [text, setText] = useState('')
+  const { way: { onLog, onDone, onNone }, world: { gym, daily, today }, date, at } = p
+  const picks = useMemo(() => picksInPlace(gym.workouts, date, 4), [gym.workouts, date])
+  const [text, setText] = useWords(p)
   const [stuck, setStuck] = useState(false)
-  const save = (muscles: typeof picks[number]['muscles'], minutes: number | null = null) => { daily.log([{ is: 'gym', words: '', muscles, minutes, part: null, time: null, lifts: [] }], today); onLog('daily'); onDone() }
+  const save = (muscles: typeof picks[number]['muscles'], minutes: number | null = null) => { daily.log([{ is: 'gym', words: '', muscles, minutes, part: null, time: null, lifts: [] }], date); setText(''); onLog('daily'); onDone() }
   const read = daily.parts.find((x) => x.is === 'gym')
-  useEffect(() => () => daily.write(''), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { daily.look(date); if (text) daily.write(`gym ${text}`); return () => { daily.write(''); daily.look(today) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const run = () => {
     if (!text.trim()) { onNone('gym'); return onDone() }
     if (read?.is === 'gym' && read.muscles.length) return save(read.muscles, read.minutes)
@@ -197,7 +228,7 @@ const Trained: Part = (p) => {
   }
   return (
     <Frame
-      {...p} value={<Digits text={clock(at, true)} />} under="about when you usually go" word={text.trim() ? 'Write it down' : 'Didn’t go'} run={run}
+      {...p} value={<Digits text={clock(hourOf(at), true)} />} under="about when you usually go" word={text.trim() ? 'Write it down' : 'Didn’t go'} run={run}
       say={(
         <span className="dl-line">
           <input autoComplete="off" spellCheck={false} value={text} aria-label="What you trained" placeholder="In your own words, like chest and triceps 50 min" onChange={(e) => { setText(e.target.value); setStuck(false); daily.write(e.target.value.trim() ? `gym ${e.target.value}` : '') }} />
@@ -211,14 +242,16 @@ const Trained: Part = (p) => {
 }
 
 const Spent: Part = (p) => {
-  const { way: { onLog, onDone, onNone }, world: { money } } = p
-  const [text, setText] = useState('')
+  const { way: { onLog, onDone, onNone }, world: { money, today }, date } = p
+  const [text, setText] = useWords(p)
   const [stuck, setStuck] = useState(false)
-  const { reads } = useMemo(() => money.readFor(text), [money, text])
+  // Said in front, a day is for all of the line.
+  const line = date === today || !text.trim() ? text : `${Number(date.slice(8))} ${MONTHS[Number(date.slice(5, 7)) - 1]} ${text}`
+  const { reads } = useMemo(() => money.readFor(line), [money, line])
   const sum = reads.reduce((n, r) => n + (r?.amount ?? 0), 0)
   return (
     <Frame
-      {...p} value={money.text(sum)} under="spent today" word={text.trim() ? 'Next' : 'Nothing'} run={() => { if (!text.trim()) { onNone('spent'); return onDone() } if (money.logLine(text)) { onLog('money'); onDone() } else setStuck(true) }}
+      {...p} value={money.text(sum)} under={`spent ${dayOf(p)}`} word={text.trim() ? 'Next' : 'Nothing'} run={() => { if (!text.trim()) { onNone('spent'); return onDone() } if (money.logLine(line)) { setText(''); onLog('money'); onDone() } else setStuck(true) }}
       say={stuck ? 'What was it, and how much? Like chai 20.' : 'All of it in one line, with commas.'}
     >
       <span className="dl-line"><input autoComplete="off" spellCheck={false} value={text} aria-label="What you spent" placeholder="chai 20, auto 80" onChange={(e) => { setText(e.target.value); setStuck(false) }} /></span>
@@ -226,14 +259,70 @@ const Spent: Part = (p) => {
   )
 }
 
+const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+
+/** What isn't asked by name: what you planned, one press each, and the rest in one line. Every thing lies on the rim before it is saved. */
+const Did: Part = (p) => {
+  const { way: { onLog, onDone, onNone }, world, date, onLay } = p
+  const { calendar, todos, today, gym: { store } } = world
+  const [text, setText] = useWords(p)
+  const [stuck, setStuck] = useState(false)
+  const laid = useMemo(() => (text.trim() ? layDone(text.replace(/[\s,;]+$/, ''), { today, now: minutesNow(), date }, store, calendar.days) : null), [text, today, date, store, calendar.days])
+  useEffect(() => { onLay(laid?.strokes ?? null) }, [laid, onLay])
+  useEffect(() => () => onLay(null), [onLay])
+  /** What was open when it was asked stays here, so that a press can be taken back. */
+  const [open] = useState(() => {
+    const day = calendar.days.on(date)
+    const all = date === today ? [...day.blocks.flatMap((b) => (b.todo && !b.did && b.plan![0] <= world.hour ? [b.todo] : [])), ...day.tasks.filter((t) => !t.done)] : todos.todos.filter((t) => t.date === date && !t.done)
+    // The gym has a question of its own.
+    return all.filter((t) => !roleOf(t) && t.kind !== 'gym').map((t) => t.id)
+  })
+  const press = (t: Todo) => {
+    if (t.done || date === today) (t.done ? todos.finish(t) : finish(world, t))
+    // Done on its own day, and not on the one you say it.
+    else todos.act([step('todos', store.todos.find((x) => x.id === t.id) ?? null, { ...t, done: { date, time: t.time ? timeOf(endOf(t)) : '12:00' }, changed: new Date().toISOString() })], `${t.text}, done.`, `${t.text} is open again.`)
+    onLog('todos')
+  }
+  let room = p.slim ? 9999 : p.right.width - 20
+  const fits = (t: string, more: number) => { const w = Math.min(24, t.length) * 8.6 + more; if (w > room) return false; room -= w; return true }
+  const plans = open.flatMap((id) => todos.list.find((t) => t.id === id) ?? []).slice(0, 3).filter((t) => fits(t.text, 66))
+  const kinds = [{ name: 'Study', kind: 'study' }, { name: 'Backchodi', kind: 'fun' }, ...whatsFor('fun', store, today).map((w) => ({ name: w.name, kind: 'fun' }))].slice(0, 5).filter((k) => !plans.some((t) => t.text === k.name) && fits(k.name, 48))
+  const run = () => {
+    if (!text.trim()) { onNone('did'); return onDone() }
+    if (!laid || laid.left.length) return setStuck(true)
+    const [one] = laid.strokes
+    const [words, undone] = laid.strokes.length > 1 ? saidOf(laid, today) : [`${one.text}, written down.`, `${one.text} taken back.`]
+    todos.act(stepsOf(laid, store, today), words, undone)
+    setText('')
+    onLog('todos')
+  }
+  const says = laid?.strokes.map((s) => `${cut(s.text, 20, 1)} ${s.date === date ? '' : `${dayIn(s.date, today)} `}${s.rough ? 'around ' : ''}${clockText(s.time)}`).join(', ')
+  return (
+    <Frame
+      {...p} value={laid ? durationText(laid.strokes.reduce((n, s) => n + s.minutes, 0)).replace(/ min$/, 'm').replace(' h', 'h') : <Digits text={clock(hourOf(p.at), true)} />} under={laid ? 'of it so far' : `anything ${dayOf(p)}`} word={text.trim() ? 'Write it down' : 'Nothing else'} run={run}
+      say={(
+        <span className="dl-line">
+          <input autoComplete="off" spellCheck={false} value={text} aria-label={QUESTIONS.did} placeholder="studied dbms 1h, gaming 40 min" onChange={(e) => { setText(e.target.value); setStuck(false) }} />
+          <span>{stuck ? 'What was it? Like played cricket 5 to 7.' : says ?? ''}</span>
+        </span>
+      )}
+    >
+      {plans.map((t) => <Option key={t.id} on={!!t.done} onClick={() => press(t)}><Check on={!!t.done} size={20} />{cut(t.text, 24, 1)}</Option>)}
+      {kinds.map((k) => <Option key={k.name} onClick={() => { setStuck(false); setText(`${text.trim() ? `${text.trim().replace(/,$/, '')}, ` : ''}${k.name.toLowerCase()} ${durationText(usualMinutes(store, k.kind)).replace(/ h ?/, 'h ').trim()}, `); if (!p.slim) document.querySelector<HTMLElement>('.dl-ask input')?.focus({ preventScroll: true }) }}>{k.name}</Option>)}
+    </Frame>
+  )
+}
+
 /** Five skies. A number, the arrows or a click. */
 const Sky: Part = (p) => {
-  const { way: { onLog, onDone }, world: { calendar, today }, at, notch } = p
-  const [on, setOn] = useState<number | null>(null)
-  const put = (i: number) => { calendar.setSky(today, skies[i].id); calendar.setNoting(null); onLog('todos'); onDone() }
+  const { way: { onLog, onDone }, world: { calendar }, date, at, notch } = p
+  const [text, setText] = useWords(p)
+  const on = text ? Number(text) : null
+  const setOn = (to: (v: number | null) => number) => setText(String(to(on)))
+  const put = (i: number) => { calendar.setSky(date, skies[i].id); calendar.setNoting(null); setText(''); onLog('todos'); onDone() }
   notch.current = (by) => setOn((v) => clamp((v ?? 2) + (v === null ? 0 : by), 0, 4))
   return (
-    <Frame {...p} value={<Digits text={clock(at, true)} />} under="All of the day" run={() => (on === null ? onDone() : put(on))} say={p.slim ? 'Press the one it was.' : '1 to 5, or press one.'}>
+    <Frame {...p} value={<Digits text={clock(hourOf(at), true)} />} under="All of the day" run={() => (on === null ? onDone() : put(on))} say={p.slim ? 'Press the one it was.' : '1 to 5, or press one.'}>
       <span className="dl-skies" role="radiogroup" aria-label="How the day was" tabIndex={0} data-arrows onKeyDown={(e) => {
         const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key] as 1 | -1 | undefined
         if (by) { e.preventDefault(); e.stopPropagation(); notch.current?.(by) }
@@ -245,7 +334,7 @@ const Sky: Part = (p) => {
   )
 }
 
-const parts: Record<StopId, Part> = { night: Slept, weight: Weighed, water: Drank, steps: Walked, supplements: Took, breakfast: Ate, lunch: Ate, dinner: Ate, gym: Trained, spent: Spent, sky: Sky }
+const parts: Record<StopId, Part> = { night: Slept, weight: Weighed, water: Drank, steps: Walked, supplements: Took, breakfast: Ate, lunch: Ate, dinner: Ate, gym: Trained, did: Did, spent: Spent, sky: Sky }
 export function Asked(props: AskedProps) {
   const One = parts[props.way.what]
   return <One key={props.way.what} {...props} />

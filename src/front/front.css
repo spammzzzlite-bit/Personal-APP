@@ -211,6 +211,10 @@
   stroke-width: 1.75;
   pointer-events: none;
 }
+.dl .dl-out[data-blank] {
+  font: 600 14.5px var(--plain);
+  pointer-events: none;
+}
 .dl-blank[data-full] {
   fill: var(--dial-ink);
 }

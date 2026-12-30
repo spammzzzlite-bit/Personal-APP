@@ -12,9 +12,11 @@ export type StopId = Exclude<Blank['id'], 'meals'> | 'breakfast' | 'lunch' | 'di
 export interface Stop { id: StopId; at: number; place: FieldId }
 export const QUESTIONS: Record<StopId, string> = {
   night: 'When did you sleep?', weight: 'What did you weigh?', water: 'How much did you drink?', steps: 'How many steps?', supplements: 'What did you take?',
-  breakfast: 'What was breakfast?', lunch: 'What was lunch?', dinner: 'What was dinner?', gym: 'What did you train?', spent: 'What did you spend?', sky: 'How was it?',
+  breakfast: 'What was breakfast?', lunch: 'What was lunch?', dinner: 'What was dinner?', gym: 'What did you train?', did: 'What else did you do?', spent: 'What did you spend?', sky: 'How was it?',
 }
-const PLACE: Record<StopId, FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', breakfast: 'food', lunch: 'food', dinner: 'food', gym: 'gym', spent: 'money', sky: 'calendar' }
+const PLACE: Record<StopId, FieldId> = { night: 'daily', weight: 'daily', water: 'daily', steps: 'daily', supplements: 'daily', breakfast: 'food', lunch: 'food', dinner: 'food', gym: 'gym', did: 'calendar', spent: 'money', sky: 'calendar' }
+/** What stands beside its open place on the rim. */
+export const SHORT: Record<StopId, string> = { night: 'Sleep', weight: 'Weight', water: 'Water', steps: 'Steps', supplements: 'Pills', breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', gym: 'Gym', did: 'Did', spent: 'Spent', sky: 'The day' }
 /** Where each lies when nothing says better. What belongs to the whole day has no hour: it lies at its end, one after the other. */
 const HOUR: Partial<Record<StopId, number>> = { night: 7, weight: 7.5, breakfast: 8.5, supplements: 9, lunch: 13, gym: 18, dinner: 20.5 }
 const LATE = 0.5

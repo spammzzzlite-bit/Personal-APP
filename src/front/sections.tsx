@@ -18,6 +18,8 @@ export interface Act {
   by?: string
   /** Whose undo it is, when it wrote something down. */
   place?: Undoer
+  /** Only a word, for what may well be left. */
+  quiet?: boolean
   does: () => void
 }
 export interface Section {
@@ -48,7 +50,7 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
   const nights = DAYS.map((i) => { const s = daily.sleptBy.get(day(i)); return s ? nightOf(s) : null })
   const slept = nights[6] && nights[6].to - nights[6].from
   const ml = daily.amount('water', today)
-  const coming = college.coming.filter((c) => c.days >= 0)
+  const coming = college.coming.filter((c) => c.todo.date >= today)
   const spans = [...it.day.slots.filter((s) => !s.off).map((s) => [s.from, s.to]), ...it.day.blocks.map((b) => (b.did ?? b.plan)!)]
   const left = data.plannedToday - data.doneToday
   const { steps } = money.stairs
