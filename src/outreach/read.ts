@@ -1,7 +1,7 @@
 import type { Lead, Touch } from '../data/format'
 import { minutesOf } from '../health/workouts'
 import { readTodo } from '../todos/words'
-import { dayWords, FOLLOW, followed, happen, isOpen, readLink, saidWay, siteOf, upper, WRITE } from './leads'
+import { dayWords, dueOf, FOLLOW, followed, happen, isOpen, ordered, readLink, saidWay, siteOf, upper, WRITE } from './leads'
 import { stageOf, type KindId, type StageId } from './stages'
 import { isAsked } from '../words/ask'
 import { datesIn, type Part } from '../words/when'
@@ -34,7 +34,7 @@ export interface Read {
   says: string
 }
 /** What is missing, or which two it could be. */
-export interface Unread { why: string }
+export interface Unread { why: string; /** "followed up with everyone": whoever is due, each of them by name. */ all?: { leads: Lead[]; touch: Touch } }
 export const isRead = (x: Read | Unread | null): x is Read => !!x && 'who' in x
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '')
@@ -295,11 +295,37 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
   const is = apply(r, today, '', '')
   return is.next ? { ...r, ...(is.next !== r.lead?.next ? { next: is.next } : {}), says: is.next !== r.lead?.next ? `${r.says} Next: ${stepText(is.next, today)}.` : r.says } : r
 }
+const MANY = "(?:every\\s?(?:one|body)|each(?:\\s+of\\s+(?:them|these))?|all(?:\\s+(?:of\\s+)?(?:them|these|\\d+|two|three|four|five))?|both(?:\\s+of\\s+them)?|them(?:\\s+all)?|the\\s+(?:rest|others|two))"
+const TO_ALL = new RegExp(`^(?:to|with|at)?\\s*(${MANY})(?=$|[\\s,;:.])[\\s,;:.]*(.*)$`, 'i')
+const ALL_DID = new RegExp(`^${MANY}\\s+(?:(?:have|has|just)\\s+)*(?:replied|answered|responded|wrote|said|want|no\\b)`, 'i')
+/** Several at once, and nobody's name: whoever is due today, said one by one before it is saved. */
+function everyone(text: string, leads: Lead[], today: string): Unread | null {
+  if (ALL_DID.test(text)) return { why: 'Who? Write them one at a time.' }
+  for (const [verb, way] of [[SENT, 'sent'], [MET, 'met']] as const) {
+    const did = text.match(verb)
+    const m = did && text.slice(did[0].length).trim().match(TO_ALL)
+    if (!m) continue
+    const { rest, date } = before(` ${m[2]}`, today)
+    const due = ordered(leads, today).filter((l) => dueOf(l, today))
+    const names = due.map((l) => l.name)
+    const listed = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+    if (!due.length) return { why: 'Nobody is due today. Whose name is it?' }
+    if (/^(?:both|the\s+two|all\s+(?:two|three|four|five|\d+))/i.test(m[1])) {
+      const many = /both|two|2/.test(m[1]) ? 2 : /three|3/.test(m[1]) ? 3 : /four|4/.test(m[1]) ? 4 : /five|5/.test(m[1]) ? 5 : due.length
+      if (many !== due.length) return { why: `Which ones? Due ${due.length > 1 ? 'are' : 'is'} ${listed}.` }
+    }
+    const said = upper(tidy(rest.replace(/^\s*(?:about|that|saying|again)\b/i, '')))
+    return { why: `${saidWay[way]} ${dayWords(date, today)}${said ? `: ${quoted(said)}` : ''}, to each who is due: ${listed}.`.replace('Talked', 'You talked').replace(', to each', way === 'met' ? ', with each' : ', to each'), all: { leads: due, touch: { date, way, ...(said ? { text: said } : {}) } } }
+  }
+  return null
+}
 const NOT_AGAIN = /[\s,;.]+(?:and\s+)?(?:no|without(?:\s+an?)?)\s+follow(?:\s+|-)?up\s*$/i
 function readLine(typed: string, leads: Lead[], today: string, now: number, on: string): Read | Unread | null {
   const text = typed.replace(/\s+/g, ' ').trim()
   if (tokens(text).join('').length < 2) return null
   if (isAsked(text)) return { why: 'That is a question, and nothing to write down.' }
+  const all = everyone(text, leads, today)
+  if (all) return all
   const said = turnedRound(text)
   if (said) return readLine(said, leads, today, now, on)
   const forced = text.match(/^(?:new|add)\s+(.+)$/i)

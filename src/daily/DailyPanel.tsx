@@ -86,7 +86,7 @@ export const follows = (of: RefObject<HTMLSpanElement | null>) => (e: UIEvent<HT
 export function headOf(habits: Habits): string {
   const { day, today, weeks, ask, blank, has, usuals4 } = habits
   if (weeks || day !== today) return habits.dayName
-  if (ask) return questionOf(ask, habits.missing(today).map((s) => s.name))
+  if (ask) return questionOf(ask, habits.untaken(today).map((s) => s.name))
   if (blank || !has.size) return 'What was today like?'
   const night = habits.slept(today)
   const [steps, water] = [habits.amount('steps', today), habits.amount('water', today)]
@@ -120,7 +120,7 @@ export function Below({ habits, brief }: { habits: Habits; /** On a small window
   const night = ask === 'sleep' && sleep ? `${shortAt(sleep.from)} to ${shortAt(sleep.to)}` : null
   const usual = ask === 'water' ? water && mlText(water) : ask === 'steps' ? steps && steps.toLocaleString() : null
   // What Enter says, always. A number that is measured or counted is only saved once you typed, stepped or pulled it.
-  const says = ask === 'supplements' ? (habits.missing(today).length < habits.list.length ? 'Took the rest' : 'Took all') : ask === 'sleep' ? night && `~${night}${early ? '' : ', as usual'}` : NONE_OF[ask]!
+  const says = ask === 'supplements' ? (habits.untaken(today).length < habits.list.length ? 'Took the rest' : 'Took all') : ask === 'sleep' ? night && `~${night}${early ? '' : ', as usual'}` : NONE_OF[ask]!
   const field = hand === ask
   return (
     <>

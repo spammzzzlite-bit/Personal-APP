@@ -1,4 +1,5 @@
 import type { Food, Meal, Usual } from '../data/format'
+import { givenIn } from './given'
 import { amountBeside, eaten, fitting, isKnown, kcalOf, readyFrom, type Ready } from './meals'
 
 /*
@@ -85,6 +86,14 @@ export interface Known {
 const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}½¼¾⅓⅔.,/×]+/gu, ' ').trim()
 const key = (t: string) => plain(t).split(' ').map(stem).join(' ')
 
+/** The pieces of a line of food that are known, and the words of the others. null when all or none are. */
+export function partlyIn(text: string, usuals: Usual[], meals: Meal[]): { known: Known[]; rest: string } | null {
+  const pieces = text.split(/(?<!\d),|,(?!\d)|[;\n]/).map((t) => t.trim()).filter(Boolean)
+  const read = pieces.map((p) => knownIn(p, usuals, meals))
+  const known = read.flatMap((k) => k ?? [])
+  const rest = pieces.filter((_, i) => !read[i]).join(', ')
+  return known.length && rest ? { known, rest } : null
+}
 /** The meals `text` names, all of them, each by its whole name: "dal rice", "2 dal rice", "dal rice, chai". null as soon as one isn't known. */
 export function knownIn(text: string, usuals: Usual[], meals: Meal[]): Known[] | null {
   const all = new Map<string, Ready>()
@@ -104,7 +113,9 @@ export function knownIn(text: string, usuals: Usual[], meals: Meal[]): Known[] |
         if (times) return { ready: ready!, times }
       }
     }
-    return null
+    // Its numbers are said with it.
+    const given = givenIn(piece, true)
+    return given && { ready: { key: `given ${said}`, name: given.name, foods: [given] }, times: 1 }
   }
   const each = (list: string[], read: (t: string) => Known[] | null) => {
     const found = list.map(read)

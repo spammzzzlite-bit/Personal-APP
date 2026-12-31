@@ -33,7 +33,9 @@ export function withoutText(foods: Food[], room = 2): string {
 }
 /** What can be put into the log, or tried out again: it has its numbers. */
 export const isKnown = (m: { foods: Food[] }) => !isOpen(m.foods)
-export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f.unknown || (f[macro] > 0 && f.estimated.includes(macro)))
+/** Something you didn't say and nobody knows, though the rest is there. */
+export const hasGaps = (foods: Food[]) => foods.some((f) => f.unknown || f.gaps?.length)
+export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f.unknown || f.gaps?.includes(macro) || (f[macro] > 0 && f.estimated.includes(macro)))
 export const kcalOf = (foods: Food[]) => Math.round(foods.reduce((sum, f) => sum + caloriesOf(f), 0))
 /** Calories are a guess when they are one themselves, or are worked out from one. */
 export const isRough = (foods: Food[]) => foods.some((f) => f.unknown || (f.calories === undefined ? macros.some(({ id }) => isGuess([f], id)) : f.estimated.includes('calories') && f.calories > 0))

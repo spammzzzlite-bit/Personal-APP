@@ -17,7 +17,8 @@ import { amountOf } from './foodBars'
 import { amountBeside, eaten, gramsOf, gramText, guessText, isBlank, isGuess, isRough, kcalOf, kcalText, macros, partText, withoutText, type Item } from './meals'
 import { Aim, Lenses } from './FoodWorld'
 import { readPhoto } from './photo'
-import { knownIn, nearTo, portionOf, portionText, type Known } from './portions'
+import { gapsText } from './given'
+import { knownIn, partlyIn, nearTo, portionOf, portionText, type Known } from './portions'
 import { slots } from './slots'
 import { changed, type FoodState } from './useFood'
 
@@ -116,14 +117,18 @@ export function Box({ food }: { food: FoodState }) {
   const again = (known: Known[]): Way => {
     const foods = known.flatMap((k) => portionOf(k.ready.foods, k.times))
     const much = known.length === 1 ? portionText(known[0].ready.name, foods) : ''
-    return { key: known.map((k) => k.ready.key).join(), name: known.map((k) => `${k.times === 1 ? '' : `${partText(k.times)} × `}${k.ready.name}`).join(', '), note: [much, kcalText(foods)].filter(Boolean).join(', '), known, does: () => food.logKnown(known, when) }
+    return { key: known.map((k) => k.ready.key).join(), name: known.map((k) => `${k.times === 1 ? '' : `${partText(k.times)} × `}${k.ready.name}`).join(', '), note: [much, foods.every((f) => f.gaps?.length && f.calories === undefined) ? '' : kcalText(foods), gapsText(foods)].filter(Boolean).join(', '), known, does: () => food.logKnown(known, when) }
   }
   const others = near.filter((n) => said?.length !== 1 || said[0].ready.name !== n.ready.name)
   // One that only has the word somewhere in it is never what Enter means: "roti" isn't "paneer and roti".
   const loose = others.filter((n) => !n.begins).map((n) => again([n]))
   const claude: Way = { key: 'claude', name: 'Ask Claude', note: 'for an estimate', does: () => food.ask(words, null) }
+  // "dal rice, frankie": what is known is logged, and the rest stays in the line, as in Daily.
+  const partly = said ? null : partlyIn(words, usuals, meals)
+  const some = partly && again(partly.known)
   const ways: Way[] = [
     ...(said ? [again(said)] : []),
+    ...(some ? [{ ...some, key: 'some', note: `${some.note}. “${partly!.rest}” stays in the line`, does: () => { some.does(); food.setWords(partly!.rest); setTimeout(() => document.querySelector<HTMLElement>('[data-box]')?.focus()) } }] : []),
     ...others.filter((n) => n.begins).map((n) => again([n])),
     ...(said || others.some((n) => n.begins) ? [...loose, claude] : [claude, ...loose]),
     { key: 'keep', name: 'Keep it, numbers later', note: 'or never', does: food.keepWords },
@@ -348,7 +353,7 @@ function Line({ item, now, food, near }: { item: Item; now: Food; food: FoodStat
         {facts && <span>{facts}</span>}
       </span>
       <Number label={`Calories in ${name}`} value={calories} blank={now.unknown} guess={isRough([now])} most={LIMITS.calories} step={10} what="calories" onSet={(v) => food.type(item.key, 'calories', v)} />
-      {macros.map(({ id, name: macro }) => <Number key={id} label={`${macro} in ${name}, grams`} value={now[id]} blank={now.unknown} guess={now.estimated.includes(id)} most={5000} step={1} what={id} onSet={(v) => v !== null && food.type(item.key, id, v)} />)}
+      {macros.map(({ id, name: macro }) => <Number key={id} label={`${macro} in ${name}, grams`} value={now[id]} blank={now.unknown || now.gaps?.includes(id)} guess={now.estimated.includes(id)} most={5000} step={1} what={id} onSet={(v) => v !== null && food.type(item.key, id, v)} />)}
       <button type="button" className="lift-drop" aria-label={`Take ${name} away`} {...still} onClick={() => food.throwOff(item.key)}><svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>
     </li>
   )

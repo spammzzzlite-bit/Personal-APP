@@ -24,7 +24,7 @@ export function PillList({ habits }: { habits: Habits }) {
   const gone = [...(taken?.entries() ?? [])].filter(([id]) => !list.some((s) => s.id === id)).map(([, d]) => d[0])
   const rows = list.length + gone.length
   const count = taken?.size ?? 0
-  const left = habits.missing(on).length
+  const left = habits.untaken(on).length
 
   const stageOf = () => { const s = document.querySelector<HTMLElement>('.stage')!; const r = s.getBoundingClientRect(); return { r, k: r.width / s.offsetWidth } }
   const fly = (id: string, from?: Element | null) => {
@@ -77,7 +77,7 @@ export function PillList({ habits }: { habits: Habits }) {
     window.addEventListener('pointercancel', end)
   }
   const all = () => {
-    if (!reducedMotion()) for (const s of habits.missing(on)) fly(s.id)
+    if (!reducedMotion()) for (const s of habits.untaken(on)) fly(s.id)
     habits.tookAll()
   }
   const row = (id: string, s: Supplement | Dose, own: Supplement | null) => {

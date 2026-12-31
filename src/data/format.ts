@@ -60,6 +60,8 @@ export interface Food {
   drawing: string
   /** It was only kept by its words. Its numbers are 0 here and mean nothing: nobody knows them yet. */
   unknown?: true
+  /** You said some of its numbers, and these not: they are 0 here and mean nothing. */
+  gaps?: Macro[]
 }
 
 export interface Meal {
@@ -613,6 +615,7 @@ function foodsProblem(x: Record<string, unknown>): string | null {
     if (!isGrams(f.protein) || !isGrams(f.carbs) || !isGrams(f.fat)) return 'one of its numbers is not valid'
     if (f.grams !== undefined && !isGrams(f.grams)) return 'one of its weights is not valid'
     if (f.unknown !== undefined && f.unknown !== true) return 'one of its foods is not valid'
+    if (f.gaps !== undefined && !(Array.isArray(f.gaps) && f.gaps.every((g) => ['protein', 'carbs', 'fat'].includes(g)))) return 'one of its foods is not valid'
     if (f.calories !== undefined && !isNumber(f.calories, 0, LIMITS.calories)) return 'one of its calories is not valid'
     if (!Array.isArray(f.estimated) || typeof f.drawing !== 'string') return 'one of its foods is not valid'
   }

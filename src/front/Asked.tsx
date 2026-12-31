@@ -165,13 +165,14 @@ const ROOM = 720
 const Took: Part = (p) => {
   const { way: { onLog, onDone, onNone }, world: { daily }, date, at } = p
   const left = daily.missing(date)
+  const asked = daily.untaken(date)
   // As many as there is room for in one row; the others together.
   let room = (p.slim ? 9999 : ROOM) - 260
   const shown = daily.list.filter((s) => (room -= s.name.length * 8.6 + 62) > 0)
   const rest = daily.list.slice(shown.length)
   const mark = (list: typeof daily.list, on: boolean) => { daily.mark(list.map((s) => ({ id: s.id, date })), on); onLog('daily') }
   return (
-    <Frame {...p} value={<Digits text={clock(hourOf(at), true)} />} under="about when you usually do" word={left.length ? (left.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (left.length) { daily.tookAll(date); onLog('daily') } onDone() }} say={left.length === daily.list.length ? (p.slim ? 'Press only what you had, or all of it.' : 'Press only what you had, or take all of it with Enter.') : left.length ? (p.slim ? 'Skip leaves it as it is.' : 'Tab leaves it as it is.') : 'All of it.'}>
+    <Frame {...p} value={<Digits text={clock(hourOf(at), true)} />} under="about when you usually do" word={asked.length ? (asked.length === daily.list.length ? 'Took all' : 'Took the rest') : 'Next'} run={() => { if (asked.length) { daily.tookAll(date); onLog('daily') } onDone() }} say={left.length === daily.list.length ? (p.slim ? 'Press only what you had, or all of it.' : 'Press only what you had, or take all of it with Enter.') : left.length ? (p.slim ? 'Skip leaves it as it is.' : 'Tab leaves it as it is.') : 'All of it.'}>
       {shown.map((s) => { const on = !left.includes(s); return <Option key={s.id} on={on} onClick={() => mark([s], !on)}><Check on={on} size={20} />{s.name}</Option> })}
       {rest.length > 0 && (() => { const on = rest.every((s) => !left.includes(s)); return <Option on={on} onClick={() => mark(rest, !on)}><Check on={on} size={20} />{rest.length} more</Option> })()}
       {left.length === daily.list.length && <Option onClick={() => { onNone('supplements'); onDone() }}>None {dayOf(p)}</Option>}

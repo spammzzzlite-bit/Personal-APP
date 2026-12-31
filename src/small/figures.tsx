@@ -15,7 +15,7 @@ export function Pills({ habits, onAdd, onChange }: { habits: Habits; onAdd?: () 
   const [changing, setChanging] = useState(false)
   const taken = dosesBy.get(day)
   const gone = [...(taken?.entries() ?? [])].filter(([id]) => !list.some((s) => s.id === id)).map(([id, d]) => ({ ...d[0], id }))
-  const left = habits.missing(on).length
+  const left = habits.untaken(on).length
   return (
     <section className="s-pills" aria-label="Supplements" data-changing={changing || undefined}>
       <div className="s-row-head">

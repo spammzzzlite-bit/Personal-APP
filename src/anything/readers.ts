@@ -26,6 +26,7 @@ import { valueIn, weightText } from '../weight/trend'
 import { EXERCISE, noSuchDay } from '../money/read'
 import { mealParts } from '../day/parts'
 import { noneOn, type None } from '../front/evening'
+import { noDoseText } from '../daily/useHabits'
 import { splitLine, tenseOf, whyNot } from '../words/tense'
 import { college, isMark, lacking, money, outreach } from './areas'
 import { dayAside } from './dated'
@@ -314,13 +315,29 @@ const NONES: [None, RegExp][] = [
   ['gym', /\b(?:gym|work-?\s?out|train(?:ed|ing)?|exercised?|(?:leg|push|pull|chest|back|arm)s? day)\b/i], ['breakfast', /\bbreakfast\b/i], ['lunch', /\blunch\b/i], ['dinner', /\bdinner\b/i], ['water', /\bwater\b/i],
   ['steps', /\b(?:steps|walk(?:ed)?)\b/i], ['weight', /\bweigh(?:ed|-?in)?\b/i], ['supplements', /\b(?:supp(?:lement)?s?|creatine|pills)\b/i], ['spent', /\b(?:spen[dt](?:ing)?|money|expenses?)\b/i],
 ]
+const NO = /^\s*(?:i\s+)?(?:no|skipped|skip|forgot(?:\s+(?:the|my|to\s+take))?|missed|without|(?:did\s*n['’]?t|didnt|did\s+not|have\s*n['’]?t)\s+(?:take|had|have)(?:\s+(?:the|my|any))?)\s+/i
+/** Those of the list that are named, when there is nothing else in the words but a day. */
+function named(text: string, list: Supplement[]): Supplement[] {
+  const words = text.toLowerCase().replace(/\b(?:today|yesterday|tonight|and|or|nor|my|the|any|either|aaj|no)\b|[,&.!]/g, ' ').split(/\s+/).filter(Boolean)
+  const of = words.map((w) => list.filter((s) => { const all = s.name.toLowerCase().split(/[\s-]+/); return all.includes(w) || (w.length > 3 && all.some((a) => a.startsWith(w))) }))
+  if (!words.length || of.some((s) => !s.length)) return []
+  // "vitamin d3" is the one that has both words.
+  const best = list.filter((s) => of.some((o) => o.length === 1 && o[0] === s))
+  return best.length ? best : of[0].length === 1 ? of[0] : []
+}
 /** "no gym today", "skipped lunch": what the evening keeps as an answer is offered as that. */
 const none: Reader = {
   id: 'none', area: 'health', by: 'daily',
   read(text, world) {
     const { today, daily } = world
-    if (tenseOf(text) !== 'not' || splitLine(text).length > 1) return []
+    // "no creatine", "skipped d3": one of the list, and only that one.
+    const some = NO.test(text) ? named(text.replace(NO, ' '), daily.list) : []
+    if ((tenseOf(text) !== 'not' && !some.length) || splitLine(text).length > 1) return []
     const date = dayAside(text, today)?.date ?? dayOf(world)
+    if (some.length && date <= today && date >= addDays(today, -2)) {
+      const title = noDoseText(some, date, today)
+      return [{ key: 'none', area: 'health', sure: 0.93, title, detail: some.length < daily.list.length ? 'the others are still asked for' : 'so the evening doesn’t ask for it', look: { is: 'words', title, note: 'It isn’t asked again, and nothing is written into a log.' }, does: () => { daily.noDose(some, date); return `${title}.` } }]
+    }
     const what = NONES.find(([, is]) => is.test(text))?.[0]
     if (!what || date > today || date < addDays(today, -2)) return []
     const title = noneOn(what, date, today).replace(/\.$/, '')

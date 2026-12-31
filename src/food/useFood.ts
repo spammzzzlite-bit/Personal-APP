@@ -12,9 +12,10 @@ import { logged } from '../health/notes'
 import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
-import { eaten, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
+import { eaten, hasGaps, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
 import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
+import { withRest } from './given'
 import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
@@ -281,7 +282,7 @@ export function useFood() {
     keepNamed(name, at.time, at.date, at.rough)
   }, [words, blank, clear, keepNamed, setPinned, today])
   /** The meals nobody knows the numbers of, the latest first: the day you are on, and all the others. */
-  const open = useMemo(() => meals.filter((m) => isOpen(m.foods)).sort((a, b) => Number(b.date === day) - Number(a.date === day) || b.date.localeCompare(a.date) || a.time.localeCompare(b.time)), [meals, day])
+  const open = useMemo(() => meals.filter((m) => hasGaps(m.foods)).sort((a, b) => Number(b.date === day) - Number(a.date === day) || b.date.localeCompare(a.date) || a.time.localeCompare(b.time)), [meals, day])
   /** Asks Claude for all of them, one after the other, with nothing but their words. */
   const fill = useCallback(async (list: Meal[]) => {
     stopFilling.current()
@@ -292,11 +293,11 @@ export function useFood() {
     for (const m of list) {
       setFilling(m.id)
       let fine = false
-      await estimate({ text: m.foods.filter((f) => f.unknown).map((f) => f.name).join(', ') }, control.signal, (told) => {
+      await estimate({ text: m.foods.filter((f) => f.unknown || (f.gaps?.length && !isOpen(m.foods))).map((f) => `${f.amount} ${f.name}`.trim()).join(', ') }, control.signal, (told) => {
         if (control.signal.aborted) return
         if ('done' in told) {
           fine = told.done.foods.length > 0
-          if (fine) setFilled((all) => new Map(all).set(m.id, [...m.foods.filter((f) => !f.unknown), ...told.done.foods]))
+          if (fine) setFilled((all) => new Map(all).set(m.id, isOpen(m.foods) ? [...m.foods.filter((f) => !f.unknown), ...told.done.foods] : m.foods.map((f) => (f.gaps?.length ? withRest(f, told.done.foods) : f))))
         } else if ('trouble' in told) setTrouble(told.text)
       })
       if (control.signal.aborted) return
@@ -311,7 +312,7 @@ export function useFood() {
     setTrouble(null)
   }, [])
   const keepFilled = useCallback(() => {
-    const list = meals.filter((m) => filled.has(m.id) && isOpen(m.foods))
+    const list = meals.filter((m) => filled.has(m.id) && hasGaps(m.foods))
     const at = new Date().toISOString()
     for (const m of list) saveMeal({ ...m, foods: filled.get(m.id)!, changed: at })
     leaveOpen()
@@ -381,7 +382,9 @@ export function useFood() {
   const type = useCallback(
     (key: string, what: Count, value: number | null) =>
       change(key, (i) => {
-        const { calories, unknown: _, ...rest } = i.food
+        const { calories, unknown: _, gaps: were = [], ...known } = i.food
+        const gaps = were.filter((m) => m !== what)
+        const rest = { ...known, ...(gaps.length ? { gaps } : {}) }
         const estimated = i.food.estimated.filter((m) => m !== what)
         if (what === 'calories') return { ...i, food: value === null ? { ...rest, estimated } : { ...rest, estimated, calories: Math.min(LIMITS.calories, Math.max(0, value)) / i.times } }
         // Claude's calories were for Claude's numbers. Without them they are worked out from yours.
@@ -493,7 +496,7 @@ export function useFood() {
   )
   /** The meals of the day you look at, as they are while one of them is pulled. */
   const shown = useMemo(
-    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: portionOf(m.foods, pulling.times) } : filled.has(m.id) && isOpen(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
+    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: portionOf(m.foods, pulling.times) } : filled.has(m.id) && hasGaps(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
     [meals, day, pulling, filled],
   )
   const offers = useMemo(() => offersFor(usuals, meals, today), [usuals, meals, today])

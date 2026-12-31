@@ -2,7 +2,7 @@ import { holidayOn, slotsOn } from '../calendar/days'
 import { addDays, dateKey, daysBetween, fromKey } from '../data/dates'
 import type { DayNote, Lists, Saved, Unit } from '../data/format'
 import { nightOf } from '../daily/sleep'
-import { gramsOf, isGuess, isOpen, isRough, kcalOf } from '../food/meals'
+import { gramsOf, isGuess, isRough, kcalOf } from '../food/meals'
 import type { AreaId } from '../modules'
 import { spotsOf, trendAt, valueIn } from '../weight/trend'
 import { skies } from '../calendar/skies'
@@ -133,14 +133,16 @@ export function gather(s: Logs, today: string, nameOf: (w: Lists['workouts']) =>
   put('water', s.water, (row, i, x: Lists['water']) => (row.values[i] = x.ml))
   put('steps', s.steps, (row, i, x: Lists['steps']) => (row.values[i] = x.count))
   /** A day with a meal that has no numbers isn't known: less than it was would be a wrong number. */
-  const gaps = new Set(s.meals.filter((m) => isOpen(m.foods)).map((m) => m.date))
+  const gapsIn = (is: (f: Lists['meals']['foods'][number]) => boolean) => new Set(s.meals.filter((m) => m.foods.some((f) => f.unknown || is(f))).map((m) => m.date))
+  const gaps = gapsIn((f) => !!f.gaps?.length && f.calories === undefined)
+  const noProtein = gapsIn((f) => !!f.gaps?.includes('protein'))
   put('calories', s.meals, (row, i, x: Lists['meals']) => {
     if (gaps.has(x.date)) return
     add(row, i, kcalOf(x.foods))
     if (isRough(x.foods)) row.rough[i] = 1
   })
   put('protein', s.meals, (row, i, x: Lists['meals']) => {
-    if (gaps.has(x.date)) return
+    if (noProtein.has(x.date)) return
     add(row, i, gramsOf(x.foods).protein)
     if (isGuess(x.foods, 'protein')) row.rough[i] = 1
   })

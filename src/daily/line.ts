@@ -1,3 +1,4 @@
+import { givenIn } from '../food/given'
 import type { Lift, Meal, Supplement, Unit, Usual, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
 import { mealParts, parts, type PartId } from '../day/parts'
@@ -166,7 +167,9 @@ function readMeal(text: string, known: Known): Extract<Part, { is: 'meal' }> | n
   const asked = plain(name)
   const usual = known.usuals.find((u) => plain(u.name) === asked)
   const had = usual ? null : known.meals.filter((m) => isKnown(m) && plain(m.name) === asked).sort((a, b) => a.changed.localeCompare(b.changed)).at(-1)
-  const ready = usual ? { key: usual.id, name: usual.name, foods: usual.foods, usual: usual.id } : had ? { key: had.id, name: had.name, foods: had.foods, usual: had.usual } : null
+  // "frankie 450 kcal": its numbers are said with it.
+  const given = usual || had ? null : givenIn(name)
+  const ready = usual ? { key: usual.id, name: usual.name, foods: usual.foods, usual: usual.id } : had ? { key: had.id, name: had.name, foods: had.foods, usual: had.usual } : given && { key: 'given', name: given.name, foods: [given] }
   return { is: 'meal', words: text, name: ready?.name ?? name, slot, ready }
 }
 

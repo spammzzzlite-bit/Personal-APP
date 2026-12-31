@@ -10,7 +10,7 @@ import { clamp, reducedMotion, useFrame } from '../motion'
 import { Roll } from '../Roll'
 import { splitOf } from './energy'
 import { Table } from './FoodPanel'
-import { eaten, gramsOf, isBlank, isGuess, isOpen, kcalText, macros, NONE_YET, partText, sumGrams } from './meals'
+import { eaten, gramsOf, hasGaps, isBlank, isGuess, kcalText, macros, NONE_YET, partText, sumGrams } from './meals'
 import { portionText, timesOf } from './portions'
 import type { Offer } from './slots'
 import { countOf, dayRows, FOOD_BAND, layDay, layList, LIST_HEAD, openRow, sourcesOf, tablePlaces, type Counts, type Laid } from './table'
@@ -165,7 +165,7 @@ function MealLine({ meal, place, laid, food, stage, near, back, onHold }: { meal
   const at = tablePlaces(stage)
   const real = food.meals.find((m) => m.id === meal.id) ?? meal
   const times = pulling?.id === meal.id ? pulling.times : 1
-  const guessed = filled.has(meal.id) && isOpen(real.foods)
+  const guessed = filled.has(meal.id) && hasGaps(real.foods)
   const blank = isBlank(meal.foods)
   const says = howMuch(meal.foods, lens)
   const live = food.day === (food.pinned ?? food.today)
@@ -338,7 +338,7 @@ function Ends({ foods, own, trying, blank, seen, ats, talls, x, food, onEnd }: {
             onClick={() => food.setLens(lens === id ? 'calories' : macro)}
           >
             <span>{name}</span>
-            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : foods.some((f) => f.unknown) ? '–' : `0 ${unit}`}</b>
+            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : foods.some((f) => f.unknown || (macro && f.gaps?.includes(macro))) ? '–' : `0 ${unit}`}</b>
             <span>{own ? (trying ? `on top of ${sumGrams(all)} ${unit}` : `of ${sumGrams(all)} ${unit}`) : ' '}</span>
           </button>
         )

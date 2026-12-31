@@ -224,6 +224,15 @@ export function useOutreach() {
   }, [today, keep])
   const enter = useCallback(() => {
     const r = understand(text)
+    if (r && !isRead(r) && r.all) {
+      const { leads, touch } = r.all
+      const names = leads.map((l) => l.name)
+      const listed = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+      const at = stamp()
+      act(leads.map((l) => step('leads', stored(l.id), { ...followed(happen(l, { ...touch, done: true }, today).is, touch, today), changed: at })), `You ${touch.way === 'met' ? 'talked with' : 'wrote to'} ${listed}${touch.date === today ? '' : ` ${dayWords(touch.date, today)}`}.`, `${listed} as before.`)
+      setJust(null)
+      return write('')
+    }
     if (!isRead(r)) return setTried(true)
     setText('')
     setTried(false)
@@ -233,7 +242,7 @@ export function useOutreach() {
     // Whoever it was about stands in front, so that you see what became of it. A day moves only what you just did.
     if (latest.current.opened || !(r.lead && r.next && !r.touch && r.lead.id !== ahead?.id)) pick(is.id)
     setView(isOpen(is) ? 'open' : 'closed')
-  }, [text, understand, take, pick, ahead])
+  }, [text, understand, take, pick, ahead, act, today, write])
 
   const inView = useMemo(() => leads.filter((l) => isOpen(l) === (view === 'open')), [leads, view])
   const fits = useCallback((l: Lead, but?: 'kind' | 'stage') => (but === 'kind' || !kind || l.kind === kind) && (but === 'stage' || !stage || l.stage === stage) && (!find.trim() || finds(l, find)), [kind, stage, find])

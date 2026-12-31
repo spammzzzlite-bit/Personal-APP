@@ -40,7 +40,7 @@ export const NONE = 'none-today'
 const nones = (settings: Setting[]) => (settings.find((s) => s.id === NONE)?.value ?? '').split(';').map((x) => x.trim().split(' ')).filter(([date]) => date)
 export const nonesOn = (settings: Setting[], date: string) => nones(settings).find(([d]) => d === date)?.slice(1) ?? []
 /** The choice with one more in it. The last three days are kept, as an evening can be finished the day after. */
-export const withNone = (settings: Setting[], date: string, what: None) =>
+export const withNone = (settings: Setting[], date: string, what: string) =>
   [[date, ...new Set([...nonesOn(settings, date), what])], ...nones(settings).filter(([d]) => d !== date)].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 3).map((x) => x.join(' ')).join('; ')
 
 /** The meals of today that aren't there yet, of those you usually have. */

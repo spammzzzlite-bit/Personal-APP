@@ -13,6 +13,7 @@ import { step, useUndo, type Step } from '../health/useUndo'
 import { nameFor, freshMinutes, freshStart, latestStart, minutesOf, NIGHT, on as workoutsOn, timeOf } from '../health/workouts'
 import { journey } from '../steps/walks'
 import { doseText, looksLike, readSupplement } from '../supplements/kinds'
+import { dayIn } from '../todos/when'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
 import { dayAside } from '../words/when'
@@ -302,12 +303,14 @@ export function useHabits() {
     setBurst({ key: Date.now(), date, what: 'supplements' })
   }, [today, dosesBy, list, act, doseOf, store, doses])
   const missing = useCallback((date: string) => list.filter((s) => !dosesBy.get(date)?.has(s.id)), [list, dosesBy])
+  /** What of the list is still asked for: neither taken nor said that you didn't. */
+  const untaken = useCallback((date: string) => { const no = nonesOn(settings, date); return missing(date).filter((s) => !no.includes(notOf(s))) }, [missing, settings])
   const tookAll = useCallback((date: string = on) => {
-    const left = missing(date)
+    const left = untaken(date)
     if (!left.length) return
     act(left.map((s) => step('doses', null, doseOf(s, date))), logged(inRow(left.map((s) => s.name), 4), date, today), 'Taken back.')
     setBurst({ key: Date.now(), date, what: 'supplements' })
-  }, [on, missing, act, doseOf])
+  }, [on, untaken, act, doseOf, today])
 
   const edit = useCallback((of: Supplement | null) => {
     setSaid(null)
@@ -366,7 +369,7 @@ export function useHabits() {
   }, [targets, today, act, weights, unit])
 
   /** What a day has, and what you have written down at all these days. */
-  const there = useCallback((date: string): Set<Ask> => new Set([sleptBy.has(date) && 'sleep', weighed.has(date) && 'weight', waterBy.has(date) && 'water', stepsBy.has(date) && 'steps', list.length > 0 && !missing(date).length && 'supplements'].filter((x): x is Ask => !!x)), [sleptBy, weighed, waterBy, stepsBy, list, missing])
+  const there = useCallback((date: string): Set<Ask> => new Set([sleptBy.has(date) && 'sleep', weighed.has(date) && 'weight', waterBy.has(date) && 'water', stepsBy.has(date) && 'steps', list.length > 0 && !untaken(date).length && 'supplements'].filter((x): x is Ask => !!x)), [sleptBy, weighed, waterBy, stepsBy, list, untaken])
   const uses = useMemo(() => {
     const days = Array.from({ length: 14 }, (_, i) => addDays(on, -i - 1))
     const by: Record<Ask, (d: string) => boolean> = { sleep: (d) => sleptBy.has(d), weight: (d) => weighed.has(d), water: (d) => waterBy.has(d), steps: (d) => stepsBy.has(d), supplements: (d) => dosesBy.has(d) }
@@ -493,6 +496,12 @@ export function useHabits() {
   const noneOf = useCallback((what: None, date: string) => {
     const was = settings.find((s) => s.id === NONE) ?? null
     act([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: stamp() })], noneOn(what, date, today), 'It is open again.')
+  }, [settings, act, today])
+  /** "no creatine": only that one, and the others are still asked for. */
+  const noDose = useCallback((some: Supplement[], date: string) => {
+    const was = settings.find((s) => s.id === NONE) ?? null
+    const value = some.reduce((value, s) => withNone([{ id: NONE, value, changed: '' }], date, notOf(s)), was?.value ?? '')
+    act([step('settings', was, { id: NONE, value, changed: stamp() })], `${noDoseText(some, date, today)}.`, `${inRow(some.map((s) => s.name))} open again.`)
   }, [settings, act, today])
   const save = useCallback(() => {
     if (!log(parts, on)) return
@@ -685,18 +694,21 @@ export function useHabits() {
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
+    amount, put, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   ])
 }
 /** Where one thing stands in the line. There may be more spaces in it, or a comma between the two halves of a night. */
 export const placeOf = (p: Part, text: string) => text.match(new RegExp(p.words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s,]+')))
+/** How the choice of a day keeps that one of the list wasn't taken. */
+const notOf = (s: Supplement) => `no:${s.id.slice(0, 8)}`
+export const noDoseText = (some: Supplement[], date: string, today: string) => `No ${inRow(some.map((s) => s.name))} ${dayIn(date, today)}`
 /** From when the day begins until noon. */
 export const isMorning = (minutes: number) => minutes >= TURN * 60 && minutes < 720
 export type Habits = ReturnType<typeof useHabits>

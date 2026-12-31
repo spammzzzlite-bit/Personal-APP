@@ -36,7 +36,7 @@ export function likely(world: World): (Reading & { by: Undoer[] })[] {
     log('meal', `Had ${usual.name}`, `${kcalText(usual.foods)}, usual for ${name}`, `Logged ${usual.name}.`, [{ is: 'meal', words: '', name: usual.name, slot, ready: usual }])
   }
 
-  const left = daily.missing(today)
+  const left = daily.untaken(today)
   const times = [...daily.dosesBy].filter(([date]) => date < today && date >= addDays(today, -14)).flatMap(([, of]) => [...of.values()].flat().map((d) => minutesOf(d.time))).sort((a, b) => a - b)
   // Before the hour you usually take them there is nothing to say.
   if (left.length && (!times.length || minutesNow() >= times[times.length >> 1] - 60)) {
