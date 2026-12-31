@@ -176,7 +176,7 @@ export function Month({ stage, it, plot }: { stage: Stage; it: Money; plot: Plot
           {list.length > few.length && <p><span>and the rest</span><span>{text(sumOf(list) - sumOf(few))}</span></p>}
         </div>
       )}
-      {fixed !== null && !holding && <div className="day-box" style={{ left: beside, top: plot.top - 24, width: DAY, maxHeight: plot.base - plot.top }}><Day it={it} stage={stage} near /></div>}
+      {fixed !== null && !holding && <div className="day-box" style={{ left: beside, top: plot.top - 12, width: DAY, maxHeight: plot.base - plot.top }}><Day it={it} stage={stage} near /></div>}
     </div>
   )
 }

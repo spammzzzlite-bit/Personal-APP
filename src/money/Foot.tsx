@@ -25,17 +25,19 @@ function useStrip(it: Money, width: number, two: boolean) {
   }, [things, inside, it.place, it.placeName]) // eslint-disable-line react-hooks/exhaustive-deps
   const { all, small } = useMemo(() => stripOf(groups, width, text, deep, two), [groups, width, text, deep, two])
   const by = inside ? ('name' as const) : ('kind' as const)
+  /** What isn't out of the month, also not with something it belongs to. */
+  const left = useMemo(() => new Set(things.filter((t) => t.own > 0 && !it.gone.has(t.id)).map((t) => (inside ? it.place(t.what) : t.kind))), [things, it.gone, inside, it.place]) // eslint-disable-line react-hooks/exhaustive-deps
   const thing = near ? things.find((t) => t.id === near) : undefined
   /** The stretch the thing under the pointer belongs to. */
   const meant = thing ? (inside ? it.place(thing.what) : thing.kind) : null
-  return { inside, groups, all, small, by, meant }
+  return { inside, groups, all, small, by, meant, here: left }
 }
 /** What the way back takes of the strip. */
 const BACK = 134
 export function Where({ it, stage, width, two = false }: { it: Money; stage: Stage; width: number; /** Narrow: the amount under its name, and the way back above. */ two?: boolean }) {
   const back = it.at?.by === 'kind' || it.deep > 0
   const room = back && !two ? width - BACK : width
-  const { inside, all, small, by, meant } = useStrip(it, room, two)
+  const { inside, all, small, by, meant, here } = useStrip(it, room, two)
   if (!all.length) return null
   return (
     <section className="where" aria-label="Where it went">
@@ -49,12 +51,12 @@ export function Where({ it, stage, width, two = false }: { it: Money; stage: Sta
           const point = (on: boolean) => g && it.setPointed(on ? { by, id: g.key } : null)
           const go = () => (!g ? it.setDeep(small) : by === 'kind' ? it.pick({ by, id: g.key }) : it.write(`/${g.name}`))
           return (
-            <li key={g?.key ?? '*'} data-gone={out || undefined} data-meant={(!!g && meant === g.key) || undefined} data-last={(i === all.length - 1 && i > 0) || undefined} style={{ left: s.x, width: s.wide } as CSSProperties} onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
+            <li key={g?.key ?? '*'} data-gone={(!!g && !here.has(g.key)) || undefined} data-meant={(!!g && meant === g.key) || undefined} data-last={(i === all.length - 1 && i > 0) || undefined} style={{ left: s.x, width: s.wide } as CSSProperties} onPointerEnter={() => point(true)} onPointerLeave={() => point(false)}>
               <button type="button" className="went" data-kind={g?.key} aria-label={`${name}, ${it.text(s.sum)}${g && by === 'name' ? `, ${times(g.times)}. Show each time` : g ? '. Go into it' : '. Show them'}`}
                 onPointerDown={(e) => { e.preventDefault(); if (lift && !out) takeHold(e, stage, it, lift) }} onClick={go} onFocus={() => point(true)} onBlur={() => point(false)}
                 onKeyDown={(e) => { if (e.key === ' ' && lift) { e.preventDefault(); if (out) it.putBack(lift); else it.lift(lift) } }}
               ><i /><span><b>{name}</b> {it.text(s.sum)}</span></button>
-              {lift && <button type="button" className="went-out" aria-label={out ? `Put ${name} back` : `See it without ${name}`} title={out ? 'Put it back' : 'See it without this'} {...still} onClick={() => (out ? it.putBack(lift) : it.lift(lift))}><svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><path d={out ? 'M7.5 2V9.500M4.200 6.400L7.500 9.700L10.800 6.400M2.500 13H12.500' : 'M7.500 9.700V2.200M4.200 5.500L7.500 2.200L10.800 5.500M2.500 13H12.500'} /></svg></button>}
+              {lift && (out || here.has(g!.key)) && <button type="button" className="went-out" aria-label={out ? `Put ${name} back` : `See it without ${name}`} title={out ? 'Put it back' : 'See it without this'} {...still} onClick={() => (out ? it.putBack(lift) : it.lift(lift))}><svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><path d={out ? 'M7.5 2V9.500M4.200 6.400L7.500 9.700L10.800 6.400M2.500 13H12.500' : 'M7.500 9.700V2.200M4.200 5.500L7.500 2.200L10.800 5.500M2.500 13H12.500'} /></svg></button>}
             </li>
           )
         })}
@@ -110,7 +112,7 @@ export function Between({ it, room }: { it: Money; room: number }) {
   const n = fitting(all.map((x) => x.wide), room, 34)
   return (
     <div className="open-row" role="group" aria-label="Who owes whom, and what is still due">
-      {all.slice(0, n).map((x, i) => <span key={x.key} className="open-row-one" data-bill={x.bill || undefined} data-first={(x.bill && !all[i - 1]?.bill) || undefined}>{x.is}</span>)}
+      {all.slice(0, n).map((x, i) => <span key={x.key} className="open-row-one" data-first={(x.bill && !all[i - 1]?.bill) || undefined}>{x.is}</span>)}
       {n < all.length && (
         <span className="answer">
           <button type="button" className="quiet" aria-expanded={open} {...still} onClick={() => setOpen(!open)}>Others</button>

@@ -9,11 +9,12 @@ import { Day } from '../money/Day'
 import { wide, type Plot } from '../money/flight'
 import { Bill, Friend, friendsOf, Where } from '../money/Foot'
 import { useHand } from '../money/hand'
+import { kindWord } from '../money/kinds'
 import { Head, Under, Write } from '../money/MoneyPanel'
 import { Came, Going, LimitPick, steps, tries } from '../money/MoneyWorld'
 import { LimitLine } from '../money/Month'
 import { useStairs } from '../money/stairs'
-import { addMonths, climb, dayIn, daysIn, fold, monthName, monthOf, sumOf } from '../money/sums'
+import { addMonths, climb, dayIn, daysIn, fold, monthName, monthOf, sameLift, sumOf } from '../money/sums'
 import type { Money } from '../money/useMoney'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
@@ -80,9 +81,16 @@ function Lists({ it: all, stage }: { it: Money; stage: Stage }) {
   // A finger that lands on a stretch to scroll points at nothing. Only a mouse does.
   const it = useMemo(() => (byFinger() ? { ...all, setPointed: nothing } : all), [all])
   const friends = friendsOf(it)
+  const kind = it.at?.by === 'kind' ? { by: 'kind' as const, id: it.at.id } : null
+  const out = !!kind && it.lifts.some((l) => sameLift(l, kind))
   return (
     <>
-      {it.total > 0 && <div className="s-where" data-own><Where it={it} stage={stage} width={pageWidth() - SIDES} two /></div>}
+      {it.total > 0 && (
+        <div className="s-where" data-own>
+          <Where it={it} stage={stage} width={pageWidth() - SIDES} two />
+          {kind ? <button type="button" className="quiet" {...still} onClick={() => (out ? it.putBack(kind) : it.lift(kind))}>{out ? `Put ${kindWord(kind.id)} back` : `See the ${it.view} without ${kindWord(kind.id)}`}</button> : !it.lifts.length && <p className="s-note">{byFinger() ? 'Slide' : 'Pull'} one to the side to see the {it.view} without it.</p>}
+        </div>
+      )}
       {it.coming.length > 0 && <section className="s-open"><h2 className="s-h2">Still to come</h2>{it.coming.map((d) => <Bill key={`${d.bill.id} ${d.date} ${d.bill.amount}`} it={it} due={d} day />)}</section>}
       {friends.length > 0 && <section className="s-open"><h2 className="s-h2">Who owes whom</h2>{friends.map((b) => <Friend key={fold(b.who)} it={it} b={b} />)}</section>}
     </>

@@ -275,6 +275,15 @@
 .s-where {
   margin-top: 20px;
 }
+.s-where > .quiet {
+  display: block;
+  text-align: left;
+  height: 44px;
+  font-size: 15px;
+}
+.small-app .headline.s-money .s-where .s-note {
+  margin: 2px 0 0;
+}
 .s-where .where {
   display: block;
 }
