@@ -330,17 +330,43 @@ const ASIDE = `(?:yesterday|yest|yday|kal|aaj|parso|last night|today|(?:the\\s+)
 const AMID = /[\s,]+(yesterday|yest|yday|kal|last night|(?:the\s+)?day before yesterday|(?:\d{1,3}|an?|one|two|three|four|five|six)\s+(?:days?|weeks?)\s+ago|(?:last|on)\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?=[\s,])/i
 /** Of what happened "kal" is yesterday and "parso" the day before. */
 const spelled = (day: string) => day.replace(/^(?:yest|yday|kal|last night)$/i, 'yesterday').replace(/^aaj$/i, 'today').replace(/^parso$/i, 'day before yesterday')
-/** Takes a day that is over, or today, out of a line about what happened: "yesterday 8200 steps". Null when none is said. */
-export function dayAside(typed: string, today: string): { date: string; rest: string } | null {
+/** Where one thing ends and the next begins. A comma inside a number is no end of anything. */
+export const ENDS = /(?<!\d),|,(?!\d)|[;\n]/
+export interface Aside { date: string; rest: string; /** The day as it was typed. */ said: string }
+/** Takes a day that is over, or today, out of the words for one thing. */
+export function sidedOf(typed: string, today: string): Aside | null {
   const front = typed.match(new RegExp(`^\\s*(${ASIDE})\\s*[:,]?\\s+(?=\\S)`, 'i'))
   const back = front ? null : typed.match(new RegExp(`[\\s,]+(${ASIDE})\\s*$`, 'i'))
-  // Behind a comma it could be the day of only one of the things.
-  const amid = front || back ? null : typed.match(AMID)
-  const found = front ?? back ?? (amid && !/[,;]\s/.test(typed.slice(0, amid.index)) ? amid : null)
+  const found = front ?? back ?? typed.match(AMID)
   if (!found) return null
   const [date] = datesIn(spelled(found[1]), today)
   // "on friday" in something that happened was the last one.
   const past = !date ? null : date <= today ? date : /^on\s+[a-z]/i.test(found[1]) ? addDays(date, -7) : null
   const rest = (front ? typed.slice(found[0].length) : `${typed.slice(0, found.index)}${typed.slice(found.index! + found[0].length)}`).trim()
-  return past && rest ? { date: past, rest } : null
+  return past && rest ? { date: past, rest, said: found[1] } : null
+}
+/** The things of a line, each with its words. "71.4 yesterday and 71.2 today" are two, for they have two days. */
+export const piecesOf = (typed: string, today: string) => typed.split(ENDS).filter((p) => p.trim()).flatMap((p) => {
+  const bits = p.split(/\s+(?:and|&|\+)\s+/i)
+  return bits.length > 1 && bits.filter((b) => sidedOf(b, today)).length > 1 ? bits : [p]
+})
+/**
+ * The day of a whole line about what happened: "yesterday 8200 steps, water 2 l". Of several things only a day in front holds for
+ * all, or one that stands behind them by itself; every other belongs to its own piece, as in the Calendar. Null when none is said.
+ */
+export function wholeAside(typed: string, today: string): Aside | null {
+  const pieces = piecesOf(typed, today)
+  // Two days in one breath are each for their own.
+  if (pieces.length > typed.split(ENDS).filter((p) => p.trim()).length) return null
+  if (pieces.length < 2) return sidedOf(typed, today)
+  const front = new RegExp(`^\\s*(?:${ASIDE})\\s*[:,]?\\s+\\S`, 'i').test(typed)
+  const last = pieces.at(-1)!.replace(/^\s*(?:and\s+)?(?:both|all(?:\s+of\s+(?:it|them))?)\s+/i, '').trim()
+  if (front) return sidedOf(typed, today)
+  if (!new RegExp(`^${ASIDE}$`, 'i').test(last)) return null
+  const aside = sidedOf(`${last}: ${typed.slice(0, typed.lastIndexOf(pieces.at(-1)!)).replace(/[\s,;]+$/, '')}`, today)
+  return aside && { ...aside, said: last }
+}
+export function dayAside(typed: string, today: string): { date: string; rest: string } | null {
+  const aside = wholeAside(typed, today)
+  return aside && { date: aside.date, rest: aside.rest }
 }

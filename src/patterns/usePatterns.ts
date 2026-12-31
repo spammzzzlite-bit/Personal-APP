@@ -17,7 +17,7 @@ import { linesFor, middleOf, offersFor, type Offer } from './offers'
 import { meant, readQuestion } from './read'
 import { dayNumber, fromNumber, gather, isRow, type RowId } from './rows'
 import { days, nameOfQuestion, wallText } from './say'
-import { isChar, Letters } from '../words/letters'
+import { isChar, Letters, behind } from '../words/letters'
 
 /** With fewer days than this there is nothing to ask yet. */
 export const BEGINS = 5
@@ -244,7 +244,7 @@ export function usePatterns() {
         return true
       }
       // At once, or the next key is still lost.
-      flushSync(() => write(s.text + pressed.text))
+      flushSync(() => write(after ? s.text + pressed.text : behind(s.text, pressed.text)))
       const field = document.querySelector<HTMLInputElement>('.headline input[data-line], input[data-line]')
       field?.focus({ preventScroll: true })
       field?.setSelectionRange(field.value.length, field.value.length)

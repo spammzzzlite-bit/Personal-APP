@@ -14,13 +14,13 @@ import { readWeight } from '../weight/trend'
 import { apart } from '../anything/match'
 import { isAsked } from '../words/ask'
 import { NOT, tenseOf } from '../words/tense'
-import { Rest, SMALL, takeHours, takeLong, takePart } from '../words/when'
+import { ENDS, piecesOf, Rest, sidedOf, SMALL, takeHours, takeLong, takePart } from '../words/when'
 import { listed, near, plain, type Offer } from './near'
 import { readNight, type Habit, type Night } from './sleep'
 
 /** One thing out of the line for the whole day. `words` is what you typed for it. */
-export type Part = { words: string } & (
-  | { is: 'gym'; muscles: Muscle[]; minutes: number | null; part: PartId | null; time: string | null; lifts: Lift[] }
+export type Part = { words: string; /** The day this one names itself, and how: "slept 5h yesterday". Without it, it is the day of the line. */ date?: string; said?: string } & (
+  | { is: 'gym'; muscles: Muscle[]; minutes: number | null; part: PartId | null; time: string | null; lifts: Lift[]; /** What was said of it in other pieces. */ more?: string[] }
   | { is: 'steps'; count: number }
   | { is: 'water'; ml: number }
   | { is: 'weight'; value: number }
@@ -47,6 +47,8 @@ export interface Known {
   asks?: string
   /** The steps and the water that day already has, for "+1500 steps". */
   has: { steps: number; water: number }
+  /** What is known of another day, for a piece that names one. */
+  days?: { today: string; on: string; of: (date: string) => Known }
 }
 
 /** A glass, as on the button. */
@@ -186,6 +188,10 @@ function readOne(words: string, known: Known): Part[] | null {
     const count = readSteps(steps[1].replace(/\s/g, ''), known.has.steps)
     return [count === null ? { is: 'puzzle', words, why: 'That is more steps than a day holds.' } : { is: 'steps', words, count }]
   }
+  // "walked 6 km" is a walk, and "walked 6" could be anything.
+  const paces = words.match(/^(?:i\s+)?walked\s+(?:about\s+|around\s+|~\s*)?(\d[\d.,]*\s*k?)$/i)?.[1].replace(/\s/g, '')
+  const far = paces ? readSteps(paces, 0) : null
+  if (far !== null && (/k$/i.test(paces!) || far >= 1000)) return [{ is: 'steps', words, count: far }]
   // Alone they are the beginning of a number, and no meal.
   const alone = words.match(/^(?:my\s+)?(steps?|sleep|slept|weight|weigh)$/i)?.[1].toLowerCase()
   if (alone) return [{ is: 'puzzle', words, why: alone.startsWith('st') ? 'How many steps? Like 8200 steps.' : alone.startsWith('sl') ? 'From when to when? Like slept 1 to 9.' : `What did you weigh? Like 72.4 ${known.unit}.` }]
@@ -212,6 +218,7 @@ function readOne(words: string, known: Known): Part[] | null {
   }
   if (!/\d/.test(words) && tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]
   const night = known.asksNight && BARE_NIGHT.test(words) ? readNight(words.replace(/(\d|[ap]m?)\s+(?:se\s+)?(?=\d)/i, '$1 to '), { ...known, bare: true }) : readNight(words, known)
+  if (night && /\b(?:steps?|water|paani|km|kgs?|lbs?|ml|walked)\b/i.test(words)) return [{ is: 'puzzle', words, why: TWO }]
   if (night) return ['why' in night ? { is: 'puzzle', words, why: night.why } : { is: 'sleep', words, night: night.night }]
   if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words) || tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]
   if (OTHER_DAY.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
@@ -221,15 +228,58 @@ function readOne(words: string, known: Known): Part[] | null {
 }
 
 const ANSWER: Record<string, RegExp> = { weight: /(?:kg|lbs?)$/, water: /(?:ml|l water)$/, steps: /steps$/ }
+const AND = /\s+(?:and|&|\+)\s+/i
+const TWO = 'These are two things. Put a comma between them.'
+const sameNight = (a: Part[] | null, [b]: Part[]) => a?.[0].is === 'sleep' && b.is === 'sleep' && a[0].night.from === b.night.from && a[0].night.to === b.night.to
+/** "bed 1:30, up 9:15" is one night. */
+const joinNight = (text: string) => text.replace(/(\bbed\b[^,;\n]*\d[^,;\n]*),(\s*(?:woke|got up|up)\b)/i, '$1 $2')
+/** What a number without its word is, behind one that had it: "weight 71.4 yesterday, 71.2 today". */
+const WORD: Partial<Record<Part['is'], string>> = { weight: 'weight', steps: 'steps' }
+/** The pieces that name a day of their own go to that day, and all others to the day of the line. */
+function byDays(text: string, known: Known): Part[] | null {
+  const { today, on, of } = known.days!
+  const pieces = piecesOf(joinNight(text), today).map((typed) => ({ typed, aside: sidedOf(typed, today) }))
+  if (!pieces.some((p) => p.aside)) return null
+  const groups: { date?: string; said?: string; words: string[]; parts?: Part[] }[] = []
+  let was: Part | undefined
+  let last: (typeof groups)[number] | undefined
+  for (const { typed, aside } of pieces) {
+    const at = aside ? of(aside.date) : known
+    let words = tidy(aside?.rest ?? typed)
+    if (!words) continue
+    // How long a workout was and its lifts are of the day it was.
+    const g = aside ? null : readGym(words, at)
+    const [first] = aside ? [] : readOne(words, at) ?? []
+    if (last?.date && ((g && !g.muscles.length && !g.gym) || (first?.is === 'gym' && !first.muscles.length)) && was?.is === 'gym') { last.words.push(words); continue }
+    const word = was && WORD[was.is]
+    if (word && /^\d[\d.,]*k?$/i.test(words)) {
+      const parts = (readOne(`${word} ${words}`, at) ?? []).map((p) => ({ ...p, words }))
+      if (parts.length && parts[0].is !== 'puzzle') { groups.push((last = { date: aside?.date, said: aside?.said, words: [], parts })); was = parts[0]; continue }
+    }
+    // What stands on the same day is read together, so that nothing is there twice.
+    const same = groups.find((x) => !x.parts && x.date === aside?.date && x.said === aside?.said)
+    if (same) { same.words.push(words); last = same } else groups.push((last = { date: aside?.date, said: aside?.said, words: [words] }))
+    was = readPieces(words, at).at(-1)
+  }
+  const all = groups.flatMap((g) => (g.parts ?? readPieces(g.words.join(', '), g.date ? of(g.date) : known)).map((p): Part => (g.date ? { ...p, date: g.date, said: g.said } : p)))
+  // Twice for the same day, however it was said.
+  const seen = new Set<string>()
+  return all.map((p) => {
+    const key = p.is === 'steps' || p.is === 'water' || p.is === 'weight' || p.is === 'sleep' ? `${p.is} ${p.date ?? on}` : null
+    if (key && seen.has(key)) return { is: 'puzzle', words: p.words, date: p.date, said: p.said, why: 'This is in the line twice.' }
+    if (key) seen.add(key)
+    return p
+  })
+}
 /** Takes "push day 1h evening, dal rice, 8200 steps, 2.5 l water, creatine" apart. All of it happens here, on the laptop. */
 export function readLine(text: string, known: Known): Part[] {
   if (isAsked(text)) return [{ is: 'puzzle', words: text.trim(), why: 'That is a question, and nothing to write down.' }]
+  return (known.days && byDays(text, known)) ?? readPieces(text, known)
+}
+function readPieces(text: string, known: Known): Part[] {
   const out: Part[] = []
   const pieces: string[] = []
-  // A comma inside a number is no end of anything.
-  // "bed 1:30, up 9:15" is one night.
-  const joined = text.replace(/(\bbed\b[^,;\n]*\d[^,;\n]*),(\s*(?:woke|got up|up)\b)/i, '$1 $2')
-  for (const piece of joined.split(/(?<!\d),|,(?!\d)|[;\n]/).map(tidy).filter(Boolean)) pieces.push(piece)
+  for (const piece of joinNight(text).split(ENDS).map(tidy).filter(Boolean)) pieces.push(piece)
   const trains = pieces.map((p) => readGym(p, known))
   const one = trains.filter((g) => g && (g.muscles.length || g.gym)).length > 0
   for (const [i, piece] of pieces.entries()) {
@@ -239,19 +289,24 @@ export function readLine(text: string, known: Known): Part[] {
       out.push({ is: 'gym', words: piece, muscles: [], minutes: g.minutes, part: g.part, time: g.time, lifts: [] })
       continue
     }
-    const whole = readOne(piece, known)
+    const read = readOne(piece, known)
+    // "walked 6k and slept 7h": the night is only one of the two.
+    const night = read?.[0].is === 'sleep' ? read : null
+    const beside = (night || (read?.[0].is === 'puzzle' && read[0].why === TWO)) && AND.test(piece) && piece.split(AND).some((b) => { const alone = readOne(tidy(b), known); return night ? sameNight(alone, night) : alone?.[0].is === 'sleep' })
+    const whole = beside ? null : read
     if (whole) {
       out.push(...whole)
       continue
     }
     // "8200 steps and 2 l water" are two things, "rice and curd" is one meal.
-    const bits = piece.split(/\s+(?:and|&|\+)\s+/i).map(tidy).filter(Boolean)
+    const bits = piece.split(AND).map(tidy).filter(Boolean)
     const each = bits.map((b) => readOne(b, known))
     if (bits.length > 1 && each.some(Boolean)) {
       let food: string[] = []
       const flush = () => {
-        const meal = food.length ? readMeal(food.join(' and '), known) : null
-        if (meal) out.push(meal)
+        const words = food.join(' and ')
+        // Nothing you typed may vanish: what is no meal either stays in the line.
+        if (words) out.push(readMeal(words, known) ?? { is: 'puzzle', words, why: 'This can’t be read.' })
         food = []
       }
       bits.forEach((b, i) => {
@@ -294,7 +349,7 @@ function settle(found: Part[]): Part[] {
     // "push day, leg day" are two.
     if ((/\bday\b/i.test(p.words) && /\bday\b/i.test(gym.words)) || (p.time && whole!.time) || (p.minutes && whole!.minutes) || (p.muscles.length && p.muscles.every((m) => whole!.muscles.includes(m)))) continue
     joined.add(p)
-    whole = { ...whole!, muscles: muscles.map((m) => m.id).filter((m) => whole!.muscles.includes(m) || p.muscles.includes(m)), minutes: whole!.minutes ?? p.minutes, part: whole!.part ?? p.part, time: whole!.time ?? p.time, lifts: [...whole!.lifts, ...p.lifts] }
+    whole = { ...whole!, muscles: muscles.map((m) => m.id).filter((m) => whole!.muscles.includes(m) || p.muscles.includes(m)), minutes: whole!.minutes ?? p.minutes, part: whole!.part ?? p.part, time: whole!.time ?? p.time, lifts: [...whole!.lifts, ...p.lifts], more: [...(whole!.more ?? []), p.words] }
   }
   for (const p of found) {
     if (p.is === 'gym' && p !== gym && (joined.has(p) || !p.muscles.length)) {

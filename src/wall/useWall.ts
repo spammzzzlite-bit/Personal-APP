@@ -1,3 +1,4 @@
+import { joined } from '../words/letters'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays } from '../data/dates'
 import type { Piece } from '../data/format'
@@ -177,7 +178,7 @@ export function useWall() {
     }
     if (e.key.length === 1 && /[\p{L}\p{N}“"']/u.test(e.key)) {
       setTurned(false)
-      setText((t) => t + e.key)
+      setText(joined(text, e.key))
       setTimeout(() => {
         const el = document.querySelector<HTMLInputElement>('[data-line]')
         el?.focus()

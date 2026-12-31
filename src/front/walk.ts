@@ -1,3 +1,4 @@
+import { intoField } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { World } from '../anything/world'
 import { step, useUndo } from '../health/useUndo'
@@ -81,7 +82,7 @@ export function useWalkOn<T extends string>({ world, date, open, here, onLog, on
     const el = e.target as HTMLElement
     const typed = el.tagName === 'INPUT'
     // What you type goes into the line, wherever you were.
-    if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) document.querySelector<HTMLElement>('.dl-ask input')?.focus({ preventScroll: true })
+    if (!typed && /^[\p{L}\p{N}]$/u.test(e.key)) intoField(document.querySelector<HTMLInputElement>('.dl-ask input'))
     if (e.key === 'Escape') stop()
     else if (e.key === 'Tab') { e.preventDefault(); next(e.shiftKey ? -1 : 1) }
     else if (e.key === 'Enter') { if (typed || !el.closest('.dl-ask button')) { e.preventDefault(); enter.current?.() } }

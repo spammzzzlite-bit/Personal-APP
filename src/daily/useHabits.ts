@@ -16,7 +16,8 @@ import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { dayIn } from '../todos/when'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
-import { dayAside } from '../words/when'
+import { wholeAside } from '../words/when'
+import { behind } from '../words/letters'
 import { listed as inRow, NONE, noneOn, nonesOn, withNone, type None } from '../front/evening'
 import { openNow, PARTS, usualIn, type Ask, type Num } from './asks'
 import { readLine, type Known, type Part } from './line'
@@ -68,7 +69,7 @@ export function useHabits() {
   const today = useToday()
   const [text, setText] = useState('')
   /** A day the line names: "yesterday 8200 steps". The page stands on it while you type. */
-  const aside = useMemo(() => (text.trim() ? dayAside(text, today) : null), [text, today])
+  const aside = useMemo(() => (text.trim() ? wholeAside(text, today) : null), [text, today])
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, aside?.date)
   const { said, setSaid, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('daily')
   const [show, setShow] = useState<Show>('steps')
@@ -389,9 +390,10 @@ export function useHabits() {
   // The line for the whole day.
   /** What it has to know about a day to read it. */
   const knownOn = useCallback((date: string): Known => ({
+    days: { today, on: date, of: knownOn },
     supplements: list, usuals, meals, workouts, unit, latest: latestOn(date), usual: usualOf(nightsTo(sleptBy, date, 28)),
     has: { steps: stepsBy.get(date)?.count ?? 0, water: waterBy.get(date)?.ml ?? 0 },
-  }), [list, usuals, meals, workouts, unit, latestOn, sleptBy, stepsBy, waterBy])
+  }), [today, list, usuals, meals, workouts, unit, latestOn, sleptBy, stepsBy, waterBy])
   const line = aside?.rest ?? text
   /** As long as the page asks how you slept, "1 to 9" is the answer. */
   const asksNight = on === today && !pinned && !sleptBy.has(today) && isMorning(minutesNow())
@@ -445,7 +447,7 @@ export function useHabits() {
   }, [])
 
   /** What has to be saved for a day that was read. Its meals have to be known by now. */
-  const changesFor = useCallback((parts: Part[], date: string) => {
+  const changesOn = useCallback((parts: Part[], date: string) => {
     const now = stamp()
     const changes: Step[] = []
     const names: string[] = []
@@ -483,11 +485,20 @@ export function useHabits() {
     }
     return { changes, names }
   }, [meals, workouts, weighed, weighIn, sleptBy, today, numbered, doseOf, foodsOf])
+  /** The same for a line with more than one day in it. `days` says what is kept on which. */
+  const changesFor = useCallback((parts: Part[], date: string) => {
+    const dates = [...new Set(parts.map((p) => p.date ?? date))]
+    const days = dates.map((d) => ({ date: d, ...changesOn(parts.filter((p) => (p.date ?? date) === d), d) }))
+    const cards = new Set<string>()
+    // A walk is finished once.
+    const changes = days.flatMap((d) => d.changes).filter((c) => { const card = c.list === 'wall' ? c.is?.card : undefined; return !card || (!cards.has(card) && !!cards.add(card)) })
+    return { changes, names: days.flatMap((d) => d.names), days }
+  }, [changesOn])
   /** Saves it as one change. False when there is nothing in it. */
   const log = useCallback((parts: Part[], date: string) => {
-    const { changes, names } = changesFor(parts, date)
+    const { changes, days } = changesFor(parts, date)
     if (!changes.length) return false
-    const all = logged(inRow(names, 4), date, today)
+    const all = days.filter((d) => d.names.length).map((d) => logged(inRow(d.names, 4), d.date, today)).join(' ')
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
     return true
@@ -505,13 +516,12 @@ export function useHabits() {
   }, [settings, act, today])
   const save = useCallback(() => {
     if (!log(parts, on)) return
-    // The page stays on the day the line named.
-    if (aside) setPinned(on === today ? null : on)
+    // The page goes back to the day it was on: what is written next is about that one.
     setText('')
     setGuesses({})
     setTrouble(null)
     setStuck(false)
-  }, [log, parts, on, aside, today, setPinned])
+  }, [log, parts, on])
   /** Enter in the line: ask about the meals, and once everything is there, save it all. */
   const enter = useCallback(() => {
     if (!parts.length || asking) return
@@ -519,12 +529,11 @@ export function useHabits() {
     if (!words) return save()
     // What is clear doesn't wait for the rest. Only that stays in the line, for the same day.
     if (now.length && log(now, on)) {
-      if (aside) setPinned(on === today ? null : on)
-      setText(words)
+      setText(aside && parts.some((p) => !now.includes(p) && !p.said) ? `${aside.said} ${words}` : words)
     }
     setStuck(parts.some((p) => p.is === 'puzzle'))
     if (open.length) void ponder(open)
-  }, [parts, asking, foodsOf, ponder, save, log, on, aside, today, setPinned])
+  }, [parts, asking, foodsOf, ponder, save, log, on, aside])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()
@@ -656,7 +665,7 @@ export function useHabits() {
       e.preventDefault()
       // At once, or the next key is still lost.
       flushSync(() => {
-        write(text + e.key)
+        write(behind(text, e.key, !parts.some((p) => p.is === 'puzzle')))
         setWeeks(false)
       })
       const field = document.querySelector<HTMLInputElement>('.headline input[data-line]')
@@ -665,7 +674,7 @@ export function useHabits() {
       return true
     }
     return typing || !!el.closest('[data-arrows]')
-  }, [undo, asking, editing, text, pinned, weeks, cancelAsk, write, setPinned, keep, enter, ask, keepAsked, goOn, store.problem])
+  }, [undo, asking, editing, text, parts, pinned, weeks, cancelAsk, write, setPinned, keep, enter, ask, keepAsked, goOn, store.problem])
   useEffect(() => {
     if (store.problem) reset()
   }, [store.problem, reset])
@@ -705,7 +714,13 @@ export function useHabits() {
   ])
 }
 /** Where one thing stands in the line. There may be more spaces in it, or a comma between the two halves of a night. */
-export const placeOf = (p: Part, text: string) => text.match(new RegExp(p.words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s,]+')))
+export const placeOf = (p: Part, text: string) => {
+  const plain = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const words = (gap: string) => plain(p.words).replace(/ /g, gap)
+  // Its day goes with it, wherever that stands.
+  const day = p.said && plain(p.said)
+  return (day && text.match(new RegExp(`(?:${day}[\\s,:]+)?${words(`[\\s,]+(?:${day}[\\s,]+)?`)}(?:\\s+${day})?`))) || text.match(new RegExp(words('[\\s,]+')))
+}
 /** How the choice of a day keeps that one of the list wasn't taken. */
 const notOf = (s: Supplement) => `no:${s.id.slice(0, 8)}`
 export const noDoseText = (some: Supplement[], date: string, today: string) => `No ${inRow(some.map((s) => s.name))} ${dayIn(date, today)}`

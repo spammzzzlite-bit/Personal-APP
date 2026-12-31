@@ -1,3 +1,4 @@
+import { intoField } from '../words/letters'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays, minutesNow } from '../data/dates'
 import type { Bill, Limit, Settle, Spend } from '../data/format'
@@ -373,7 +374,7 @@ export function useMoney() {
       return true
     }
     // Whatever you start typing is something to write down.
-    if (e.key.length === 1 && e.key !== ' ' && !el.closest('[role="dialog"]')) document.querySelector<HTMLElement>('.money [data-line]')?.focus()
+    if (e.key.length === 1 && e.key !== ' ' && !el.closest('[role="dialog"]')) intoField(document.querySelector<HTMLInputElement>('.money [data-line]'), parts.length > 0 && !parts.some((p) => p.is === 'puzzle'))
     return e.key.length > 1 && !!el.closest('[data-arrows]') && e.key.startsWith('Arrow')
   }, [undo, enter, parts, open, words, write, at, deep, pinned, setPinned, hovered, setHovered, lifts, monthAt, show, walk, current, view, month, drop, spends])
 

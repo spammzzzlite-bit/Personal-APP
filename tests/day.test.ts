@@ -20,7 +20,8 @@ import { elsewhere } from '../src/anything/belongs'
 import { readAll } from '../src/anything/readers'
 import { apart } from '../src/daily/apart'
 import { readLine } from '../src/daily/line'
-import { dayAside } from '../src/words/when'
+import { behind } from '../src/words/letters'
+import { dayAside, wholeAside } from '../src/words/when'
 import type { Undoer } from '../src/health/useUndo'
 import { nameFor } from '../src/health/workouts'
 import { useCalendar } from '../src/calendar/useCalendar'
@@ -155,7 +156,6 @@ const LINES: [line: string, now: string, then?: string][] = [
   ['paneer roll, 2l water, d3, went to a movie, 60 on chai', 'ate Paneer roll, 2000 ml, took Vitamin D3, did Went to a movie, paid Chai 0.6', '2000 ml, took Vitamin D3, ? paneer roll, went to a movie, 60 on chai'],
   ['yesterday 8000 steps, creatine, veg puff', '8000 steps, took Creatine, ? veg puff'],
   ['yesterday 8000 steps, chai 20', '8000 steps, paid Chai 0.2'],
-  ['8000 steps, creatine yesterday', '8000 steps, took Creatine'],
   ['exam went well, 7000 steps', 'did Exam went well, 7000 steps'],
   ['call mom, 8000 steps', 'to do Call mom, 8000 steps', 'did Call mom, 8000 steps'],
   ['had lunch with raj, 72 kg', '72 kg, ? lunch with raj'],
@@ -209,6 +209,105 @@ it('says the day in what it offers', () => {
   const w = worldAt('21:30')
   expect(elsewhere({ by: 'gym', text: '8200 steps, chai 20', day: past, clear: () => {} }, w)!.detail).toMatch(/Tue, Dec 15/)
   expect(readAll('yesterday 8200 steps, chai 20, went to a movie', w)[0].detail).not.toMatch(/today/)
+})
+/** Lines with more than one day in them: what is saved on which one. The 17th is today, a Thursday. "?" is what stays in the line. */
+const DAYS: [line: string, is: string][] = [
+  ['water 1L, slept 5h yesterday', '17: 1000 ml | 16: slept 5h'],
+  ['slept 5h yesterday, water 1L', '16: slept 5h | 17: 1000 ml'],
+  ['yesterday slept 5h, water 1L', '16: slept 5h, 1000 ml'],
+  ['yesterday: slept 5h, water 1L', '16: slept 5h, 1000 ml'],
+  ['yesterday 8200 steps, water 2l', '16: 8200 steps, 2000 ml'],
+  ['yesterday 8200 steps, water 2l today', '16: 8200 steps | 17: 2000 ml'],
+  ['yesterday 8200 steps, today 3000 steps', '16: 8200 steps | 17: 3000 steps'],
+  ['8200 steps yesterday, 3000 steps', '16: 8200 steps | 17: 3000 steps'],
+  ['8200 steps yesterday, 3000 today', '16: 8200 steps | 17: 3000 steps'],
+  ['3000 steps, 8200 steps yesterday, 9000 steps on tuesday', '17: 3000 steps | 16: 8200 steps | 15: 9000 steps'],
+  ['weight 71.4 yesterday, 71.2 today', '16: 71.4 kg | 17: 71.2 kg'],
+  ['weight 71.4 yesterday, 71.2', '16: 71.4 kg | 17: 71.2 kg'],
+  ['weight 71.4 yesterday and 71.2 today', '16: 71.4 kg | 17: 71.2 kg'],
+  ['71.4 kg yesterday, 71.2 kg today', '16: 71.4 kg | 17: 71.2 kg'],
+  ['weighed 71.4 on tuesday, 71.2 kg', '15: 71.4 kg | 17: 71.2 kg'],
+  ['walked 6k and slept 7h yesterday', '16: 6000 steps, slept 7h'],
+  ['walked 6k, slept 7h yesterday', '17: 6000 steps | 16: slept 7h'],
+  ['walked 9k yesterday', '16: 9000 steps'],
+  ['walked 9k yesterday, walked 6000', '16: 9000 steps | 17: 6000 steps'],
+  ['8000 steps, creatine yesterday', '17: 8000 steps | 16: took Creatine'],
+  ['creatine yesterday, d3', '16: took Creatine | 17: took Vitamin D3'],
+  ['creatine yesterday, creatine', '16: took Creatine | 17: took Creatine'],
+  ['push day 1h yesterday, bench 70x8, 8000 steps', '16: trained Push day Bench 70x8 | 17: 8000 steps'],
+  ['push day yesterday, 45 min, water 1 l', '16: trained Push day | 17: 1000 ml'],
+  ['8000 steps, push day 1h yesterday', '17: 8000 steps | 16: trained Push day'],
+  ['leg day yesterday 45 min, 2 l water', '16: trained Leg day | 17: 2000 ml'],
+  ['dal rice yesterday, 2 l water', '16: ate Dal rice | 17: 2000 ml'],
+  ['dal rice, slept 1 to 9 yesterday, 72.4 kg', '17: ate Dal rice, 72.4 kg | 16: slept 01:00 to 09:00'],
+  ['slept 1 to 9, 72.4 kg yesterday, 8200 steps, 2 l water, creatine', '17: slept 01:00 to 09:00, 8200 steps, 2000 ml, took Creatine | 16: 72.4 kg'],
+  ['2 l water 3 days ago, 1 l water', '14: 2000 ml | 17: 1000 ml'],
+  ['8200 steps on monday, 9000 steps on tuesday', '14: 8200 steps | 15: 9000 steps'],
+  ['8200 steps, 2 l water, yesterday', '16: 8200 steps, 2000 ml'],
+  ['8200 steps, 2 l water, both yesterday', '16: 8200 steps, 2000 ml'],
+  ['8200 steps, 2 l water, d3, all of it yesterday', '16: 8200 steps, 2000 ml, took Vitamin D3'],
+  ['8200 steps, blorp yesterday', '17: 8200 steps | ? blorp yesterday'],
+  ['8200 steps yesterday, blorp', '16: 8200 steps | ? blorp'],
+  ['8200 steps yesterday, 9000 steps yesterday', '16: 8200 steps | ? 9000 steps yesterday'],
+  ['yesterday 8200 steps, 9000 steps yesterday', '16: 8200 steps | ? 9000 steps yesterday'],
+  ['yesterday 8200 steps and 3000 steps today', '16: 8200 steps | 17: 3000 steps'],
+  ['walked 6 km and slept 7h', '17: slept 7h | ? walked 6 km'],
+  ['slept 7h 8200 steps', '? slept 7h 8200 steps'],
+  ['kal 8200 steps, aaj 3000 steps', '16: 8200 steps | 17: 3000 steps'],
+  ['water 1L; slept 5h yesterday; 72 kg', '17: 1000 ml, 72 kg | 16: slept 5h'],
+  ['+500 ml, +500 ml yesterday', '17: 1250 ml | 16: +'],
+]
+/** A line of Daily, read and taken apart as Enter does it. */
+function dayLine(text: string) {
+  const w = worldAt('21:30')
+  const aside = wholeAside(text, today)
+  const on = aside?.date ?? today
+  const parts = readLine(aside?.rest ?? text, w.daily.knownOn(on))
+  const { now, words } = apart(parts, (p) => !!w.daily.foodsOf(p)?.whole)
+  return { aside, parts, words, days: w.daily.changesFor(now, on).days, water: w.daily.waterBy }
+}
+it('has forty of them', () => expect(DAYS.length).toBeGreaterThanOrEqual(40))
+it.each(DAYS)('on its own day: %s', (line, is) => {
+  const { days, words, water } = dayLine(line)
+  const say = (date: string, c: { list: string; is: any }) => {
+    if (is.endsWith('16: +') && date.endsWith('16')) return c.is.ml === (water.get(date)?.ml ?? 0) + 500 ? '+' : `${c.is.ml}`
+    if (c.list === 'sleeps' && /\d+h\b/.test(is)) return `slept ${((Number(c.is.up.slice(0, 2)) * 60 + Number(c.is.up.slice(3)) - Number(c.is.bed.slice(0, 2)) * 60 - Number(c.is.bed.slice(3)) + 1440) % 1440) / 60}h`
+    expect(problemWith[c.list as List](c.is)).toBeNull()
+    expect(c.is.date).toBe(date)
+    return SAY[c.list](c.is)
+  }
+  expect([...days.map((d) => `${d.date.slice(8)}: ${d.changes.filter((c) => c.list !== 'wall').map((c) => say(d.date, c as never)).join(', ')}`), ...(words ? [`? ${words}`] : [])].join(' | ')).toBe(is)
+})
+/** The little words around what is said, which mean nothing by themselves. */
+const LITTLE = new Set('and then also plus i had ate drank took did khaya both all of it them on'.split(' '))
+it('never loses a word of a line: what is saved and what stays is what was typed', () => {
+  const words = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}.+]+/u).filter((x) => x && !LITTLE.has(x)).sort()
+  const more = LINES.flatMap(([a], i) => [`${a} yesterday`, `yesterday ${a}`, `${a} and ${LINES[(i + 7) % LINES.length][0]}`, `${a}, ${LINES[(i + 11) % LINES.length][0]} yesterday`]).filter((l) => !l.includes('all supplements and') && !l.includes('and all supplements'))
+  for (const line of [...LINES.map(([l]) => l), ...DAYS.map(([l]) => l), ...more, 'walked 6k and 8 and slept 7h yesterday', '8 and 9 and 2 l water', 'walked 6 km and 2 l water']) {
+    const { aside, parts } = dayLine(line)
+    const got = parts.flatMap((p, i) => (p.is === 'dose' && parts[i - 1]?.is === 'dose' && parts[i - 1].words === p.words && parts[i - 1].date === p.date ? [] : [p.words, ...(p.is === 'gym' ? p.more ?? [] : [])]))
+    const said = [...new Set([aside?.said, ...parts.map((p) => p.said)].filter((x) => x !== undefined))]
+    const typed = words(line)
+    // A day that holds for several is said once.
+    const days = new Set(said.flatMap(words))
+    expect([line, words(got.join(' ')).filter((x) => !days.has(x))]).toEqual([line, typed.filter((x) => !days.has(x))])
+  }
+})
+it('knows steps without the word', () => {
+  const known = worldAt('21:30').daily.knownOn(today)
+  const is = (t: string) => { const [p] = readLine(t, known); return p.is === 'steps' ? p.count : p.is }
+  expect(['walked 9k', 'walked 6000', 'walked 6k', 'i walked 7.5k', 'walked about 6k', 'walked 8,200'].map(is)).toEqual([9000, 6000, 6000, 7500, 6000, 8200])
+  expect(['walked 6 km', 'walked 6', 'walked 30 min'].map(is)).toEqual(['puzzle', 'puzzle', 'puzzle'])
+  for (const t of ['walked 9k', 'walked 6000', 'walked 6k']) expect(readAll(t, worldAt('14:00'))[0]).toMatchObject({ key: 'log-line', by: ['daily'] })
+})
+it('goes to its own days from the line of any page, the Calendar too', () => {
+  const w = worldAt('21:30')
+  const best = elsewhere({ by: 'todos', text: 'water 1L, slept 5h yesterday', day: null, clear: () => {}, home: true }, w)!
+  const { changes } = (best.look as { changes: { is: any }[] })
+  expect(changes.map((c) => c.is.date)).toEqual([today, '2026-12-16'])
+})
+it('puts a space before what is typed behind words that are there', () => {
+  expect([behind('', 'a'), behind('8200 steps', '7'), behind('8200 steps', '7', true), behind('8200 steps, ', '7', true), behind('8200 steps,', '7', true)]).toEqual(['a', '8200 steps 7', '8200 steps, 7', '8200 steps, 7', '8200 steps, 7'])
 })
 /** What a piece that isn't clear may have been, one click each. */
 it.each([

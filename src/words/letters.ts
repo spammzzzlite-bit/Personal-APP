@@ -8,6 +8,28 @@ import { useSyncExternalStore } from 'react'
 
 /** This long after a key what follows still belongs to it. The same everywhere. */
 export const WORD = 1200
+/** What is typed goes behind the words that are there, and never into the last of them. `whole` is when these are clear by themselves. */
+export const behind = (text: string, key: string, whole = false) => (!text.trim() ? key : /\s$/.test(text) ? text + key : `${text}${whole && !/[,;:]$/.test(text) ? ',' : ''} ${key}`)
+let spelling = -WORD
+/** The same where the field gets the focus only after a moment: a letter right behind another one is of the same word. */
+export function joined(text: string, key: string): string {
+  const now = performance.now()
+  const same = now - spelling < WORD
+  spelling = now
+  return same ? text + key : behind(text, key)
+}
+/** Goes into a field that may hold words already. The key that led there is still to come, so that only what stands between is put in. */
+export function intoField(el: HTMLInputElement | HTMLTextAreaElement | null, whole = false) {
+  if (!el) return
+  el.focus({ preventScroll: true })
+  const to = behind(el.value, '', whole)
+  if (to !== el.value) {
+    // React hears it only when the value is set behind its back.
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, to)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  el.setSelectionRange(to.length, to.length)
+}
 /** A second Enter or Space this soon is the same press. */
 export const TWICE = 700
 /** So long a page has been there before a bare Enter answers something on it. */

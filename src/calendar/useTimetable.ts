@@ -1,3 +1,4 @@
+import { joined } from '../words/letters'
 import { useCallback, useMemo, useState } from 'react'
 import type { Break, Lesson, Semester } from '../data/format'
 import { addDays, fromKey } from '../data/dates'
@@ -207,7 +208,7 @@ export function useTimetable(todos: TodoState) {
     }
     if (e.key === 'Escape' && (text !== null || turning)) return cancel(), true
     if (e.key === 'Enter' && (typing || (text?.includes('\n') && target.tagName !== 'BUTTON'))) return add(), true
-    if (!typing && !turning && !text?.includes('\n') && (text === null ? /^[\p{L}\p{N}]$/u.test(e.key) : e.key.length === 1 && e.key !== ' ')) return begin(e.key), true
+    if (!typing && !turning && !text?.includes('\n') && (text === null ? /^[\p{L}\p{N}]$/u.test(e.key) : e.key.length === 1 && e.key !== ' ')) return begin(joined(text ?? '', e.key).slice(text?.length ?? 0)), true
     return typing
   }, [text, turning, cancel, add, begin])
 

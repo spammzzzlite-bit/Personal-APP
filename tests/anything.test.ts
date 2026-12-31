@@ -110,7 +110,10 @@ describe('days', () => {
   it.each(['physics', '17', '31 feb', '99 nov', 'ma', 'dal rice', 'to', ''])('no day: %s', (t) => expect(datesIn(t, today)).toEqual([]))
   it('takes the day out of what happened', () => {
     expect(dayAside('yesterday 8200 steps', today)).toEqual({ date: '2026-12-16', rest: '8200 steps' })
-    expect(dayAside('slept 1 to 9, 2 l water on 14 dec', today)).toEqual({ date: '2026-12-14', rest: 'slept 1 to 9, 2 l water' })
+    // Only the last of them is of that day, unless it stands in front or by itself.
+    expect(dayAside('slept 1 to 9, 2 l water on 14 dec', today)).toBeNull()
+    expect(dayAside('14 dec: slept 1 to 9, 2 l water', today)).toEqual({ date: '2026-12-14', rest: 'slept 1 to 9, 2 l water' })
+    expect(dayAside('slept 1 to 9, 2 l water, all on 14 dec', today)).toEqual({ date: '2026-12-14', rest: 'slept 1 to 9, 2 l water' })
     expect(dayAside('push day last mon', today)).toEqual({ date: '2026-12-14', rest: 'push day' })
     expect(dayAside('8200 steps', today)).toBeNull()
     expect(dayAside('exam on 14 jan', today)).toBeNull()

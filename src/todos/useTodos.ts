@@ -1,3 +1,4 @@
+import { joined } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Routine, Todo, TodoStep } from '../data/format'
 import { addDays, fromKey, minutesNow, todayKey } from '../data/dates'
@@ -286,7 +287,7 @@ export function useTodos() {
       return true
     }
     if (!typing && (text === null ? /^[\p{L}\p{N}]$/u.test(e.key) : e.key.length === 1 && e.key !== ' ')) {
-      begin(e.key)
+      begin(joined(text ?? '', e.key).slice(text?.length ?? 0))
       return true
     }
     return typing

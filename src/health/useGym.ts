@@ -1,3 +1,4 @@
+import { behind } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { liftsIn, readLine, type Part } from '../daily/line'
@@ -14,7 +15,7 @@ import { logged, noteAbout } from './notes'
 import { byTab, useDays, useToday } from './useDays'
 import { goesWith, planOn, type Plan } from './plans'
 import { useUndo } from './useUndo'
-import { dayAside } from '../words/when'
+import { sidedOf } from '../words/when'
 import { freshMinutes, freshStart, latestStart, minutesOf, musclesOf, nameFor, shares, timeOf, timesIn, tones as tonesOf, trained, type Look } from './workouts'
 
 export interface Draft {
@@ -74,7 +75,7 @@ interface About { workouts: Workout[]; unit: Unit; today: string; pinned: string
 export function readTyped(line: string, about: About): Typed | null {
   const { workouts, unit, today, pinned, sure = [] } = about
   if (!line.trim()) return null
-  const aside = dayAside(line, today)
+  const aside = sidedOf(line, today)
   const date = aside?.date ?? null
   const day = date ?? pinned ?? today
   const latest = day === today ? minutesNow() : 0
@@ -111,7 +112,7 @@ export function useGym() {
   const [line, setLine] = useState('')
   /** What looks like a slip and isn't. */
   const [sure, setSure] = useState<readonly string[]>([])
-  const aside = useMemo(() => (line.trim() ? dayAside(line, today) : null), [line, today])
+  const aside = useMemo(() => (line.trim() ? sidedOf(line, today) : null), [line, today])
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date ?? aside?.date)
   const [near, setNear] = useState<Muscle | null>(null)
   const [seen, setSeen] = useState<Look>('recent')
@@ -440,7 +441,7 @@ export function useGym() {
       // Without one they are the line for a whole workout.
       if (!draft && !typing && document.querySelector('.desk-column') && e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key) && !target.closest('[role="dialog"]')) {
         e.preventDefault()
-        flushSync(() => write(line + e.key))
+        flushSync(() => write(behind(line, e.key)))
         const field = document.querySelector<HTMLInputElement>('.headline input[data-line]')
         field?.focus({ preventScroll: true })
         field?.setSelectionRange(field.value.length, field.value.length)

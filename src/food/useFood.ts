@@ -16,7 +16,7 @@ import { eaten, hasGaps, isOpen, itemsOf, mealsOn, type Item, type Ready } from 
 import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
 import { gapsText, withRest } from './given'
-import { isChar, keyDid, Letters, lineDone } from '../words/letters'
+import { isChar, keyDid, Letters, lineDone, intoField } from '../words/letters'
 import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
 /** What you are writing down, or looking into, and is not saved like this yet. */
@@ -653,7 +653,7 @@ export function useFood() {
       if (e.key === 'Enter' && !draft && !words && filled.size && !filling && (typing || !byTab() || target.tagName !== 'BUTTON')) return keepFilled(), true
       if (typing) return true
       // Whatever you start typing is a meal, or what to change about the one that is open.
-      if (e.key.length === 1 && e.key !== ' ' && !camera && !target.closest('[role="dialog"]')) document.querySelector<HTMLElement>(draft ? '[data-tell]' : '[data-box]')?.focus()
+      if (e.key.length === 1 && e.key !== ' ' && !camera && !target.closest('[role="dialog"]')) intoField(document.querySelector<HTMLInputElement>(draft ? '[data-tell]' : '[data-box]'))
       return !!target.closest('[data-arrows]')
     },
     [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned, filled, filling, keepFilled, leaveOpen, logKnown, takeBack, setSaid, day, meals],

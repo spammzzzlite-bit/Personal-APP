@@ -1,11 +1,14 @@
 import type { Part } from './line'
 
+/** Its words with the day that was said with them, so that it is still about that day when it stays. */
+export const typedOf = (p: Part) => (p.said ? `${p.words} ${p.said}` : p.words)
+
 export type MealPart = Extract<Part, { is: 'meal' }>
 /** The line in two: what can be logged now, and what stays in it: the meals nobody knows yet, and what can't be read. */
 export function apart(parts: Part[], known: (p: MealPart) => boolean): { now: Part[]; open: MealPart[]; words: string } {
   const open = parts.filter((p): p is MealPart => p.is === 'meal' && !known(p))
   const stays = parts.filter((p) => p.is === 'puzzle' || (open as Part[]).includes(p))
-  return { now: parts.filter((p) => !stays.includes(p)), open, words: stays.map((p) => p.words).join(', ') }
+  return { now: parts.filter((p) => !stays.includes(p)), open, words: stays.map(typedOf).join(', ') }
 }
 /** What Enter does with it, said on the button: "Log the 7, estimate the meal". */
 export function doesText(parts: Part[], open: number): string {

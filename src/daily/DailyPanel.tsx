@@ -10,6 +10,7 @@ import { useSomewhere } from '../health/useDays'
 import { aboutTime, clockText, durationText, musclesOf, nameFor, on as workoutsOn } from '../health/workouts'
 import type { Stage } from '../layout'
 import { amountText } from '../supplements/kinds'
+import { dayIn } from '../todos/when'
 import { doesText } from './apart'
 import { partName, type Part } from './line'
 import { PillList } from './PillList'
@@ -148,20 +149,22 @@ const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', wate
 export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
   const guess = p.is === 'meal' ? habits.foodsOf(p) : null
   const thinking = p.is === 'meal' && habits.asking === p.name
-  const weighed = habits.weighed.get(habits.on)
+  const on = p.date ?? habits.on
+  const weighed = habits.weighed.get(on)
   const [big, small] =
     p.is === 'gym' ? [nameFor(p.muscles), [p.time ? clockText(p.time) : p.part ? `~ ${partName(p.part)}` : '', p.minutes ? durationText(p.minutes) : '', ...p.lifts.map((l) => `${l.name} ${l.weight ?? ''}${l.reps ? `×${l.reps}` : ''}`)].filter(Boolean).join(', ') || 'at your usual time']
-      : p.is === 'steps' ? [`${p.count.toLocaleString()} steps`, instead(habits.stepsBy.get(habits.on)?.count, p.count, (n) => n.toLocaleString())]
-        : p.is === 'water' ? [mlText(p.ml), instead(habits.waterBy.get(habits.on)?.ml, p.ml, mlText)]
+      : p.is === 'steps' ? [`${p.count.toLocaleString()} steps`, instead(habits.stepsBy.get(on)?.count, p.count, (n) => n.toLocaleString())]
+        : p.is === 'water' ? [mlText(p.ml), instead(habits.waterBy.get(on)?.ml, p.ml, mlText)]
           : p.is === 'weight' ? [`${weightText(p.value)} ${habits.unit}`, instead(weighed && valueIn(weighed, habits.unit), p.value, weightText)]
             : p.is === 'sleep' ? [longText(p.night.to - p.night.from), spanText(p.night)]
-            : p.is === 'dose' ? [p.of.name, [amountText({ amount: p.amount, unit: p.of.unit }), habits.dosesBy.get(habits.on)?.has(p.of.id) && 'once more that day'].filter(Boolean).join(', ')]
+            : p.is === 'dose' ? [p.of.name, [amountText({ amount: p.amount, unit: p.of.unit }), habits.dosesBy.get(on)?.has(p.of.id) && 'once more that day'].filter(Boolean).join(', ')]
               : p.is === 'meal' ? [guess?.name ?? p.name, `${p.slot ? `${mealParts.find((s) => s.id === p.slot)!.name}, ` : ''}${guess?.foods.length ? `${kcalText(guess.foods)}, ${proteinText(guess.foods)}` : thinking ? 'Claude is thinking…' : 'not estimated yet'}`]
                 : [p.words, p.why]
+  const day = p.date && p.date !== habits.on ? dayIn(p.date, habits.today) : ''
   return (
     <li data-is={p.is} data-thinking={thinking || undefined}>
       <i>{NAMES[p.is]}</i>
-      <span><b>{big}</b>{small && <small>{small}</small>}</span>
+      <span><b>{big}</b>{(small || day) && <small>{[day, small].filter(Boolean).join(', ')}</small>}</span>
       {p.is === 'puzzle' && p.offer?.map((o) => <button key={o.name} type="button" className="gym-offer" {...still} onClick={() => habits.instead(p, o.words)}>{o.name}</button>)}
       <button type="button" className="lift-drop" aria-label={`Take ${p.words} out of the line`} {...still} onClick={() => habits.without(p)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>
     </li>

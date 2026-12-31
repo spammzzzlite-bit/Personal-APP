@@ -1,3 +1,4 @@
+import { behind } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { minutesNow } from '../data/dates'
@@ -399,7 +400,7 @@ export function useCollege() {
     if (!typing && !picked && e.key.length === 1 && /[\p{L}\p{N}+]/u.test(e.key)) {
       e.preventDefault()
       // At once, or the next key is still lost.
-      flushSync(() => write(text + e.key))
+      flushSync(() => write(behind(text, e.key)))
       const field = document.querySelector<HTMLInputElement>('.headline input[data-line]')
       field?.focus({ preventScroll: true })
       field?.setSelectionRange(field.value.length, field.value.length)

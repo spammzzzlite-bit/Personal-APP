@@ -6,6 +6,7 @@ import { saidOf, stepsOf } from '../calendar/laid'
 import { allOf, isOver, settle } from '../calendar/lay'
 import { doneDraft, layDone, layLine } from '../calendar/line'
 import { skies, skyOf } from '../calendar/skies'
+import { typedOf } from '../daily/apart'
 import { liftsIn, readLine, type Part } from '../daily/line'
 import { longText, nightOf, spanText } from '../daily/sleep'
 import { litres, mlText } from '../daily/useHabits'
@@ -140,21 +141,22 @@ const day: Reader = {
     if (tenseOf(line) === 'not') return []
     const known = daily.knownOn(date)
     const log = (parts: Part[], sure: number, id: string): Reading[] => {
-      const { changes } = daily.changesFor(parts, date)
-      const said = changes.flatMap((c) => sayChange(c, world, date) ?? [])
+      const { changes, days } = daily.changesFor(parts, date)
+      const said = days.flatMap((d) => d.changes.flatMap((c) => sayChange(c, world, d.date) ?? []))
+      const on = join(days.map((d) => dayIn(d.date, today)))
       if (!said.length) return []
       const [one] = said
       const many = said.length > 1
       const all = parts.every((p) => p.is === 'dose')
       return [{
-        key: `log-${id}`, area: 'health', sure, look: { is: 'log', date, changes },
-        title: !many ? one.title : all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things for ${dayIn(date, today)}`,
-        detail: !many ? one.detail : all ? `taken ${dayIn(date, today)}` : said.map((x) => x.title).join(', '),
+        key: `log-${id}`, area: 'health', sure, look: { is: 'log', date: days[0]?.date ?? date, changes },
+        title: !many ? one.title : all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things for ${on}`,
+        detail: !many ? one.detail : days.length > 1 ? days.map((d) => `${d.names.join(', ')} ${dayIn(d.date, today)}`).join(', ') : all ? `taken ${on}` : said.map((x) => x.title).join(', '),
         does: () => {
           daily.log(parts, date)
           // What was added to is said as it is now.
-          if (!many && changes[0].list === 'water' && changes[0].was) return `Logged. ${one.title} ${dayIn(date, today)}.`
-          return `Logged ${many ? (all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things`) : one.title}${asideOf(date, today)}.`
+          if (!many && changes[0].list === 'water' && changes[0].was) return `Logged. ${one.title} ${on}.`
+          return `Logged ${many ? (all ? join(said.map((x) => x.title.split(',')[0])) : `${said.length} things`) : one.title}${days.length > 1 || days[0].date !== today ? `, ${on}` : ''}.`
         },
       }]
     }
@@ -163,15 +165,15 @@ const day: Reader = {
 
     const parts = readLine(line, known)
     // At eight tonight it hasn't happened yet.
-    const ahead = (p: Part) => p.is === 'gym' && !!p.time && date === today && minutesOf(p.time) > minutesNow()
+    const ahead = (p: Part) => p.is === 'gym' && !!p.time && (p.date ?? date) === today && minutesOf(p.time) > minutesNow()
     const isGood = (p: Part) => p.is !== 'puzzle' && !(p.is === 'meal' && !p.ready) && !ahead(p)
     const good = parts.filter(isGood)
     if (good.length && good.length === parts.length) {
       const sure = Math.min(...parts.map((p) => {
-        if (p.is === 'dose') return daily.dosesBy.get(date)?.has(p.of.id) ? 0.5 : 0.9
+        if (p.is === 'dose') return daily.dosesBy.get(p.date ?? date)?.has(p.of.id) ? 0.5 : 0.9
         // With its day said, and there already, it is rather looked for than had twice.
-        if (told && p.is === 'meal' && food.meals.some((m) => m.date === date && m.name === p.name)) return 0.5
-        if (told && p.is === 'gym' && gym.workouts.some((w) => w.date === date && nameFor(musclesOf(w)) === nameFor(p.muscles))) return 0.5
+        if (told && p.is === 'meal' && food.meals.some((m) => m.date === (p.date ?? date) && m.name === p.name)) return 0.5
+        if (told && p.is === 'gym' && gym.workouts.some((w) => w.date === (p.date ?? date) && nameFor(musclesOf(w)) === nameFor(p.muscles))) return 0.5
         if (p.is === 'meal') return 0.88
         if (p.is === 'gym') return p.minutes || p.lifts.length || told || world.hour >= EVENING ? 0.88 : 0.72
         return 0.95
@@ -182,7 +184,7 @@ const day: Reader = {
       const [open] = parts.filter((p) => !isGood(p))
       return [{
         key: 'to-daily', area: 'health', sure: 0.8, verb: 'Open', title: 'Go on in Daily', detail: `${good.length} of ${parts.length} read. ${open.is === 'puzzle' && !ELSEWHERE.test(open.why) ? open.why : `“${open.words}” isn’t known here.`}`,
-        look: { is: 'log', date, changes: daily.changesFor(good, date).changes, left: parts.filter((p) => !isGood(p)).map((p) => p.words) },
+        look: { is: 'log', date, changes: daily.changesFor(good, date).changes, left: parts.filter((p) => !isGood(p)).map(typedOf) },
         does: () => {
           links.health('daily', date)
           daily.write(line)

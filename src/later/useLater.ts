@@ -7,7 +7,7 @@ import type { Module } from '../desk/module'
 import { hush, step, useUndo } from '../health/useUndo'
 import { timeOf } from '../health/workouts'
 import { clamp } from '../motion'
-import { isChar, keyDid, Letters, lineDone } from '../words/letters'
+import { isChar, keyDid, Letters, lineDone, behind } from '../words/letters'
 import { bitName, inDay, toDay } from './day'
 import { chance } from './lay'
 import { Live, type Side } from './live'
@@ -251,7 +251,7 @@ export function useLater() {
       return true
     }
     // At once, or the next key is still lost.
-    flushSync(() => set(s.text + pressed.text))
+    flushSync(() => set(after ? s.text + pressed.text : behind(s.text, pressed.text)))
     const field = document.querySelector<HTMLInputElement>('input[data-line]')
     field?.focus({ preventScroll: true })
     field?.setSelectionRange(field.value.length, field.value.length)

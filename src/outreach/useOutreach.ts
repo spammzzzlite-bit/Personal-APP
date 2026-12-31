@@ -7,7 +7,7 @@ import type { Module, Views } from '../desk/module'
 import { useToday } from '../health/useDays'
 import { sayingOn, step, useUndo } from '../health/useUndo'
 import { clamp } from '../motion'
-import { isChar, keyDid, Letters, lineDone } from '../words/letters'
+import { isChar, keyDid, Letters, lineDone, intoField } from '../words/letters'
 import { byEnd, dayWords, dueOf, finds, FOLLOW, followed, groupsOf, happen, isOpen, laterOf, ordered, plannedText, statusOf, todoFor, todoOf, answersOf, inOrder, waits, type Happened, type Way } from './leads'
 import { apply, dayFor, isRead, read, stepFrom, type Read, type Unread } from './read'
 import { kindOf, kinds, stageOf, stages } from './stages'
@@ -420,7 +420,7 @@ export function useOutreach() {
       return true
     }
     // Whatever you start typing is about one of them. With one open it is about that one.
-    if (e.key !== ' ') document.querySelector<HTMLElement>(opened ? '[data-told-say]' : '[data-line]')?.focus()
+    if (e.key !== ' ') intoField(document.querySelector<HTMLInputElement>(opened ? '[data-told-say]' : '[data-line]'))
     return false
   }, [box, find, text, say, opened, picked, keyed, looking, kind, stage, near, ahead, today, undo, write, open, pick, walk, answer, later, drop, setNear])
 
