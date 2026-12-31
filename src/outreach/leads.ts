@@ -70,9 +70,6 @@ export function plannedText(date: string, today: string): string {
   if (ago <= 0) return ago ? dayName(date, today) : 'for today'
   return `planned for ${ago === 1 ? 'yesterday' : ago < 7 ? WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] : dayText(date, today)}`
 }
-/** The day of a step, short, beside its words. A first letter nobody gave a day has none. */
-export const whenText = (date: string | null, today: string) => (date === null ? '' : date <= today ? plannedText(date, today) : daysBetween(today, date) < 2 ? 'tomorrow' : shortDay(date))
-
 export const saidWay: Record<Way, string> = { sent: 'You wrote', reply: 'They answered', met: 'You talked', note: 'Note' }
 export interface Happened {
   way: Way

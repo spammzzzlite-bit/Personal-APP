@@ -565,7 +565,7 @@ export function App() {
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </div>
-      {fold && !problem && page !== 'home' && page !== 'calendar' && page !== 'outreach' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
+      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} own={on === 'outreach' ? outreach.said : undefined} />}
       {belongs}
       {catching}
       {line}

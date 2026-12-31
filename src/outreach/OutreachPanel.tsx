@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { still } from '../calendar/Answers'
-import { addDays, dayText, daysBetween, minutesNow } from '../data/dates'
+import { addDays, daysBetween, minutesNow } from '../data/dates'
 import type { Lead } from '../data/format'
 import { hold, Line } from '../desk/kit'
 import type { PanelProps } from '../desk/module'
@@ -134,7 +134,7 @@ function Day({ it, lead }: { it: Outreach; lead: Lead }) {
         if (date >= today) to(date)
         setTimeout(() => document.querySelector<HTMLElement>('.o-day')?.focus())
       }}
-    >{at ? dayText(at, today) : dayName(next.date, today)}</button>
+    >{dayWords(at ?? next.date, today).replace(/^on /, '')}</button>
   )
 }
 

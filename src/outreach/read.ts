@@ -81,6 +81,17 @@ const wordsIn = (name: string) => names.get(name) ?? (names.size > 2000 && names
 /** Words that many names have, so that one alone says nobody. */
 const COMMON = /^(?:labs?|studios?|company|co|inc|ltd|the|and|of|group|media|digital|agency|design|tech|health|works?|global|solutions?|systems?|partners|ventures|capital|india)$/
 const coreOf = (words: string[]) => (words.filter((w) => !COMMON.test(w)).join('') || words.join(''))
+const cores = new Map<string, string[]>()
+/** The core of a name, and of its first words, cut once as well. */
+const coresIn = (name: string) => {
+  const had = cores.get(name)
+  if (had) return had
+  if (cores.size > 2000) cores.clear()
+  const own = wordsIn(name)
+  const all = own.map((_, i) => coreOf(own.slice(0, i + 1)))
+  cores.set(name, all)
+  return all
+}
 /** How many letters two words differ by, as long as it is few. */
 function apart(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3
@@ -101,9 +112,10 @@ function nearTo(words: string[], leads: Lead[]): Who {
   const fit = leads.filter((lead) => [lead.name, lead.person ?? ''].some((name) => {
     const own = wordsIn(name)
     if (words.some((w) => w.length > 3 && !COMMON.test(w)) && words.every((w) => own.includes(w))) return true
-    const first = own.slice(0, words.length)
+    if (core.length < 5 || !own.length) return false
+    const all = coresIn(name)
     // "Pine Labs" is not Kite Labs: what many names have makes nobody the same.
-    return core.length >= 5 && [first, own].some((x) => apart(core, coreOf(x)) <= (core.length >= 7 ? 2 : 1))
+    return [all[Math.min(words.length, all.length) - 1], all.at(-1)!].some((x) => apart(core, x) <= (core.length >= 7 ? 2 : 1))
   }))
   const open = fit.filter(isOpen)
   const list = open.length ? open : fit
@@ -319,7 +331,7 @@ function readLine(typed: string, leads: Lead[], today: string, now: number, on: 
     let words = rest
     let object = ''
     // "sent my cv to kite labs": what stands before the "to" is what was sent.
-    const to = words.match(/^(?:(.*?)\s+)?(?:to|with|at)\s+(.+)$/i)
+    const to = words.match(/^()(?:to|with)\s+(.+)$/i) ?? words.match(/^(?:(.*?)\s+)?(?:to|with|at)\s+(.+)$/i)
     if (to && !whoIn(tokens(words), leads, false).lead) {
       object = tidy((to[1] ?? '').replace(/^(?:(?:a|an|the|my|another)\s+)?(?:e-?mail|mail|letter|message|note)$/i, ''))
       words = to[2]

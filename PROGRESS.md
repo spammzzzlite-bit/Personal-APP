@@ -31,7 +31,7 @@ Stopped here because the free credit no longer covered all of the work. Next, in
 
 0. **The new Home is there** (29 December, `src/front/`): nine fields, the one hot red, the evening from question to question. Three directions were built and this one was picked. The room with its doorways is gone, and what only it used. Not done: seeing it in a real browser, by hand.
 1. A separate critical reviewer uses the running app and scores design, originality, polish and function. Fix, then review again. **Not done yet, so there are no scores.**
-2. Known weak spots: the empty Calendar ("Nothing more planned today" is wrong for someone new), and Daily empty in a small window (its line looks like data). In a small window the bars of Outreach have the colours of Food. "wifi" and "wi-fi" are two bills in Money. A bill can't be split.
+2. Known weak spots: the empty Calendar ("Nothing more planned today" is wrong for someone new), and Daily empty in a small window (its line looks like data). "wifi" and "wi-fi" are two bills in Money. A bill can't be split.
 3. Then make Gym, Food, Daily, the Calendar and saving even better (the user asked for this as the last step, after the first round of fixes).
 4. Look at it in a real browser: motion, scrolling, touch, hover, speed. Only drawn pictures and scripts were possible here.
 
@@ -41,7 +41,7 @@ Stopped here because the free credit no longer covered all of the work. Next, in
 - **An empty page** shows its finished drawing in dashes, without numbers, and one thing to begin with. Never a full line or a filled glass.
 - **College.** The headline is where the semester can still end; what has settled so far stands under it. A number in a beam always says what it is. Sure is filled, supposed is dashed and says "if", open is an outline. What ifs are never saved. A subject counts for the SGPA once its grade can't change any more, or once what is left is supposed; the span stands beside it. Cut-offs are a guess until set, and say so. No ranking, no red for bad, no forecast.
 - **Money.** Your own part counts. Paying back is neither spent nor earned. Everything is said before Enter, and nothing is saved from a line with something unreadable. A limit only once set. The currency is only a sign.
-- **Outreach.** Nothing is ever sent. The knot at the end of a thread is the next step; letting it go before today asks what happened.
+- **Outreach.** Nothing is ever sent. One stands in front on their cord. The open knot is the next step; letting it go before today is the answer it was planned as.
 - **Patterns.** A typed question is a new one, and "and" adds to it. "sleep vs spending" and "do i sleep better when i train" work, and what was wondered about is answered also when nothing differs. It is a grid of days since 30 December, see CLAUDE.md. Counts are always said, silence with too few days (4 values, 5 days), never a cause. "At least" and "at most" include the number.
 - **The line for everything** has no parsers of its own, it uses those of the pages. `tests/anything.test.ts` holds real lines with their first reading: add to it when a parser or the ranking changes. A new key belongs in `shortcuts.ts`, a new list in `thingsOf`, `goTo` and the pane.
 - **The main page.** All names stand on one line. What has an hour stands at its hour. From 8 PM the line names what isn't written down, and only what was written down in the last 14 days. No "missed".

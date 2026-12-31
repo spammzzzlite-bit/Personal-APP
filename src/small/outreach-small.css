@@ -284,10 +284,10 @@
 }
 .small-app .s-outreach .o-answers .solid,
 .small-app .s-outreach .o-answers .act {
-  flex: 1 1 30%;
+  flex: 1 1 26%;
   height: 50px;
-  padding: 0 4px;
-  font-size: 15px;
+  padding: 0 2px;
+  font-size: 14.5px;
   line-height: 50px;
   text-align: center;
 }

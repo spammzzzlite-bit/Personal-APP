@@ -10,6 +10,3 @@ export function endsText(leads: Lead[]): string {
     return n ? [`${n} ${stageOf(id).name.toLowerCase()}`] : []
   }).join(', ')
 }
-
-/** Where words over a thread stand, so that they stay on the page: their middle, or as near to it as they fit. */
-export const within = (x: number, wide: number, all: number) => Math.min(Math.max(x, Math.min(wide, all) / 2), all - Math.min(wide, all) / 2)
