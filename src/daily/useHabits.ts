@@ -10,13 +10,13 @@ import { timeFor } from '../food/useFood'
 import { logged, noteAbout } from '../health/notes'
 import { byTab, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
-import { freshMinutes, freshStart, latestStart, minutesOf, NIGHT, on as workoutsOn, timeOf } from '../health/workouts'
+import { nameFor, freshMinutes, freshStart, latestStart, minutesOf, NIGHT, on as workoutsOn, timeOf } from '../health/workouts'
 import { journey } from '../steps/walks'
 import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
 import { dayAside } from '../words/when'
-import { NONE, noneOn, nonesOn, withNone, type None } from '../front/evening'
+import { listed as inRow, NONE, noneOn, nonesOn, withNone, type None } from '../front/evening'
 import { openNow, PARTS, usualIn, type Ask, type Num } from './asks'
 import { readLine, type Known, type Part } from './line'
 import { apart } from './apart'
@@ -305,7 +305,7 @@ export function useHabits() {
   const tookAll = useCallback((date: string = on) => {
     const left = missing(date)
     if (!left.length) return
-    act(left.map((s) => step('doses', null, doseOf(s, date))), logged(listed(left.map((s) => s.name), 4), date, today), 'Taken back.')
+    act(left.map((s) => step('doses', null, doseOf(s, date))), logged(inRow(left.map((s) => s.name), 4), date, today), 'Taken back.')
     setBurst({ key: Date.now(), date, what: 'supplements' })
   }, [on, missing, act, doseOf])
 
@@ -484,7 +484,7 @@ export function useHabits() {
   const log = useCallback((parts: Part[], date: string) => {
     const { changes, names } = changesFor(parts, date)
     if (!changes.length) return false
-    const all = logged(listed(names, 4), date, today)
+    const all = logged(inRow(names, 4), date, today)
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
     return true

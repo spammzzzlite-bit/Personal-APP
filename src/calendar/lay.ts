@@ -60,12 +60,16 @@ interface Where {
   /** null where nothing says so but the words and the hour, like on Home. */
   done: boolean | null
   evening?: boolean
+  /** That it is done is only what the late hour says. */
+  guess?: boolean
   /** Where the first one begins, when you clicked there. */
   start: string | null
 }
 
 /** What you do of an evening and need no length for to be meant as something of its own. */
 const OWN = new Set(['gym', 'study', 'fun', 'walk'])
+/** "groceries", "laundry": a thing by its name alone, and nothing that he simply does, like gym, study or dinner. Late in the day it is still to do. */
+export const isBare = (is: Read | null) => !!is && !OWN.has(is.kind) && is.kind !== 'meal' && !is.minutes && !is.said.time && !is.part
 /** Past verbs are typed while the last minutes still run. */
 const NEARLY = 30
 
@@ -112,10 +116,10 @@ function goesOn(x: One, last: One | undefined, today: string, now: number, read:
   return long <= 720 ? { ...is, date: last.is.date, time: timeOf(from), minutes: long, said: { ...is.said, time: true } } : null
 }
 
-/** Behind these goes a list: "call mom, dad" is one call, and "buy milk, eggs" one thing to buy. */
-const LISTS = /^\s*(?:(?:i|we|to|pls|please|need|have|want)\s+)*(?:buy|get|order|bring|pack|call|text|message|msg|mail|e-?mail|ask|tell|meet|invite|remind|thank)\s/i
 /** It begins with what to do, so it is something of its own. */
 const DOES = /^\s*(?:(?:i|we|to|pls|please|need|have|want)\s+)*(?:buy|get|order|bring|pack|call|text|message|msg|mail|e-?mail|ask|tell|meet|invite|remind|thank|pay|submit|finish|send|clean|wash|fix|book|print|return|reply|write|read|do|go|make|check|update|prepare|renew|recharge|pick|drop|collect|watch|start|complete|apply|register|cancel|move|study|revise)\s/i
+/** These are something to do by their name alone. "raj, study 2h" and "eggs, milk 5pm" are one thing. */
+const CHORE = /\b(?:laundry|dhobi|grocer(?:y|ies)|haircut|dentist|doctor|physio|assignments?|homework|tut(?:orial)?|report|essay|slides|rent|fees|recharge|dishes|cleaning|packing|shopping|errands|interview|submission)\b/i
 /** Whether the words begin with their day: "friday: laundry", "20 dec dentist". */
 export function dayFirst(w: string, today: string, now: number): boolean {
   const all = w.trim().replace(/:/g, ' ').split(/\s+/)
@@ -138,7 +142,7 @@ function forAll(parts: string[], today: string, now: number): { parts: string[];
  * something of its own. An exam, a deadline and what comes back stay what they are. Null when the line is one thing: "buy milk, eggs" is one.
  */
 export function layDay(line: string, where: Where, store: Store, days: Days, slid: ReadonlyMap<string, number> = new Map()): Laid | null {
-  const { today, now, date, done, evening = false, start } = where
+  const { today, now, date, done, evening = false, guess = false, start } = where
   const { parts: words, all: shared } = forAll(splitLine(line).filter((w) => /\p{L}{2}/u.test(w)), today, now)
   if (words.length < 2) return null
   const nots = words.filter((w) => tenseOf(w) === 'not')
@@ -149,7 +153,7 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
   const all: One[] = []
   for (const w of own) {
     const tense = tenseOf(w)
-    const was = tense === 'did' || (tense !== 'ahead' && (done ?? isOver(w, { today, now, evening, beside })))
+    const was = tense === 'did' || (tense !== 'ahead' && (done === null ? isOver(w, { today, now, evening, beside }) : done && !(guess && isBare(readTodo(w, today, now, { date, done })))))
     // What is only wanted is not for a day that is over.
     const on = !was && done && date < today ? today : date
     const read = (w: string) => (was ? readDone(w, { today, now, date: on }) : atNight(readTodo(w, today, now, { date: on, done: false }), w))
@@ -167,12 +171,18 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
     if (named !== today) x.done = named < today
     x.is = atNight(readTodo(x.w, today, now, { date: named, done: x.done }), x.w)!
   }
+  // "gym 6pm tomorrow, call mom 8pm" of an evening: eight is over today, so it is the next one.
+  else for (const [i, x] of all.entries()) {
+    const next = all.slice(0, i).filter((y) => y.is.date > today && !strict(y)).at(-1)?.is.date
+    if (!next || x.tense || x.is.said.day || strict(x) || !x.is.said.time || !x.is.time || x.is.part || minutesOf(x.is.time) > now) continue
+    x.done = false
+    x.is = atNight(readTodo(x.w, today, now, { date: next, done: false }), x.w)!
+  }
   const sized = ({ is }: One) => !!is.minutes || is.said.time
   const lies = (x: One) => sized(x) || (x.done && OWN.has(x.is.kind))
   const placed = (x: One) => sized(x) || x.is.said.day || strict(x)
   // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is what follows something with its hour, and anything beside two that have theirs.
-  const list = LISTS.test(all[0].w)
-  const apart = (x: One, i: number) => !list || x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || DOES.test(x.w) || (placed(x) && i < all.length - 1)
+  const apart = (x: One, i: number) => x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || DOES.test(x.w) || CHORE.test(x.w) || (placed(x) && i < all.length - 1)
   const many = all.filter(placed).length
   if (all.length > 1 && !all.every((x) => x.tense === 'did') && (!many || (many < 2 && !all.every(lies) && !all.every(apart)))) return null
 

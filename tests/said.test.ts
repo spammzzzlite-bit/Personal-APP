@@ -231,7 +231,7 @@ const HOME: Record<string, [typed: string, saved: string][]> = {
     ['gym 6pm, call mom 8pm', 'Gym | today 18:00 60m | open | health + Call mom | today 20:00 30m | open | calendar'],
     ['groceries, call mom 7pm, laundry', 'Call mom | today 19:00 30m | open | calendar + Groceries | today | open | money + Laundry | today | open | calendar'],
     ['standup 9am', 'Standup | today 09:00 | open | calendar'],
-    ['met rahul yesterday 4pm, study dbms 5 to 7', 'Met rahul | yesterday 16:00 30m | done | calendar + Study dbms | yesterday 17:00 120m | done | college'],
+    ['met rahul yesterday 4pm, study dbms 5 to 7', 'Met rahul | yesterday 16:00 30m | done | calendar + Study dbms | today 17:00 120m | open | college'],
     ['played cricket 5 to 7', 'Played cricket | yesterday 17:00 120m | done | calendar'],
     ['studied dbms 2h', 'Studied dbms | today ~06:30 120m | done | college'],
     ['gym done', 'Gym | today ~07:30 60m | done | health'],

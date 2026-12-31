@@ -126,7 +126,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     // On Home nothing says whether it is planned or was done but the words and the hour.
     if (!here && !aim) return layLine(text, { today, now: minutesNow(), evening: hour >= EVENING, turned: todos.turned }, store, days, slid)
     const at = aim ?? faced ?? { date: today }
-    return layDay(text, { today, now: minutesNow(), date: at.date, done: !!at.done, start: aim?.time ?? null }, store, days, slid)
+    return layDay(text, { today, now: minutesNow(), date: at.date, done: !!at.done, guess: !!at.guess, start: aim?.time ?? null }, store, days, slid)
   }, [here, text, todos.picked, todos.turned, view, aim, faced, today, hour, store, days, slid])
   const slide = useCallback((key: string, hour: number) => setSlid((was) => (was.get(key) === hour ? was : new Map(was).set(key, hour))), [])
 
@@ -156,7 +156,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   /** Whether there is a choice: only today, or a week with today in it, has both. */
   const both = planning || facing === null || facing === today
   const mode: Mode = both ? own : facing < today ? 'did' : 'plan'
-  useEffect(() => face(facing, facing !== null && facing <= today && mode === 'did'), [face, facing, mode, today])
+  useEffect(() => face(facing, facing !== null && facing <= today && mode === 'did', facing === today && mode === 'did' && !chosen), [face, facing, mode, today, chosen])
   useEffect(() => {
     if (!here) return
     const hash = view === 'day' ? '#calendar' : `#calendar/${view}`

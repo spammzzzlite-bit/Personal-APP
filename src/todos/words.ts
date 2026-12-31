@@ -95,6 +95,8 @@ export interface Aim {
   every?: number[]
   /** It can only be still to come, like a next step. */
   ahead?: boolean
+  /** Only the late hour says that it is done, so a bare "groceries" stays open. */
+  guess?: boolean
 }
 
 /** "kal lab record submit karna hai": the verb says that kal is tomorrow, and "khela" that it was yesterday. Without one it can be either day, and stays a word. */

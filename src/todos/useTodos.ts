@@ -7,7 +7,7 @@ import { useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { clockText, timeOf } from '../health/workouts'
 import { makeDays } from '../calendar/days'
-import { settle } from '../calendar/lay'
+import { isBare, settle } from '../calendar/lay'
 import { daysText, join } from '../calendar/say'
 import { movedTo } from './order'
 import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
@@ -36,7 +36,7 @@ export function useTodos() {
   /** The spot you clicked for it. Without one it goes to the day you are looking at. */
   const [aim, setAim] = useState<Aim | null>(null)
   const [facing, setFacing] = useState<Aim | null>(null)
-  const face = useCallback((date: string | null, done = false) => setFacing((was) => (!date ? null : was?.date === date && was.done === done ? was : { date, done })), [])
+  const face = useCallback((date: string | null, done = false, guess = false) => setFacing((was) => (!date ? null : was?.date === date && was.done === done && !!was.guess === guess ? was : { date, done, ...(guess ? { guess } : {}) })), [])
   /** The one you picked up to change. */
   const [held, setPicked] = useState<Todo | null>(null)
   const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo('todos')
@@ -69,7 +69,7 @@ export function useTodos() {
     const at = aim ?? facing ?? { date: today }
     // A past verb says that it is done, and "need to" that it isn't, whatever the page is on.
     const tense = tenseOf(text)
-    const done = tense ? tense === 'did' : !!at.done
+    const done = tense ? tense === 'did' : !!at.done && !(at.guess && isBare(readTodo(text, today, now, { ...at, done: true })))
     const read = picked ? changed(picked, text, today, now) : atNight(readTodo(text, today, now, { ...at, done }), text)
     if (!read) return null
     const is = draftOf(read, today, now, { kind, role, done, held: !!picked })
