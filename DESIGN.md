@@ -38,7 +38,7 @@ The colour of the needle (`--now`) is on a page only where now is: the line of t
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. Food reads across: its ground is one band with the line in it, and the table has the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere (not in Outreach, whose cords are the days). What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
+that is the page fills the rest. Food reads across: its ground is one band with the line in it, and the table has the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere (not in Outreach, whose cords are the days, nor in College). What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
 (`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
@@ -74,6 +74,10 @@ A file drawer seen from the front, never a list and never cards in a grid. The n
 ## Outreach
 One at a time. Who is next stands in front as the headline, with the step in words, and their cord runs across the whole window: what came above it, what you sent below, each with its day and its words at its knot, so it reads like the conversation it was. Where both write it winds, where nothing happens it runs thin. Today is always at the same spot. What you point at among the answers is drawn on it before you say so. The open knot is the next step and is pulled to its day; the days ahead show their names only then.
 Everyone else lies below on the plate, each once, in at most three columns: today, next, nothing planned. A row is the name, the step and a small cord, and no button. When nobody waits it says so, shows who comes next, and offers one person. No funnel, no rate, no bars.
+
+## College
+One scale for the whole window. The exam or deadline that comes next stands in front as the headline, with its day, and its subject's beam runs under it from edge to edge, as tall as a hand: each mark in it with its words, the part this exam can bring open, and above it the letters with what each of them takes ("28 of 40"). Pull the end and it says what it comes to. The answers to it are one row: find time for it, put in its mark, hand it in; finding time and putting in a mark happen in that same row.
+The other subjects lie below on the same scale, slim, each once, by their day, and the grade lines run down through all of them and step aside where a subject has its own. Click one, or write about it, and it comes up and its beam grows. Where the semester can still end is one sentence at the foot that opens. What only makes sense at a letter is said at the letter. A guess has its `~`. No bars, no ranking, no red.
 
 ## The Calendar
 Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to

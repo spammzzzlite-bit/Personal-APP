@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { Lesson, Mark, Semester, Subject, Term } from '../src/data/format'
-import { beamPlaces, gripOf, piecesOf, slotsOf, type Piece } from '../src/college/beam'
+import type { Lesson, Mark, Semester, Subject, Term, Todo } from '../src/data/format'
+import { makeDays } from '../src/calendar/days'
+import { datedOf, headOf, leadOf, lineUp, needsOf, partOf, shortOf, spotsFor, usualHour, whenOf } from '../src/college/ahead'
+import type { Coming } from '../src/college/study'
+import { fitting } from '../src/college/Topics'
+import { bandOf, beamPlaces, gripOf, piecesOf, thickOf, type Piece } from '../src/college/beam'
 import { stageFor } from '../src/layout'
 import { cutsOf, fitsScale, gradeAt, moveCut, readScale, scaleText, USUAL } from '../src/college/grades'
 import { readLine, takesText, type Known } from '../src/college/read'
@@ -269,24 +273,22 @@ describe('a beam', () => {
     const got = piecesOf(s, {}).filter((p) => p.kind === 'got')
     expect(got.reduce((n, p) => n + p.w, 0)).toBeCloseTo(s.sure)
   })
-  it('its marks are wide enough to read, and fill the row', () => {
-    const wide = slotsOf(sumOf(c, {}).parts, 1000, 10, 104)
-    expect(wide.every((x) => x.w >= 104 - 1e-6)).toBe(true)
-    expect(wide.at(-1)!.x + wide.at(-1)!.w).toBeCloseTo(1000)
-    const many = slotsOf(Array.from({ length: 30 }, (_, i) => ({ ...sumOf(c, {}).parts[0], id: String(i), weight: i })), 1000, 10, 104)
-    expect(many.at(-1)!.x + many.at(-1)!.w).toBeCloseTo(1000)
+  it('begins with the part of the exam in front, among what is open', () => {
+    const all = piecesOf(sumOf(c, {}), {}, null, viva).map((p) => [p.part.id, p.kind])
+    expect(all.slice(0, 5)).toEqual([[quiz, 'got'], [lab, 'got'], [viva, 'open'], [end, 'open'], [rest, 'open']])
   })
-  it('there is room for all of them in every window', () => {
-    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const n of [1, 5, 8]) {
+  it('there is room for all of them in every window, or they scroll', () => {
+    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const n of [0, 4, 5]) for (const front of [true, false]) {
       const stage = stageFor(w, h)
-      const p = beamPlaces(stage, n, -1)
+      const p = beamPlaces(stage, n, front)
       expect(p.long).toBe(false)
-      expect(p.rows.at(-1)!.y + p.rows.at(-1)!.h).toBeLessThanOrEqual(p.foot + 1)
-      const open = beamPlaces(stage, n, Math.floor(n / 2))
-      expect(open.long).toBe(false)
-      open.rows.forEach((r, i) => i && expect(r.y).toBeGreaterThanOrEqual(open.rows[i - 1].y + open.rows[i - 1].h - 1e-6))
-      expect(open.rows[Math.floor(n / 2)].h).toBeGreaterThanOrEqual(open.below + 60)
+      if (front) expect(p.front.beam + p.front.thick).toBeLessThan(p.band - 40)
+      expect(p.band).toBe(bandOf(stage, front))
+      p.rows.forEach((r, i) => expect(r.y).toBeGreaterThanOrEqual(i ? p.rows[i - 1].y + p.rows[i - 1].h - 1e-6 : p.band))
+      if (n) expect(p.rows.at(-1)!.y + p.rows.at(-1)!.beam + p.rows.at(-1)!.thick).toBeLessThanOrEqual(p.foot)
+      expect(p.front.thick).toBe(thickOf(stage))
     }
+    expect(beamPlaces(stageFor(1280, 593), 11, true).long).toBe(true)
   })
 })
 
@@ -296,4 +298,93 @@ describe('what stands in a part of a beam', () => {
     [part('Quiz 1', 'got'), 200, 'Quiz 1 8/10'], [part('Quiz 1', 'got'), 70, 'Quiz 1'], [part('Quiz 1', 'got'), 40, 'Q1'], [part('Quiz', 'got'), 20, 'Q'], [part('Quiz', 'got'), 8, ''], [part('Endsem', 'open', null), 50, ''], [part('Viva', 'open', null), 40, 'V'],
     [part('', 'open', null), 200, '15 not said yet'], [part('', 'open', null), 80, '15 left'], [part('', 'open', null), 40, ''], [part('Viva', 'if', null), 80, 'if Viva'], [part('Viva', 'if', null), 40, 'if'],
   ] as const)('never a number without what it is', (p, room, says) => expect(labelOf(p, room)).toBe(says))
+})
+
+describe('what comes next', () => {
+  const todo = (text: string, date: string, more: Partial<Todo> = {}): Todo => ({ id: `t${n++}`, date, time: null, text, kind: 'study', done: null, ...at, ...more })
+  const phy = course('Physics', [mark('Midsem', 31, 50, 30), mark('Quiz 2', null, 10, 5), mark('Endsem', null, 40, 40, { date: '2026-12-26' })])
+  const dsa = course('Data Structures', [mark('Midsem', 41, 60, 30)])
+  const eco = course('Economics')
+  const list = [phy, dsa, eco]
+  const by = sums(list)
+  const event = (text: string, date: string, of: Course | null, role: 'exam' | 'due' = 'exam', more: Partial<Coming> = {}): Coming => ({ todo: todo(text, date), role, days: 3, course: of, over: false, sessions: [], done: 0, next: null, ...more })
+  it.each([
+    ['Databases report due', 'Databases report'], ['Submit Data Structures assignment', 'Data Structures assignment'], ['Physics exam', 'Physics exam'], ['Hand in my essay', 'Essay'], ['Submit', 'Submit'],
+  ])('%s is called %s', (text, says) => expect(headOf({ text })).toBe(says))
+  it.each([['Submit Data Structures assignment', dsa, 'Assignment'], ['Physics exam', phy, 'Exam'], ['Physics', phy, 'Exam'], ['Report for Physics', phy, 'Report'], ['Physics quiz 2', phy, 'Quiz 2']] as const)('%s, beside its subject', (text, c, says) => expect(shortOf({ todo: todo(text, today), role: 'exam' }, c)).toBe(says))
+  it.each([
+    // The one of its day, the one of its name, and the only exam that is left.
+    ['Physics paper', '2026-12-26', 'Endsem'], ['Physics quiz 2', '2026-12-20', 'Quiz 2'], ['Physics q2', '2026-12-20', 'Quiz 2'], ['Physics endsem', '2026-12-30', 'Endsem'], ['Physics exam', '2026-12-30', 'Endsem'],
+    // What isn't written down among its marks is of what isn't said yet.
+    ['Physics viva', '2026-12-20', ''], ['Physics quiz 3', '2026-12-20', ''],
+  ])('%s on %s is its part "%s"', (text, date, name) => expect(partOf({ todo: todo(text, date), role: 'exam' }, by.get('physics')!)).toMatchObject({ name }))
+  it('one whose marks are there says so', () => expect(partOf({ todo: todo('Physics midsem', '2026-11-20'), role: 'exam' }, by.get('physics')!)).toBe('in'))
+  it('stands in front by its day, and the others behind it by theirs', () => {
+    const events = datedOf([event('Data Structures quiz', '2026-12-20', dsa), event('Physics exam', '2026-12-18', phy), event('Essay', '2026-12-19', null, 'due')], by, today)
+    const line = lineUp(list, events, by, null)
+    expect(line.front.event!.todo.text).toBe('Physics exam')
+    expect(line.front.course).toBe(phy)
+    expect(line.rows.map((r) => [r.course.name, r.event?.todo.text])).toEqual([['Data Structures', 'Data Structures quiz'], ['Economics', undefined]])
+    expect(line.loose.map((e) => e.todo.text)).toEqual(['Essay'])
+    const asked = lineUp(list, events, by, 'economics')
+    expect([asked.front.course, asked.front.event, asked.rows.map((r) => r.course.name)]).toEqual([eco, null, ['Physics', 'Data Structures']])
+  })
+  it('one without a subject can be next too, and then no beam is in front', () => {
+    const events = datedOf([event('Essay', '2026-12-18', null, 'due'), event('Physics exam', '2026-12-19', phy)], by, today)
+    const line = lineUp(list, events, by, null)
+    expect([line.front.course, line.front.event!.todo.text, line.rows.length, line.loose]).toEqual([null, 'Essay', 3, []])
+  })
+  it('what is past its day never stands before what comes', () => {
+    const events = datedOf([event('Economics essay', '2026-12-10', eco, 'due'), event('Physics exam', '2026-12-28', phy)], by, today)
+    expect(events.map((e) => e.todo.text)).toEqual(['Physics exam', 'Economics essay'])
+  })
+  it('an exam that is over waits for its marks, for a month, and only as long as they aren’t there', () => {
+    const over = (text: string, date: string, c = phy) => datedOf([event(text, date, c, 'exam', { over: true })], by, today).map((e) => e.waits)
+    expect(over('Physics quiz 2', '2026-12-16')).toEqual([true])
+    expect(over('Physics midsem', '2026-12-16')).toEqual([])
+    expect(over('Physics quiz 2', '2026-11-01')).toEqual([])
+    expect(over('Economics quiz', '2026-12-16', eco)).toEqual([true])
+  })
+  it('without anything ahead a subject that is still open is in front', () => {
+    const done = course('Done', [mark('All', 80, 100, 100)])
+    const all = [done, phy]
+    expect(lineUp(all, [], sums(all), null).front.course).toBe(phy)
+    expect(lineUp([done], [], sums([done]), null).front.course).toBe(done)
+    expect(lineUp([], [], new Map(), null).front.course).toBeNull()
+  })
+  it('says what each grade takes in it, as far as it can be had there', () => {
+    const c = course('X', [mark('Mid', 30, 50, 50), mark('End', null, 40, 50)])
+    const [, end] = sumOf(c, {}).parts
+    expect(needsOf(sumOf(c, {}), end, [80, 70, 60, 50, 40, 0])).toEqual([{ at: 0, got: 40 }, { at: 1, got: 32 }, { at: 2, got: 24 }, { at: 3, got: 16 }, { at: 4, got: 8 }])
+    // Supposing it doesn't change what it takes.
+    const ifs = { [end.id]: 20 }
+    expect(needsOf(sumOf(c, ifs), sumOf(c, ifs).parts[1], [80, 70, 60, 50, 40, 0])[1]).toEqual({ at: 1, got: 32 })
+    // With another part open, only what this one can bring by itself.
+    const s = by.get('physics')!
+    const lead = s.parts.find((p) => p.name === 'Endsem')!
+    expect(needsOf(s, lead, phy.cuts).map((x) => USUAL[x.at].name)).toEqual(['B-', 'C', 'C-', 'D'])
+    expect(leadOf(s, s.parts.find((p) => p.name === 'Quiz 2')!.id, phy.cuts)!.name).toBe('Endsem')
+  })
+  it.each([
+    ['2026-12-21', null, 'Monday, in 4 days'], ['2026-12-18', '09:30', 'Tomorrow at 9:30 AM'], ['2026-12-17', '14:00', 'Today at 2:00 PM'], ['2026-12-26', '09:30', 'Saturday, Dec 26 at 9:30 AM, in 9 days'], ['2026-12-14', null, 'It was for Monday'], ['2026-12-01', null, 'It was for Tuesday, Dec 1'],
+  ])('%s %s is said as %s', (date, time, says) => expect(whenOf({ todo: todo('X', date, { time }), waits: false }, today)).toBe(says))
+  it('is over', () => expect([whenOf({ todo: todo('X', '2026-12-16'), waits: true }, today), whenOf({ todo: todo('X', '2026-12-14'), waits: true }, today)]).toEqual(['It was yesterday', 'It was on Monday']))
+  it('finds one free hour a day until then, near the hour you mostly study', () => {
+    const exam = todo('Physics exam', '2026-12-20', { time: '09:00', role: 'exam' })
+    const session = todo('Study Physics', '2026-12-18', { time: '17:00', minutes: 60, for: exam.id })
+    const dinner = todo('Dinner', '2026-12-19', { time: '19:00', minutes: 120, kind: 'people' })
+    const store = { todos: [exam, session, dinner], routines: [], classes: [], semesters: [], breaks: [], workouts: [], meals: [], weights: [], steps: [], water: [], sleeps: [], doses: [], days: [] } as never
+    const spots = spotsFor(makeDays(store, today, 14), { todo: exam, sessions: [session] }, today, 14, 90, 19)
+    expect(spots.map((s) => [s.date, s.session?.id])).toEqual([['2026-12-17', undefined], ['2026-12-18', session.id], ['2026-12-19', undefined]])
+    expect(spots[0].from).toBe(19)
+    // Dinner is there, so it is as near to it as it goes.
+    expect(spots[2].from! + 1.5 <= 19 || spots[2].from! >= 21).toBe(true)
+    expect(usualHour([{ time: '18:00' }, { time: '21:00' }, { time: '19:00' }] as Todo[])).toBe(19)
+    expect(usualHour([])).toBe(18)
+  })
+  it('shows as many topics as there is room for, and always one', () => {
+    const t = (text: string) => ({ text })
+    expect(fitting([t('Waves'), t('Lasers'), t('A very long one that is cut before its end is reached')], 300)).toHaveLength(2)
+    expect(fitting([t('Waves')], 10)).toHaveLength(1)
+  })
 })

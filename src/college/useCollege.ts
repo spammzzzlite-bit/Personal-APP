@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { daysBetween, minutesNow } from '../data/dates'
+import { minutesNow } from '../data/dates'
 import type { Mark, Subject, Term, Topic } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module } from '../desk/module'
-import { byTab, DAYS, useDays, useToday } from '../health/useDays'
+import { byTab, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
+import { datedOf, lineUp } from './ahead'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
-import { ifText, num, own, readLine, type Read } from './read'
-import { comingFor, inDays, sessionsOf } from './study'
+import { ifText, num, own, readLine, type Read, type Understood } from './read'
+import { eventsFor, inDays, sessionsOf } from './study'
 import { averageOf, averageText, coursesOf, inOrder, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
 export type View = 'now' | 'all'
@@ -16,7 +17,9 @@ export type View = 'now' | 'all'
 export type Picked =
   | { is: 'mark'; id: string }
   /** What isn't said yet of a subject, about to become a mark. */
-  | { is: 'rest'; key: string }
+  | { is: 'rest'; key: string; name?: string }
+  | { is: 'topics'; key: string }
+  | { is: 'semester' }
   | { is: 'subject'; key: string }
   | { is: 'grade'; at: number; key: string | null }
   | { is: 'term'; id: string }
@@ -25,7 +28,7 @@ const VIEWS = [{ id: 'now', name: 'This semester' }, { id: 'all', name: 'All sem
 /** An exam or a deadline is said on the main page when it is this near. */
 const NEAR = 14
 const stamp = () => new Date().toISOString()
-const dated = (m: Mark, date: string | null): Mark => {
+const onDay = (m: Mark, date: string | null): Mark => {
   const { date: _, ...rest } = m
   return date ? { ...rest, date } : rest
 }
@@ -36,7 +39,6 @@ export function useCollege() {
   const { subjects, marks, topics, terms, classes, semesters, settings } = store
   const today = useToday()
   const { said, setSaid, turn, undoable, did, act, undo: takeBack, forget: forgetSteps } = useUndo('college')
-  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
   const [view, setView] = useState<View>('now')
   /** An earlier semester you look into. */
   const [chosen, setChosen] = useState<string | null>(null)
@@ -48,6 +50,8 @@ export function useCollege() {
   const [wish, setWish] = useState<number | null>(null)
   const [open, setOpen] = useState<string | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null)
+  /** What you are at with the one in front: finding time for it, or putting in its mark. */
+  const [busy, setBusy] = useState<{ what: 'time' | 'mark'; id: string } | null>(null)
   /** A grade line in your hand: of one subject, or of all that have no own. */
   const [bent, setBent] = useState<{ key: string | null; at: number; to: number } | null>(null)
 
@@ -73,7 +77,8 @@ export function useCollege() {
   // What the main page says is only what is so, never what you suppose.
   const hour = Math.floor(minutesNow() / 15) / 4
   const mine = useMemo(() => coursesOf(data, current?.id ?? NONE, saved ?? USUAL), [data, current, saved])
-  const coming = useMemo(() => comingFor(store, mine, today, hour), [store.todos, mine, today, hour])
+  const events = useMemo(() => eventsFor(store, mine, today, hour), [store.todos, mine, today, hour])
+  const coming = useMemo(() => events.filter((e) => !e.over), [events])
   const studied = useMemo(() => sessionsOf(store, courses, today), [store.todos, courses.map((c) => c.key).join(), today])
   const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
   const next = coming.find((c) => c.course && c.todo.date >= today && c.days <= NEAR) ?? null
@@ -99,7 +104,18 @@ export function useCollege() {
     return a.points === null ? [] : [{ semester: s, average: a, of: list.length }]
   }), [semesters, current, terms, data, saved, today])
 
-  const understood = useMemo(() => readLine(text, { courses, open: shown, scale, terms, ifs, today }), [text, courses, shown, scale, terms, ifs, today])
+  /** Who stands in front, by what is so and not by what is supposed: nothing moves away under your hand. */
+  const known = useMemo(() => new Map(courses.map((c) => [c.key, sumOf(c, {})])), [courses])
+  const dated = useMemo(() => (at === (current?.id ?? NONE) ? datedOf(events.map((e) => ({ ...e, course: courses.find((c) => c.key === e.course?.key) ?? null })), known, today) : []), [events, courses, known, today, at, current])
+  const resting = useMemo(() => lineUp(courses, dated, known, open), [courses, dated, known, open])
+  const before = resting.front.course
+  const understood = useMemo((): Understood | null => {
+    const with_ = { courses, scale, terms, ifs, today }
+    const got = readLine(text, { ...with_, open: shown })
+    if (shown || got?.read.is !== 'puzzle' || got.read.offer || !before || !got.read.why.startsWith('Which subject?')) return got
+    // "quiz 2 8/10" names none, so it is about the one in front, but only when it begins like a mark.
+    return /^(?:(?:my\s+)?(?:quiz|q\d|mid|end|compre|lab|viva|project|assignment|report|test|tut)|topics?\b)/i.test(text.trim()) || before.marks.some((m) => text.trim().toLowerCase().startsWith(m.name.toLowerCase())) ? readLine(text, { ...with_, open: before }) : got
+  }, [text, courses, shown, before, scale, terms, ifs, today])
   /** The id the mark you are typing will have, so that it stays the same one when it is saved. */
   const typing = useRef(crypto.randomUUID() as string)
   /** What the beams show: everything as it is, and what you are typing as if it were there already. Nothing of it is saved. */
@@ -126,10 +142,16 @@ export function useCollege() {
     }
     return now
   }, [courses, sums, ifs, scale, understood])
+  /** Whoever the line is about comes to the front while you write, so that you see it land. */
+  const meant = understood && 'course' in understood.read && understood.read.course && understood.read.is !== 'open' ? understood.read.course.key : null
+  const line = useMemo(() => (meant && meant !== before?.key ? lineUp(courses, dated, known, meant) : resting), [meant, before, courses, dated, known, resting])
+  const { front } = line
   const write = useCallback((t: string) => {
     setText(t)
     setStuck(false)
   }, [])
+  const doing = busy && busy.id === front.event?.todo.id ? busy.what : null
+  const setDoing = useCallback((what: 'time' | 'mark' | null, id = front.event?.todo.id) => setBusy(what && id ? { what, id } : null), [front.event?.todo.id])
 
   /* What is saved */
   /** The subject as it is saved, and the change that makes it so when it was only a name in the timetable. */
@@ -142,15 +164,17 @@ export function useCollege() {
   const putMark = useCallback((c: Course, m: Pick<Mark, 'name' | 'got' | 'most' | 'weight'> & { date?: string }, was: Mark | null) => {
     const { subject, steps } = has(c)
     const now = stamp()
-    const { date, ...rest } = m
-    const is: Mark = dated(was ? { ...was, ...rest, changed: now } : { id: typing.current, subject: subject.id, ...rest, created: now, changed: now }, date ?? null)
+    const { date } = m
+    // Only what belongs to a mark is saved.
+    const rest = { name: m.name, got: m.got, most: m.most, weight: m.weight }
+    const is: Mark = onDay(was ? { ...was, ...rest, changed: now } : { id: typing.current, subject: subject.id, ...rest, created: now, changed: now }, date ?? null)
     typing.current = crypto.randomUUID()
     act([...steps, step('marks', was, is)], `${c.name}, ${is.name}: ${is.got === null ? `out of ${own(is.most)}, not known yet` : `${own(is.got)} of ${own(is.most)}`}.`, was ? `${is.name} is as it was.` : `${is.name} is gone again.`)
     return is
   }, [act, has])
   const changeMark = useCallback((m: Mark, by: Partial<Pick<Mark, 'name' | 'got' | 'most' | 'weight'>> & { date?: string | null }) => {
     const { date, ...rest } = by
-    const is = dated({ ...m, ...rest, changed: stamp() }, date === undefined ? m.date ?? null : date)
+    const is = onDay({ ...m, ...rest, changed: stamp() }, date === undefined ? m.date ?? null : date)
     act([step('marks', m, is)], `${is.name}: ${is.got === null ? 'not known yet' : `${own(is.got)} of ${own(is.most)}`}, counts ${own(is.weight)}.`, `${m.name} is as it was.`)
   }, [act])
   const dropMark = useCallback((m: Mark) => {
@@ -277,6 +301,7 @@ export function useCollege() {
   }, [view])
   const openOne = useCallback((key: string | null) => {
     setPicked(null)
+    setBusy(null)
     setOpen(key)
   }, [])
   const look = useCallback((name: string) => {
@@ -296,6 +321,8 @@ export function useCollege() {
     if (r.is === 'puzzle' || r.is === 'weigh' || (r.is === 'takes' && r.takes.is !== 'takes')) return false
     if (r.is === 'mark') {
       setView('now')
+      // It stays in front, where you saw it land.
+      if (r.course.key !== before?.key) setOpen(r.course.key)
       const m = putMark(r.course, r, r.was)
       if (m.got !== null) suppose(m.id, null)
     } else if (r.is === 'if') {
@@ -306,7 +333,7 @@ export function useCollege() {
     else if (r.is === 'credits') setCredits(r.course, r.credits)
     else if (r.is === 'topics') {
       addTopics(r.course, r.list)
-      openOne(r.course.key)
+      if (r.course.key !== before?.key) openOne(r.course.key)
     } else if (r.is === 'cut') bend(r.course?.key ?? null, r.grade, r.from, true)
     else if (r.is === 'subject') addSubject(r.name, r.credits)
     else if (r.is === 'term') {
@@ -317,7 +344,7 @@ export function useCollege() {
       openOne(r.course.key)
     }
     return true
-  }, [putMark, suppose, ifs, supposed, aim, setCredits, addTopics, openOne, bend, addSubject, show, putTerm])
+  }, [putMark, suppose, ifs, supposed, aim, setCredits, addTopics, openOne, bend, addSubject, show, putTerm, before])
   const enter = useCallback(() => {
     if (!understood) return
     if (take(understood.read)) write('')
@@ -326,12 +353,11 @@ export function useCollege() {
 
   const leave = useCallback(() => {
     setPicked(null)
-    setHovered(null)
-    setPinned(null)
+    setBusy(null)
     setBent(null)
     setOpen(null)
     setChosen(null)
-  }, [setHovered, setPinned])
+  }, [])
   const forget = useCallback(() => {
     forgetSteps()
     leave()
@@ -340,12 +366,14 @@ export function useCollege() {
     write('')
   }, [forgetSteps, leave, write])
   // What was picked may be gone, after an undo or in another tab.
-  const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'subject' || picked?.is === 'rest' ? !courses.some((c) => c.key === picked.key) : false
+  const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'subject' || picked?.is === 'rest' || picked?.is === 'topics' ? !courses.some((c) => c.key === picked.key) : false
   useEffect(() => { if (lost) setPicked(null) }, [lost])
 
   const supposing = Object.keys(ifs).length > 0 || wish !== null
-  const latest = useRef({ courses, open, supposing })
-  latest.current = { courses, open, supposing }
+  /** In the order in which they stand when none was asked for. */
+  const order = useMemo(() => { const { front, rows } = lineUp(courses, dated, known, null); return [...(front.course ? [front.course] : []), ...rows.map((r) => r.course)] }, [courses, dated, known])
+  const latest = useRef({ courses: order, open, supposing })
+  latest.current = { courses: order, open, supposing }
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
     const typing = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA'
@@ -354,9 +382,9 @@ export function useCollege() {
     if (el.closest('[role="dialog"]')) return true
     if (e.key === 'Escape') {
       if (picked) setPicked(null)
+      else if (doing) setBusy(null)
       else if (typing) el.blur()
       else if (text) write('')
-      else if (pinned) setPinned(null)
       else if (latest.current.open) {
         setOpen(null)
         const was = latest.current.open
@@ -384,34 +412,27 @@ export function useCollege() {
       const by = e.key === 'ArrowDown' ? 1 : -1
       if (now) setOpen(list[Math.min(list.length - 1, Math.max(0, list.findIndex((c) => c.key === now) + by))]?.key ?? null)
       else {
-        const names = [...document.querySelectorAll<HTMLElement>('.college-world .beam-name')]
+        const names = [...document.querySelectorAll<HTMLElement>('.college-world .beam-name')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         const on = names.findIndex((n) => n.closest('[data-course]')?.contains(el))
         names[on < 0 ? (by > 0 ? 0 : names.length - 1) : Math.min(names.length - 1, Math.max(0, on + by))]?.focus({ preventScroll: true })
       }
       return true
     }
     return typing || !!el.closest('[data-arrows]')
-  }, [takeBack, picked, text, write, pinned, setPinned, chosen, into, enter, view, clearIfs])
+  }, [takeBack, picked, doing, text, write, chosen, into, enter, view, clearIfs])
 
-  const first = useMemo(() => studied.reduce((most, s) => Math.max(most, daysBetween(s.date, today)), 0), [studied, today])
-  /** It is one of the 28 days along the bottom. */
-  const dayIn = useCallback((date: string) => {
-    const ago = daysBetween(date, today)
-    return ago >= back && ago < back + DAYS
-  }, [today, back])
   const views = useMemo(() => ({ label: 'In College', at: view, all: VIEWS, go: show }), [view, show])
   const guess = !saved
   const over = at !== (current?.id ?? NONE) ? semesters.find((s) => s.id === at) ?? null : null
   return useMemo(() => ({
     store, today, said, turn, undoable, undo: takeBack, forget, leave, key, views, look, status,
-    view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, studied, first, all, older, over, into,
+    view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
   }), [
-    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, studied, first, all, older, over, into,
+    store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
-    putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm, day, pinned, setPinned, hovered, setHovered, back, setBack, dayIn,
+    putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
   ]) satisfies Module & { look: (name: string) => void }
 }
 export type College = ReturnType<typeof useCollege>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sumOf } from '../src/college/sums'
 import { nudged, pulledTo, takenAt, piecesOf } from '../src/college/beam'
 import type { Mark } from '../src/data/format'
-import { daysToSay, grasp, roomFor, settling, shortMoney, widths } from '../src/small/narrow'
+import { daysToSay, roomFor, settling, shortMoney, widths } from '../src/small/narrow'
 
 const mark = (id: string, got: number | null, most: number, weight: number): Mark => ({ id, subject: 's', name: id, got, most, weight, created: '', changed: '' })
 const cuts = [80, 70, 60, 50, 40, 0]
@@ -12,14 +12,6 @@ describe('letters over the beams', () => {
   const wide = () => 14
   it('all stand there when there is room', () => expect(roomFor([10, 40, 70], wide)).toEqual([true, true, true]))
   it('the best grade keeps its place when there isn’t', () => expect(roomFor([80, 70, 60, 40], wide)).toEqual([true, false, true, true]))
-})
-
-describe('what a grade takes', () => {
-  it('names what still can be, the best first', () => {
-    const sum = sumOf(course([mark('mid', 30, 50, 50), mark('end', null, 40, 50)]), {})
-    expect(grasp(sum, cuts).map((x) => [x.at, x.takes.ifs.end])).toEqual([[0, 40], [1, 32], [2, 24], [3, 16], [4, 8]])
-  })
-  it('is empty when nothing is open', () => expect(grasp(sumOf(course([mark('all', 60, 100, 100)]), {}), cuts)).toEqual([]))
 })
 
 describe('a hand on a part', () => {

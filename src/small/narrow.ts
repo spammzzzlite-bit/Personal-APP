@@ -1,5 +1,3 @@
-import { takes, type Sum, type Takes } from '../college/sums'
-
 /* What College and Money work out only for a narrow window: what there is room to say, and how. */
 
 /** Which of these words along a line have room, each as wide as `wide` says. The last ones come first: the best grades, or the latest days. */
@@ -12,14 +10,6 @@ export function roomFor(at: number[], wide: (i: number) => number, gap = 4): boo
     free = at[i] - wide(i) / 2 - gap
   }
   return out
-}
-
-/** What every grade takes that isn't yours yet and still can be, the best first. `at` is its place in the scale. */
-export function grasp(sum: Sum, cuts: number[]): { at: number; takes: Extract<Takes, { is: 'takes' }> }[] {
-  return cuts.flatMap((cut, at) => {
-    const t = takes(sum, cut)
-    return t.is === 'takes' ? [{ at, takes: t }] : []
-  })
 }
 
 /** The average over all semesters after every bit of them, by credits: `along` is how far into its semester, `each` how many points one has. */

@@ -16,7 +16,8 @@ const [END, BELOW, AXIS] = [176, 56, 30]
  */
 export function Semesters({ stage, it }: { stage: Stage; it: College }) {
   const { all, average } = it
-  const { free } = deskPlaces(stage)
+  /** The words stand on the left, and it has all the rest. */
+  const free = { ...deskPlaces(stage).free, bottom: stage.h - 34 }
   const [hand, setHand] = useState<'now' | 'end' | null>(null)
   const { best, wish, did, reachFor, setAsked, keys, words } = useWish(it)
   const root = useRef<HTMLDivElement>(null)

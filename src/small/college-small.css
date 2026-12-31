@@ -71,10 +71,108 @@
   background: none;
 }
 
-/* The scale over the beams stays in sight while they pass under it. */
+/* The one in front, and the others under it */
+.small-app .s-college .front-when {
+  color: var(--on-desk);
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 18px;
+  line-height: 25px;
+}
+.s-college .to-next {
+  display: none;
+}
+.s-college .front-known {
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.s-college .front-acts {
+  height: auto;
+  flex-wrap: wrap;
+}
+.s-college .front-acts > * {
+  flex: none;
+}
+.s-college :is(.front-acts .solid, .front-acts .act, .spot) {
+  width: auto;
+  height: 44px;
+  margin: 0;
+  line-height: 44px;
+}
+.s-college .front-time {
+  flex-wrap: nowrap;
+  margin-right: calc(var(--gap) * -1);
+  margin-left: calc(var(--gap) * -1);
+  padding: 0 var(--gap);
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.s-college .front-mark .dial {
+  height: 44px;
+}
+.s-front {
+  position: relative;
+  margin: 0 calc(var(--gap) * -1);
+  padding: 6px var(--gap) 18px;
+  border-bottom: 1px solid var(--edge);
+}
+.s-front .s-beam {
+  height: 60px;
+}
+.s-front .s-beam-grip {
+  top: 14px;
+  bottom: 14px;
+}
+.s-college .to-learn {
+  position: static;
+  display: grid;
+  gap: 0;
+  height: auto;
+  margin-top: 16px;
+}
+.s-college .learn {
+  max-width: none;
+  height: 44px;
+  text-align: left;
+}
+.s-college .learn-all {
+  width: fit-content;
+  height: 44px;
+}
+.s-event {
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s-event b {
+  color: var(--area);
+  font-weight: 600;
+}
+.s-course-says > span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.s-loose {
+  display: grid;
+  width: 100%;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.s-loose b {
+  font: 650 17.5px/24px 'Bricolage Grotesque Variable', sans-serif;
+}
+.s-loose span {
+  color: var(--mute);
+  font-size: 14px;
+}
 .s-courses {
   position: relative;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 /* Room for a line more, so that the beams stay where they are when the words change. */
 .s-cuts {
@@ -84,16 +182,6 @@
   cursor: ew-resize;
   touch-action: pan-y;
   user-select: none;
-}
-.s-courses > .s-cuts {
-  position: sticky;
-  z-index: 4;
-  top: 0;
-  margin: 0 calc(var(--gap) * -1);
-  padding: 0;
-}
-.s-courses > .s-cuts > span {
-  margin-left: var(--gap);
 }
 .s-cuts > span {
   position: absolute;
@@ -231,10 +319,15 @@
 /* The beam. The page scrolls when a finger goes down on it, and it is pulled when the finger goes along. */
 .s-beam {
   position: relative;
-  height: 44px;
+  height: 32px;
   cursor: pointer;
   touch-action: pan-y;
   user-select: none;
+}
+.s-beam::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
 }
 .s-beam[data-pull] {
   cursor: ew-resize;
@@ -250,12 +343,20 @@
   transition: none;
 }
 .s-beam .stretch span {
-  left: 8px;
+  position: absolute;
+  top: 50%;
+  left: 9px;
   font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-50%);
 }
-.s-beam .stretch[data-kind='open'] span {
-  left: 10px;
-  padding: 0 4px;
+.s-beam .stretch span[data-sign] {
+  left: 0;
+  width: calc(100% - 2px);
+  text-align: center;
 }
 .s-cut {
   position: absolute;
@@ -276,8 +377,8 @@
 .s-beam-grip {
   position: absolute;
   z-index: 1;
-  top: 9px;
-  bottom: 9px;
+  top: 6px;
+  bottom: 6px;
   width: 10px;
   margin-left: -5px;
   border-radius: 5px;
@@ -295,6 +396,20 @@
 .s-courses-foot {
   margin: 4px 0 0;
 }
+.small-app .s-courses-foot .semester-line {
+  flex-wrap: wrap;
+  margin: 0;
+}
+.s-courses-foot .semester-say {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  text-align: left;
+  line-height: 22px;
+}
+.s-courses-foot .clear-ifs {
+  display: none;
+}
 .s-courses-foot .act {
   margin-top: 10px;
 }
@@ -305,7 +420,7 @@
   align-items: center;
   gap: 9px;
   height: 44px;
-  margin: -6px 0 0 -10px;
+  margin: -12px 0 -4px -10px;
   padding: 0 12px 0 10px;
   border-radius: 10px;
   color: var(--mute);
@@ -316,31 +431,8 @@
   background: var(--slot);
   color: var(--on-desk);
 }
-.s-one-name {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-}
-.s-one-name h1 {
-  flex: 1;
-  min-width: 0;
-}
-.s-one-name .s-grade b {
-  font-size: 28px;
-  line-height: 35px;
-}
-.s-one-beam {
-  margin-top: 8px;
-}
-.s-one-beam .s-beam {
-  height: 52px;
-}
-.s-one-beam .s-beam-grip {
-  top: 11px;
-  bottom: 11px;
-}
 .s-grasp {
-  margin-top: 24px;
+  margin-top: 16px;
 }
 .s-grasp .s-slide {
   margin-top: 8px;
@@ -535,11 +627,12 @@
   font-size: 15px;
 }
 .s-college .topics ul {
-  display: block;
+  max-height: none;
   margin: 6px 0 0;
   overflow: visible;
 }
 .s-college .topics li {
+  height: auto;
   min-height: 46px;
 }
 .s-college .topics li + li {
@@ -578,23 +671,6 @@
 .s-school-part > .s-h2 {
   margin-bottom: 4px;
 }
-.s-hours-of .s-strip {
-  margin: 4px calc(var(--gap) * -1) 0;
-}
-.small-app .headline .s-hours-of .s-note {
-  margin: 0;
-}
-.s-hours-of .studied {
-  margin-top: 14px;
-}
-.s-hours-of .studied li {
-  height: 42px;
-  line-height: 42px;
-}
-.s-hours-of .studied .quiet {
-  height: 44px;
-}
-
 /* While something is supposed */
 .s-supposing {
   display: flex;

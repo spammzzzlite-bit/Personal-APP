@@ -112,9 +112,6 @@
 }
 
 /* Nothing is kept free for it, so the heads are as tall as what they say. */
-.top .college-column .desk-head {
-  min-height: 150px;
-}
 .top .daily-column:not([data-weeks]) .desk-head {
   min-height: 112px;
 }

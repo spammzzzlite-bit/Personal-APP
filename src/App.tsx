@@ -461,7 +461,7 @@ export function App() {
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
-  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : daily.weeks)
+  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : on === 'college' ? college.view === 'now' && (college.line.front.course ? true : 'words') : daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said beside the mark. */
   const putElsewhere = (by: Undoer[], said: string, many: boolean) => {
@@ -553,7 +553,7 @@ export function App() {
             )
           ) : isDesk(page) ? (
             <Catch what={page} key={page}>
-              {page === 'college' ? <CollegePanel it={college} links={links} stage={stage} {...panelProps} /> : page === 'money' ? <MoneyPanel it={money} links={links} stage={stage} {...panelProps} /> : page === 'outreach' ? <OutreachPanel it={outreach} links={links} stage={stage} {...panelProps} /> : page === 'later' ? <LaterPanel it={later} links={links} stage={stage} {...panelProps} /> : <PatternsPanel it={patterns} links={links} stage={stage} {...panelProps} />}
+              {page === 'college' ? <CollegePanel it={college} cal={calendar} links={links} stage={stage} {...panelProps} /> : page === 'money' ? <MoneyPanel it={money} links={links} stage={stage} {...panelProps} /> : page === 'outreach' ? <OutreachPanel it={outreach} links={links} stage={stage} {...panelProps} /> : page === 'later' ? <LaterPanel it={later} links={links} stage={stage} {...panelProps} /> : <PatternsPanel it={patterns} links={links} stage={stage} {...panelProps} />}
             </Catch>
           ) : (
             panels[place]
