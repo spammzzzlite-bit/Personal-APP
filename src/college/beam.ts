@@ -91,7 +91,7 @@ export const SIDE = 36
 /** How far the ground goes down: over one exam and its beam, or only over the words when there is no subject to it. */
 const bigAt = (s: Pick<Stage, 'h'>) => 338 + Math.round(clamp((s.h - 778) * 0.2, 0, 20))
 export const thickOf = (s: Pick<Stage, 'h'>) => Math.round(clamp(84 + (s.h - 778) * 0.17, 84, 104))
-export const bandOf = (s: Pick<Stage, 'h'>, beam: boolean) => (beam ? bigAt(s) + thickOf(s) + 58 : 262)
+export const bandOf = (s: Pick<Stage, 'h'>, beam: boolean) => (beam ? bigAt(s) + thickOf(s) + 58 : 276)
 /** What stands below the rows. */
 export const FOOT = 46
 export interface Row {
@@ -115,12 +115,14 @@ export interface Places {
 export function beamPlaces(stage: Stage, rows: number, front: boolean): Places {
   const band = bandOf(stage, front)
   const foot = stage.h - FOOT
-  const room = foot - band - 14
+  /** With no beam in front the letters of the grades stand over the rows. */
+  const top = band + (front ? 14 : 40)
+  const room = foot - top
   const pitch = clamp(room / Math.max(1, rows), 46, 82)
   const beam = pitch < 58 ? 25 : 30
   const thick = pitch < 58 ? 11 : 15
   return {
     x: SIDE, width: stage.w - SIDE * 2, band, foot, front: { y: 0, h: band, beam: bigAt(stage), thick: thickOf(stage) },
-    rows: Array.from({ length: rows }, (_, i) => ({ y: band + 14 + i * pitch, h: pitch, beam, thick })), long: pitch * rows > room + 1,
+    rows: Array.from({ length: rows }, (_, i) => ({ y: top + i * pitch, h: pitch, beam, thick })), long: pitch * rows > room + 1,
   }
 }

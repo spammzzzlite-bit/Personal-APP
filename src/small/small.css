@@ -2805,8 +2805,7 @@
 .s-later section {
   margin-top: 20px;
 }
-.s-class,
-.s-ahead {
+.s-class {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -2868,28 +2867,6 @@
 }
 .s-terms .date-token:has(.month-drop) {
   display: block;
-}
-.s-ahead {
-  min-height: 62px;
-}
-.s-ahead > span:first-child {
-  flex: none;
-  width: 46px;
-  text-align: center;
-}
-.s-ahead b,
-.s-ahead small {
-  display: block;
-}
-.s-ahead > span:first-child b {
-  font: 650 22px/24px 'Bricolage Grotesque Variable', sans-serif;
-}
-.s-ahead b {
-  font-weight: 600;
-}
-.s-ahead small {
-  color: var(--mute);
-  font-size: 13.5px;
 }
 
 /* A page that stopped, in a narrow window */

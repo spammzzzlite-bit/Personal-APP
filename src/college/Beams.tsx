@@ -109,7 +109,7 @@ export function Beams({ stage, it, onDay }: { stage: Stage; it: College; onDay: 
     usual.forEach((_, k) => {
       let x = get(cutsKey(front?.key ?? '', k)) * unit
       el.querySelector(`[data-front-cut="${k}"]`)?.setAttribute('d', `M${f(x)} ${places.front.beam - 9}V${places.band}`)
-      let y = places.band
+      let y = places.band + (front ? 0 : 40)
       let d = `M${f(x)} ${y}`
       for (const c of rows) {
         const top = get(`y:${c.key}`) + get(`b:${c.key}`)
@@ -175,7 +175,7 @@ export function Beams({ stage, it, onDay }: { stage: Stage; it: College; onDay: 
 
   return (
     <div className="beams" ref={root} style={{ left: places.x - 12, width: places.width + 24, height: places.foot }} data-hand={!!hand || undefined} data-scroll={places.long || undefined}>
-      {!front && <Letters stage={stage} it={it} course={null} unit={unit} lead={null} top={places.band - 32} />}
+      {!front && <Letters stage={stage} it={it} course={null} unit={unit} lead={null} top={places.band - 14} />}
       <svg className="grade-lines" width={places.width} height="1" aria-hidden="true">{scale.slice(0, -1).map((g, k) => <path key={g.name} data-cut={k} />)}</svg>
       {beams.map(({ c, sum, pieces }) => {
         const first = c === front

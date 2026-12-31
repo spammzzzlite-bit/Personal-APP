@@ -28,10 +28,8 @@ const VIEWS = [{ id: 'now', name: 'This semester' }, { id: 'all', name: 'All sem
 /** An exam or a deadline is said on the main page when it is this near. */
 const NEAR = 14
 const stamp = () => new Date().toISOString()
-const onDay = (m: Mark, date: string | null): Mark => {
-  const { date: _, ...rest } = m
-  return date ? { ...rest, date } : rest
-}
+/** A mark as it is saved. Only its own fields: some from before the end of December 2026 carry more along. */
+const onDay = ({ id, subject, name, got, most, weight, created, changed }: Mark, date: string | null): Mark => ({ id, subject, name, got, most, weight, ...(date ? { date } : {}), created, changed })
 
 /** Everything College remembers while you use it. What it saves is a subject, its marks, its topics, earlier semesters and your grades. */
 export function useCollege() {

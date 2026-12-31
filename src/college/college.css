@@ -999,9 +999,10 @@ section:not([data-front]) > .outcome b {
   grid-template-columns: minmax(0, 1fr) 76px 74px;
   gap: 10px;
   align-items: center;
-  min-height: 34px;
+  padding: 7px 0;
   border-bottom: 1px solid var(--rule);
   font-size: 15px;
+  line-height: 20px;
 }
 .semester-of li .quiet {
   color: var(--mute);
