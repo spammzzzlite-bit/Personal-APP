@@ -56,7 +56,7 @@ export function WriteLine({ stage, cal, date, top, onGrab, onTake }: Props) {
   const list = pieces.filter((p) => (p.in as readonly string[]).includes(planning ? 'plan' : mode))
   return (
     <div ref={box} className="cal-line" style={{ top }} data-away={away || undefined} inert={away} onClick={letGo}>
-      <div className="line-field" data-on={writing || undefined}>
+      <div className="cal-field" data-on={writing || undefined}>
         <button type="button" className="line-plus" aria-expanded={more} aria-label="What you can add" onClick={() => { if (writing) todos.cancel(); setMore(!more) }}><Icon id="other" kind="" size={17} /></button>
         <input
           ref={input} data-todo value={writing ? todos.text! : ''} maxLength={400} spellCheck={false} autoComplete="off" aria-label={did ? 'What you did' : planning ? 'Something for tomorrow' : 'Something to do'}

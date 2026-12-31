@@ -111,7 +111,7 @@ function DayView({ world }: { world: World }) {
   )
   return (
     <>
-      <button type="button" className="s-day-strip" aria-expanded={open} onClick={() => setHours(!hours)}>
+      <button type="button" className="s-day-strip" aria-expanded={open} aria-label={open ? 'Back to the list' : 'The hours of the day'} onClick={() => setHours(!hours)}>
         <span><BarHours /><DayBar day={day} hour={hour} /></span><b>{open ? 'List' : 'Hours'}</b>
       </button>
       {open ? <Timeline world={world} date={date} hour={hour} /> : (
@@ -149,11 +149,11 @@ function Front({ cal, it: x, off }: { cal: Calendar; it: Queued; off: number }) 
   const { size } = fit(x.title, wide, 132, 46, 3)
   const [main, ...rest] = answersFor(cal, x, off)
   return (
-    <section className="s-first" data-row={x.id} style={inkOf(x.kind)}>
-      <div className="s-first-top">{(off <= 0 || x.idea) && <button type="button" className="s-tick" aria-label={main?.label ?? x.title} onClick={() => cal.finish(x)}>{x.idea ? <Icon id="other" kind="" size={28} /> : <Check on={false} size={42} />}</button>}
+    <section className="s-nextup" data-row={x.id} style={inkOf(x.kind)}>
+      <div className="s-nextup-top">{(off <= 0 || x.idea) && <button type="button" className="s-tick" aria-label={main?.label ?? x.title} onClick={() => cal.finish(x)}>{x.idea ? <Icon id="other" kind="" size={28} /> : <Check on={false} size={42} />}</button>}
       <div>
-        <h2 style={{ fontSize: Math.max(24, size * 0.96) }}><button type="button" onClick={() => (x.todo ? cal.pickUp(todos.list.find((t) => t.id === x.id) ?? x.todo) : cal.finish(x))}>{x.title}</button></h2>
-        {step ? <><p className="s-step"><b>{step.step.text}</b><Marks t={x.todo!} /></p><FirstStep cal={cal} todo={x.todo!} /></> : <div className="s-why">{x.todo && allDone(x.todo) ? <b>That was the last step. Is all of it done?</b> : x.why && <span>{x.why}</span>}{x.todo && !x.idea && !x.exam && !x.todo.steps && <FirstStep key={x.id} cal={cal} todo={x.todo} />}</div>}
+        <h2 style={{ fontSize: Math.max(24, size * 0.88) }}><button type="button" onClick={() => (x.todo ? cal.pickUp(todos.list.find((t) => t.id === x.id) ?? x.todo) : cal.finish(x))}>{x.title}</button></h2>
+        {step ? <><p className="s-step"><b>{step.step.text}</b><Marks t={x.todo!} /></p><FirstStep cal={cal} todo={x.todo!} /></> : <div className="s-why">{x.todo && allDone(x.todo) ? <b>That was the last step. Is all of it done?</b> : x.why && <span>{x.why}</span>}{x.todo && !x.idea && !x.exam && !x.todo.steps && cal.given?.id !== x.id && <FirstStep key={x.id} cal={cal} todo={x.todo} />}</div>}
       </div></div>
       <div className="s-answers">{[main, ...rest].filter(Boolean).map((a) => <button key={a.name} type="button" className={a.main ? 'solid' : 'act'} aria-label={a.label} onClick={a.does}>{a.name}</button>)}</div>
     </section>

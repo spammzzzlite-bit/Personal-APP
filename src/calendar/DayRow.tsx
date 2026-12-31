@@ -158,8 +158,9 @@ export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, s
   const laid = useMemo(() => layStrokes(stage, big, strokes, items, placed), [stage, big, strokes, items, placed])
 
   const gap = big ? 9 : 3
+  const lanes = Math.max(placed.lanes, ...laid.map((l) => l.lane + 1))
   const room = h - top - (big ? 8 : 5)
-  const tall = Math.max(big ? 13 : 11, Math.min(big ? 50 : 32, (room - gap * (placed.lanes - 1)) / placed.lanes))
+  const tall = Math.max(big ? 13 : 11, Math.min(big ? 50 : 32, (room - gap * (lanes - 1)) / lanes))
   const small = big ? tall < 40 : tall < 19
   const laneY = (lane: number) => top + lane * (tall + gap)
 

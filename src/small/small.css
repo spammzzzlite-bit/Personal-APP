@@ -2109,39 +2109,39 @@
   min-height: 0;
   padding: 0 var(--gap) 20px;
 }
-.s-first {
+.s-nextup {
   padding: 16px 0 18px;
 }
-.s-first-top {
+.s-nextup-top {
   display: flex;
   align-items: flex-start;
   gap: 12px;
 }
-.s-first-top > div {
+.s-nextup-top > div {
   flex: 1;
   min-width: 0;
 }
-.s-first-top > .s-tick {
+.s-nextup-top > .s-tick {
   flex: none;
   width: 46px;
   height: 46px;
   color: var(--line);
 }
-.s-first .check-ring circle {
+.s-nextup .check-ring circle {
   stroke-width: 1.1;
 }
-.small-app .s-first h2 {
+.small-app .s-nextup h2 {
   margin: 0;
   font: 700 30px/1.06 'Bricolage Grotesque Variable', sans-serif;
   letter-spacing: -0.02em;
 }
-.s-first h2 button {
+.s-nextup h2 button {
   font: inherit;
   letter-spacing: inherit;
   text-align: left;
   overflow-wrap: anywhere;
 }
-.small-app .headline .s-first p,
+.small-app .headline .s-nextup p,
 .s-why {
   display: flex;
   flex-wrap: wrap;
@@ -2151,15 +2151,15 @@
   color: var(--mute);
   font-size: 15.5px;
 }
-.small-app .headline .s-first p.s-step b {
+.small-app .headline .s-nextup p.s-step b {
   color: var(--on-desk);
   font-size: 19px;
   font-weight: 600;
 }
-.s-first .step-ask {
+.s-nextup .step-ask {
   min-height: 36px;
 }
-.s-first .step-line input {
+.s-nextup .step-line input {
   width: 100%;
 }
 .s-answers {
@@ -2167,13 +2167,14 @@
   gap: 8px;
   margin-top: 14px;
 }
-.small-app .headline .s-answers button {
+.small-app .headline .s-answers :is(.solid, .act) {
   flex: 1 1 auto;
   margin: 0;
   height: 46px;
   padding: 0 10px;
   border-radius: 11px;
   font: 650 15.5px/46px 'Instrument Sans Variable', sans-serif;
+  text-align: center;
   white-space: nowrap;
 }
 .s-list ul {

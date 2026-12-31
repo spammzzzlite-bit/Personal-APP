@@ -76,10 +76,11 @@ Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and
 what is on the day, one quiet colour per area. Planned is a light tint with an outline, done is the full colour. Classes are grey and stay in the background; exams are the darkest thing
 there is, so they stand out without a warning colour. The page is light by day and dark from 8 PM, because that is when it is used most. No pictures, no faces, no confetti here.
 
-The whole day is always there, from 6 AM to 6 AM, and nothing counts free time. Whatever is moved, drawn or pointed at says its time, at the pointer and on the hours. Everything you can add
-stands above the day with its name. Whatever you click opens one small box right beside it, with only what is needed: its name, when, how long, and Done, Move, Delete. Every other
-choice stays folded away until it is asked for. A day is picked from a month, never from a row of near days. Switches slide. The day is mostly written down at night, so roughly is always
-enough.
+The whole day is always there, from 6 AM to 6 AM, and nothing counts free time. It is a ruler: only as tall as what lies on it, with every name whole, on steps where they stand close. Whatever is moved, drawn or pointed at says its time, at the pointer and on the hours.
+
+Under the ruler is what is open. One thing stands in front, as large as a headline, with its three answers at its end; the others stand behind it and get smaller, like a row of people. When it goes, the next one comes forward and grows. The order is his, and a line under the name says why something else goes first. Names stand on the line of 6 AM, circles before it.
+
+One line to write in, always in the same place, and what it was read as beside it. Whatever you click opens one small box right beside it, with only what is needed. Every other choice stays folded away until it is asked for. A day is picked from a month, never from a row of near days. Switches slide. The day is mostly written down at night, so roughly is always enough.
 
 ## Health: the new look
 Health is to look professional too: calm, but still yours and still fun. It stands on the same paper as every page, and the fun is in the hands: things are pulled, run along and painted, and they answer at

@@ -226,7 +226,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 - A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.
   It can also have `did` (start and minutes, when that differed from the plan), `role` (`exam`, `due` or `plain`, only when the words don't say it
-  already), `for` (the exam a study session is for) and `routine` (the daily task it is one day of).
+  already), `for` (the exam a study session is for), `routine` (the daily task it is one day of),
+  `order` (where you pulled it to) and `steps` (`text`, `done`).
 - Typing anywhere on Home or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
   Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
   `every` makes a daily task. `tonight at 1` and `fri 1am` belong to the night before. Kinds are permanent ids (`fun` is Backchodi); a kind the app doesn't know belongs to the Calendar.
@@ -240,6 +241,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   workout opens it again.
 - A daily task (`Revise every day`) starts fresh each morning. Its days are worked out (`routinesOn`), and only a day that was ticked, moved or changed is
   saved, as a to-do with the id `routine_date`. No streaks, and a day that wasn't ticked doesn't go on to the next.
+- **What has no hour is in his own order** (`order.ts`): until he pulls something that is the order it was written in, something new comes last and daily tasks behind it. A place is a number on the scale of `created`, so one pull changes one to-do. Never sort by a hidden score.
+- **Small steps** (`steps.ts`) are for what is too big to begin: "outline, graphs, conclusion", or one after the other. Only the next one is shown, with small strokes for how far it is. No dates, no nesting. The last one asks whether all of it is done, never decides it.
 - `src/todos/useTodos.ts` is the one place that changes to-dos. Home and the Calendar share it, and its undo.
 
 ## The Calendar (`src/calendar/`)
@@ -250,34 +253,37 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   There, "follow up in 5 days" behind a letter is the next step, a sentence never makes somebody new (the nearest name is offered, "new …" gets round it), "no reply" is a note and closes nothing, and a step can be moved in words.
 - **The whole day is always there**, 6 AM to 6 AM, left to right, in the day and in the week (`calendarStage` in `shapes.ts`). No start or end of the day to set: `day-starts` and `day-ends`
   in old settings are kept in the file and not read. **Never write how many hours are free.**
-- A day (`DayRow.tsx`): classes in a grey row of their own, below it everything with an hour as bars, below that what has no hour (`Tasks.tsx`), and at the bottom a line of Health's numbers, which open
-  that day there. A name stands in its bar, or beside it if it doesn't fit; `pack` gives everything a lane so that nothing covers anything, names included. A very full day gets thinner lanes.
+- **The hours above, what is open below** (31 December, he called the to-do of the Calendar bad). The hours (`DayRow.tsx`, `dayPlaces`) are only as tall as what lies in them. Classes are strips on top, each name whole on a step under it (`onSteps` in `names.ts`); in the week two steps, and a name
+  loses whole words before it is cut. `pack` gives everything else a lane so that nothing covers anything, names included.
+- **One thing stands in front** (`queued.ts`, `Queue.tsx`), as large as a headline, with Done, Tomorrow and Give it an hour. It is the first in his order; only something with an hour that begins within half an hour, or a deadline of today, goes before it and says so. The others get smaller behind it, what doesn't fit is
+  "and 6 more" (neutral, never "left"), what is done is one click away.
+- **Keys of the queue** (`queueKey`): `Enter` is about the first one, always. `↑ ↓` go along, and only on one that has the focus or the pointer do `Space`, `T`, `D` (another day), `H`, `Delete` count, `→` only with the focus. A letter followed by another within 0.9 s was a word: what it did is taken back and the word begins with it
+  ("tell mom"). `Alt ↑ ↓` moves it. `H` is the next free hour, again `H` the one after; it stays where it stood until you go on.
+- Pull a row into the hours and the free stretch leans open; pull something down out of them and it has no hour; along the queue it gets another place.
 - **Planned is a light bar with an outline, done is filled**, standing at the time it really happened; if that differs, the dashed outline of the plan stays. A workout fills in the gym plan of
-  its day by itself. Exams are the one dark block. Exams and deadlines also stand at the top right with the days left. Study sessions count when they are made from the exam (`for`), or when the
+  its day by itself. Exams are the one dark block. The next exam or deadline stands at the top right with the days left, the others behind "3 more". Study sessions count when they are made from the exam (`for`), or when the
   subject's name is in the words.
 - **Whatever moves says its time**: sliding, stretching, drawing, pulling something new in, and pointing at an empty hour. It shows beside the pointer (`.in-hand`) and on the hours above, with lines down
   (`RulerMark`). Hours near it make room. Keep this for anything new that can be dragged.
 - **One small box** (`Bubble.tsx` places it, `Boxes.tsx` has what is in it) opens right beside whatever you click: something there, a class, an empty spot, how the day was, a class in the
-  timetable, and a to-do on Home. It has the name, the day, time and length as one word each, and the buttons: Done, Move, Delete. The other answers only show when one of
+  timetable, and a to-do on Home. It has the name, the day, time and length as one word each, and the buttons: Done, Tomorrow, Another day, Delete, and Move only for what lies in the hours. Its steps are there too. The other answers only show when one of
   those words is clicked. **Never show all the questions at once again**: a grid of them was built, and it was too clumsy. Whatever is optional stays folded away.
 - The box never covers what it is about, stays where it is while you use it (it only steps aside when a month opened in it would cover its thing), and everything around it stays as it was. A click elsewhere only closes it and moves nothing.
 - **A day is picked from a month** (`MonthGrid.tsx`), in the box, from the date at the top and for the dates of a semester. It opens on the month of the date it is about. No Today, Tomorrow, Fri
   in front of it. Small dots are days with something on them. Arrow keys and PageUp, PageDown work in it.
-- At the top: `‹ ›`, the date, and what it is (Today, Tomorrow, This week) only when it is near. No names of the days before and after. Things can be dropped on `‹ ›` to go to that day.
+- At the top the date is small and the sentence under it large: what is now and what is next. `‹ ›`, the date, and what it is (Today, Tomorrow, This week) only when it is near. No names of the days before and after. Things can be dropped on `‹ ›` to go to that day.
 - **Move**: the box closes, the line at the top asks where it goes, and the next click puts it there, also on another day or in the week. `Escape` cancels. Sliding does the same, by the thing or by its name.
-- **Adding** (`Tray.tsx`, `pieces.ts`): a row of buttons above the day, always in the same place. Click one, or pull it onto a day, or click or draw an empty spot and say what it is.
-  It stands on the day before it is saved and can be slid there. The answers are filled in already, so "Add" is enough. Typing still works everywhere and wins over what was
-  clicked. The drawing beside the name changes what it is.
-- **Plan and I did** is one switch in front of them. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
+- **One line to write in** (`WriteLine.tsx`), always in the same place, on every day and in the week. What it was read as stands beside it and never under it, so the hours it lies on stay in sight. Typing anywhere goes into it. The pieces (`pieces.ts`) are behind its plus: click one, or pull it onto a day. An empty spot that is
+  clicked or drawn still opens the box beside it. What is there already with the same words, day and hour isn't added twice, and that is said.
+- **Plan and I did** is one switch at the end of that line. By day it is on Plan, from 8 PM on I did. A day that is over is always I did, one to come always Plan.
 - A rough answer finds a free place in that part of the day by itself (`freeIn`), never in the future for what you did. Plans that didn't happen take no room there.
 - **A line of several things lies along the day** while you write it (`lay.ts`): "study physics 2h evening, gaming 1h, gym 45 min". What says nothing about when goes behind the one before it. Pull one, and what follows comes along. Enter saves all, one undo.
   It is only such a line when its parts say how long or when: "buy milk, eggs" stays one thing. More than three exams and deadlines are a list, each with its name.
 - **A line may be mixed**: what has an hour or a length lies along the day, the rest goes to Any time and is seen there first. With only one of them lying, each part must be something of its own ("call mom, dad 5pm" is one).
 - Gym under "I did", with what you trained, is a real workout in Health. Without it, it is only a done to-do. Ticking a plan for the gym asks the same.
 - **Click a thing to open it; the circle beside its name says it happened.** The two are never the same click. Changes to what is there count at once, with undo.
-- **Plan tomorrow** is tomorrow's own day, at any hour, with one row of suggestions under it (`ideas`): what is left from today, then what was done on that weekday last week and isn't planned yet.
-  A click adds one, it can be pulled to a time, "Add all" takes them all with one undo. Typing and the buttons go to tomorrow. "Done planning" goes back. Don't make it more than that.
-- **How the day was** (`skies.tsx`): five signs, from storm to gold, and one line if you like. It stands beside the date and in the week. The ids are permanent. No scores, no averages.
+- **Plan tomorrow** is the same page about tomorrow: its hours above, and in the queue what is left from today, then what was done on that weekday last week and isn't planned yet (`ideas`). One at a time: Take it along, Leave it, Give it an hour, or all of them with one undo. Don't make it more than that.
+- **How the day was** (`skies.tsx`): five signs, from storm to gold, and one line if you like. It is asked at the end of the line under I did, and stands beside the date and in the week. The ids are permanent. No scores, no averages.
 - A week is seven of these rows, Monday to Sunday. Clicking a day grows it into the day view.
 - Drag things to another time, onto the name of a day or onto what has no hour, and pull their edges. With one open, typing a new day or time moves it too.
   A workout is moved this way too, never into the future. All of it can be undone.
@@ -289,7 +295,8 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - `days.ts` works out what is on a day, `say.ts` has all the words, `shapes.ts` where everything stands, `useCalendar.ts` and `useTimetable.ts` what is
   picked up and what a click does. The views only draw.
 - One swipe or one step of a mouse wheel is one day (or week). What a trackpad adds after your fingers left is ignored (`useSwipe`).
-- A tick never changes the order of the tasks, so a second click can't hit another one.
+- What is ticked under the pointer stays there, struck through, until the pointer leaves, and a double click counts once: a second click never hits another one.
+- In a small window the queue is the page, and the hours are a tap on their strip away.
 - Left out on purpose: reminders, a study timer, and letting Claude plan or read a timetable (only meals are ever sent).
 
 ## One app: undo, lines and questions
@@ -347,7 +354,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - For Home, check at least: 7:30, a class, before the gym, 10:35 PM and the day before an exam; into every field and back, by click and keys, also turning round halfway; every field under the hand; the whole evening from the keyboard, with skipping, going back and undo; a to-do typed,
   opened, ticked, struck through and moved; the water pulled; a day with 15 things; an empty data folder; one piece on the wall; the next day.
 - For the night, check at least: every page at 2 AM; writing down study, gym, backchodi and a meal roughly, all on the right day; planning for after midnight; the morning after.
-- For the Calendar, check at least: the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; the time showing while sliding, stretching, drawing and pulling in; the month (another month, keys, a date far away, a click elsewhere); each button above the day, clicked and pulled, as a plan and as what you did; the circle and the click; how the day was, its line and undo; adding by typing, by clicking an empty hour and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
+- For the Calendar, check at least: the queue by keys alone, by the pointer and pulled; T, H and D as first letters of a word; H again and again; steps, the last one, undo; the box beside every kind of thing, in all four window sizes; deleting, moving with the button and sliding each of them; things at the very start and end of the day; the time showing while sliding, stretching, drawing and pulling in; the month (another month, keys, a date far away, a click elsewhere); each piece behind the plus, clicked and pulled, as a plan and as what you did; the circle and the click; how the day was, its line and undo; adding by typing, by clicking an empty hour and by drawing a length; ticking, moving, stretching, deleting, each with undo; an exam, a
   session for it, a deadline; a daily task, ticked, moved for one day, stopped; a gym plan with a workout logged; a class added, pasted, changed, off for one day,
   a break, a new semester with old weeks unchanged; planning tomorrow, with one suggestion, all of them, one pulled to a time, and none; same as last week; the next morning; past midnight while open; a swipe; a day with 20 things.
 - For saving, check at least: still there after stopping and starting the app in a clean browser, back up, delete, restore,

@@ -483,8 +483,8 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
 
       {!big && week.map((d, i) => <RowSides key={d} stage={stage} day={days.on(d)} y={W.top + i * W.pitch} h={W.pitch} hands={hands} sums={sums.get(d)!} exams={cal.everyExam} ghost={ghosts.get(d) ?? looseOn(d)} held={held} picked={pickedId} today={today} way={step.current.way} daily={(t) => often(t)?.length === 7} />)}
 
-      {big && !cal.hold && (
-        <div className="day-desk" key={`desk ${planning} ${date}`} style={{ top: D.queue, left: LEFT, width: stage.w - LEFT * 2 }}>
+      {big && (
+        <div className="day-desk" inert={!!cal.hold} key={`desk ${planning} ${date}`} style={{ top: D.queue, left: LEFT, width: stage.w - LEFT * 2 }}>
           <Queue
             cal={cal} day={day} today={today} width={stage.w - LEFT * 2} room={D.last - 4 - D.queue} hands={hands} held={held} to={drag?.to?.date === date ? drag.to.place ?? null : null} ghost={ghosts.get(date) ?? null} loose={cal.laid?.loose.filter((x) => x.date === date) ?? NONE}
             picked={pickedId} pulled={pulled} spots={spots} onPeek={setPeek} empty={<Nothing cal={cal} day={day} />}

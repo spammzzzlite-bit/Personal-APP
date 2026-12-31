@@ -615,7 +615,10 @@
 .day-desk {
   position: absolute;
   animation: fade 0.24s;
-  transition: top 0.24s var(--ease);
+  transition: top 0.24s var(--ease), opacity 0.15s;
+}
+.day-desk[inert] {
+  opacity: 0.35;
 }
 .queue {
   position: relative;
@@ -935,7 +938,7 @@ button.queue-ring:hover .check-ring path {
 .queue-new {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 29px;
   height: 38px;
   margin: 0 0 0 25px;
   color: var(--accent);
@@ -1111,7 +1114,7 @@ button.mini-task:hover {
 }
 
 /* The next exam or deadline, and the others when you ask for them */
-.exams {
+.calendar-words .exams {
   position: relative;
   display: flex;
   align-items: center;
@@ -1119,7 +1122,7 @@ button.mini-task:hover {
   margin-left: auto;
   pointer-events: auto;
 }
-.exam {
+.calendar-words .exam {
   display: flex;
   align-items: baseline;
   gap: 9px;
@@ -1131,28 +1134,28 @@ button.mini-task:hover {
   text-align: left;
   white-space: nowrap;
 }
-.exam:hover,
-.exam[data-picked],
-.exam-more:hover,
-.exam-more[aria-expanded='true'] {
+.calendar-words .exam:hover,
+.calendar-words .exam[data-picked],
+.calendar-words .exam-more:hover,
+.calendar-words .exam-more[aria-expanded='true'] {
   background: var(--slot);
 }
-.exam-in {
+.calendar-words .exam-in {
   color: var(--mute);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.exam-in b {
+.calendar-words .exam-in b {
   color: var(--on-desk);
   font-size: 16px;
 }
-.exam-name {
+.calendar-words .exam-name {
   overflow: hidden;
   max-width: 460px;
   font-weight: 600;
   text-overflow: ellipsis;
 }
-.exam-more {
+.calendar-words .exam-more {
   height: 32px;
   padding: 0 10px;
   border-radius: 9px;
@@ -1160,7 +1163,7 @@ button.mini-task:hover {
   font-size: 15px;
   font-weight: 600;
 }
-.exams-all {
+.calendar-words .exams-all {
   position: absolute;
   top: 40px;
   right: 0;
@@ -1177,15 +1180,15 @@ button.mini-task:hover {
   color: var(--on-desk);
   animation: fade 0.14s;
 }
-.exams-all .exam {
+.calendar-words .exams-all .exam {
   height: 38px;
   line-height: 38px;
 }
-.exams-all .exam-in {
+.calendar-words .exams-all .exam-in {
   width: 58px;
   text-align: right;
 }
-.exams-all small {
+.calendar-words .exams-all small {
   margin-left: auto;
   padding-left: 22px;
   color: var(--mute);
@@ -1211,7 +1214,7 @@ button.mini-task:hover {
 .cal-line[data-away] {
   visibility: hidden;
 }
-.line-field {
+.cal-field {
   display: flex;
   flex: none;
   align-items: center;
@@ -1221,8 +1224,8 @@ button.mini-task:hover {
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--edge);
 }
-.line-field:focus-within,
-.line-field[data-on] {
+.cal-field:focus-within,
+.cal-field[data-on] {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .line-plus {
@@ -1238,7 +1241,7 @@ button.mini-task:hover {
 .line-plus[aria-expanded='true'] {
   background: var(--slot);
 }
-.line-field input {
+.cal-field input {
   flex: 1;
   min-width: 0;
   height: 46px;
@@ -1250,11 +1253,11 @@ button.mini-task:hover {
   outline: none;
   user-select: text;
 }
-.line-field input::placeholder {
+.cal-field input::placeholder {
   color: var(--mute);
   opacity: 1;
 }
-.line-field input::selection {
+.cal-field input::selection {
   background: var(--accent);
   color: var(--on-accent);
 }
@@ -1966,6 +1969,15 @@ button.mini-task:hover {
 .calendar-words .hint {
   display: block;
 }
+.calendar-words[data-view='timetable'] h1 {
+  font-size: 30px;
+  line-height: 38px;
+}
+.headline .calendar-words[data-view='timetable'] > p {
+  color: var(--mute);
+  font: 500 16.5px/24px 'Instrument Sans Variable', sans-serif;
+  letter-spacing: 0;
+}
 .said-line {
   display: flex;
   align-items: baseline;
@@ -2048,7 +2060,7 @@ button.mini-task:hover {
 }
 .terms.terms {
   position: absolute;
-  top: 84px;
+  top: 78px;
   right: 48px;
   max-width: 590px;
   color: var(--mute);
