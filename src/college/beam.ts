@@ -1,4 +1,3 @@
-import { deskPlaces } from '../health/places'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { stepOf, valueOf, type Ifs, type Part, type Sum } from './sums'
@@ -16,14 +15,15 @@ export interface Piece {
 /**
  * Everything slides together to the left: what you have for sure, then what you suppose, in the order you supposed it,
  * then what is still open, and at the end what is gone. While a mark that was open is in your hand (`held`) it fills up
- * where it stands, so that its end stays under the hand. It joins the others when you let go.
+ * where it stands, so that its end stays under the hand. It joins the others when you let go. `first` is the first of what
+ * is open: the exam that comes next, so that the grades above it say what it takes.
  */
-export function piecesOf(sum: Sum, ifs: Ifs, held: string | null = null): Piece[] {
+export function piecesOf(sum: Sum, ifs: Ifs, held: string | null = null, first: string | null = null): Piece[] {
   const { parts } = sum
   const turn = Object.keys(ifs)
   const got = parts.filter((p) => p.got !== null)
   const sup = parts.filter((p) => p.sup !== null && p.id !== held).sort((a, b) => turn.indexOf(a.id) - turn.indexOf(b.id))
-  const open = parts.filter((p) => p.got === null && (p.sup === null || p.id === held))
+  const open = parts.filter((p) => p.got === null && (p.sup === null || p.id === held)).sort((a, b) => Number(b.id === first) - Number(a.id === first))
   const out: Piece[] = []
   let at = 0
   const lay = (part: Part, kind: Kind, w: number) => {
@@ -86,89 +86,43 @@ export function nudged({ key, shiftKey }: { key: string; shiftKey: boolean }, su
   return next === null || next === undefined ? next : clamp(Math.round(next * 10) / 10, 0, part.most)
 }
 
-/** A mark by itself, when its subject is open: as wide as it counts, but wide enough to read. */
-export interface Slot {
-  part: Part
-  x: number
-  w: number
-}
-export function slotsOf(parts: Part[], width: number, gap: number, wanted: number): Slot[] {
-  const room = width - gap * (parts.length - 1)
-  const least = Math.min(wanted, room / parts.length)
-  // The small ones take what they need, and the others share what is left by what they count.
-  let small = new Set<Part>()
-  let share = 0
-  for (;;) {
-    const rest = parts.filter((p) => !small.has(p))
-    share = (room - small.size * least) / (rest.reduce((n, p) => n + p.weight, 0) || 1)
-    const more = rest.filter((p) => p.weight * share < least - 1e-6)
-    if (!more.length || !rest.length) break
-    small = new Set([...small, ...more])
-  }
-  let x = 0
-  return parts.map((part) => {
-    const w = small.has(part) ? least : part.weight * share
-    const slot = { part, x, w }
-    x += w + gap
-    return slot
-  })
-}
-
-/** Where the beam of an open subject begins, below its name and its letters. */
-const OPEN = 60
-/** How wide the grade and the numbers at the end of a beam are. */
-const END = 168
-export const HEADER = 34
-export const FOOT = 30
+/** The beams begin under the headline, and end under the clock. */
+export const SIDE = 36
+/** How far the ground goes down: over one exam and its beam, or only over the words when there is no subject to it. */
+const bigAt = (s: Pick<Stage, 'h'>) => 338 + Math.round(clamp((s.h - 778) * 0.2, 0, 20))
+export const thickOf = (s: Pick<Stage, 'h'>) => Math.round(clamp(84 + (s.h - 778) * 0.17, 84, 104))
+export const bandOf = (s: Pick<Stage, 'h'>, beam: boolean) => (beam ? bigAt(s) + thickOf(s) + 58 : 276)
+/** What stands below the rows. */
+export const FOOT = 46
 export interface Row {
-  /** Its top, and how high all of it is. */
   y: number
   h: number
   /** Where its beam begins below that, and how thick it is. */
   beam: number
   thick: number
-  /** It has stepped back. */
-  slim: boolean
 }
 export interface Places {
   x: number
   width: number
-  top: number
-  /** What is below the last beam. */
-  foot: number
+  band: number
+  front: Row
   rows: Row[]
-  /** They don't all fit, so they scroll. */
+  foot: number
+  /** They don't all fit, so they scroll under the one in front. */
   long: boolean
-  /** The marks of the open subject, and what is below them. */
-  slots: number
-  slotHeight: number
-  below: number
-  end: number
 }
-/** All beams, one under the other. With one open (`at`) the others are a slim stack around it, as slim as its topics need. */
-export function beamPlaces(stage: Stage, count: number, at: number, topics = 0): Places {
-  const { free } = deskPlaces(stage)
-  const top = free.top + HEADER
-  const foot = free.bottom - FOOT + 14
-  const height = foot - 8 - top
-  const pitch = Math.max(58, Math.min(108, height / Math.max(1, count)))
-  const thick = Math.min(40, Math.max(28, pitch - 50))
-  const lines = Math.min(6, Math.ceil(topics / 3))
-  const slim = Math.min(26, Math.max(17, (height - 330 - lines * 34) / Math.max(1, count - 1)))
-  // The letters above all of them make room, because the open one has its own.
-  const start = at < 0 ? top : top - 28
-  const big = Math.max(260, foot - 8 - start - slim * (count - 1) - (count > 1 ? 18 : 0))
-  /** What the topics leave over goes to the marks. */
-  const spare = Math.max(0, big - OPEN - 246 - lines * 34)
-  const [ribbon, tall] = [44 + Math.min(52, spare * 0.3), 40 + Math.min(12, spare * 0.08)]
-  const slots = OPEN + 42 + ribbon
-  let y = start
-  const rows = Array.from({ length: count }, (_, i): Row => {
-    if (at < 0) return { y: top + i * pitch, h: pitch, beam: 27, thick, slim: false }
-    const open = i === at
-    const row = { y: open && i ? y + 8 : y, h: open ? big : slim, beam: open ? OPEN : 6, thick: open ? 42 : 11, slim: !open }
-    y = row.y + row.h + (open ? 10 : 0)
-    return row
-  })
-  return { x: free.left, width: free.right - free.left - END, top, foot, rows, long: at < 0 ? pitch * count > height + 1 : y > foot + 40, slots, slotHeight: tall, below: slots + tall + 70, end: free.bottom }
+/** One beam in front, all across the window, and the others below it on the same scale, each with its words over it. */
+export function beamPlaces(stage: Stage, rows: number, front: boolean): Places {
+  const band = bandOf(stage, front)
+  const foot = stage.h - FOOT
+  /** With no beam in front the letters of the grades stand over the rows. */
+  const top = band + (front ? 14 : 40)
+  const room = foot - top
+  const pitch = clamp(room / Math.max(1, rows), 46, 82)
+  const beam = pitch < 58 ? 25 : 30
+  const thick = pitch < 58 ? 11 : 15
+  return {
+    x: SIDE, width: stage.w - SIDE * 2, band, foot, front: { y: 0, h: band, beam: bigAt(stage), thick: thickOf(stage) },
+    rows: Array.from({ length: rows }, (_, i) => ({ y: top + i * pitch, h: pitch, beam, thick })), long: pitch * rows > room + 1,
+  }
 }

@@ -38,7 +38,7 @@ The colour of the needle (`--now`) is on a page only where now is: the line of t
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. Food and Money read across: their ground is one band with the line in it, and the table or the stairs have the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere (not in Outreach, whose cords are the days, nor in Money, whose stairs are). What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
+that is the page fills the rest. Food and Money read across: their ground is one band with the line in it, and the table or the stairs have the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere (not in Outreach, whose cords are the days, nor in Money, whose stairs are, nor in College). What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
 (`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
@@ -77,6 +77,10 @@ Everyone else lies below on the plate, each once, in at most three columns: toda
 
 ## Money
 The month is one flight of stairs across the whole window, a step a day, made of what was bought on it. The headline is what is left and for how many days, of the limit or of what came in; without either it is what was spent. What is still to come lies on the same drawing: a bill as a dashed step on its day with its own Paid, and with a limit the even way up to it, never another forecast. A day opens in its place, beside its step. Under the stairs is where it went, as one strip as wide as the month, with names only where there is room for them, and one line of who owes whom. Pulled out of the stairs or the strip, something is gone from the month and what stood on it sinks. No bars, no list of kinds, no red.
+
+## College
+One scale for the whole window. The exam or deadline that comes next stands in front as the headline, with its day, and its subject's beam runs under it from edge to edge, as tall as a hand: each mark in it with its words, the part this exam can bring open, and above it the letters with what each of them takes ("28 of 40"). Pull the end and it says what it comes to. The answers to it are one row: find time for it, put in its mark, hand it in; finding time and putting in a mark happen in that same row.
+The other subjects lie below on the same scale, slim, each once, by their day, and the grade lines run down through all of them and step aside where a subject has its own. Click one, or write about it, and it comes up and its beam grows. Where the semester can still end is one sentence at the foot that opens. What only makes sense at a letter is said at the letter. A guess has its `~`. No bars, no ranking, no red.
 
 ## The Calendar
 Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to

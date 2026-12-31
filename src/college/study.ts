@@ -42,10 +42,16 @@ export interface Coming {
   role: 'exam' | 'due'
   days: number
   course: Course | null
+  /** An exam that is over. */
+  over: boolean
+  /** The study to-dos for it, how many of them are done, and the next one. */
+  sessions: Todo[]
+  done: number
+  next: Todo | null
 }
-/** Everything ahead that is about a subject, or that is for college at least. The nearest first. */
-export function comingFor(store: Store, courses: Course[], today: string, hour: number): Coming[] {
-  return examsOf(store, today, hour).filter((e) => !e.over).map(({ todo, role, days }) => ({ todo, role, days, course: whose(todo.text, courses) }))
+/** Every exam and deadline that is about a subject, or that is for college at least. The nearest first. */
+export function eventsFor(store: Store, courses: Course[], today: string, hour: number): Coming[] {
+  return examsOf(store, today, hour).map((e) => ({ ...e, course: whose(e.todo.text, courses) }))
     .filter((c) => c.course || areaOf(c.todo.kind) === 'college').sort((a, b) => a.days - b.days)
 }
 

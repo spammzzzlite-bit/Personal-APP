@@ -79,8 +79,8 @@ export const groups: Group[] = [
   ] },
   { name: 'College', keys: [
     [['a to z'], 'A mark, like physics midsem 34/50, a topic, or a grade to reach'],
-    [['↑', '↓'], 'From subject to subject. With one open: the next one'],
-    [['Enter'], 'On a subject: opens it'],
+    [['↑', '↓'], 'From subject to subject. With one you brought to the front: the next one'],
+    [['Enter'], 'On a subject: brings it to the front'],
     [['←', '→'], 'On something still open: what if you got a little more or less. With Shift: 0.1'],
     [['Page Up', 'Page Down'], 'There: to the next grade, or the one before. Home and End: nothing, or all of it'],
     [['Delete'], 'There: supposes nothing any more'],

@@ -2,6 +2,7 @@ import type { PageId } from '../day/theme'
 import type { Stage } from '../layout'
 import { HEAD } from '../layout'
 import { lerp } from '../motion'
+import { bandOf as beamBand } from '../college/beam'
 import { deskPlaces } from '../health/places'
 import { bandOf } from '../outreach/lay'
 import { BAND } from '../patterns/places'
@@ -18,7 +19,7 @@ export const WORDS = 460
 /** How far the ground reaches down in the Calendar: the date, and what is now. */
 export const CALENDAR = 156
 
-export function foldOf(id: PageId, s: Stage, laid = false, broken = false): Fold {
+export function foldOf(id: PageId, s: Stage, laid: boolean | 'words' = false, broken = false): Fold {
   const { free } = deskPlaces(s)
   // A file that can't be read is said in the same place on every page, with all of its words on the ground.
   if (broken) return { band: HEAD, wide: WORDS, tall: free.bottom + 6 }
@@ -30,7 +31,9 @@ export function foldOf(id: PageId, s: Stage, laid = false, broken = false): Fold
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
   // One of them stands across the whole window, with everyone else under it.
-  if (id === 'outreach') return { band: bandOf(s, laid), wide: 0, tall: 0 }
+  if (id === 'outreach') return { band: bandOf(s, !!laid), wide: 0, tall: 0 }
+  // The exam that comes next has the whole width, with its beam. All semesters in one line have the words beside them.
+  if (id === 'college') return laid ? { band: beamBand(s, laid !== 'words'), wide: 0, tall: 0 } : { band: HEAD, wide: WORDS, tall: s.h }
   // What the bars show stands over them, on their plate.
   if (id === 'daily') return { band: HEAD, wide: WORDS, tall: free.bottom - 24 }
   // The drawer stands on the foot of the window.

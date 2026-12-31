@@ -11,7 +11,9 @@ import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { fitsScale, MOST_GRADES, USUAL, type Grade } from './grades'
 import { own } from './read'
+import { SemesterWords } from './Semester'
 import { stepOf, type Course } from './sums'
+import { Topics } from './Topics'
 import type { College, Picked } from './useCollege'
 
 /** The one small box beside what you clicked: a mark, a subject, a grade, an earlier semester, or a new subject. */
@@ -41,17 +43,22 @@ export function CollegeBox({ stage, it, picked }: { stage: Stage; it: College; p
   if (picked.is === 'mark') {
     const m = store.marks.find((x) => x.id === picked.id)
     const c = m && courses.find((x) => x.marks.includes(m))
-    return m && c ? box(m.id, `.college-world [data-slot="${id(m.id)}"] .slot-box, .college-world .stretch[data-id="${id(m.id)}"]`, m.name, <MarkBox it={it} mark={m} course={c} />) : null
+    return m && c ? box(m.id, `.college-world .stretch[data-id="${id(m.id)}"]`, m.name, <MarkBox it={it} mark={m} course={c} />) : null
   }
   if (picked.is === 'rest') {
     const c = by(picked.key)
-    return c ? box(`rest${c.key}`, `.college-world [data-slot^="rest:"] .slot-box, .college-world [data-course="${id(c.key)}"] .stretch[data-rest]`, `A mark in ${c.name}`, <NewMark it={it} course={c} />) : null
+    return c ? box(`rest${c.key}`, `.college-world [data-course="${id(c.key)}"] .stretch[data-rest]`, `A mark in ${c.name}`, <NewMark it={it} course={c} called={picked.name} />) : null
   }
   if (picked.is === 'subject') {
     const c = by(picked.key)
     return c ? box(`subject${c.key}`, `.college-world [data-course="${id(c.key)}"] .beam-credits`, c.name, <SubjectBox it={it} course={c} />) : null
   }
-  if (picked.is === 'grade') return box(`grade${picked.at}${picked.key}`, `.college-world .letters${picked.key ? '.own' : ':not(.own)'} [data-grade="${picked.at}"]`, 'A grade', <GradeBox it={it} at={picked.at} course={by(picked.key) ?? null} />)
+  if (picked.is === 'topics') {
+    const c = by(picked.key)
+    return c ? box(`topics${c.key}`, '.college-world .learn-all', `What there is to learn in ${c.name}`, <div className="box"><div className="box-name"><h2>{c.name}</h2><Close it={it} /></div><Topics it={it} course={c} /></div>) : null
+  }
+  if (picked.is === 'semester') return box('semester', '.college-world .semester-say', 'What the semester is made of', <div className="box"><div className="box-name"><h2>{it.over ? 'That semester' : 'This semester'}</h2><Close it={it} /></div><SemesterWords it={it} /></div>)
+  if (picked.is === 'grade') return box(`grade${picked.at}${picked.key}`, `.college-world [data-grade="${picked.at}"]`, 'A grade', <GradeBox it={it} at={picked.at} course={by(picked.key) ?? null} />)
   if (picked.is === 'term') {
     const t = store.terms.find((x) => x.id === picked.id)
     return t ? box(t.id, `.college-world [data-term="${id(t.id)}"]`, t.name, <TermBox it={it} id={t.id} />) : null
@@ -183,9 +190,9 @@ function MarkBox({ it, mark: m, course }: { it: College; mark: Mark; course: Cou
 }
 
 /** What isn't said yet becomes a mark. What it counts is what is left, until you say less. */
-function NewMark({ it, course }: { it: College; course: Course }) {
+function NewMark({ it, course, called = '' }: { it: College; course: Course; called?: string }) {
   const { unsaid } = it.sums.get(course.key)!
-  const [name, setName] = useState('')
+  const [name, setName] = useState(called)
   const [got, setGot] = useState<number | null>(null)
   const [most, setMost] = useState<number | null>(null)
   const [weight, setWeight] = useState<number | null>(unsaid)
@@ -244,8 +251,9 @@ function GradeBox({ it, at, course }: { it: College; at: number; course: Course 
         <span>Begins at <Dial value={cuts[at]} label="Begins at, of 100" least={0} most={100} step={1} onSet={(n) => n !== null && it.bend(course?.key ?? null, at, n, true)} /> of 100</span>
         {!course && <span>Is <Dial value={g.points} label="Grade points" least={0} most={LIMITS.points} step={1} onSet={(points) => points !== null && put(swap({ points }), `${g.name} is ${own(points)} points.`)} /> points</span>}
       </p>
-      <p>{course ? `Only in ${course.name}.` : it.guess ? 'In every subject without its own cut-offs. A guess until you set it.' : 'In every subject without its own cut-offs.'}</p>
+      <p>{course ? `Only in ${course.name}.${course.own ? '' : it.guess ? ' A guess until you set it.' : ''}` : it.guess ? 'In every subject without its own cut-offs. A guess until you set it.' : 'In every subject without its own cut-offs.'}</p>
       <div className="acts">
+        {course && <button type="button" className="act" {...still} onClick={() => it.setPicked({ is: 'grade', at, key: null })}>In every subject</button>}
         {course?.own && <button type="button" className="act" {...still} onClick={() => { it.setPicked(null); it.changeSubject(course, { cuts: undefined }, `${course.name} has the usual cut-offs again.`, `${course.name} has its own cut-offs again.`) }}>Use the usual ones</button>}
         {!course && scale.length < MOST_GRADES && <button type="button" className="act" {...still} onClick={more}>Add one below</button>}
         {!course && scale.length > 2 && <button type="button" className="act" {...still} onClick={() => { it.setPicked(null); put(scale.filter((_, i) => i !== at), `${g.name} is gone.`) }}>Delete</button>}
