@@ -18,7 +18,7 @@ describe('what is open', () => {
   it('asks nothing once all is there', () => expect(openNow({ hour: 23, has: all, uses: all, not: set() })).toEqual([]))
   it('names what you take, as long as it is short', () => {
     expect([questionOf('supplements', ['Creatine', 'Vitamin D3']), questionOf('supplements', ['Creatine']), questionOf('supplements', ['Creatine', 'Vitamin D3', 'Magnesium glycinate']), questionOf('sleep')])
-      .toEqual(['Creatine and Vitamin D3?', 'Creatine?', 'What did you take?', 'How did you sleep?'])
+      .toEqual(['Creatine and Vitamin D3?', 'Did you take Creatine?', 'What did you take?', 'How did you sleep?'])
   })
 })
 describe('what is usual', () => {

@@ -262,8 +262,9 @@ export function readLine(text: string, known: Known): Part[] {
     const meal = readMeal(piece, known)
     const offer = meal?.ready ? [] : near(piece, known)
     const own = pieces.length === 1 && known.asks ? offer.find((o) => /\d/.test(piece) && ANSWER[known.asks!]?.test(o.words)) : null
-    if (own) {
-      out.push(...readOne(own.words, known)!.map((p) => ({ ...p, words: piece })))
+    const answer = own && readOne(own.words, known)
+    if (answer) {
+      out.push(...answer.map((p) => ({ ...p, words: piece })))
       continue
     }
     if (offer.length) {

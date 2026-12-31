@@ -42,6 +42,7 @@ export function questionOf(ask: Ask, left: string[] = []): string {
   if (ask === 'weight') return 'What did you weigh?'
   if (ask === 'water') return 'How much did you drink?'
   if (ask === 'steps') return 'How far did you walk?'
+  if (left.length === 1 && left[0].length < 17) return `Did you take ${left[0]}?`
   const names = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)}` : left[0] ?? ''
   return names && names.length < 30 ? `${names}?` : 'What did you take?'
 }

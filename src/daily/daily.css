@@ -302,9 +302,11 @@
   transform: translateY(-50%);
 }
 .trip {
+  overflow: hidden;
   align-items: center;
 }
 .trip > i {
+  min-width: 0;
   flex: 0 1 130px;
   height: 3px;
   margin-left: -6px;

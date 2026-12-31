@@ -381,7 +381,7 @@ export function useHabits() {
   const hour = Math.floor(minutesNow() / 60)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const gaps = useMemo(() => openFor(has), [openFor, has, hour])
-  const asks = useMemo(() => (day === on && !weeks && !text && !editing ? gaps : []), [day, on, weeks, text, editing, gaps])
+  const asks = useMemo(() => (day === on && !weeks && !editing ? gaps : []), [day, on, weeks, editing, gaps])
 
   // The line for the whole day.
   /** What it has to know about a day to read it. */
@@ -679,7 +679,7 @@ export function useHabits() {
   }, [list, dosesBy])
 
   return useMemo(() => ({
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, asks, hand, trying, has, uses, offers, usuals4,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
@@ -688,7 +688,7 @@ export function useHabits() {
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, notNow, intoLine,
   }), [
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, asks, hand, trying, has, uses, offers, usuals4,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,

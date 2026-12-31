@@ -100,7 +100,7 @@ export function headOf(habits: Habits): string {
 const NUMBER = { water: 'Water', steps: 'Steps', supplements: 'Supplements' } as const
 /** Under the headline: how the question is answered, with the usual one press away, or how to get back to today. */
 export function Below({ habits, brief }: { habits: Habits; /** On a small window the buttons say enough. */ brief?: boolean }) {
-  const { day, today, pinned, weeks, ask, hand, trying, offers, early, blank, has, uses, unit } = habits
+  const { text, day, today, pinned, weeks, ask, hand, trying, offers, early, blank, has, uses, unit } = habits
   if (weeks) return <p>Click any day to write in it. Over the squares you can also pull.</p>
   if (day !== today) {
     const ago = daysBetween(day, today)
@@ -122,9 +122,9 @@ export function Below({ habits, brief }: { habits: Habits; /** On a small window
   const says = ask === 'supplements' ? 'Took all' : value && (trying ? value : `~${value}${ask === 'sleep' && early ? '' : ask === 'weight' ? ', as on the line' : ', as usual'}`)
   return (
     <>
-      {!brief && <p>{hand ? 'Up and down change it, Tab goes on without it.' : ask === 'supplements' ? 'Or click the ones you took.' : !says ? 'Just type the number.' : ask === 'sleep' ? 'The dots are your usual night. Pull, or write 1 to 9.' : ask === 'weight' ? 'The ring is where your line is. Pull it, or type it.' : 'The dashes are your usual. Pull them, or type it.'}</p>}
+      {!brief && <p>{text ? 'Or everything of today in one line.' : hand ? 'Up and down change it, Tab goes on without it.' : ask === 'supplements' ? 'Or click the ones you took.' : !says ? 'Just type the number.' : ask === 'sleep' ? 'The dots are your usual night. Pull, or write 1 to 9.' : ask === 'weight' ? 'The ring is where your line is. Pull it, or type it.' : 'The dashes are your usual. Pull them, or type it.'}</p>}
       <div className="acts asked">
-        {says && <button type="button" className="solid" {...still} onClick={habits.keepAsked}>{says}<kbd>Enter</kbd></button>}
+        {says && <button type="button" className="solid" {...still} onClick={habits.keepAsked}>{says}{!text && <kbd>Enter</kbd>}</button>}
         <button type="button" className="act" {...still} onClick={habits.notNow}>Not now</button>
         {ask === 'sleep' && habits.morning && <button type="button" className="act" {...still} onClick={habits.toYesterday}>Yesterday</button>}
       </div>

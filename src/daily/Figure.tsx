@@ -90,7 +90,7 @@ export function Figure<T>({ name, value, text: say, shown, held, live, typed, hi
         <span className="typing">
           <input
             className="big" autoFocus autoComplete="off" inputMode={keys} value={text} placeholder={hint} aria-label={`${name} that day`} data-puzzled={(!!text.trim() && !(meant && 'is' in meant)) || undefined} data-shown={asIs || undefined}
-            style={{ width: `${Math.max(7, text.length + 1.5)}ch` }}
+            style={{ width: text.length * 16 + 26 }}
             onFocus={(e) => e.target.select()} onChange={(e) => change(e.target.value)} onBlur={() => settle(false)}
             onKeyDown={(e) => {
               const way = { ArrowUp: 1, ArrowDown: -1 }[e.key] as 1 | -1 | undefined
@@ -101,7 +101,7 @@ export function Figure<T>({ name, value, text: say, shown, held, live, typed, hi
                 const [from, to] = [el.selectionStart ?? 0, el.selectionEnd ?? 0]
                 const whole = to - from === text.length
                 const next = step(text.trim() || hint, way, e.shiftKey, whole ? text.length : to)
-                if (next === null) return
+                if (next === null || next === text.trim()) return
                 change(next)
                 requestAnimationFrame(() => (whole ? el.select() : el.setSelectionRange(from, from)))
                 return

@@ -225,3 +225,14 @@ it('asks which one when two on the list fit', () => {
   const one = (text: string) => { const [p] = readLine(text, more); return p.is === 'dose' ? p.of.name : p.is === 'puzzle' ? p.offer?.map((o) => o.name).join(' or ') ?? '?' : p.is }
   expect(['vitamin', 'vit c', 'd3', 'omega', 'omega 3', 'fish oil', 'fish', 'fish curry', 'vitamin b'].map(one)).toEqual(['Vitamin D3 or Vitamin C', 'Vitamin C', 'Vitamin D3', 'Omega-3 fish oil', 'Omega-3 fish oil', 'Omega-3 fish oil', 'meal', 'meal', 'Vitamin D3? or Vitamin C?'])
 })
+it('takes a number alone as the answer to what the page asks', () => {
+  const known = worldAt('21:30').daily.knownOn(today)
+  const is = (text: string, asks: string) => { const [p] = readLine(text, { ...known, asks }); return p.is === 'puzzle' ? p.why : p.is === 'weight' ? p.value : p.is === 'steps' ? p.count : p.is === 'water' ? p.ml : p.is }
+  expect([is('72.9', 'weight'), is('8200', 'steps'), is('2.5', 'water'), is('750', 'water'), is('9k', 'steps')]).toEqual([72.9, 8200, 2500, 750, 9000])
+  // Half typed, or another number than the one that is asked for.
+  expect([is('72.', 'weight'), is('7', 'weight'), is('8200', 'weight'), is('72.9', 'steps')].every((x) => typeof x === 'string')).toBe(true)
+})
+it('never breaks on a line that is still being typed', () => {
+  const known = worldAt('21:30').daily.knownOn(today)
+  for (const [line] of LINES) for (let i = 1; i <= line.length; i++) for (const asks of ['weight', 'water', 'steps', undefined]) expect(readLine(line.slice(0, i), { ...known, asks }).length).toBeGreaterThanOrEqual(0)
+})
