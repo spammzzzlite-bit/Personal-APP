@@ -39,6 +39,7 @@ function moneySure(p: Part, world: World): number {
   if (!signed && COUNTS.test(p.words)) return 0
   // "physics exam 14" is no payment, but the fee for it is.
   if (!signed && EXAM.test(p.words) && !/\b(?:fees?|form|registration|paid|spent|books?)\b/i.test(p.words)) return 0
+  if (p.is === 'limit') return 0.95
   const n = p.amount / 100
   const ratio = signed ? null : p.words.match(RATIO)
   // "34/50" is a mark, and the 8 of "at 8" an hour.
@@ -64,7 +65,7 @@ function moneySure(p: Part, world: World): number {
 /** What is said about one of them: its day, which stands first except with a bill, and the rest. */
 function notesOf(p: Part, { notes }: Said) {
   const all = notes.map((n) => n.replace(/\.$/, ''))
-  return p.is === 'bill' ? { when: '', notes: all } : { when: all[0].replace(/^(?:Today|Yesterday|Tomorrow)\b/, (w) => w.toLowerCase()), notes: all.slice(1) }
+  return p.is === 'bill' || p.is === 'limit' ? { when: '', notes: all } : { when: all[0].replace(/^(?:Today|Yesterday|Tomorrow)\b/, (w) => w.toLowerCase()), notes: all.slice(1) }
 }
 const inside = (notes: string[]) => (notes.some(Boolean) ? ` (${notes.filter(Boolean).join('. ')})` : '')
 /** "chai 20", "dinner 900 with raj", "raj gave back 450", "wifi 450 every month on the 22nd" */

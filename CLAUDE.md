@@ -254,6 +254,12 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   workout opens it again.
 - A daily task (`Revise every day`) starts fresh each morning. Its days are worked out (`routinesOn`), and only a day that was ticked, moved or changed is
   saved, as a to-do with the id `routine_date`. No streaks, and a day that wasn't ticked doesn't go on to the next.
+- **A day in a line about what happened belongs to its own piece** (`wholeAside`, `piecesOf` in `words/when.ts`): "water 1L, slept 5h yesterday" is two days. In front, or alone at the end ("…, both yesterday"), it is for all of them. After saving, the page goes back to the day it was on.
+- **No word of a line vanishes**: what is saved and what stays in the line is what was typed, with a test over all lines (`tests/day.test.ts`). What is typed behind words that are there gets a space or a comma first (`behind`, `intoField` in `words/letters.ts`).
+- **A number is nobody's name in Outreach** ("mailed 5 founders" asks who they were), "a and b" are two letters unless an "and" may be in a name that is there, and "got a yes from" never makes somebody new.
+- **"limit 5000" in Money's line is the limit**, said before Enter. An address in a to-do's words is its link.
+- **A quarter of an hour of a to-do with steps is called after its next step** (`blockName` in `calendar/days.ts`), with the whole behind it.
+- **A plain class name (`.x {`) belongs to one area** (`tests/names.test.ts`, with the few that are shared on purpose).
 - **What has no hour is in his own order** (`order.ts`): until he pulls something that is the order it was written in, something new comes last and daily tasks behind it. A place is a number on the scale of `created`, so one pull changes one to-do. Never sort by a hidden score.
 - **Small steps** (`steps.ts`) are for what is too big to begin: "outline, graphs, conclusion", or one after the other. Only the next one is shown, with small strokes for how far it is. No dates, no nesting. The last one asks whether all of it is done, never decides it.
 - `src/todos/useTodos.ts` is the one place that changes to-dos. Home and the Calendar share it, and its undo.

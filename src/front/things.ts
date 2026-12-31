@@ -71,7 +71,7 @@ export function thingsOn(w: World, turn: number, hour: number): Thing[] {
     const [from, to] = b.did ?? b.plan!
     const lasts = !!b.workout || !!b.todo?.minutes || !!b.todo?.did
     put({
-      key: b.id, as: lasts ? 'band' : 'baton', place: b.workout || b.kind === 'gym' ? 'gym' : b.area === 'health' ? 'daily' : b.area, at: base + from, to: base + (lasts ? to : from), hour: from, done: !!b.did, title: b.title, todo: b.todo,
+      key: b.id, as: lasts ? 'band' : 'baton', place: b.workout || b.kind === 'gym' ? 'gym' : b.area === 'health' ? 'daily' : b.area, at: base + from, to: base + (lasts ? to : from), hour: from, done: !!b.did, title: b.todo?.text ?? b.title, todo: b.todo,
       about: b.workout ? `Until ${clock(to, true)}, ${durationText(b.workout.minutes)}.` : lasts ? `Until ${clock(to, true)}${b.did ? ', done' : base + to < hour ? ', still open' : ''}.` : b.did ? 'Done.' : base + to < hour ? 'Still open.' : 'Planned.',
     })
   }

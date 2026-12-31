@@ -37,6 +37,17 @@ export function addressOf(raw: string): string | null {
     return (u.protocol === 'http:' || u.protocol === 'https:') && whole.length <= 2000 && (u.hostname.includes('.') || u.hostname === 'localhost') ? whole : null
   } catch { return null }
 }
+/** The first address in some words, and the words without it. Null when there is none, or nothing but it. */
+export function linkIn(text: string): { text: string; link: string } | null {
+  const safe = text.replace(/\S+/g, (w) => (RUNS.test(w) ? ' '.repeat(w.length) : w))
+  for (const m of safe.matchAll(ADDRESS)) {
+    const link = addressOf(m[0])
+    if (!link) continue
+    const rest = `${text.slice(0, m.index).replace(/[\s(<["“:–-]+$/, '').replace(/\s+(?:at|on|via|from)$/i, '')} ${text.slice(m.index + bare(m[0]).length).replace(/^[)>\]"”]+/, '')}`.replace(/\s+/g, ' ').trim()
+    return /[\p{L}\p{N}]/u.test(rest) ? { text: rest, link } : null
+  }
+  return null
+}
 interface Line { text: string; links: string[]; item: boolean }
 /** Takes the addresses out of a piece of text. What stood before each of them is kept beside it. */
 function cut(text: string): { text: string; links: { link: string; before: string }[] } {

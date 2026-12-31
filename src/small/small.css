@@ -1464,7 +1464,7 @@
   padding: 10px 0 12px;
   border-top: 1px solid var(--rule);
 }
-.s-row-name {
+.s-meal-name {
   display: flex;
   gap: 10px;
   align-items: center;
@@ -1475,11 +1475,11 @@
   font-size: 14px;
   text-align: left;
 }
-.s-row-name b {
+.s-meal-name b {
   font-size: 16px;
   font-weight: 600;
 }
-.s-ate [data-open] .s-row-name b {
+.s-ate [data-open] .s-meal-name b {
   color: var(--on-desk);
   font-weight: 700;
 }
@@ -1888,7 +1888,7 @@
   stroke: var(--rule);
   stroke-width: 1;
 }
-.s-hang {
+.s-fall {
   stroke: var(--edge);
   stroke-width: 1;
 }

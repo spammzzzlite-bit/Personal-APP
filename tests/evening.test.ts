@@ -300,7 +300,7 @@ const TABLE: Record<Page, [typed: string, first: string][]> = {
   todos: [
     ['how to become an AI PM https://docs.google.com/document/d/1x', '→ Later: How to become an AI PM | for later, Google Docs'],
     ['later: that ramen place', '→ Later: That ramen place | for later'],
-    ['apply at https://orbit.example/jobs friday', 'Apply at https://orbit.example/jobs, tomorrow'],
+    ['apply at https://orbit.example/jobs friday', 'Apply, tomorrow'],
     ['learn docker', 'Learn docker, any time today'],
     ['maths assignment due friday', 'Maths assignment, tomorrow'],
     ['study physics 2h', 'Study physics, any time today, 2 h'],

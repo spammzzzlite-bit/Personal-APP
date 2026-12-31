@@ -83,9 +83,11 @@ export function LimitPick({ it }: { it: Money }) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const { limit, sign } = it
-  const read = readAmount(typed)
+  // Nothing is less than nothing.
+  const read = /[-−]/.test(typed) ? null : readAmount(typed)
   const set = () => {
-    if (read) it.setLimit(read)
+    if (!read) return
+    it.setLimit(read)
     setOpen(false)
   }
   return (

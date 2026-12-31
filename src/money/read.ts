@@ -14,6 +14,8 @@ export type Part = { words: string } & (
   /** Money between you and someone, neither spent nor earned. `all` when you named no amount and it is what was open. */
   | { is: 'settle'; date: string; who: string; amount: number; way: 'got' | 'gave'; all?: boolean }
   | { is: 'bill'; what: string; amount: number; kind: string; every: Bill['every']; from: string; next: string; said: boolean; instead?: Bill }
+  /** The most for a month, from this one on. */
+  | { is: 'limit'; what: string; amount: number; was: number | null }
   /** It can't be read, or could mean two things. It is never guessed. */
   | { is: 'puzzle'; why: string }
 )
@@ -53,6 +55,8 @@ export interface Known {
   tell?: boolean
   /** Words you said are no one, folded: "auto 80 with luggage". */
   things?: Set<string>
+  /** The limit there is now. */
+  limit?: number | null
   /** The exercises you do, folded. */
   lifts?: Set<string>
 }
@@ -592,12 +596,23 @@ export function piecesOf(text: string, today: string, people: string[] = []): st
 }
 
 /** Reads the whole line. All of it happens here, and nothing is saved. */
+const LIMIT = /^\s*(?:(?:set|change|make|raise|lower)\s+)?(?:(?:my|the|a)\s+)?(?:new\s+)?(?:month(?:ly|['’]?s)?\s+)?(?:limit|budget)\s*(?:(?:is|to|of|at|now|=|:)\s*)*([-−+]?)\s*(?:[₹$€£¥]|rs\.?|inr)?\s*([-−]?)(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:\/-|rs\.?|rupees?|₹)?\s*(?:(?:a|per|\/|each|every)\s*month|monthly|for\s+(?:the|this)\s+month)?[\s.!]*$/i
+/** "limit 5000": the most for a month, and nothing that was bought. */
+function readLimit(words: string, known: Known): Part | null {
+  const m = words.match(LIMIT)
+  if (!m) return null
+  const amount = Math.round(Number(m[3].replace(/,/g, '')) * (m[4] ? 1000 : 1) * 100)
+  if (/[-−]/.test(m[1] + m[2]) || !amount) return { is: 'puzzle', words, why: 'A limit is more than nothing. Like limit 5000.' }
+  return amount > LIMITS.money * 100 ? { is: 'puzzle', words, why: 'That is more than can be written down.' } : { is: 'limit', words, what: 'Limit', amount, was: known.limit ?? null }
+}
 export function readMoney(text: string, known: Known): Part[] {
   const out: Part[] = []
   let day: string | null = null
   // Everyone named in the line counts as known for the rest of it.
   let people = known.people
   for (const piece of piecesOf(text, known.today, known.people)) {
+    const limit = readLimit(piece, known)
+    if (limit) { out.push(limit); continue }
     // "yesterday: chai 20, auto 80": a day in front holds for what follows.
     const alone = new Rest(` ${piece.replace(/[:\s]+$/, '')} `)
     const only = takeDay(alone, known.today)

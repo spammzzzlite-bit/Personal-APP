@@ -7,8 +7,11 @@ import { addDays, daysBetween, EARLY, fromKey, LAST } from '../data/dates'
 import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { didOf, placeOf, planOf, routinesOn } from '../todos/when'
 import { inOrder } from '../todos/order'
+import { FIRST, stepOf } from '../todos/steps'
 import { areaOf, roleOf } from '../todos/words'
 
+/** A quarter of an hour of something with steps is only its next one: "Collect the numbers, of Finish the club deck". */
+export const blockName = (t: Todo) => { const next = t.minutes === FIRST && !t.done ? stepOf(t) : null; return next ? `${next.step.text}, of ${t.text}` : t.text }
 /** A class on one date. */
 export interface Slot {
   lesson: Lesson
@@ -108,7 +111,7 @@ export function makeDays(store: Store, today: string, hour: number) {
     const exams = list.filter((x) => isBig(x.t) && (roleOf(x.t) === 'exam' || !x.t.done)).map((x) => (x.loose && x.t.time ? { ...x.t, time: null } : x.t))
     const rest = list.filter((x) => !(isBig(x.t) && (roleOf(x.t) === 'exam' || !x.t.done)))
     const blocks: Block[] = [
-      ...rest.filter((x) => !x.loose).map(({ t }): Block => ({ id: t.id, title: t.text, kind: t.kind, area: areaOf(t.kind), plan: planOf(t), did: didOf(t), todo: t })),
+      ...rest.filter((x) => !x.loose).map(({ t }): Block => ({ id: t.id, title: blockName(t), kind: t.kind, area: areaOf(t.kind), plan: planOf(t), did: didOf(t), todo: t })),
       ...workouts.filter((w) => w.date === date).map((w): Block => {
         const t = byWorkout.get(w.id)
         const from = minutesOf(w.start) / 60

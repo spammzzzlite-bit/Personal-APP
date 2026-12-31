@@ -33,6 +33,7 @@ export function sayPart(p: Part, known: Known, owes: Map<string, number>): Said 
     return sum
   }
   const when = 'date' in p ? [[known.tell || p.date !== known.day ? dayName(p.date, known.today) : '', 'time' in p && p.time ? clockText(p.time) : ''].filter(Boolean).join(', ')].filter(Boolean).map((w) => `${w}.`) : []
+  if (p.is === 'limit') return { what: 'The most for a month', amount: p.amount, notes: [`From this month on.${p.was !== null && p.was !== p.amount ? ` It replaces ${text(p.was)}.` : p.was === p.amount ? ' It is that already.' : ''}`] }
   if (p.is === 'bill') {
     return { what: p.what, amount: p.amount, kind: { id: p.kind, way: 'out' }, notes: [
       `A bill, ${everyText(p)}. ${p.said ? 'First' : p.instead ? 'Next' : 'You named no day, so it is first'} due ${dayName(p.next, known.today).replace(/^To/, 'to')}.`,
@@ -82,6 +83,7 @@ export function doneText(parts: Exclude<Part, { is: 'puzzle' }>[], sign: string)
   if (parts.length > 1) return `${parts.length} things written down.`
   const [p] = parts
   if (p.is === 'settle') return `${moneyText(p.amount, sign)} ${p.way === 'got' ? 'from' : 'to'} ${nameText(p.who)} written down.`
+  if (p.is === 'limit') return `At most ${moneyText(p.amount, sign)} a month, from this one on.`
   const name = p.what.length > 26 ? `${p.what.slice(0, 24).trimEnd()}…` : p.what
   return p.is === 'bill' ? `${name} is one of your bills now.` : `${name}, ${moneyText(p.amount, sign)}, written down.`
 }

@@ -24,6 +24,14 @@ export type Out = Extract<Part, { is: 'spend' }>
 const now = () => new Date().toISOString()
 const short = (t: string) => (t.length > 26 ? `${t.slice(0, 24).trimEnd()}…` : t)
 
+/** The limit of the month there is now, and of all after it. */
+function limitStep(limits: Limit[], today: string, value: number | null): Step {
+  const m = monthOf(today)
+  const was = limits.find((l) => l.id === `limit-${m}`) ?? null
+  const is: Limit = { id: `limit-${m}`, created: was?.created ?? now(), date: `${m}-01`, value: value === null ? null : money(value), changed: now() }
+  return step('limits', was, is)
+}
+
 export function useMoney() {
   const store = useStore()
   const { workouts, spends, settles, bills, limits, settings } = store
@@ -88,7 +96,7 @@ export function useMoney() {
   /* The line */
   /** "/swiggy" looks for words and writes nothing. */
   const query = words.startsWith('/') ? fold(words.slice(1)) : null
-  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned, things: new Set(notPeople), lifts: new Set(workouts.flatMap((w) => (w.lifts ?? []).map((l) => fold(l.name)))) }), [workouts, today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, notPeople, words])
+  const known = useMemo<Known>(() => ({ today, day: pinned ?? today, now: minutesNow(), sign, people, balances, kindFor, bills, spends, tell: !!monthAt || !!pinned, limit: limitIn(limits, monthOf(today)), things: new Set(notPeople), lifts: new Set(workouts.flatMap((w) => (w.lifts ?? []).map((l) => fold(l.name)))) }), [workouts, today, pinned, sign, people, balances, kindFor, bills, spends, monthAt, notPeople, words, limits])
   const parts = useMemo(() => {
     if (query !== null || !words.trim()) return []
     return readMoney(words, known).map((p) => ('kind' in p ? { ...p, kind: puts[`${p.is === 'income' ? 'in' : 'out'} ${fold(p.what)}`] ?? p.kind } : p))
@@ -167,7 +175,7 @@ export function useMoney() {
   const keep = useCallback((parts: Part[]): boolean => {
     const good = parts.filter((p): p is Exclude<Part, { is: 'puzzle' }> => p.is !== 'puzzle')
     if (!good.length || good.length < parts.length) return false
-    const steps: Step[] = good.map((p) => (p.is === 'spend' ? step('spends', null, spendOf(p)) : p.is === 'income' ? step('spends', null, incomeOf(p)) : p.is === 'settle' ? step('settles', null, settleOf(p)) : step('bills', p.instead ?? null, billOf(p))))
+    const steps: Step[] = good.map((p) => (p.is === 'spend' ? step('spends', null, spendOf(p)) : p.is === 'income' ? step('spends', null, incomeOf(p)) : p.is === 'settle' ? step('settles', null, settleOf(p)) : p.is === 'limit' ? limitStep(limits, today, p.amount) : step('bills', p.instead ?? null, billOf(p))))
     act(steps, doneText(good, sign), good.length > 1 ? 'All of it taken back.' : 'Taken back.')
     const on = good.flatMap((p) => (p.is === 'spend' ? [p.date] : []))
     if (on.length) {
@@ -175,7 +183,7 @@ export function useMoney() {
       if (pinned && !on.includes(pinned)) setPinned(null)
     }
     return true
-  }, [act, sign, land, pinned, setPinned])
+  }, [act, sign, land, pinned, setPinned, limits, today])
   const enter = useCallback(() => {
     if (query !== null || !parts.length) return
     if (!keep(parts)) return setStuck(true)
@@ -247,10 +255,7 @@ export function useMoney() {
     setAiming(null)
     const m = monthOf(today)
     if (value === limitIn(limits, m)) return
-    const id = `limit-${m}`
-    const was = limits.find((l) => l.id === id) ?? null
-    const is: Limit = { id, created: was?.created ?? now(), date: `${m}-01`, value: value === null ? null : money(value), changed: now() }
-    act([step('limits', was, is)], value === null ? 'No limit any more.' : `At most ${text(value)} a month, from ${monthName(m, today)} on.`, value === null ? 'The limit is back.' : 'The limit is as it was.')
+    act([limitStep(limits, today, value)], value === null ? 'No limit any more.' : `At most ${text(value)} a month, from ${monthName(m, today)} on.`, value === null ? 'The limit is back.' : 'The limit is as it was.')
   }, [act, limits, today, text])
   const setSign = useCallback((value: string) => {
     const was = settings.find((s) => s.id === 'currency') ?? null

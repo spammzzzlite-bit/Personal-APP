@@ -43,7 +43,7 @@ export function MoneyPane({ look: { parts, reads, left }, world }: { look: Extra
     <>
       {date && <Part name={`Spent ${dayIn(date, today)}`}><Big then={was ? text(was + add.get(date)!) : undefined}>{text(was || add.get(date)!)}</Big><Week world={world} date={date} add={add} /></Part>}
       {parts.length > 0 && (
-        <Part name={date ? 'New' : parts[0].is === 'bill' ? 'A bill' : parts[0].is === 'income' ? 'Came in' : 'Between you'}>
+        <Part name={date ? 'New' : parts[0].is === 'bill' ? 'A bill' : parts[0].is === 'income' ? 'Came in' : parts[0].is === 'limit' ? 'Your limit' : 'Between you'}>
           {reads.map((r, i) => <div key={i}><Pair name={r.what} strong>{text(r.amount)}</Pair>{(parts.length === 1 || r.notes.length > 1) && <p className="any-note">{r.notes.join(' ')}</p>}</div>)}
         </Part>
       )}

@@ -5,15 +5,14 @@ import { setChoice } from '../data/store'
 import { step } from '../health/useUndo'
 import { timeOf } from '../health/workouts'
 import { bitName, learnable, learnOn, toDay, toLater, type Bit } from '../later/day'
-import { stepOf } from '../todos/steps'
+import { FIRST, stepOf } from '../todos/steps'
 import type { TodoState } from '../todos/useTodos'
 import { isOld, sinceOn, whenText } from '../todos/when'
 import { inOrder } from '../todos/order'
 import type { Days } from './days'
 import { freeFrom, type Queued } from './queued'
 
-/** A first step is only to begin, and a part to learn is short too. */
-const FIRST = 15
+/** A part to learn is short too. */
 const LEARN = 30
 /** The day on which nothing from Later is to be offered. */
 const NOT = 'learn-not'

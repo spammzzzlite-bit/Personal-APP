@@ -56,7 +56,9 @@ export function Telling({ it, lead, as, k, width, height, past, plain }: { it: O
   const more = lit === null ? null : told.find((t) => t.i === lit) ?? null
   const place = more && words.find((w) => w.i === lit)
   const up = more ? more.way === 'reply' || more.way === 'met' : false
-  const rows = height > 230 ? 3 : 2
+  /** In a low window there is room for two lines of each, between what stands above the cord and the answers below it. */
+  const low = height <= 230
+  const rows = low ? 2 : 3
   return (
     <div className="o-telling" data-plain={plain || undefined} data-holding={!!hand || undefined} style={{ width, height }}>
       <i className="o-today" style={{ left: axis.now }}><b>Today</b></i>
@@ -71,7 +73,7 @@ export function Telling({ it, lead, as, k, width, height, past, plain }: { it: O
         {words.map((w) => {
           const t = is.touches[w.i]
           return (
-            <p key={w.i} data-way={t.way} data-up={w.up || undefined} data-last={t === told.at(-1) || undefined} data-back={(lit !== null && lit !== w.i) || undefined} data-trial={trial?.i === w.i || undefined} style={{ left: w.left, width: w.width, ...(w.up ? { bottom: height / 2 + 40 } : { top: height / 2 + 40 }) }}>
+            <p key={w.i} data-way={t.way} data-up={w.up || undefined} data-last={t === told.at(-1) || undefined} data-back={(lit !== null && lit !== w.i) || undefined} data-trial={trial?.i === w.i || undefined} style={{ left: w.left, width: w.width, maxHeight: (rows + 1) * 20, ...(w.up ? { bottom: height / 2 + 40 } : { top: height / 2 + 40 }) }}>
               <b>{t.way === 'reply' ? 'They' : t.way === 'met' ? 'You talked' : t.way === 'sent' ? 'You' : 'Note'}<i>{day(t.date)}</i></b>
               {t.text && <span style={{ WebkitLineClamp: rows, lineClamp: rows, maxHeight: rows * 20 }}>{t.text}</span>}
             </p>
@@ -83,7 +85,7 @@ export function Telling({ it, lead, as, k, width, height, past, plain }: { it: O
         {planned && !seen && x !== null && <p className="o-pull" style={{ right: 24, top: height / 2 + 20 }}>{planned.what}, {day(next!)}</p>}
       </div>
       {more && !hand && (plain || !place || (more.text?.length ?? 0) * 6.9 > place.width * (rows - 0.3)) && (
-        <p className="o-more" aria-live="polite" style={{ left: clamp(xOf(axis, more.date) - 160, 20, width - 340), ...(up || height < 150 ? { bottom: height / 2 + 34 } : { top: height / 2 + 34 }) }}><b>{saidWay[more.way]}</b><i>{day(more.date)}</i>{more.text && <span>{more.text}</span>}</p>
+        <p className="o-more" aria-live="polite" style={{ left: clamp(xOf(axis, more.date) - (low ? 310 : 160), 20, width - (low ? 640 : 340)), ...(low && !plain ? { maxWidth: 620, maxHeight: 80, overflow: 'hidden' } : {}), ...(up || height < 150 ? { bottom: height / 2 + 34 } : { top: height / 2 + 34 }) }}><b>{saidWay[more.way]}</b><i>{day(more.date)}</i>{more.text && <span style={low && !plain ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: rows, lineClamp: rows, overflow: 'hidden' } : undefined}>{more.text}</span>}</p>
       )}
       {hand && <b className="o-hand" data-done={hand.done || undefined} style={{ left: clamp(hand.x, 90, width - 90), bottom: height / 2 + 30 }}>{hand.done ? 'Done' : dayName(hand.date, today)}<span>{hand.done ? '' : daysBetween(today, hand.date) > 1 ? `in ${daysBetween(today, hand.date)} days` : ''}</span></b>}
     </div>

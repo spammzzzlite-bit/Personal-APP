@@ -113,7 +113,7 @@ function TheRows({ food }: { food: FoodState }) {
     <div className="s-ate">
       {rows.map((r) => (
         <section key={r.id} aria-label={r.name} data-open={r.open || undefined} data-ahead={r.ahead || undefined}>
-          <button type="button" className="s-row-name" disabled={r.ahead || !steady} aria-label={`Something else for ${r.name.toLowerCase()}`} {...still} onClick={() => food.writeFor(r.id)}><b>{r.name}</b>{!r.ahead && steady && <span>something else</span>}</button>
+          <button type="button" className="s-meal-name" disabled={r.ahead || !steady} aria-label={`Something else for ${r.name.toLowerCase()}`} {...still} onClick={() => food.writeFor(r.id)}><b>{r.name}</b>{!r.ahead && steady && <span>something else</span>}</button>
           {r.meals.length > 0 && <ol>{r.meals.map((m) => <OneMeal key={m.id} food={food} meal={m} from={lines.get(m.id)!.from} to={lines.get(m.id)!.to} most={held ?? most} onHold={(on) => setHeld(on ? most : null)} />)}</ol>}
           {r.open && !meals.length && TRIES.map((t) => <span key={t} className="s-usual"><button type="button" className="again" {...still} onClick={() => writeIn(food, t)}><span><b>{t}</b><small>write this</small></span></button></span>)}
           {offered(r).map((o) => (

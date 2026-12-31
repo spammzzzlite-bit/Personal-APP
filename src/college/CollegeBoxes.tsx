@@ -10,7 +10,7 @@ import { byTab } from '../health/useDays'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { fitsScale, MOST_GRADES, USUAL, type Grade } from './grades'
-import { own } from './read'
+import { own, subjectIn } from './read'
 import { SemesterWords } from './Semester'
 import { stepOf, type Course } from './sums'
 import { Topics } from './Topics'
@@ -287,12 +287,14 @@ function NewSubject({ it }: { it: College }) {
   const [credits, setCredits] = useState<number | null>(null)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => input.current?.focus({ preventScroll: true }), [])
-  const words = name.trim().replace(/^./, (x) => x.toUpperCase())
+  const typed = subjectIn(name)
+  const words = typed.name.replace(/^./, (x) => x.toUpperCase())
+  const has = typed.credits !== null && typed.credits <= LIMITS.credits ? typed.credits : credits
   const twice = it.courses.some((c) => c.key === words.toLowerCase())
   return (
-    <form className="box" onSubmit={(e) => { e.preventDefault(); if (!words || twice) return; it.setPicked(null); it.addSubject(words, credits) }}>
+    <form className="box" onSubmit={(e) => { e.preventDefault(); if (!words || twice) return; it.setPicked(null); it.addSubject(words, has) }}>
       <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Design project" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
-      <p className="says"><span>Has <Dial live value={credits} label="Credits" least={0} most={LIMITS.credits} step={1} onSet={setCredits} /> credits</span></p>
+      <p className="says"><span>Has <Dial live value={has} label="Credits" least={0} most={LIMITS.credits} step={1} onSet={(n) => { setCredits(n); if (typed.credits !== null) setName(typed.name) }} /> credits</span></p>
       <p>{twice ? 'There is one with that name already.' : 'For something without a class. The names in your timetable are here by themselves.'}</p>
       <div className="acts">
         <button type="submit" className="solid" disabled={!words || twice}>Add</button>

@@ -5,6 +5,8 @@ export function readSteps(text: string): TodoStep[] {
   const parts = text.split(/\s*(?:[\n;]|,(?!\d)|->|→|\bthen\b)\s*/i)
   return parts.map((p) => p.replace(/^\s*(?:\d{1,2}[.)]|[-*•])\s+/, '').replace(/^and\s+/i, '').trim().slice(0, 200)).filter((p) => /[\p{L}\p{N}]/u.test(p)).map((p) => ({ text: p.replace(/^\p{Ll}/u, (c) => c.toUpperCase()), done: false }))
 }
+/** So long is a first step: only to begin. */
+export const FIRST = 15
 /** Adds steps behind the ones there are, as many as there is room for. */
 export const withSteps = (t: Todo, more: TodoStep[]): TodoStep[] => [...(t.steps ?? []), ...more].slice(0, MOST_STEPS)
 

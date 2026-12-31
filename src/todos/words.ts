@@ -1,3 +1,4 @@
+import { linkIn } from '../later/read'
 import type { AreaId } from '../modules'
 import { addDays } from '../data/dates'
 import { minutesOf, timeOf } from '../health/workouts'
@@ -59,6 +60,8 @@ export interface Read {
   minutes?: number
   kind: string
   role?: string
+  /** The address that stood among the words. */
+  link?: string
   /** "mon wed fri": every day it is for, `date` being the first. */
   dates?: string[]
   /** "every day": the days of the week it comes back on. */
@@ -116,6 +119,12 @@ const hindi = (t: string, was: boolean) => {
 /** "friday: laundry" says the day of what stands behind it. */
 const SAID_FIRST = /^(\s*(?:(?:on|next|this)\s+)?(?:today|tonight|tomorrow|tmrw?|yesterday|kal|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?))\s*:\s+/i
 export function readTodo(typed: string, today: string, now: number, aim: Aim = { date: today }): Read | null {
+  // An address is its link. Its numbers are no hours, and its words no part of the name.
+  const own = /\.\w/.test(typed) ? linkIn(typed) : null
+  const read = own && readWords(own.text, today, now, aim)
+  return read ? { ...read, link: own.link } : readWords(typed, today, now, aim)
+}
+function readWords(typed: string, today: string, now: number, aim: Aim): Read | null {
   typed = typed.replace(SAID_FIRST, '$1 ')
   const tense = tenseOf(typed)
   // What is only wanted has not happened, wherever it is written.

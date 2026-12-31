@@ -66,6 +66,25 @@ function fits(words: string[], name: string): boolean {
   if (words.length === 1 && initials(name).includes(words[0])) return true
   return words.length <= all.length && words.every((w, i) => all[i].startsWith(w))
 }
+/** "endsem 60/80 ds": the initials, or the whole first word, of only one subject at the end of a mark. */
+function lastOf(rest: Rest, courses: Course[]): Course | null {
+  const m = rest.text.match(/\d\s*%?\s+(?:in\s+|for\s+|of\s+)?(?:the\s+|my\s+)?(\p{L}{2,})(?=(?:\s+\d+(?:[.,]\d+)?\s*%)?[\s.!]*$)/iu)
+  const word = m?.[1].toLowerCase()
+  if (!word || /^(?:cr|am|pm|th|st|nd|rd)$/.test(word)) return null
+  const list = courses.filter((c) => initials(c.name).includes(word) || (wordsOf(c.name)[0] === word && !GENERIC.has(word)))
+  if (list.length !== 1) return null
+  const from = m!.index! + m![0].search(/\s/)
+  rest.text = ` ${rest.text.slice(0, from).trim()}${rest.text.slice(m!.index! + m![0].length).trimEnd()} `
+  return list[0]
+}
+const creditsIn = (r: Rest) => r.take(new RegExp(`${N}\\s*(?:credits?|cr|units?)\\b`, 'i')) ?? r.take(new RegExp(`\\b(?:credits?|units?)\\s*(?:is\\s+|are\\s+|=\\s*)?${N}`, 'i'))
+/** "Chemistry 3 credits": a name, and what it counts when that is said with it. */
+export function subjectIn(typed: string): { name: string; credits: number | null } {
+  const r = new Rest(` ${typed} `)
+  const credits = creditsIn(r)
+  const name = credits ? r.text.replace(/^[\s,]+|[\s,(]+$/g, '') : typed.trim()
+  return { name, credits: credits && value(credits[1]) }
+}
 /** The subjects that so many words can mean. "mathematics" is only maths when nothing begins like that. */
 function meant(words: string[], courses: Course[]): Course[] {
   const exact = courses.filter((c) => wordsOf(c.name).join(' ') === words.join(' '))
@@ -175,7 +194,6 @@ export function readLine(typed: string, known: Known): Understood | null {
 
   // A new subject: "add Design project 3 credits"
   const added = line.match(/^(?:add|new|\+)\s+(?:(?:a\s+)?subject\s+)?(.+)$/i)
-  const creditsIn = (r: Rest) => r.take(new RegExp(`${N}\\s*(?:credits?|cr|units?)\\b`, 'i')) ?? r.take(new RegExp(`\\b(?:credits?|units?)\\s*(?:is\\s+|are\\s+|=\\s*)?${N}`, 'i'))
   const fresh = (words: string): Understood => {
     const r = new Rest(` ${words} `)
     const credits = creditsIn(r)
@@ -196,7 +214,7 @@ export function readLine(typed: string, known: Known): Understood | null {
 
   const what = rest.take(/\s(?:what )?if\b/i)
   // What stands behind it is about the open subject, unless its first words are another one's.
-  const course = takeCourse(rest, courses) ?? open
+  const course = takeCourse(rest, courses) ?? lastOf(rest, courses) ?? open
   if (course === 'two') return puzzle(`That could be ${join(courses.filter((c) => fits(wordsOf(line).slice(0, 1), c.name)).map((c) => c.name)).replace(/ and (?=[^ ]+[^,]*$)/, ' or ')}. Say a little more of its name.`)
   if (!course) {
     const offer = likelyMeant(line, courses)

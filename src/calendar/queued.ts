@@ -44,7 +44,7 @@ export function soonOn(day: Day, hour: number): Queued | null {
   if (!next) return null
   const [from, to] = next.plan!
   const why = from > hour ? `${inMinutes(from - hour)}, at ${clock(from, true)}` : next.todo!.minutes ? `Now, until ${clock(to, true)}` : `Now, from ${clock(from, true)}`
-  return { id: next.id, title: next.title, kind: next.kind, todo: next.todo, timed: true, why }
+  return { id: next.id, title: next.todo!.text, kind: next.kind, todo: next.todo, timed: true, why }
 }
 
 /** An ordinary thing whose hour went by is open like any other. It would come along to the next day, so it doesn't leave this one either. */

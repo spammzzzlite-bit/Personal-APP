@@ -20,7 +20,7 @@ export const TRIES = ['Kite Labs growth intern', 'wrote to Kite Labs', 'Kite Lab
 export function OutreachPanel({ stage, title, onBackups, links, it }: PanelProps & { it: Outreach }) {
   useSomewhere('.o-answers button', '.outreach h1')
   const [over, setOver] = useState<Wish | null>(null)
-  if (it.store.problem) return <Unreadable store={it.store} title={title} onBackups={onBackups} />
+  if (it.store.problem) return <div className="o-broken"><Unreadable store={it.store} title={title} onBackups={onBackups} /></div>
   const open = !!it.opened
   const { front, today, leads } = it
   const { shown, offer } = calmOf(it)

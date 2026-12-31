@@ -3,6 +3,7 @@ import { MOST_PARTS, MOST_STEPS, type Slip, type SlipPart, type Todo, type TodoS
 import type { Step } from '../health/useUndo'
 import { comesAlong } from '../todos/when'
 import { kindOf, roleOf } from '../todos/words'
+import { addressOf, hasLink, linkIn } from './read'
 import { nameOf, partName } from './say'
 
 /*
@@ -64,7 +65,10 @@ export function toLater(t: Todo, slips: Slip[], now: { date: string; time: strin
   if (had && t.from!.part !== undefined && !t.steps) return [out]
   if (had && t.from!.part === undefined) return [out, ...follow(slips, { ...t, done: null }, now.date, now.at)]
   const parts = t.steps?.map((s): SlipPart => ({ text: s.text, ...(s.link ? { link: s.link } : {}), done: s.done ? now.date : null }))
-  const slip: Slip = { id: crypto.randomUUID(), date: now.date, time: now.time, name: t.text, ...(t.link ? { link: t.link } : {}), ...(parts ? { parts } : {}), ...(t.kind === 'study' ? { must: true } : {}), done: null, created: now.at, changed: now.at }
+  // An address that stands in its words is its link.
+  const own = t.link ? null : linkIn(t.text) ?? (addressOf(t.text.trim()) && hasLink(t.text) && !/\s/.test(t.text.trim()) ? { text: '', link: addressOf(t.text.trim())! } : null)
+  const link = t.link ?? own?.link
+  const slip: Slip = { id: crypto.randomUUID(), date: now.date, time: now.time, ...(own && !own.text ? {} : { name: own?.text ?? t.text }), ...(link ? { link } : {}), ...(parts ? { parts } : {}), ...(t.kind === 'study' ? { must: true } : {}), done: null, created: now.at, changed: now.at }
   return [out, { list: 'slips', was: null, is: slip }]
 }
 

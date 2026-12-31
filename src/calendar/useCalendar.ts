@@ -250,7 +250,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (!planning) return []
     const [day, next] = [days.on(today), days.on(tomorrow)]
     const missed = day.blocks.filter((b) => b.todo && !b.did && !b.todo.routine && b.plan![1] <= hour)
-    const there = (title: string) => next.blocks.some((b) => b.title === title) || next.tasks.some((t) => t.text === title)
+    const there = (title: string) => next.blocks.some((b) => (b.todo?.text ?? b.title) === title) || next.tasks.some((t) => t.text === title)
     const ordinary = (t: Todo) => !['study', 'gym', 'walk', 'people', 'care', 'meal'].includes(t.kind)
     return [
       ...day.tasks.filter((t) => !t.done && !t.routine).map((todo) => ({ todo, again: false })),
