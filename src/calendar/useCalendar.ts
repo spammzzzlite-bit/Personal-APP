@@ -18,6 +18,10 @@ import { saidOf, stepsOf } from './laid'
 import { layDay } from './lay'
 import { layLine } from './line'
 import { isAsked } from '../words/ask'
+import { inOrder } from '../todos/order'
+import { readSteps, stepOf, withSteps } from '../todos/steps'
+import { behind, hoursFor, lengthFor, nextHour, queueOf, type Queued } from './queued'
+import { clock } from '../data/derive'
 
 export type View = 'day' | 'week' | 'timetable'
 export const views: { id: View; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'timetable', name: 'Timetable' }]
@@ -29,6 +33,7 @@ export interface Left {
   /** Study or the gym: it stays on its day, and tomorrow gets one of its own. */
   again: boolean
 }
+export const FROM = 'From today'
 /** Something tomorrow could have, one click away. */
 export interface Idea {
   id: string
@@ -42,6 +47,10 @@ export interface Idea {
 }
 /** From this hour on you are asked what you did, and not what you plan. */
 export const EVENING = 20
+/** A letter that does something at once is given back to the word when another one follows this soon. */
+const QUICK = 900
+/** The one of the queue that is meant: you went to it with the keys, or the pointer is on it. */
+export interface On { id: string; by: 'key' | 'hand' }
 /** A spot in a day. Without an hour it is on the sill. */
 export interface Spot {
   date: string
@@ -88,6 +97,16 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const [pointed, setPointed] = useState<string | null>(null)
   /** What was pulled along the day while its line is still being written, by its words. */
   const [slid, setSlid] = useState<ReadonlyMap<string, number>>(new Map())
+  /** It is written beside the spot you clicked, and otherwise in the line at the top. */
+  const [beside, setBeside] = useState(false)
+  /** The one of the queue that the keys work on. null is the first. */
+  const [on, setOnly] = useState<On | null>(null)
+  /** What was just given an hour. It stays where it stood until you go on, so that the next one is a key away. */
+  const [given, setGiven] = useState<{ id: string; at: number } | null>(null)
+  /** What you left where it is while planning tomorrow. */
+  const [passed, setPassed] = useState<ReadonlySet<string>>(new Set())
+  /** The box opens with this answer. */
+  const [asks, setAsks] = useState<'day' | null>(null)
   const timetable = useTimetable(todos)
   // What it was on may be gone, or say something else now.
   useEffect(() => setPointed(null), [todos.turn])
@@ -151,6 +170,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setPointed(null)
     setNoting(null)
     setHold(null)
+    setAsks(null)
   }, [cancelTodo])
   // Nothing is being written any more.
   useEffect(() => {
@@ -160,6 +180,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setMuscles(null)
     setTicking(null)
     setSlid(new Map())
+    setBeside(false)
   }, [text])
   // Put down some other way, it isn't on its way any more either.
   const holding = !!picked || !!todos.picked
@@ -198,6 +219,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setFollowed(null)
     setAt(null)
     setView('day')
+    setPassed(new Set())
     setPlanning(on)
   }, [drop, setSaid])
   const setMode = useCallback((to: Mode) => {
@@ -320,6 +342,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     }
     setTaken(id)
     setPart(at)
+    setBeside(!!spot)
     todos.start({ text: p.text, kind: p.kind, role: p.role, aim })
   }, [around, days, facing, mode, show, store, timetable, today, todos, tomorrow])
 
@@ -387,8 +410,9 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     else if (c.hour !== undefined) from = c.hour
     if (w) return moveWorkout(w, { date, from: from!, minutes, rough })
     put(todos.picked!, { date, from, minutes, rough })
-    if (planning) cancelTodo()
-  }, [act, around, cancelTodo, left, moveWorkout, picked, planning, put, store.workouts, today, todos.picked, tomorrow])
+    if (planning || asks) cancelTodo()
+    setAsks(null)
+  }, [act, around, asks, cancelTodo, left, moveWorkout, picked, planning, put, store.workouts, today, todos.picked, tomorrow])
 
   /** Saves what you were writing. A workout you did goes to Health like any other. */
   const logGym = useCallback((of: { date: string; time: string; minutes?: number; rough?: boolean }, list: Muscle[]) => {
@@ -404,8 +428,13 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const putUp = useCallback(() => {
     // A question is answered where it is typed, and never saved.
     if (!todos.picked && text && isAsked(text)) return
+    /** The same words on the same day at the same hour are there already. */
+    const there = (d: { text: string; date: string; time?: string | null; past?: boolean }) => !d.past && todos.list.some((t) => t.date === d.date && !t.done && (t.time ?? null) === (d.time ?? null) && t.text.toLowerCase() === d.text.toLowerCase())
     if (laid) {
-      act(stepsOf(laid, store, today), ...saidOf(laid, today))
+      const fresh = { ...laid, strokes: laid.strokes.filter((s) => !there(s)), loose: laid.loose.filter((x) => !there(x)), kept: laid.kept.filter((d) => d.dates || d.every || !there(d)) }
+      const steps = stepsOf(fresh, store, today)
+      if (steps.length) act(steps, ...saidOf(fresh, today))
+      else setSaid('All of that is there already.')
       // What couldn't be laid stays in the line.
       cancelTodo()
       if (laid.left.length) todos.begin(laid.left.join(', '), aim ?? undefined)
@@ -413,6 +442,11 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     }
     const d = todos.draft
     if (!d) return
+    if (!todos.picked && !ticking && !d.every && !d.dates && there(d)) {
+      cancelTodo()
+      setSaid(`${d.text} is there already, ${whenText(d, today)}.`)
+      return onAdded(d)
+    }
     if (d.kind === 'gym' && d.past && !todos.picked) {
       const list = muscles ?? musclesIn(d.text, store, today)
       if (list && d.time) {
@@ -426,7 +460,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       }
     }
     onAdded(todos.add())
-  }, [act, aim, cancelTodo, laid, logGym, muscles, onAdded, store, text, ticking, today, todos])
+  }, [act, aim, cancelTodo, setSaid, laid, logGym, muscles, onAdded, store, text, ticking, today, todos])
 
   /** It happened. A plan for the gym becomes the workout itself, and only asks what you trained if it doesn't say. */
   const tick = useCallback((t: Todo) => {
@@ -498,6 +532,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     setNoting(null)
     const now = minutesNow() / 60
     const done = spot.date < today || (spot.date === today && mode === 'did' && (!to || to.from < now))
+    setBeside(true)
     todos.begin('', to ? { date: to.date, time: timeOf(Math.round(to.from * 60)), minutes: Math.max(5, Math.round(to.long * 60)), done } : { date: spot.date, time: null, done })
   }, [landing, lasts, finding, session, picked, noting, hold, drop, moveWorkout, put, todos, cancelTodo, laid, refine, mode, today])
 
@@ -531,26 +566,27 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   /** What tomorrow could have: what is left from today, and what you did on that day last week. */
   const ideas = useMemo((): Idea[] => {
     if (!planning) return []
-    const mine = left.map((l): Idea => ({ id: l.todo.id, title: l.todo.text, kind: l.todo.kind, note: 'from today', todo: l.todo, again: l.again }))
+    const mine = left.map((l): Idea => ({ id: l.todo.id, title: l.todo.text, kind: l.todo.kind, note: FROM, todo: l.todo, again: l.again }))
     const same = (a: Idea, kind: string, title: string) => a.title.toLowerCase() === title.toLowerCase() || (kind === 'gym' && a.kind === 'gym')
     const before = lastWeek(days, tomorrow, today, minutesNow()).filter((o) => o.date === tomorrow && !mine.some((m) => same(m, o.kind, o.text)))
-    return [...mine, ...before.map((o): Idea => ({ id: o.id, title: o.text, kind: o.kind, note: `last ${fromKey(tomorrow).toLocaleDateString(undefined, { weekday: 'long' })}`, offer: o }))]
-  }, [days, left, planning, today, tomorrow])
+    const all = [...mine, ...before.map((o): Idea => ({ id: o.id, title: o.text, kind: o.kind, note: `Last ${fromKey(tomorrow).toLocaleDateString(undefined, { weekday: 'long' })}`, offer: o }))]
+    return all.filter((x) => !passed.has(x.id))
+  }, [days, left, passed, planning, today, tomorrow])
   /** Adds them to tomorrow: at the same hour if that is free, near it if not, and without one if they never had one. */
-  const bring = useCallback((some: Idea[]) => {
+  const bring = useCallback((some: Idea[], own?: number) => {
     const now = stamp()
     const full = busy(tomorrow, false)
     const steps = some.map((x) => {
       const old = x.todo && store.todos.find((t) => t.id === x.todo!.id)
       if (x.todo && !x.again) {
         const { did: _, rough: _rough, time: _time, ...rest } = x.todo
-        return step('todos', old ?? null, { ...rest, date: tomorrow, time: null, changed: now })
+        return step('todos', old ?? null, { ...rest, date: tomorrow, time: own === undefined ? null : timeOf(Math.round(own * 60)), changed: now })
       }
       const kind = x.kind
       const minutes = x.offer?.minutes ?? x.todo?.minutes ?? usualMinutes(store, kind)
       const time = x.offer?.time ?? x.todo?.time
-      const at = time ? minutesOf(time) / 60 : null
-      const open = at !== null && full.every(([a, b]) => at + minutes / 60 <= a + 0.02 || at >= b - 0.02)
+      const at = own ?? (time ? minutesOf(time) / 60 : null)
+      const open = at !== null && (own !== undefined || full.every(([a, b]) => at + minutes / 60 <= a + 0.02 || at >= b - 0.02))
       const hour = open ? at : roughly(at !== null ? partOf(at) : usualPart(store, kind), minutes, full)
       full.push([hour, hour + minutes / 60])
       const base = { id: crypto.randomUUID(), text: x.title, kind, ...(x.todo?.for !== undefined ? { for: x.todo.for } : {}) }
@@ -561,8 +597,135 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     act(steps, steps.length > 1 ? `${steps.length} added to tomorrow.` : `${some[0].title}, ${whenText(only.is as Todo, today)}.`, steps.length > 1 ? `${steps.length} taken back.` : `${some[0].title} taken back.`)
   }, [act, busy, store, today, tomorrow])
 
+  /* ---------- What has no hour, one after the other ---------- */
+
+  const seen = planning ? tomorrow : date
+  const queue = useMemo((): Queued[] => {
+    const day = days.on(seen)
+    const it = given && todos.list.find((t) => t.id === given.id && t.date === seen && t.time)
+    const from = it ? minutesOf(it.time!) / 60 : 0
+    const list = queueOf(day, hour, it ? { todo: it, at: given.at, why: [clock(from, true), behind(day, from, it.id)].filter(Boolean).join(', ') } : null)
+    return planning ? [...ideas.map((x): Queued => ({ id: x.id, title: x.title, kind: x.kind, idea: x.id, ...(x.todo ? { todo: x.todo } : {}), why: x.note })), ...list] : list
+  }, [days, seen, hour, given, todos.list, planning, ideas])
+  const setOn = useCallback((to: On | null) => {
+    setOnly((was) => (was?.id === to?.id && was?.by === to?.by ? was : to))
+    // You went on, so what just got its hour goes to its place.
+    setGiven((g) => (g && g.id !== to?.id ? null : g))
+  }, [])
+  // It may be gone, or another day is there.
+  useEffect(() => { if (on && !queue.some((x) => x.id === on.id)) setOnly(null) }, [on, queue])
+  useEffect(() => setGiven(null), [seen, view])
+  const first = queue.find((x) => !x.exam) ?? null
+  /** The keys stay where they were: on the one that comes up in its place. */
+  const goOn = useCallback((x: Queued) => {
+    const at = queue.findIndex((q) => q.id === x.id)
+    const next = queue.slice(at + 1).find((q) => !q.exam) ?? queue.slice(0, at).filter((q) => !q.exam).at(-1)
+    setOn(on && next ? { id: next.id, by: 'key' } : null)
+  }, [on, queue, setOn])
+  /** Done. With steps it is the next step that is done, and the last one asks about the whole. */
+  const finish = useCallback((x: Queued) => {
+    if (given?.id === x.id) return goOn(x)
+    if (x.idea) { goOn(x); return bring(ideas.filter((i) => i.id === x.idea)) }
+    if (!x.todo || x.exam || seen > today) return
+    const next = stepOf(x.todo)
+    if (next) return todos.tickStep(x.todo, next.at)
+    goOn(x)
+    tick(x.todo)
+  }, [bring, given, goOn, ideas, seen, tick, today, todos])
+  /** Tomorrow, or from a day to come back to today. What tomorrow could have is left where it is. */
+  const defer = useCallback((x: Queued) => {
+    if (x.exam) return
+    goOn(x)
+    if (x.idea) return setPassed((was) => new Set(was).add(x.idea!))
+    const t = x.todo!
+    todos.move({ ...t, date: seen }, { date: seen > today ? today : addDays(today, 1), time: t.time, ...(t.rough ? { rough: true } : {}) })
+  }, [goOn, seen, today, todos])
+  /** The hour it would get: the next free one, and the one after that when it has one. */
+  const hourFor = useCallback((x: Queued): { from: number; long: number } | null => {
+    if (x.exam) return null
+    const long = x.todo ? lengthFor(x.todo, store) : ideas.find((i) => i.id === x.idea)?.offer?.minutes ?? 60
+    const from = nextHour(hoursFor(days.on(seen), long, minutesNow() / 60, x.idea ? undefined : x.id), !x.idea && x.todo?.time ? minutesOf(x.todo.time) / 60 : null)
+    return from === null ? null : { from, long: long / 60 }
+  }, [days, ideas, seen, store])
+  const giveHour = useCallback((x: Queued) => {
+    const to = hourFor(x)
+    if (!to) return setSaid(x.exam ? null : 'Nothing is free any more on this day.')
+    if (x.idea) { goOn(x); return bring(ideas.filter((i) => i.id === x.idea), to.from) }
+    if (given?.id !== x.id) setGiven({ id: x.id, at: Math.max(0, queue.findIndex((q) => q.id === x.id)) })
+    setOnly((was) => was ?? { id: x.id, by: 'hand' })
+    todos.move({ ...x.todo!, date: seen }, { date: seen, time: timeOf(Math.round(to.from * 60)) })
+  }, [bring, given, goOn, hourFor, ideas, queue, seen, setSaid, todos])
+  /** Opens its box with the month in it. */
+  const another = useCallback((t: Todo) => {
+    pickUp(todos.list.find((x) => x.id === t.id) ?? t)
+    setAsks('day')
+  }, [pickUp, todos.list])
+  /** To another place in your order. `to` counts only what can be ordered. */
+  const orderly = useMemo(() => days.on(seen).tasks.filter((t) => !t.done).sort(inOrder), [days, seen])
+  const reorder = useCallback((id: string, to: number) => todos.reorder(orderly, id, Math.max(0, Math.min(to, orderly.length - 1))), [orderly, todos])
+  const addSteps = useCallback((t: Todo, words: string) => {
+    const more = readSteps(words)
+    if (more.length) todos.setSteps(t, withSteps(t, more), more.length > 1 ? `${more.length} steps for ${t.text}.` : `${more[0].text}, a step of ${t.text}.`, 'The steps are as they were.')
+  }, [todos])
+
+  /** The letters of the queue that were just pressed, and may have been the beginning of a word. */
+  const pressed = useRef<{ keys: string; when: number; back: (() => void)[] }>({ keys: '', when: 0, back: [] })
+  /** Enter, Space, T, D, H, Delete and the arrows for the one of the queue that is meant. */
+  const queueKey = (e: KeyboardEvent, el: HTMLElement): boolean => {
+    if (view !== 'day' || picked || noting || offering || el.closest('[data-answer]')) return false
+    const button = el.closest('button, a, [role="slider"]')
+    if (button && !button.closest('.queue')) return false
+    const at = on && queue.find((x) => x.id === on.id)
+    const down = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+    if (down) {
+      const list = queue.filter((x) => !x.exam)
+      if (!list.length) return false
+      if (e.altKey) {
+        const it = at ?? first
+        const i = orderly.findIndex((t) => t.id === it?.id)
+        if (i < 0) return true
+        reorder(it!.id, i + down)
+        setOn({ id: it!.id, by: 'key' })
+        return true
+      }
+      const i = at ? list.indexOf(at) : 0
+      setOn({ id: list[Math.max(0, Math.min(list.length - 1, i + down))].id, by: 'key' })
+      return true
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false
+    const low = e.key.toLowerCase()
+    const when = performance.now()
+    if (when - pressed.current.when > QUICK) pressed.current = { keys: '', when, back: [] }
+    const { keys, back } = pressed.current
+    const acts = /^[tdh]$/.test(low)
+    // "tell mom": what T did is taken back, and the word has all its letters. "th…" is the same with two of them.
+    if (keys && /^\p{L}$/u.test(e.key) && (!acts || !on)) {
+      pressed.current = { keys: '', when, back: [] }
+      for (const f of back.reverse()) f()
+      todos.begin(keys + e.key)
+      return true
+    }
+    // Without going to one, only Enter means the first: a letter begins something new.
+    const it = at ?? (e.key === 'Enter' ? first : null)
+    if (!it || !['Enter', ' ', 'ArrowRight', 'Delete', 't', 'd', 'h'].includes(e.key.length === 1 ? low : e.key)) return false
+    // With the pointer only resting on one, the arrow still goes to the next day.
+    if (e.key === 'ArrowRight' && on?.by !== 'key') return false
+    if (e.repeat) return true
+    const letter = (does: () => void, undo: () => void) => { does(); pressed.current = { keys: keys + e.key, when, back: [...back, undo] } }
+    if (!acts) pressed.current = { keys: '', when, back: [] }
+    if (e.key === 'Enter' || e.key === ' ') finish(it)
+    else if (e.key === 'ArrowRight') defer(it)
+    else if (e.key === 'Delete') { if (it.todo && !it.idea) { goOn(it); todos.remove(it.todo) } }
+    else if (low === 't') letter(() => defer(it), () => (it.idea ? setPassed((was) => new Set([...was].filter((id) => id !== it.idea))) : todos.undo()))
+    else if (low === 'h') { if (hourFor(it)) letter(() => giveHour(it), () => { todos.undo(); setGiven(null) }); else giveHour(it) }
+    else if (it.todo && !it.idea) letter(() => another(it.todo!), drop)
+    return true
+  }
+
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
+    // Whatever comes between two letters ends the word.
+    if (e.key.length > 1 || e.ctrlKey || e.metaKey || e.altKey) pressed.current = { keys: '', when: 0, back: [] }
     if (el.closest('[role="dialog"]')) return false
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(el.tagName === 'INPUT' && (el as HTMLInputElement).value)) {
       if (!todos.undoable) return false
@@ -576,8 +739,19 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) return true
     }
     if (e.key === 'Enter' && (el.matches('[data-todo]') || (laid && !el.closest('button')))) return putUp(), true
-    if (e.ctrlKey || e.metaKey || e.altKey || el.tagName === 'INPUT') return false
+    if (el.tagName === 'INPUT') {
+      const idle = el.matches('.cal-line input') && !text
+      if (idle && (e.key === 'Escape' || e.key === 'ArrowDown') && !e.altKey) {
+        el.blur()
+        if (e.key === 'ArrowDown' && first) setOn({ id: first.id, by: 'key' })
+        return true
+      }
+      return false
+    }
+    if (text === null && queueKey(e, el)) return true
+    if (e.ctrlKey || e.metaKey || e.altKey) return false
     if (e.key === 'Escape' && text === null) {
+      if (on) return setOn(null), (el.closest('.queue') ? el.blur() : undefined), true
       if (picked) return drop(), true
       if (noting) return setNoting(null), true
       if (offering) return setOffering(false), true
@@ -592,14 +766,15 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (week) return by(view === 'day' ? week : week / 7), true
     if (e.key === 'Home') return setAt(null), true
     return false
-  }, [todos, timetable, view, text, picked, hold, drop, offering, noting, planning, at, by, putUp, laid])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todos, timetable, view, text, picked, hold, drop, offering, noting, planning, at, by, putUp, laid, on, queue, first, orderly, finish, defer, giveHour, hourFor, another, reorder, goOn, setOn])
 
   return useMemo(
     () => ({
-      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide,
-      point: setPointed, look, show, by, plan, offer: setOffering, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, setNoting, setHold, key,
+      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly,
+      setOn, finish, defer, giveHour, hourFor, another, reorder, addSteps, point: setPointed, look, show, by, plan, offer: setOffering, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, setNoting, setHold, key,
     }),
-    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, key],
+    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly, setOn, finish, defer, giveHour, hourFor, another, reorder, addSteps, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, key],
   )
 }
 export type Calendar = ReturnType<typeof useCalendar>

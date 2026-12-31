@@ -10,7 +10,8 @@ import { areaOf } from '../todos/words'
 import { examSpan, type Block, type Day, type Exam, type Offer, type Slot } from './days'
 import { Check, Icon } from './Icon'
 import { aboutBlock, aboutSlot, examNote, examWhen, monthDay, nameOf, range } from './say'
-import { CLASSES, freeLane, pack, stretch, wide, type Item } from './shapes'
+import { onSteps } from './names'
+import { classesTall, freeLane, NAMES, pack, stretch, wide, type Item } from './shapes'
 
 /** Something that isn't there yet: typed, pointed at, or in your hand. */
 export interface Ghost {
@@ -64,7 +65,9 @@ interface Props {
   landed: string | null
   picked: string | null
   burst: string | null
-  /** Free time before the exam you are finding time for. */
+  /** The hour it is, on today. */
+  hour: number
+  /** Free time that opens: before the exam you are finding time for, or under what is in your hand. */
   lit: Span[] | null
   offers: Offer[] | null
   exams: Exam[]
@@ -77,80 +80,86 @@ export const inkOf = (kind: string) => inks(areaOf(kind))
 
 interface Bar {
   key: string
-  as: 'block' | 'class' | 'exam' | 'offer'
+  as: 'block' | 'exam' | 'offer'
   at: Span
   x: number
   w: number
   title: string
   time: string
   block?: Block
-  slot?: Slot
   exam?: Exam
   offer?: Offer
   plan?: { x: number; w: number }
 }
 
+/** Where everything on a day stands: the classes on top with their names on steps, and the rest in lanes. The day view asks this first how tall its hours have to be. */
+export function placeDay(stage: Stage, day: Day, big: boolean, offers: Offer[] | null, exams: Exam[], h: number) {
+  const { x0 } = axis(stage)
+  const most = big ? NAMES.day.most - (stage.h < 820 ? 1 : 0) : NAMES.week.most
+  const size = (t: string) => wide(t, big ? 14 : 12.5, 600) + 6
+  const names = new Map(onSteps(day.slots.filter((s) => big || !s.off).map((s) => ({ key: s.lesson.id, name: s.lesson.name, x: hourX(stage, s.from) })), size, most, stage.w - 20).map((n) => [n.key, n]))
+  const top = classesTall(names.size ? Math.max(...[...names.values()].map((n) => n.row)) + 1 : 0, big)
+  const least = big ? 14 : 12
+  const bars: Bar[] = [
+    ...day.blocks.map((block): Bar => {
+      const at = block.did ?? block.plan!
+      const place = stretch(stage, at[0], at[1], least)
+      const { plan, did, workout, todo } = block
+      const differs = plan && did && (workout || todo?.minutes !== undefined) && (Math.abs(plan[0] - did[0]) > 0.04 || Math.abs(plan[1] - did[1]) > 0.04) ? stretch(stage, plan[0], plan[1]) : null
+      const rough = workout?.rough || (todo?.rough && !todo.did)
+      const long = !!workout || !!todo?.minutes || !!todo?.did
+      return { key: block.id, as: 'block', at, ...place, title: block.title, time: `${rough ? '~ ' : ''}${long ? range(...at) : clock(at[0], true)}`, block, ...(differs ? { plan: { x: differs.x - place.x, w: differs.w } } : {}) }
+    }),
+    ...day.exams.flatMap((todo): Bar[] => {
+      const at = examSpan(todo)
+      const exam = exams.find((e) => e.todo.id === todo.id)
+      return at && exam ? [{ key: todo.id, as: 'exam', at, ...stretch(stage, at[0], at[1], least), title: todo.text, time: at[1] > at[0] ? range(...at) : clock(at[0], true), exam }] : []
+    }),
+    ...(offers ?? []).map((offer): Bar => {
+      const at: Span = [hourOf(offer.time), hourOf(offer.time) + offer.minutes / 60]
+      return { key: offer.id, as: 'offer', at, ...stretch(stage, at[0], at[1], least), title: offer.text, time: range(...at), offer }
+    }),
+  ]
+  const beyond = (b: Bar) => (b.plan ? Math.max(0, b.plan.x + b.plan.w - b.w) : 0)
+  const items = bars.map((b): Item => {
+    const lead = big && b.block?.todo && day.off <= 0 ? 29 : b.as === 'offer' || (!big && b.block?.did) ? 24 : 0
+    const after = beyond(b)
+    // The end of its plan shows between it and its words, if that is close by.
+    return { key: b.key, x: b.x, w: b.w, after: after < 70 ? after : 0, text: (big ? Math.max(wide(b.title, 15.5, 650), wide(b.time, 13)) + 24 : wide(b.title, 13.5, 600) + 14) + lead }
+  })
+  const placed = pack(items, big ? 24 : x0 - 4, big ? stage.w - 16 : stage.w - 20, big ? 4 : 2, big ? Math.max(4, Math.floor((h - top - 2) / 41)) : 2)
+  return { bars, items, placed, names, top }
+}
+
+/** What is being written lies in the lanes that are free, names included, and moves nothing that is there. */
+export function layStrokes(stage: Stage, big: boolean, strokes: Stroke[] | null, items: Item[], placed: ReturnType<typeof pack>) {
+  if (!strokes) return []
+  const [own, at] = [[...items], new Map(placed.at)]
+  let lanes = placed.lanes
+  return strokes.map((s) => {
+    const from = hourOf(s.time)
+    const place = stretch(stage, from, from + s.minutes / 60, 14)
+    const time = `${s.rough ? '~ ' : ''}${range(from, from + s.minutes / 60)}`
+    const text = big ? Math.max(wide(s.text, 15.5, 650), wide(time, 13)) + 24 : wide(s.text, 13.5, 600) + 14
+    const side: 'in' | 'right' | 'left' = text <= place.w ? 'in' : place.x + place.w + text <= stage.w - 16 ? 'right' : 'left'
+    const lane = freeLane(own, { at, lanes }, side === 'left' ? place.x - text : place.x, side === 'in' ? place.w : place.w + text)
+    own.push({ key: s.key, ...place, text })
+    at.set(s.key, { lane, side, room: side === 'in' ? place.w : text })
+    lanes = Math.max(lanes, lane + 1)
+    return { s, time, lane, side, room: text, ...place }
+  })
+}
+
 /** One day along its hours: every plan and everything done is a bar, with its name in it or beside it. */
-export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, shown, hands, ghost, strokes, held, landed, picked, burst, lit, offers, exams }: Props) {
+export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, shown, hands, ghost, strokes, held, landed, picked, burst, hour, lit, offers, exams }: Props) {
   const { x0, x1 } = axis(stage)
-  const { bars, items, placed } = useMemo(() => {
-    const least = big ? 14 : 12
-    const bars: Bar[] = [
-      ...(big ? [] : day.slots.filter((s) => !s.off).map((slot): Bar => ({ key: slot.lesson.id, as: 'class', at: [slot.from, slot.to], ...stretch(stage, slot.from, slot.to, least), title: slot.lesson.name, time: '', slot }))),
-      ...day.blocks.map((block): Bar => {
-        const at = block.did ?? block.plan!
-        const place = stretch(stage, at[0], at[1], least)
-        const { plan, did, workout, todo } = block
-        const differs = plan && did && (workout || todo?.minutes !== undefined) && (Math.abs(plan[0] - did[0]) > 0.04 || Math.abs(plan[1] - did[1]) > 0.04) ? stretch(stage, plan[0], plan[1]) : null
-        const rough = workout?.rough || (todo?.rough && !todo.did)
-        const long = !!workout || !!todo?.minutes || !!todo?.did
-        return { key: block.id, as: 'block', at, ...place, title: block.title, time: `${rough ? '~ ' : ''}${long ? range(...at) : clock(at[0], true)}`, block, ...(differs ? { plan: { x: differs.x - place.x, w: differs.w } } : {}) }
-      }),
-      ...day.exams.flatMap((todo): Bar[] => {
-        const at = examSpan(todo)
-        const exam = exams.find((e) => e.todo.id === todo.id)
-        return at && exam ? [{ key: todo.id, as: 'exam', at, ...stretch(stage, at[0], at[1], least), title: todo.text, time: at[1] > at[0] ? range(...at) : clock(at[0], true), exam }] : []
-      }),
-      ...(offers ?? []).map((offer): Bar => {
-        const at: Span = [hourOf(offer.time), hourOf(offer.time) + offer.minutes / 60]
-        return { key: offer.id, as: 'offer', at, ...stretch(stage, at[0], at[1], least), title: offer.text, time: range(...at), offer }
-      }),
-    ]
-    const beyond = (b: Bar) => (b.plan ? Math.max(0, b.plan.x + b.plan.w - b.w) : 0)
-    const items = bars.map((b): Item => {
-      const lead = big && b.block?.todo && day.off <= 0 ? 29 : b.as === 'offer' || (!big && b.block?.did) ? 24 : 0
-      const after = beyond(b)
-      // The end of its plan shows between it and its words, if that is close by.
-      return { key: b.key, x: b.x, w: b.w, after: after < 70 ? after : 0, text: (big ? Math.max(wide(b.title, 15.5, 650), wide(b.time, 13)) + 24 : wide(b.title, 13.5, 600) + 14) + lead }
-    })
-    const placed = pack(items, big ? 24 : x0 - 4, big ? stage.w - 16 : stage.w - 20, big ? 4 : 2, big ? Math.max(4, Math.floor((h - (day.slots.length ? CLASSES + 12 : 12) - 2) / 41)) : 2)
-    return { bars, items, placed }
-  }, [stage, day, big, offers, exams, x0, h])
+  const { bars, items, placed, names, top } = useMemo(() => placeDay(stage, day, big, offers, exams, h), [stage, day, big, offers, exams, h])
 
-  /** What is being written lies in the lanes that are free, names included, and moves nothing that is there. */
-  const laid = useMemo(() => {
-    if (!strokes) return []
-    const [own, at] = [[...items], new Map(placed.at)]
-    let lanes = placed.lanes
-    return strokes.map((s) => {
-      const from = hourOf(s.time)
-      const place = stretch(stage, from, from + s.minutes / 60, 14)
-      const time = `${s.rough ? '~ ' : ''}${range(from, from + s.minutes / 60)}`
-      const text = big ? Math.max(wide(s.text, 15.5, 650), wide(time, 13)) + 24 : wide(s.text, 13.5, 600) + 14
-      const side: 'in' | 'right' | 'left' = text <= place.w ? 'in' : place.x + place.w + text <= stage.w - 16 ? 'right' : 'left'
-      const lane = freeLane(own, { at, lanes }, side === 'left' ? place.x - text : place.x, side === 'in' ? place.w : place.w + text)
-      own.push({ key: s.key, ...place, text })
-      at.set(s.key, { lane, side, room: side === 'in' ? place.w : text })
-      lanes = Math.max(lanes, lane + 1)
-      return { s, time, lane, side, room: text, ...place }
-    })
-  }, [strokes, items, placed, stage, big])
+  const laid = useMemo(() => layStrokes(stage, big, strokes, items, placed), [stage, big, strokes, items, placed])
 
-  // In a day the classes have a row of their own.
-  const top = big ? (day.slots.length ? CLASSES + 12 : 12) : 7
-  const gap = big ? 9 : 4
-  const room = h - top - (big ? 10 : 6)
-  const tall = Math.max(13, Math.min(big ? 50 : 32, (room - gap * (placed.lanes - 1)) / placed.lanes))
+  const gap = big ? 9 : 3
+  const room = h - top - (big ? 8 : 5)
+  const tall = Math.max(big ? 13 : 11, Math.min(big ? 50 : 32, (room - gap * (placed.lanes - 1)) / placed.lanes))
   const small = big ? tall < 40 : tall < 19
   const laneY = (lane: number) => top + lane * (tall + gap)
 
@@ -173,31 +182,27 @@ export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, s
       <div className="air" style={{ left: x0, width: x1 - x0, height: h }} onPointerMove={(e) => hands.air(e, day.date)} onPointerDown={(e) => hands.air(e, day.date)} onPointerLeave={hands.gone} />
       {lit?.map(([a, b]) => <div key={a} className="lit" style={{ left: hourX(stage, a), width: hourX(stage, b) - hourX(stage, a), height: h }} />)}
 
-      {big && day.slots.map((s, i) => {
-        const { x, w } = stretch(stage, s.from, s.to, 24)
-        const next = day.slots[i + 1]
-        const free = (next ? hourX(stage, next.from) - 6 : stage.w - 8) - x - w
-        const needs = (...lines: string[]) => Math.max(wide(s.lesson.name, 15, 600), ...lines.map((l) => wide(l, 13))) + 20
-        const [time, place] = [range(s.from, s.to), s.lesson.place]
-        const both = place ? `${time}, ${place}` : time
-        // A name that doesn't fit stands beside its class, if there is room.
-        const under = s.off ? 'Not today' : [both, time].find((l) => w >= needs(l) || free >= needs(l)) ?? (place && w >= wide(place, 13) + 20 ? place : time.replace(/\s?[ap]m/gi, ''))
-        const beside = w < needs(under) && free >= needs(under)
+      {day.slots.map((s) => {
+        const n = names.get(s.lesson.id)
+        if (!n) return null
+        const { x, w } = stretch(stage, s.from, s.to, 12)
+        const at = big ? NAMES.day : NAMES.week
         return (
           <button
-            key={s.lesson.id} type="button" className="lesson" data-beside={beside || undefined} data-id={s.lesson.id} data-off={s.off || undefined} data-picked={picked === s.lesson.id || undefined} style={{ left: x, width: w, height: CLASSES - 12 }} aria-label={aboutSlot(s)}
+            key={s.lesson.id} type="button" className="lesson" data-id={s.lesson.id} data-off={s.off || undefined} data-over={(day.off < 0 || (day.off === 0 && s.to <= hour)) || undefined} data-picked={picked === s.lesson.id || undefined} aria-label={aboutSlot(s)}
+            style={{ left: x, width: w, '--step': `${at.top + n.row * at.tall}px`, '--name-x': `${n.x - x}px`, '--name-w': `${n.w}px` } as CSSProperties}
             onClick={() => hands.pick(s, day.date)} onPointerEnter={() => hands.point(aboutSlot(s))} onPointerLeave={() => hands.point(null)} onFocus={() => hands.point(aboutSlot(s))} onBlur={() => hands.point(null)}
           >
-            <span><b>{s.lesson.name}</b><small>{under}</small></span>
+            <i /><b>{n.text}</b>
           </button>
         )
       })}
 
       {bars.map((b, i) => {
         const p = placed.at.get(b.key)!
-        const { block, slot, exam, offer } = b
+        const { block, exam, offer } = b
         const done = !!block?.did
-        const about = block ? aboutBlock(block) : slot ? aboutSlot(slot) : exam ? `${b.title}, ${examWhen(exam.todo, today)}. ${examNote(exam)}.` : `${b.title}, ${b.time}, as last week. Click to plan it.`
+        const about = block ? aboutBlock(block) : exam ? `${b.title}, ${examWhen(exam.todo, today)}. ${examNote(exam)}.` : `${b.title}, ${b.time}, as last week. Click to plan it.`
         const point = { onPointerEnter: () => hands.point(about), onPointerLeave: () => hands.point(null), onFocus: () => hands.point(about), onBlur: () => hands.point(null) }
         const grab = (part: 'move' | 'start' | 'end') => (e: React.PointerEvent) => {
           if (block) hands.grab(e, { id: b.key, block, date: day.date }, part)
@@ -213,7 +218,7 @@ export const DayRow = memo(function DayRow({ stage, day, today, y, h, big, dx, s
             {b.plan && <i className="bar-plan" style={{ left: b.plan.x, width: b.plan.w }} />}
             <button
               type="button" className="bar-body" data-arrows={block ? true : undefined} data-id={b.key} data-tickable={canTick || undefined} aria-label={about} {...point} onPointerDown={block || exam ? grab('move') : undefined}
-              onClick={() => (offer ? hands.keep(offer) : hands.pick(block ?? slot ?? exam!.todo, day.date))}
+              onClick={() => (offer ? hands.keep(offer) : hands.pick(block ?? exam!.todo, day.date))}
               onKeyDown={(e) => {
                 if (!block) return
                 const by = { ArrowRight: 15, ArrowLeft: -15 }[e.key]

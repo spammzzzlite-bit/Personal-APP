@@ -9,18 +9,19 @@ import { minutesOf, timeOf } from '../health/workouts'
 import { axis, hourAt, hourX, type Stage } from '../layout'
 import { clamp, progress, useFrame } from '../motion'
 import { USUAL } from '../todos/words'
-import { DayRow, inkOf, type Ghost, type Hands, type Held } from './DayRow'
+import { DayRow, inkOf, layStrokes, placeDay, type Ghost, type Hands, type Held } from './DayRow'
 import { useSwipe } from '../useSwipe'
 import { AWAKE, sessionName, usualMinutes, weekOf, without, type Block, type Day, type Exam, type Offer, type Slot } from './days'
 import { Check, Icon } from './Icon'
-import { dayText, examNote, examWhen, long as longText, monthDay, nameOf, range } from './say'
-import { calendarStage, dayPlaces, LEFT, ROWS, RULER_Y, TRAY_Y, weekPlaces, wide } from './shapes'
+import { dayText, examNote, long as longText, monthDay, nameOf, range } from './say'
+import { calendarStage, dayPlaces, LEFT, LINE_Y, RULER_Y, weekPlaces, wide } from './shapes'
 import { SkyIcon, skyOf } from './skies'
 import { sumsOf, type Sum } from './Sum'
-import { Tasks } from './Tasks'
+import { Marks, Queue, type QueueSpots } from './Queue'
+import { WriteLine } from './WriteLine'
 import { TimetableWorld } from './TimetableWorld'
-import { Tray } from './Tray'
 import type { Piece } from './pieces'
+import type { Queued } from './queued'
 import type { Calendar, Spot } from './useCalendar'
 
 
@@ -46,7 +47,7 @@ interface At {
 }
 /** What is in your hand while you drag, and where the hand is. */
 interface Drag extends Held {
-  to: { date: string; from: number | null; long: number } | null
+  to: { date: string; from: number | null; long: number; /** Its place among what has no hour. */ place?: number } | null
   kind: string
   title: string
   x: number
@@ -97,14 +98,28 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const [sliding, setSliding] = useState<{ key: string; x: number; y: number } | null>(null)
   /** Letting go after a pull is also a click, which must not open anything. */
   const pulled = useRef(false)
-  const D = dayPlaces(stage)
+  /** What the queue says about a height in it. */
+  const spots = useRef<QueueSpots | null>(null)
+  /** The hour that an answer under the pointer would give. */
+  const [peek, setPeek] = useState<Queued | null>(null)
   const W = weekPlaces(stage)
-  const { x0, x1 } = axis(stage)
+  const { x0 } = axis(stage)
   const big = view === 'day'
   /** Which way the last step went, so the new week comes from there. */
   const step = useRef({ monday: week[0], way: 1 })
   if (step.current.monday !== week[0]) step.current = { monday: week[0], way: week[0] > step.current.monday ? 1 : -1 }
 
+  const places = useMemo(() => {
+    const own = days.on(date)
+    const { placed, names, items } = placeDay(stage, own, true, null, cal.everyExam.filter((e) => own.exams.some((t) => t.id === e.todo.id)), stage.h)
+    // What is being written may need a lane more.
+    const more = layStrokes(stage, true, cal.laid?.strokes.filter((s) => s.date === date) ?? null, items, placed).map((l) => l.lane + 1)
+    return dayPlaces(stage, Math.max(items.length ? placed.lanes : 0, ...more), names.size ? Math.max(...[...names.values()].map((n) => n.row)) + 1 : 0)
+  }, [stage, days, date, cal.everyExam, cal.laid])
+  // While something is in your hand the page stays as it was.
+  const still = useRef(places)
+  if (!drag && !sliding) still.current = places
+  const D = still.current.last === places.last ? still.current : places
   const shown = useMemo(() => [...new Set([...week, addDays(date, -1), addDays(date, 1)])].sort(), [week, date])
   const placeOf = (d: string): At => {
     if (!big) {
@@ -126,7 +141,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       if (!at.big && px < x0 - 10) return { date: d, hour: null }
       return { date: d, hour: clamp(hourly, 0, LAST - 0.25) }
     }
-    if (big && py > D.tasks - 8 && py < D.last - 4) return { date, hour: null }
+    if (big && py > D.foot + 2) return { date, hour: null }
     return null
   }
 
@@ -209,6 +224,8 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         const spot = spotAt(ev.clientX, ev.clientY, off)
         // On the way to another day it keeps its hour.
         if (spot) to = { date: spot.date, from: spot.hour === null ? null : spot.hour < 0 ? span?.[0] ?? null : quarter(clamp(spot.hour, 0, LAST - 0.25)), long: length }
+        // Over the queue it gets a place in it.
+        if (big && to && spot!.hour === null && todo && !span) to.place = spots.current?.at(ev.clientY).index
         // A workout is something you did: not later than now, and never without an hour.
         if (block?.workout && to && (to.date > today || to.from === null)) to = null
         if (block?.workout && to?.date === today) to.from = Math.min(to.from!, Math.max(0, hour))
@@ -234,6 +251,10 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       setTimeout(() => setLanded(null), 120)
       const minutes = part === 'move' ? undefined : Math.round(to.long * 60)
       if (block?.workout) return cal.moveWorkout(block.workout, { date: to.date, from: to.from!, minutes })
+      if (to.place !== undefined && todo && to.date === date) {
+        const others = cal.queue.filter((q) => q.id !== todo.id).slice(0, to.place)
+        return cal.reorder(todo.id, others.filter((q) => cal.orderly.some((t) => t.id === q.id)).length)
+      }
       if (todo) cal.put({ ...todo, date: x.date }, { date: to.date, from: to.from, minutes })
     }
     window.addEventListener('pointermove', move)
@@ -360,13 +381,15 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
         for (const d of on) add({ date: d, from, long: (draft.minutes ?? (draft.role === 'exam' ? 120 : USUAL)) / 60, ...words, sure: true })
       } else if (!draft && aim) add({ date: aim.date, from: aim.time ? minutesOf(aim.time) / 60 : null, long: (aim.minutes ?? USUAL) / 60, ...words, sure: true })
     }
+    const at = peek && cal.queue.some((q) => q.id === peek.id) ? cal.hourFor(peek) : null
+    if (at) add({ date, ...at, kind: peek!.kind, title: peek!.title, sure: true })
     if (hover) {
       const to = cal.landing(hover, cal.lasts)
       const what = finding ? { kind: 'study', title: sessionName(finding.todo) } : cal.picked?.what === 'workout' ? { kind: 'gym', title: '' } : picked ? { kind: picked.kind, title: picked.text } : words
       if (to && !out.has(to.date) && (cal.hold || !(picked || cal.picked || cal.noting))) add({ ...to, ...what, sure: false })
     }
     return out
-  }, [drag, drawn, draft, text, aim, hover, finding, cal, todos, shown])
+  }, [drag, drawn, draft, text, aim, hover, finding, cal, todos, shown, peek, date])
   const strokes = useMemo(() => new Map(shown.map((d) => [d, cal.laid?.strokes.filter((s) => s.date === d) ?? null])), [shown, cal.laid])
   /** What of the line has no hour, for a day of the week. */
   const looseOn = (d: string): Ghost | null => { const of = cal.laid?.loose.filter((x) => x.date === d) ?? []; return of.length ? { date: d, from: null, long: 0, kind: of[0].kind, title: of.map((x) => x.text).join(', '), sure: true } : null }
@@ -389,7 +412,9 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     return (d: string, gaps: Span[]) => (d < todo.date ? gaps : d === todo.date ? without([0, end], without([0, LAST], gaps)) : [])
       .map(([a, b]): Span => [Math.max(a, AWAKE[0]), Math.min(b, AWAKE[1])]).filter(([a, b]) => b - a >= 0.5)
   }, [finding])
-  const litOn = useMemo(() => new Map(shown.map((d) => [d, lit ? lit(d, days.on(d).gaps) : null])), [shown, lit, days])
+  /** The free stretch under what is in your hand leans open. */
+  const gap = drag?.part === 'move' && drag.to && drag.to.from !== null && drag.to.date >= today ? days.on(drag.to.date).gaps.find(([a, b]) => drag.to!.from! >= a - 0.01 && drag.to!.from! < b) ?? null : null
+  const litOn = useMemo(() => new Map(shown.map((d) => [d, lit ? lit(d, days.on(d).gaps) : gap && drag!.to!.date === d ? [gap] : null])), [shown, lit, days, gap?.[0], gap?.[1], drag?.to?.date])
   const offersOn = useMemo(() => new Map(shown.map((d) => [d, cal.offering ? cal.offers.filter((o) => o.date === d) : null])), [shown, cal.offering, cal.offers])
   const examsOn = useMemo(() => new Map(shown.map((d) => [d, cal.everyExam.filter((e) => days.on(d).exams.some((t) => t.id === e.todo.id))])), [shown, cal.everyExam, days])
   const pickedId = cal.picked ? (cal.picked.what === 'workout' ? cal.picked.workout.id : cal.picked.lesson.id) : todos.picked?.id ?? null
@@ -408,8 +433,6 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
   const day = days.on(date)
   const sums = useMemo(() => new Map(shown.map((d) => [d, sumsOf(days.on(d), todos.store.supplements)])), [shown, days, todos.store.supplements])
   const often = (t: Todo) => todos.routineOf(t)?.days ?? null
-  const doneTasks = day.tasks.filter((t) => t.done).length
-  const empty = big && !day.blocks.length && !day.slots.length && !day.exams.some((t) => t.time) && !ghosts.size && !cal.laid && !cal.hold
   const seesToday = big ? date === today : week.includes(today)
   /** The hours that are meant right now, on the ruler and down to the days. */
   const mark = ((): Ghost | undefined => {
@@ -428,6 +451,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
     const { to } = it
     const time = to && to.from !== null ? range(to.from, to.from + to.long) : null
     const on = to && (!big || to.date !== date) ? dayText(to.date, today) : ''
+    if (drag?.to?.place !== undefined && drag.to.date === date) return { x: it.x, y: it.y, title: it.title, when: spots.current?.at(it.y * stage.k).says ?? '' }
     return { x: it.x, y: it.y, title: it.title, when: !to ? 'Let go to cancel' : [on, time ?? 'Any time', it.part !== 'move' ? longText(to.long) : ''].filter(Boolean).join(', ') }
   })()
 
@@ -439,10 +463,6 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
       {big && <><i className="row-line" style={{ top: D.top }} /><i className="row-line" style={{ top: D.foot }} /></>}
       {/* The line of now runs behind what is on the day, so it never crosses a name. */}
       {seesToday && <Marker stage={stage} now={now} hour={hour} top={RULER_Y} foot={foot} quiet={!!mark && mark.from !== null && Math.abs(hourX(stage, hour) - hourX(stage, mark.from + mark.long / 2)) < (mark.sure ? 112 : 78)} onGrab={onGrab} onNudge={onNudge} />}
-      {big && day.slots.length > 0 && <span className="gutter" style={{ top: D.top + 14 }}>Classes</span>}
-      {big && <span className="gutter" style={{ top: D.top + (day.slots.length ? 74 : 16) }}>Schedule</span>}
-      {empty && <p className="empty-day" style={{ left: x0, width: x1 - x0, top: (D.top + D.foot) / 2 - 24 }}><span>{day.holiday ? `${day.holiday.text}, no classes.` : day.off < 0 ? 'Nothing written down.' : 'Nothing here yet.'} Click a time, or drag across it.</span><span><small>Or write it in one line: {cal.mode === 'did' ? '“study physics 2h evening, gaming 1h, gym 45 min”' : date === today ? '“call home 6pm, study physics 2h evening”' : '“gym 8am, study physics 2h afternoon”'}.</small></span></p>}
-
       {shown.map((d) => {
         const at = placeOf(d)
         const own = held && days.on(d).blocks.some((b) => b.id === held.id) || held && days.on(d).exams.some((t) => t.id === held.id) ? held : null
@@ -450,7 +470,7 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
           <div key={d} className="day-layer" data-kept={d === date || undefined} style={{ '--way': step.current.way } as React.CSSProperties}>
             <DayRow
               stage={stage} day={days.on(d)} today={today} {...at} hands={hands} ghost={ghostOn(d)} strokes={strokes.get(d) ?? null} held={own} landed={landed} picked={pickedId} burst={poured}
-              lit={litOn.get(d) ?? null} offers={offersOn.get(d) ?? null} exams={examsOn.get(d)!}
+              lit={litOn.get(d) ?? null} offers={offersOn.get(d) ?? null} exams={examsOn.get(d)!} hour={d === today ? Math.floor(hour * 12) / 12 : 0}
             />
             {!big && at.shown && (
               <button type="button" className="day-name" data-day={d} data-today={d === today || undefined} style={{ transform: `translate(${LEFT - 10}px, ${at.y + 9}px)` }} onClick={() => cal.look(d, 'day')}>
@@ -463,28 +483,23 @@ function Days({ stage, cal, hour, now, here, onGrab, onNudge, onHealth }: Props)
 
       {!big && week.map((d, i) => <RowSides key={d} stage={stage} day={days.on(d)} y={W.top + i * W.pitch} h={W.pitch} hands={hands} sums={sums.get(d)!} exams={cal.everyExam} ghost={ghosts.get(d) ?? looseOn(d)} held={held} picked={pickedId} today={today} way={step.current.way} daily={(t) => often(t)?.length === 7} />)}
 
-      {big && (
-        <>
-          <span className="gutter" style={{ top: D.tasks + 7 }}>Any time{doneTasks > 0 && <small>{doneTasks} of {day.tasks.length} done</small>}</span>
-          <div className="day-foot" key={date} style={{ top: D.tasks, left: x0, width: stage.w - LEFT - x0 }}>
-            <Tasks day={day} today={today} room={stage.w - LEFT - x0} exams={cal.everyExam} ghost={ghosts.get(date) ?? null} loose={cal.laid?.loose.filter((x) => x.date === date)} held={held} picked={pickedId} burst={poured} hands={hands} often={often} onEmpty={() => cal.click({ date, hour: null })} />
-          </div>
-          {(planning || (sums.get(date) ?? []).length > 0) && <i className="row-line" style={{ top: D.last - 6 }} />}
-          {planning ? <Ideas stage={stage} cal={cal} top={D.last} left={x0} hands={hands} held={held} pulled={pulled} /> : (sums.get(date) ?? []).length > 0 && (
-            <>
-              <span className="gutter" style={{ top: D.last + 13 }}>Health</span>
-              <div className="sums" style={{ top: D.last + 4, left: x0 - 12 }}>
-                {sums.get(date)!.map((s: Sum) => <button key={s.small} type="button" className="sum" onClick={() => onHealth(s.place, date)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
-              </div>
-            </>
-          )}
-        </>
+      {big && !cal.hold && (
+        <div className="day-desk" key={`desk ${planning} ${date}`} style={{ top: D.queue, left: LEFT, width: stage.w - LEFT * 2 }}>
+          <Queue
+            cal={cal} day={day} today={today} width={stage.w - LEFT * 2} room={D.last - 4 - D.queue} hands={hands} held={held} to={drag?.to?.date === date ? drag.to.place ?? null : null} ghost={ghosts.get(date) ?? null} loose={cal.laid?.loose.filter((x) => x.date === date) ?? NONE}
+            picked={pickedId} pulled={pulled} spots={spots} onPeek={setPeek} empty={<Nothing cal={cal} day={day} />}
+          />
+        </div>
+      )}
+      {big && (sums.get(date) ?? []).length > 0 && (
+        <div className="sums" key={`sums ${date}`} style={{ top: D.last }}>
+          {sums.get(date)!.map((s: Sum) => <button key={s.small} type="button" className="sum" onClick={() => onHealth(s.place, date)} aria-label={`${s.big} ${s.small}. Open in Health`}><b>{s.big}</b> {s.small}</button>)}
+        </div>
       )}
 
       {mark && <RulerMark stage={stage} mark={mark} top={RULER_Y} foot={foot} />}
 
-      <Tray cal={cal} date={date} top={TRAY_Y} away={cal.offering || !!cal.hold} onGrab={fetchPiece} onTake={take} />
-      <Exams cal={cal} picked={pickedId} />
+      <WriteLine stage={stage} cal={cal} date={date} top={LINE_Y} onGrab={fetchPiece} onTake={take} />
       {hand && (
         <div className="in-hand" role="status" style={{ transform: `translate(${(hand.x > stage.w - 300 ? hand.x - 16 : hand.x + 16).toFixed(1)}px, ${(hand.y + 20 > stage.h - 60 ? hand.y - 66 : hand.y + 20).toFixed(1)}px)${hand.x > stage.w - 300 ? ' translateX(-100%)' : ''}` }}>
           <b>{hand.when}</b>{hand.title && <span>{hand.title}</span>}
@@ -522,33 +537,24 @@ function RulerMark({ stage, mark, top, foot }: { stage: Stage; mark: Ghost; top:
   )
 }
 
-/** Exams and deadlines, with the days left. Up to three stand there large, more become a list. Each has its name. */
-function Exams({ cal, picked }: { cal: Calendar; picked: string | null }) {
-  const { exams, today } = cal
-  const many = exams.length > 3
-  // When there is no room for all, exams come before deadlines.
-  const first = exams.length > ROWS * 2 ? [...exams].sort((a, b) => Number(a.role === 'due') - Number(b.role === 'due')).slice(0, ROWS * 2 - 1) : exams
-  const shown = exams.filter((e) => first.includes(e))
-  const rest = exams.filter((e) => !first.includes(e))
-  return (
-    <div className="exams on-field" data-many={many || undefined}>
-      {shown.map((e: Exam) => {
-        const { id, text } = e.todo
-        const about = `${text}, ${examWhen(e.todo, today)}, ${examNote(e)}.`
-        // A long name takes the line of the note, which is said when you point at it.
-        const long = wide(text, 15.5, 600) > 180
-        const late = e.todo.date < today
-        return (
-          <button key={id} type="button" className="exam" data-id={id} data-role={e.role} data-picked={picked === id || undefined} aria-label={`${about} Click it to change it, or to find time for it.`} onClick={() => cal.pickUp(e.todo)} onPointerEnter={() => (many || long) && cal.point(about)} onPointerLeave={() => cal.point(null)}>
-            {many
-              ? <><span className="exam-in">{late ? 'Open' : !e.days ? 'Today' : <><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</>}</span><b className="exam-name">{text}</b></>
-              : <><span className="exam-days" data-word={!e.days || undefined}>{e.days ? <><b>{e.days}</b><small>{e.days === 1 ? 'day' : 'days'}</small></> : <b>{late ? 'Open' : 'Today'}</b>}</span><span className="exam-words" data-long={long || undefined}><b>{text}</b><small>{late ? dayText(e.todo.date, today) : examWhen(e.todo, today)}</small>{!long && <small>{examNote(e)}</small>}</span></>}
-          </button>
-        )
-      })}
-      {rest.length > 0 && <button type="button" className="exam" onClick={() => cal.look(rest[0].todo.date, 'week')} aria-label={`${rest.length} more. The next is ${rest[0].todo.text}, ${examWhen(rest[0].todo, today)}. Go there`}><span className="exam-in">and</span><span className="exam-name">{rest.length} more, the next in {rest[0].days} days</span></button>}
-    </div>
+const NONE: never[] = []
+/** What stands where the first one would, when nothing is open. */
+function Nothing({ cal, day }: { cal: Calendar; day: Day }) {
+  const { todos, planning, mode } = cal
+  const { store } = todos
+  if (day.off < 0) return <p>{day.blocks.length || day.tasks.length ? 'That is all of that day.' : 'Nothing is written down for that day.'}</p>
+  const never = !store.todos.length && !store.routines.length
+  if (never) return (
+    <>
+      <h2>What do you have to do?</h2>
+      <p>Write it as you think it, and press Enter. With an hour it lies on the day above, without one it stands here. Like this:</p>
+      <p className="queue-tries">{['pay rent, call mom 8pm, physics report friday', 'study physics 2h evening, gym 45 min', 'revise every day'].map((t) => <button key={t} type="button" onClick={() => { todos.begin(''); todos.setText(t) }}>{t}</button>)}{!store.classes.length && <button type="button" onClick={() => cal.start('class')}>Add your classes</button>}</p>
+    </>
   )
+  if (planning) return <><h2>Tomorrow is planned</h2><p>Write what else comes to mind, or click an hour above.</p></>
+  if (day.off > 0) return <><h2>Nothing without an hour</h2><p>What you write for this day stands here.</p></>
+  const did = day.tasks.some((t) => t.done) || day.blocks.some((b) => b.did)
+  return <><h2>{did ? 'That was everything' : 'Nothing is open'}</h2><p>{mode === 'did' ? 'Write down what else you did, or plan tomorrow.' : 'Write what comes to mind. It stands here until it is done.'}</p></>
 }
 
 /** Beside a day of the week: what has no hour on the left, and what was logged in Health on the right. */
@@ -562,7 +568,7 @@ function RowSides({ stage, day, y, h, hands, sums, exams, ghost, held, picked, t
   const about = sums.map((s) => `${s.big} ${s.small}`).join(', ')
   return (
     <div className="row-sides" style={{ top: y, height: h, '--way': way } as React.CSSProperties}>
-      <div className="row-tasks" style={{ left: 162, width: x0 - 162 - 12 }}>
+      <div className="row-tasks" style={{ left: 156, width: x0 - 156 - 16 }}>
         {list.map((t) => {
           const exam = exams.find((e) => e.todo.id === t.id)
           const said = `${t.text}${t.done ? ', done.' : exam ? `. ${examNote(exam)}.` : '. Click it to tick or change it, or drag it to an hour.'}`
@@ -571,7 +577,7 @@ function RowSides({ stage, day, y, h, hands, sums, exams, ghost, held, picked, t
               key={t.id} type="button" className="mini-task" data-id={t.id} data-done={!!t.done || undefined} data-exam={!!exam || undefined} data-held={held?.id === t.id || undefined} data-picked={picked === t.id || undefined} aria-label={said}
               onPointerDown={(e) => hands.grab(e, { id: t.id, todo: t, date: day.date }, 'move')} onClick={() => hands.pick(t, day.date)} onPointerEnter={() => hands.point(said)} onPointerLeave={() => hands.point(null)}
             >
-              {exam ? <Icon id={exam.role} kind="study" size={14} /> : <Check on={!!t.done} size={14} />}<span>{t.text}</span>
+              {exam ? <Icon id={exam.role} kind="study" size={14} /> : <Check on={!!t.done} size={14} />}<span>{t.text}</span>{t.steps && !t.done && <Marks t={t} />}
             </button>
           )
         })}
@@ -585,32 +591,6 @@ function RowSides({ stage, day, y, h, hands, sums, exams, ghost, held, picked, t
         </button>
       )}
     </div>
-  )
-}
-
-/** Under tomorrow, while you plan it: what is left from today, and what you did on this day last week. One click adds it. */
-function Ideas({ stage, cal, top, left, hands, held, pulled }: { stage: Stage; cal: Calendar; top: number; left: number; hands: Hands; held: Held | null; pulled: React.RefObject<boolean> }) {
-  const { ideas } = cal
-  const room = stage.w - LEFT - left - (ideas.length > 1 ? 104 : 0)
-  let used = 0
-  const list = ideas.filter((x) => (used += Math.min(250, wide(x.title, 15.5, 600)) + wide(x.note, 13.5) + 70) <= room)
-  return (
-    <>
-      <span className="gutter" style={{ top: top + 14 }}>Suggested</span>
-      <div className="ideas-row" style={{ top: top + 6, left, width: stage.w - LEFT - left }}>
-        {!ideas.length && <span className="tasks-none">Nothing is left from today. Add what you like from above.</span>}
-        {list.map((x) => (
-          <button
-            key={x.id} type="button" className="idea" data-id={x.id} data-held={held?.id === x.id || undefined} style={inkOf(x.kind)} aria-label={`Add ${x.title} to tomorrow, ${x.note}`}
-            onPointerDown={x.todo ? (e) => hands.grab(e, { id: x.id, todo: x.todo, date: cal.today }, 'move') : undefined}
-            onClick={() => { if (pulled.current) return void (pulled.current = false); cal.bring([x]) }}
-          >
-            <Icon id="other" kind="" size={15} /><b>{x.title}</b><small>{x.note}</small>
-          </button>
-        ))}
-        {ideas.length > 1 && <button type="button" className="quiet ideas-all" onClick={() => cal.bring(ideas)}>Add all {ideas.length}</button>}
-      </div>
-    </>
   )
 }
 

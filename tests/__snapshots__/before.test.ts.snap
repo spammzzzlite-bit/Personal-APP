@@ -398,7 +398,7 @@ exports[`calendar > the same as last week 1`] = `
 exports[`calendar > what it says 1`] = `
 {
   "day": "Now Physics, Lab 2, until 3:30 PM. Then Economics at 4:00 PM.",
-  "did": "Buy notebooks. Tick the rest if you did it.",
+  "did": "Done: buy notebooks.",
   "usual": [
     60,
     90,

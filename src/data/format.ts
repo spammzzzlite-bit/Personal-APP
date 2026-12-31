@@ -224,9 +224,19 @@ export interface Todo {
   for?: string
   /** The daily task this is one day of. */
   routine?: string
+  /** Where you pulled it to among those without an hour. It counts like the moment it was written (`rankOf` in todos/order.ts). */
+  order?: number
+  /** What it is made of, one after the other, when it is too big to begin. */
+  steps?: TodoStep[]
   created: string
   changed: string
 }
+export interface TodoStep {
+  text: string
+  done: boolean
+}
+/** As many steps as one to-do can have. */
+export const MOST_STEPS = 20
 
 /** Something you do every day, or on some days of every week. Each day you tick or change is a to-do of its own. */
 export interface Routine {
@@ -696,6 +706,8 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [x.role === undefined || isShort(x.role), 'its role is not valid'],
     [x.for === undefined || x.for === '' || isId(x.for), 'what it is for is not valid'],
     [x.routine === undefined || isId(x.routine), 'its daily task is not valid'],
+    [x.order === undefined || isNumber(x.order, -1e17, 1e17), 'its place is not valid'],
+    [x.steps === undefined || (Array.isArray(x.steps) && x.steps.length <= MOST_STEPS && x.steps.every((s) => isObject(s) && isText(s.text, 1, 200) && typeof s.done === 'boolean')), 'one of its steps is not valid'],
   ]),
   routines: rules('a daily task', (x) => [
     [isText(x.text, 1, 200), 'it has no words'],

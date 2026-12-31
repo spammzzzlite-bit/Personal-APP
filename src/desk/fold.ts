@@ -12,11 +12,13 @@ import { BAND } from '../patterns/places'
 export interface Fold { band: number; wide: number; tall: number }
 /** How wide the words' part of the field is. */
 export const WORDS = 460
+/** How far the ground reaches down in the Calendar: the date, and what is now. */
+export const CALENDAR = 156
 
 export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   const { free } = deskPlaces(s)
   // The Calendar reads across, and so do the year of Patterns and the weeks of Daily.
-  if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
+  if (id === 'calendar') return { band: CALENDAR, wide: 0, tall: 0 }
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
   // The drawer stands on the foot of the window.

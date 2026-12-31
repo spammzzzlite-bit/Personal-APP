@@ -193,26 +193,13 @@
   background: color-mix(in oklab, var(--accent) 17%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
   pointer-events: none;
-  animation: fade 0.25s;
+  animation: lean-open 0.24s var(--ease);
 }
-.gutter {
-  position: absolute;
-  left: 48px;
-  color: var(--mute);
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.gutter small {
-  display: block;
-  font-weight: 500;
-}
-.empty-day {
-  position: absolute;
-  color: var(--mute);
-  font-size: 17px;
-  text-align: center;
-  animation: fade 0.3s 0.1s backwards;
+@keyframes lean-open {
+  from {
+    opacity: 0;
+    transform: scaleX(0.82);
+  }
 }
 .today-band {
   position: absolute;
@@ -221,53 +208,84 @@
   background: var(--panel);
 }
 
-/* Classes: there, but in the background */
+/* Classes: a strip on top, and each name on a step under it, with a line down to it */
 .lesson {
   position: absolute;
   top: 7px;
   z-index: 1;
-  display: flex;
-  align-items: center;
-  padding: 0 9px;
-  border-radius: 7px;
-  background: var(--slot);
-  line-height: 1.25;
+  height: calc(var(--step) + 13px);
   text-align: left;
   white-space: nowrap;
-  transition: box-shadow 0.15s;
 }
-.lesson > span {
-  min-width: 0;
-}
-.lesson[data-beside] > span {
+.lesson i {
   position: absolute;
-  left: calc(100% + 2px);
-  padding: 0 7px;
-  background: var(--desk);
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 14px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--mute) 42%, var(--desk));
+  transition: background 0.15s;
 }
-.lesson b,
-.lesson small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.lesson::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 2px;
+  left: 0;
+  width: 1px;
+  background: var(--edge);
 }
 .lesson b {
-  font-size: 15px;
+  position: absolute;
+  top: calc(var(--step) - 7px);
+  left: var(--name-x);
+  overflow: hidden;
+  width: var(--name-w);
+  padding-left: 6px;
+  font-size: 14px;
+  line-height: 18px;
 }
-.lesson[data-off] {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--rule);
+.cal-day:not([data-big]) .lesson {
+  top: 5px;
 }
+.cal-day:not([data-big]) .lesson i {
+  height: 8px;
+  border-radius: 3px;
+}
+.cal-day:not([data-big]) .lesson::before {
+  top: 8px;
+}
+.cal-day:not([data-big]) .lesson b {
+  top: calc(var(--step) - 5px);
+  padding-left: 5px;
+  font-size: 12.5px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+}
+.lesson[data-over] b,
 .lesson[data-off] b {
   color: var(--mute);
+}
+.lesson[data-over] i {
+  background: color-mix(in oklab, var(--mute) 22%, var(--desk));
+}
+.lesson[data-off] i {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.lesson[data-off] b {
   text-decoration: line-through;
 }
 .lesson:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+  z-index: 3;
 }
-.lesson[data-picked],
-.lesson[data-off][data-picked] {
-  box-shadow: inset 0 0 0 2px var(--accent);
+.lesson:hover b {
+  color: var(--on-desk);
+}
+.lesson:hover i,
+.lesson[data-picked] i {
+  background: var(--on-desk);
 }
 
 /* Everything with an hour: light while it is planned, filled once it is done */
@@ -426,22 +444,6 @@
   border-radius: 7px;
   pointer-events: none;
 }
-.bar[data-as='class'] .bar-body {
-  color: var(--on-desk);
-}
-.bar[data-as='class'] .bar-fill {
-  background: var(--slot);
-  box-shadow: none;
-}
-.bar[data-as='class'] .bar-body:hover .bar-fill {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-}
-.bar[data-as='class'][data-picked] .bar-fill {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.bar[data-as='class'] .bar-words b {
-  font-weight: 500;
-}
 .bar[data-as='exam'] {
   --line: var(--on-desk);
 }
@@ -461,9 +463,7 @@
   background: var(--tint);
 }
 .bar[data-held],
-.task[data-held],
-.mini-task[data-held],
-.idea[data-held] {
+.mini-task[data-held] {
   opacity: 0.35;
 }
 .bar.ghost {
@@ -521,16 +521,6 @@
 }
 .box[data-laid] p b {
   color: var(--on-desk);
-}
-/* The line of now runs behind the words. */
-.empty-day span {
-  display: table;
-  margin: 0 auto 4px;
-  padding: 0 10px;
-  background: var(--desk);
-}
-.empty-day small {
-  font-size: 15px;
 }
 .pull {
   position: absolute;
@@ -621,114 +611,393 @@
   background: color-mix(in oklab, currentColor 14%, transparent);
 }
 
-/* What has no hour */
-.day-foot {
+/* What has no hour: one in front, and the others behind it */
+.day-desk {
   position: absolute;
-  height: 84px;
   animation: fade 0.24s;
+  transition: top 0.24s var(--ease);
 }
-.tasks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  height: 84px;
-  overflow: visible;
-}
-.tasks-air {
-  position: absolute;
-  inset: 0;
+.queue {
+  position: relative;
   pointer-events: auto;
-  cursor: cell;
 }
-.tasks-none {
+.queue-rows {
   position: relative;
-  color: var(--mute);
-  font-size: 15px;
-  line-height: 36px;
-  pointer-events: none;
+  transition: height 0.3s var(--ease);
 }
-.task {
+.queue[data-all] .queue-rows {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.queue ul {
   position: relative;
-  height: 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.task-body {
+.queue-row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  transition:
+    transform 0.34s var(--ease),
+    height 0.34s var(--ease);
+  animation: queue-in 0.24s var(--ease) backwards;
+}
+@keyframes queue-in {
+  from {
+    opacity: 0;
+  }
+}
+.queue-row:not([data-big]) {
+  border-top: 1px solid var(--rule);
+}
+.queue-row:not([data-big])[data-on] {
+  background: var(--panel);
+}
+.queue-ring {
+  position: absolute;
+  top: 50%;
+  left: 36px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: max(40px, var(--ring) + 8px);
+  height: max(40px, var(--ring) + 8px);
+  border-radius: 50%;
+  color: var(--line);
+  transform: translate(-50%, -50%);
+}
+.queue-row[data-big] .queue-ring {
+  top: calc(var(--size) * 0.55 + 4px);
+}
+button.queue-ring:hover {
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+button.queue-ring:hover .check-ring path {
+  opacity: 1;
+}
+.queue-row[data-big] .check-ring circle {
+  stroke-width: 1;
+}
+.queue-row[data-big] .check-ring path {
+  stroke-width: 1.4;
+}
+.queue-words {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 76px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: 380px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 9px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--rule);
+  gap: 14px;
+}
+.queue-row[data-big] .queue-words {
+  display: block;
+}
+.queue-name {
   color: var(--on-desk);
+  font: 600 var(--size) / 1.2 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.006em;
+  text-align: left;
   white-space: nowrap;
   touch-action: none;
+  transition: font-size 0.34s var(--ease);
 }
-.task-body[data-tickable] {
-  padding-left: 36px;
+.queue-row[data-big] .queue-name {
+  font-weight: 700;
+  font-stretch: 96%;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
 }
-.task-body b {
-  max-width: 280px;
-  overflow: hidden;
-  font-size: 15.5px;
-  text-overflow: ellipsis;
+.queue-name:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
-.task-body:hover {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
+[data-lines] > .queue-name {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
-.task .bar-tick {
-  left: 4px;
-  color: var(--line);
-}
-.task[data-done] b {
+.queue-row[data-done] .queue-name {
   color: var(--mute);
   text-decoration: line-through;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: 1.5px;
 }
-.task[data-done] .check-ring circle {
+.queue-row[data-done] .check-ring circle {
   fill: var(--full);
   stroke: var(--full);
 }
-.task[data-done] .check-ring path {
+.queue-row[data-done] .check-ring path {
   stroke: var(--on-full);
 }
-.task[data-fresh] .check-ring {
-  animation: tick-pop 0.3s var(--ease);
+.queue-row[data-picked] .queue-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
 }
-@keyframes tick-pop {
-  40% {
-    transform: scale(1.25);
-  }
+.queue-row[data-held] {
+  opacity: 0.4;
 }
-.task[data-exam] .task-body {
-  background: var(--on-desk);
-  color: var(--desk);
+.queue-row[data-exam] .queue-ring {
+  color: var(--on-desk);
 }
-.task[data-exam] small {
-  color: inherit;
-  opacity: 0.75;
+.queue small,
+.queue-why {
+  color: var(--mute);
 }
-.task[data-picked] .task-body,
-.task.ghost .task-body {
-  box-shadow: inset 0 0 0 2px var(--accent);
+.queue small {
+  flex: none;
+  font-size: 14px;
 }
-.tasks-more {
-  position: relative;
-  height: 36px;
+.queue-under {
+  margin-top: 5px;
+  font-size: 16.5px;
+  line-height: 26px;
+}
+.queue-why {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0;
+}
+.queue-ask {
+  color: var(--on-desk);
+  font-weight: 600;
+}
+.step-ask {
+  color: var(--mute);
+  font-size: 16px;
+  font-weight: 600;
+}
+.step-ask:hover {
+  color: var(--on-desk);
+}
+.step-line {
+  margin: 0;
+}
+.step-line input {
+  width: 330px;
+  height: 32px;
   padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--on-desk);
+  font: 500 16px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.step-now {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 40px;
+  margin-top: 8px;
+}
+.step-now > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--on-desk);
+  text-align: left;
+}
+.step-now > button:first-child b {
+  font-size: 23px;
+  font-weight: 550;
+}
+.step-now > button:first-child .check-ring {
+  color: var(--line);
+}
+.step-now > button:first-child:hover .check-ring path {
+  opacity: 1;
+}
+.step-marks {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  color: var(--on-desk);
+}
+.step-marks i {
+  width: 14px;
+  height: 5px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--mute);
+}
+.step-marks i[data-done] {
+  background: currentColor;
+  box-shadow: none;
+}
+.queue-answers {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  transform: translateY(-50%);
+  animation: fade 0.12s;
+}
+.queue-row[data-big] .queue-answers {
+  top: calc(var(--size) * 0.55 + 2px);
+}
+.queue-answers button {
+  --pill: var(--on-desk);
+  --pill-text: var(--desk);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 13px;
   border-radius: 9px;
+  font: 650 15px/1 'Instrument Sans Variable', sans-serif;
+  white-space: nowrap;
+}
+.queue-row[data-big] .queue-answers button {
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 11px;
+  font-size: 16px;
+}
+.queue kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: 500 13px 'Instrument Sans Variable', sans-serif;
+  opacity: 0.66;
+}
+.queue-foot {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 76px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 38px;
+  color: var(--mute);
+  font-size: 15px;
+}
+.queue-foot button {
   color: var(--mute);
   font-weight: 600;
 }
-.tasks-more:hover {
-  background: var(--slot);
+.queue-foot button:hover {
   color: var(--on-desk);
+}
+.queue-keys {
+  margin-left: 14px;
+}
+.queue-keys kbd {
+  margin: 0 3px 0 12px;
+  color: var(--on-desk);
+  opacity: 1;
+}
+.queue-done {
+  position: relative;
+}
+.done-list {
+  position: absolute;
+  bottom: 34px;
+  left: -14px;
+  z-index: 20;
+  display: grid;
+  overflow-y: auto;
+  width: max-content;
+  max-width: 460px;
+  max-height: 320px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+}
+.queue-foot .done-one {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 8px;
+  color: var(--on-desk);
+  font-size: 15.5px;
+  text-align: left;
+}
+.done-one:hover {
+  background: var(--slot);
+}
+.queue-new {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  margin: 0 0 0 25px;
+  color: var(--accent);
+  font: 600 20px 'Bricolage Grotesque Variable', sans-serif;
+}
+.queue-new .check-ring {
+  stroke-dasharray: 3 3;
+}
+.queue-none {
+  max-width: 900px;
+  padding-left: 76px;
+}
+.queue-none h2 {
+  margin: 0 0 8px;
+  font: 700 46px/1.1 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.02em;
+}
+.queue-none p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.queue-none .queue-tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.queue-tries button {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--on-desk);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.queue-tries button:hover {
+  background: var(--slot);
+}
+/* The keys answer at once. */
+.queue[data-still] :is(.queue-row, .queue-name, .queue-rows, .queue-answers) {
+  transition: none;
+  animation: none;
+}
+.grabbing .queue-answers {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-desk,
+  .queue :is(.queue-row, .queue-name, .queue-rows) {
+    transition: none;
+    animation: none;
+  }
 }
 .sums {
   position: absolute;
+  right: 24px;
   display: flex;
-  gap: 8px;
+  gap: 4px;
   animation: fade 0.3s;
 }
 .sum {
@@ -744,42 +1013,6 @@
 .sum:hover {
   background: var(--slot);
   color: var(--on-desk);
-}
-
-/* What tomorrow could have */
-.ideas-row {
-  position: absolute;
-  display: flex;
-  gap: 10px;
-  height: 36px;
-  animation: fade 0.3s;
-}
-.idea {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 13px 0 11px;
-  border: 1.5px dashed var(--line);
-  border-radius: 9px;
-  white-space: nowrap;
-  touch-action: none;
-}
-.idea .icon {
-  color: var(--line);
-}
-.idea b {
-  max-width: 250px;
-  overflow: hidden;
-  font-size: 15.5px;
-  text-overflow: ellipsis;
-}
-.idea:hover {
-  background: var(--tint);
-  color: var(--on-tint);
-}
-.ideas-all {
-  margin-left: auto;
 }
 
 /* A week: the names of the days, their lists, and Health */
@@ -815,7 +1048,7 @@
 }
 .row-tasks {
   position: absolute;
-  top: 5px;
+  top: 7px;
 }
 .mini-task {
   display: flex;
@@ -877,90 +1110,37 @@ button.mini-task:hover {
   color: var(--on-desk);
 }
 
-/* Exams and deadlines */
+/* The next exam or deadline, and the others when you ask for them */
 .exams {
-  position: absolute;
-  top: 84px;
-  right: 36px;
+  position: relative;
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  pointer-events: auto;
 }
 .exam {
   display: flex;
-  align-items: center;
-  gap: 11px;
-  height: 66px;
-  padding: 0 6px;
-  border-radius: 12px;
+  align-items: baseline;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 15.5px;
+  line-height: 32px;
   text-align: left;
-  line-height: 1.3;
-  transition: background 0.15s;
-}
-.exam:hover,
-.exam[data-picked] {
-  background: var(--slot);
-}
-.exam-days {
-  display: grid;
-  align-content: center;
-  width: 52px;
-  height: 54px;
-  border-radius: 10px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--edge);
-  text-align: center;
-}
-.exam-days b {
-  font: 700 24px/26px 'Bricolage Grotesque Variable', sans-serif;
-}
-.exam-days[data-word] b {
-  font: 650 16px/22px 'Instrument Sans Variable', sans-serif;
-}
-.exam-days small {
-  line-height: 15px;
-}
-.exam-words {
-  width: 180px;
-}
-.exam-words > * {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.exam-words b {
-  font-size: 15.5px;
-}
-.exam-words[data-long] b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 19px;
-  white-space: normal;
-}
-/* More than three: one list, each with its name */
-.exams[data-many] {
-  top: 77px;
-  display: grid;
-  grid-template-rows: repeat(3, 25px);
-  grid-template-columns: 300px 300px;
-  grid-auto-flow: column;
-  gap: 0 16px;
-  width: 616px;
-}
-.exams[data-many] .exam {
-  gap: 12px;
-  height: 25px;
-  border-radius: 8px;
-  line-height: 25px;
+.exam:hover,
+.exam[data-picked],
+.exam-more:hover,
+.exam-more[aria-expanded='true'] {
+  background: var(--slot);
 }
 .exam-in {
-  flex: none;
-  width: 58px;
   color: var(--mute);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 .exam-in b {
   color: var(--on-desk);
@@ -968,30 +1148,231 @@ button.mini-task:hover {
 }
 .exam-name {
   overflow: hidden;
-  font-size: 15px;
-  font-weight: 500;
+  max-width: 460px;
+  font-weight: 600;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.exam[data-role='exam'] .exam-name {
-  font-weight: 650;
+.exam-more {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
+}
+.exams-all {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 40;
+  display: grid;
+  overflow-y: auto;
+  max-height: 460px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  animation: fade 0.14s;
+}
+.exams-all .exam {
+  height: 38px;
+  line-height: 38px;
+}
+.exams-all .exam-in {
+  width: 58px;
+  text-align: right;
+}
+.exams-all small {
+  margin-left: auto;
+  padding-left: 22px;
+  color: var(--mute);
+  font-size: 14px;
 }
 
-/* The pieces above the day: everything that can be put up */
-.tray {
+/* The line you write in, what it was read as, and the pieces behind its plus */
+.cal-line {
   position: absolute;
   right: 36px;
   left: 36px;
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  height: 46px;
+  pointer-events: none;
+  animation: fade 0.3s;
+}
+.cal-line > * {
+  pointer-events: auto;
+}
+.cal-line[data-away] {
+  visibility: hidden;
+}
+.line-field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 600px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.line-field:focus-within,
+.line-field[data-on] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.line-plus {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 4px 2px 4px 5px;
+  border-radius: 9px;
+}
+.line-plus:hover,
+.line-plus[aria-expanded='true'] {
+  background: var(--slot);
+}
+.line-field input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px 0 4px;
+  border: 0;
+  background: none;
+  color: var(--on-desk);
+  font: 550 17.5px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.line-field input::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+.line-field input::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.line-pieces,
+.line-end {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  animation: fade 0.3s;
+  height: 46px;
 }
-.tray[data-away] {
-  visibility: hidden;
+.line-pieces {
+  position: absolute;
+  left: 612px;
+  animation: fade 0.14s;
 }
-.tray .places {
+.line-end {
+  position: absolute;
+  right: 0;
+  gap: 14px;
+}
+/* What it was read as reads along beside it. Only when it has much to say does it get a second row, over the hours. */
+.box[data-line] {
+  --pill: var(--accent);
+  --pill-text: var(--on-accent);
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 612px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 46px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  background: var(--desk);
+  font-size: 15.5px;
+}
+.box[data-line] p {
+  overflow: hidden;
+  max-width: 560px;
+  max-height: 42px;
+}
+.box[data-line] .acts {
+  margin: 0;
+}
+.box[data-line] .asks {
+  position: relative;
+}
+.box[data-line] .asks > :not(.facts) {
+  position: absolute;
+  top: 42px;
+  left: 0;
+  z-index: 40;
+  width: max-content;
+  min-width: 316px;
+  max-width: 420px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+}
+.box[data-line] .kinds,
+.box[data-line] .ideas {
+  flex-basis: 100%;
+  order: 5;
+}
+
+/* The steps of something, in its box */
+.box-steps {
+  display: grid;
+  gap: 2px;
+}
+.box-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+.box-step > button:first-child {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+}
+.box-step > span {
+  flex: 1;
+}
+.box-step[data-done] > span {
+  color: var(--mute);
+  text-decoration: line-through;
+}
+.step-out {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--mute);
+}
+.step-out path {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.step-out:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.box-steps .step-ask,
+.box-steps .step-line {
+  justify-self: start;
+}
+
+.cal-line .places {
   --pill: var(--on-desk);
   --pill-text: var(--desk);
   flex: none;
@@ -1000,13 +1381,9 @@ button.mini-task:hover {
   box-shadow: 0 0 0 1px var(--edge);
   font-size: 15px;
 }
-.tray .places button {
+.cal-line .places button {
   position: relative;
   border-radius: 17px;
-}
-.tray-says {
-  margin-right: 8px;
-  font-size: 16px;
 }
 .offer-piece {
   display: flex;
@@ -1035,13 +1412,7 @@ button.mini-task:hover {
 .offer-piece:active {
   cursor: grabbing;
 }
-.tray-end {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-left: auto;
-}
-.calendar-world .plan-next {
+.cal-line .plan-next {
   --pill: var(--accent);
   --pill-text: var(--on-accent);
   height: 36px;
@@ -1057,7 +1428,9 @@ button.mini-task:hover {
   font-size: 15px;
   font-weight: 600;
 }
+/* Never on two rows */
 .skies > span {
+  white-space: nowrap;
   margin-right: 8px;
 }
 .skies button {
@@ -1340,6 +1713,9 @@ button.mini-task:hover {
   font: 650 15px/36px 'Instrument Sans Variable', sans-serif;
   white-space: nowrap;
 }
+.box:has(.box-steps) .acts :is(.act, .solid) {
+  padding: 0 12px;
+}
 .act {
   background: var(--panel);
   box-shadow: inset 0 0 0 1px var(--edge);
@@ -1493,7 +1869,7 @@ button.mini-task:hover {
   text-decoration-color: currentColor;
 }
 
-/* The words at the top */
+/* The words at the top: the day small, and what is now large */
 .calendar-words {
   width: var(--words);
   color: var(--on-desk);
@@ -1501,10 +1877,16 @@ button.mini-task:hover {
 .headline .calendar-words > p,
 .headline .calendar-words > .note,
 .headline .calendar-words .said {
-  margin-top: 5px;
+  margin-top: 1px;
   color: var(--mute);
   font-size: 16.5px;
-  line-height: 24px;
+  line-height: 36px;
+}
+.headline .calendar-words > p {
+  color: var(--on-desk);
+  font-family: 'Bricolage Grotesque Variable', sans-serif;
+  font-weight: 650;
+  letter-spacing: -0.008em;
 }
 .headline .calendar-words > p b {
   color: var(--on-desk);
@@ -1512,15 +1894,15 @@ button.mini-task:hover {
 .when-row {
   display: flex;
   align-items: center;
-  height: 46px;
+  height: 32px;
 }
 .when-row .round-button.big {
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   pointer-events: auto;
 }
 .when-row .round-button.big:first-child {
-  margin-left: -11px;
+  margin-left: -10px;
 }
 .when-date {
   position: relative;
@@ -1528,11 +1910,10 @@ button.mini-task:hover {
 }
 .calendar-words h1 {
   overflow: hidden;
-  font-size: 35px;
+  font-size: 19px;
   font-weight: 650;
-  font-stretch: 96%;
-  letter-spacing: -0.012em;
-  line-height: 46px;
+  letter-spacing: 0;
+  line-height: 32px;
   text-overflow: ellipsis;
 }
 .calendar-words h1 .date-word {

@@ -10,7 +10,7 @@ export function useSwipe(on: boolean, step: (n: number) => void) {
     if (!on) return
     let [sum, last, low, held] = [0, 0, 0, false]
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || (e.target as Element).closest?.('[role="dialog"]')) return
+      if (e.ctrlKey || (e.target as Element).closest?.('[role="dialog"], [data-scroll]')) return
       // Otherwise the browser takes a sideways swipe as "back".
       e.preventDefault()
       const unit = e.deltaMode === 1 ? 32 : 1

@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Lesson, Workout } from '../data/format'
 import { addDays, fromKey } from '../data/dates'
 import { clock } from '../data/derive'
@@ -11,6 +11,8 @@ import { roleOf } from '../todos/words'
 import { partOf, parts, possible } from '../day/parts'
 import { Choice, Exact, Fact, long, still } from './Answers'
 import { Bubble } from './Bubble'
+import { Check } from './Icon'
+import { FirstStep } from './Queue'
 import { inkOf } from './DayRow'
 import { allOf } from './lay'
 import { saidOf } from './laid'
@@ -49,8 +51,9 @@ interface About {
   every?: number[]
 }
 /** Day, time and length, each as one word. The other answers only show when you ask for them. */
-function Facts({ cal, about, apply, repeat, trained }: { cal: Calendar; about: About; apply: (c: Change) => void; repeat?: boolean; trained?: Workout }) {
-  const [open, setOpen] = useState<string | null>(null)
+function Facts({ cal, about, apply, repeat, trained, first = null }: { cal: Calendar; first?: string | null; about: About; apply: (c: Change) => void; repeat?: boolean; trained?: Workout }) {
+  const [open, setOpen] = useState<string | null>(cal.asks ?? first)
+  useEffect(() => { if (cal.asks) setOpen(cal.asks) }, [cal.asks])
   const { today } = cal
   const { id, date, time, minutes, rough, did, every } = about
   const big = id === 'exam' || id === 'due'
@@ -71,7 +74,7 @@ function Facts({ cal, about, apply, repeat, trained }: { cal: Calendar; about: A
         {repeat && <Fact {...f} id="repeat" label="Repeat">{every ? upper(daysText(every)) : 'Once'}</Fact>}
       </div>
       {open === 'what' && own && <div className="choices">{whatsFor('gym', cal.todos.store, today).map((w) => <Choice key={w.name} on={w.muscles!.length === own.length && w.muscles!.every((m) => own.includes(m))} onClick={set({ what: w })}>{w.name}</Choice>)}</div>}
-      {open === 'day' && !every && <MonthGrid value={date} today={today} max={did ? today : undefined} busy={cal.busyOn} onPick={(d) => set({ date: d })()} />}
+      {open === 'day' && !every && <MonthGrid value={date} today={today} max={did ? today : undefined} busy={cal.busyOn} focus={(cal.asks ?? first) === 'day'} onPick={(d) => set({ date: d })()} />}
       {open === 'time' && (
         <div className="choices">
           {!big && parts.map((p) => <Choice key={p.id} on={rough && from !== null && partOf(from) === p.id} off={!possible(p.id, within)} onClick={set({ part: p.id })}>{p.name}</Choice>)}
@@ -102,18 +105,22 @@ interface Props {
 const inCalendar = (id: string) => `.calendar-world [data-id="${CSS.escape(id)}"]`
 
 /** Something being put up, or something that is there: its name, when it is, and what you can do with it. */
-export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
+export function ItemBox({ stage, cal, home, line }: Omit<Props, 'onGym'> & { /** It stands beside the line at the top, which has the words. */ line?: boolean }) {
   const { todos, today, tomorrow, planning, left, taken } = cal
   const { text, draft, aim, picked, store } = todos
   const { laid } = cal
   const [kinds, setKinds] = useState(false)
+  /** "Another day" was pressed: the month opens. */
+  const [asked, setAsked] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   // At once, so that nothing typed quickly is lost. The name a piece comes with goes as soon as you type.
   useLayoutEffect(() => {
-    const el = input.current!
+    const el = input.current
+    if (!el || cal.asks) return
     el.focus({ preventScroll: true })
     if (taken && el.value === pieceOf(taken).text) el.select()
     else el.setSelectionRange(el.value.length, el.value.length)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked?.id, aim, taken])
 
   const r = picked && todos.routineOf(picked)
@@ -152,18 +159,9 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
   const strange = draft && (draft.dates || (draft.every && !aim?.every))
   const spots = pieces.filter((p) => (p.in as readonly string[]).includes((aim ?? todos.facing)?.done ? 'did' : 'plan') && p.id !== 'class' && p.id !== 'meal')
   const remove = () => { todos.remove(picked!); home?.() }
-  return (
-    <Bubble
-      stage={stage} subject={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} onAway={(at) => {
-        // Open air is answered by the Calendar: what is new goes there, and what is there is put down.
-        if (at.closest('.air, .tasks-air')) return
-        if (picked ? !at.closest('.pull, .tick, .bar-tick') : !at.closest('.tray, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
-      }}
-      selector={picked ? `${inCalendar(picked.id)}, .dl [data-id="${CSS.escape(picked.id)}"]` : laid ? '.calendar-world .laid-frame' : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
-      otherwise={!picked && id ? `.tray [data-piece=${id}]` : undefined}
-    >
+  const body = (
       <form
-        className="box" data-piece={id ?? undefined} data-laid={!!laid || undefined} onSubmit={(e) => {
+        className="box" data-line={line || undefined} data-piece={id ?? undefined} data-laid={!!laid || undefined} onSubmit={(e) => {
           e.preventDefault()
           if (picked && home) {
             todos.add()
@@ -171,7 +169,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
           } else cal.putUp()
         }}
       >
-        <div className="box-name">
+        {line ? id && <button type="button" className="box-kind" aria-label="It is something else" title="Something else?" {...still} onClick={() => setKinds(!kinds)}><Tile id={id} kind={draft?.kind ?? todos.kind ?? 'plain'} /></button> : <div className="box-name">
           {id && (picked
             ? <Tile id={id} kind={picked.kind} />
             : <button type="button" className="box-kind" aria-label="It is something else" title="Something else?" {...still} onClick={() => setKinds(!kinds)}><Tile id={id} kind={draft?.kind ?? todos.kind ?? 'plain'} /></button>)}
@@ -185,7 +183,7 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
             }}
           />
           <Close onClick={close} />
-        </div>
+        </div>}
         {laid && (
           <>
             <p>{laid.strokes.length > 0 && <><b>{laid.strokes.length === 1 ? 'One thing' : `${laid.strokes.length} things`}, {long(all)}</b>{laid.loose.length > 0 && <>, and </>}</>}{laid.loose.length > 0 && <>{laid.loose.map((x) => x.text).join(', ')} any time</>}{laid.strokes.length + laid.loose.length > 0 && <>{laid.date !== today && `, ${onDay(laid.date, today)}`}. </>}{laid.kept.length > 0 && <>{laid.kept.map((x, i) => <Fragment key={i}>{i ? ', ' : ''}<b>{x.text}</b>, {x.every ? daysText(x.every) : x.dates ? listed(x.dates, x, today) : whenText(x, today)}</Fragment>)}. </>}{laid.strokes.length > 0 && <span className="laid-pull">Pull one, and what follows it comes along.</span>}</p>
@@ -203,7 +201,19 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
         {laid ? null : strange
           ? <p>{upper(draft.every ? `${daysText(draft.every)}${draft.time ? whenText({ ...draft, date: today }, today).replace(/^(?:today|tonight)/, '') : ''}` : listed(draft.dates!, draft, today))}</p>
           : renamed && draft ? <p>{upper(whenText(draft, today))}</p>
-            : about && <Facts key={picked?.id ?? id} cal={cal} about={about} apply={change} repeat={!picked && !did && id === 'todo'} />}
+            : about && <Facts key={`${picked?.id ?? id} ${asked}`} first={asked ? 'day' : null} cal={cal} about={about} apply={change} repeat={!picked && !did && id === 'todo'} />}
+        {picked && !picked.done && !big && !renamed && (
+          <div className="box-steps">
+            {picked.steps?.map((x, i) => (
+              <span key={i} className="box-step" data-done={x.done || undefined}>
+                <button type="button" aria-pressed={x.done} aria-label={`${x.text} is ${x.done ? 'not done after all' : 'done'}`} {...still} onClick={() => todos.tickStep(picked, i)}><Check on={x.done} size={18} /></button>
+                <span>{x.text}</span>
+                <button type="button" className="step-out" aria-label={`Take out ${x.text}`} {...still} onClick={() => todos.setSteps(picked, picked.steps!.filter((_, j) => j !== i), `${x.text}, no step any more.`, `${x.text} is a step again.`)}><svg width={10} height={10} viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" /></svg></button>
+              </span>
+            ))}
+            <FirstStep cal={cal} todo={picked} />
+          </div>
+        )}
         {r && <p>{upper(daysText(r.days))}. A change is only for this day.</p>}
         {(!picked || renamed) && other && <p>{other}</p>}
         {(picked || id) && <div className="acts">
@@ -212,13 +222,27 @@ export function ItemBox({ stage, cal, home }: Omit<Props, 'onGym'>) {
               <>
                 {id !== 'exam' && !goes && <button type="button" className="solid" onClick={() => { if (home) { todos.finish(picked); home(); return close() } cal.tick(picked); if (picked.kind !== 'gym' || picked.done) close() }}>{picked.done ? 'Not done' : 'Done'}</button>}
                 {big && !home && cal.exams.some((e) => e.todo.id === picked.id) && <button type="button" className="act" onClick={() => cal.setHold('study')}>Find study time</button>}
-                {!big && !home && <button type="button" className="act" onClick={() => cal.setHold('move')}>Move</button>}
+                {!big && !picked.done && !r && held!.date <= today && <button type="button" className="act" onClick={() => { todos.move(held!, { date: tomorrow, time: held!.time, ...(held!.rough ? { rough: true } : {}) }); close(); home?.() }}>Tomorrow</button>}
+                {!big && !picked.done && !r && !held!.time && <button type="button" className="act" onClick={() => setAsked((n) => n + 1)}>Another day</button>}
+                {!big && !home && held!.time && <button type="button" className="act" onClick={() => cal.setHold('move')}>Move</button>}
                 <button type="button" className="act" onClick={remove}>{r ? 'Not this day' : 'Delete'}</button>
                 {r && <button type="button" className="act" onClick={() => { todos.stop(r); home?.() }}>Stop for good</button>}
               </>
             )}
         </div>}
       </form>
+  )
+  if (line) return body
+  return (
+    <Bubble
+      stage={stage} subject={picked?.id ?? 'new'} label={picked ? picked.text : 'Something new'} onAway={(at) => {
+        // Open air is answered by the Calendar: what is new goes there, and what is there is put down.
+        if (at.closest('.air')) return
+        if (picked ? !at.closest('.pull, .tick, .bar-tick') : !at.closest('.cal-line, header') && (!text?.trim() || (taken && text === pieceOf(taken).text))) close()
+      }}
+      selector={picked ? `${inCalendar(picked.id)}, .dl [data-id="${CSS.escape(picked.id)}"]` : laid ? '.calendar-world .laid-frame' : '.calendar-world .bar.ghost[data-sure], .calendar-world .task.ghost, .calendar-world .mini-task.ghost'}
+    >
+      {body}
     </Bubble>
   )
 }
@@ -235,7 +259,7 @@ function fitting<T extends { w: { name: string }; on: boolean }>(list: T[]): T[]
 export function WorkoutBox({ stage, cal, workout: w, onGym }: Props & { workout: Workout }) {
   const name = nameFor(musclesOf(w), 2)
   return (
-    <Bubble stage={stage} subject={w.id} label={name} selector={inCalendar(w.id)} onAway={(at) => { if (!at.closest('.air, .tasks-air, .pull')) cal.drop() }}>
+    <Bubble stage={stage} subject={w.id} label={name} selector={inCalendar(w.id)} onAway={(at) => { if (!at.closest('.air, .pull')) cal.drop() }}>
       <div className="box">
         <div className="box-name"><Tile id="gym" kind="gym" /><h2>{name}</h2><Close onClick={cal.drop} /></div>
         <Facts cal={cal} about={{ id: 'gym', date: w.date, time: w.start, minutes: w.minutes, rough: !!w.rough, did: true }} apply={cal.change} trained={w} />
@@ -252,7 +276,7 @@ export function WorkoutBox({ stage, cal, workout: w, onGym }: Props & { workout:
 export function LessonBox({ stage, cal, lesson: l, date }: { stage: Stage; cal: Calendar; lesson: Lesson; date: string }) {
   const off = l.off.includes(date)
   return (
-    <Bubble stage={stage} subject={`${l.id}-${date}`} label={l.name} selector={inCalendar(l.id)} onAway={(at) => { if (!at.closest('.air, .tasks-air')) cal.drop() }}>
+    <Bubble stage={stage} subject={`${l.id}-${date}`} label={l.name} selector={inCalendar(l.id)} onAway={(at) => { if (!at.closest('.air')) cal.drop() }}>
       <div className="box">
         <div className="box-name"><Tile id="class" kind="plain" /><h2>{l.name}</h2><Close onClick={cal.drop} /></div>
         <p>{aboutLesson(l)}</p>
@@ -272,7 +296,7 @@ export function LineBox({ stage, cal, date }: { stage: Stage; cal: Calendar; dat
   useLayoutEffect(() => input.current?.focus({ preventScroll: true }), [date])
   const close = () => cal.setNoting(null)
   return (
-    <Bubble stage={stage} subject={`line-${date}`} label="A line about the day" selector=".skies button[aria-pressed='true']" onAway={(at) => { if (!at.closest('.skies, .air, .tasks-air')) close() }}>
+    <Bubble stage={stage} subject={`line-${date}`} label="A line about the day" selector=".skies button[aria-pressed='true']" onAway={(at) => { if (!at.closest('.skies, .air')) close() }}>
       <form className="box" onSubmit={(e) => { e.preventDefault(); cal.setLine(date, input.current!.value) }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}>
         <div className="box-name"><input ref={input} defaultValue={note?.text ?? ''} maxLength={400} spellCheck={false} autoComplete="off" aria-label="A line about the day" placeholder="A line about it?" /><Close onClick={close} /></div>
         <div className="acts">
@@ -347,13 +371,13 @@ export function TimetableBox({ stage, cal }: { stage: Stage; cal: Calendar }) {
 }
 
 /** Whatever is open in the Calendar, in its one small box. */
-export function Boxes(props: Omit<Props, 'home'>) {
+export function Boxes(props: Omit<Props, 'home'> & { /** In a narrow window it lies in a sheet, and what is written too. */ sheet?: boolean }) {
   const { cal, stage } = props
   const { picked, todos } = cal
   if (cal.view === 'timetable') return cal.timetable.text !== null && !cal.timetable.text.includes('\n') ? <TimetableBox stage={stage} cal={cal} /> : null
   if (cal.hold) return null
   if (cal.noting) return <LineBox stage={stage} cal={cal} date={cal.noting} />
-  if (todos.text !== null) return <ItemBox {...props} />
+  if (todos.text !== null) return todos.picked || cal.beside || props.sheet ? <ItemBox {...props} /> : null
   const workout = picked?.what === 'workout' && todos.store.workouts.find((x) => x.id === picked.workout.id)
   if (workout) return <WorkoutBox {...props} workout={workout} />
   return picked?.what === 'lesson' ? <LessonBox stage={stage} cal={cal} lesson={picked.lesson} date={picked.date} /> : null

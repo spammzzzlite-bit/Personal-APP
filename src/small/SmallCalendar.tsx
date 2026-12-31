@@ -2,12 +2,13 @@ import { useState } from 'react'
 import type { World } from '../anything/world'
 import { Boxes } from '../calendar/Boxes'
 import { inkOf } from '../calendar/DayRow'
-import { isBig, weekOf } from '../calendar/days'
+import { weekOf } from '../calendar/days'
 import { Arrow, Check, Icon } from '../calendar/Icon'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { dayLine, dayText, didLine, examWhen, longDay, weekLine, weekName } from '../calendar/say'
+import { answersFor, FirstStep, Marks } from '../calendar/Queue'
+import type { Queued } from '../calendar/queued'
 import { skies, SkyIcon, skyOf } from '../calendar/skies'
-import { Tray } from '../calendar/Tray'
 import type { Calendar } from '../calendar/useCalendar'
 import { addDays } from '../data/dates'
 import { plainStage, Dock } from './Dock'
@@ -15,16 +16,18 @@ import { Sheet } from './Sheet'
 import { SmallTimetable } from './SmallTimetable'
 import { Timeline } from './Timeline'
 import { putAway } from './SmallToday'
-import { Week } from './Week'
+import { BarHours, DayBar, Week } from './Week'
+import { fit } from '../front/plan'
+import { allDone, stepOf } from '../todos/steps'
+import { pageWidth } from './touch'
 
-/** The Calendar in a narrow window: one day from morning to morning down the page, a week as seven rows, and the classes as a list. */
+/** The Calendar in a narrow window: what is open with one in front, and its hours a tap away, a week as seven rows, and the classes as a list. */
 export function SmallCalendar({ world }: { world: World }) {
-  const { calendar: cal, links } = world
+  const { calendar: cal } = world
   return (
     <div className="s-page headline desk-words calendar-world s-calendar" data-view={cal.view}>
       {cal.view === 'timetable' ? <SmallTimetable cal={cal} /> : <><Top cal={cal} hour={world.hour} />{cal.view === 'week' ? <Week cal={cal} hour={world.hour} /> : <DayView world={world} />}</>}
       <Open world={world} />
-      {cal.view !== 'timetable' && <Dock><div className="s-tray" data-own><Tray cal={cal} date={cal.planning ? cal.tomorrow : cal.date} top={0} away={false} onGrab={() => undefined} onTake={(p) => (p.id === 'meal' ? links.health('food', cal.view === 'week' ? cal.today : cal.date) : cal.start(p.id))} /></div></Dock>}
     </div>
   )
 }
@@ -40,7 +43,7 @@ function Open({ world }: { world: World }) {
   const key = view === 'timetable' ? tt.picked?.id ?? tt.rest?.id ?? 'class' : todos.picked?.id ?? noting ?? (words ? 'new' : 'other')
   return (
     <Sheet key={key} label="What it is, when, and what you can do" quiet={quiet} onClose={() => { if (view === 'timetable') tt.cancel(); else if (noting) cal.setNoting(null); else putAway(world) }}>
-      <Boxes stage={plainStage()} cal={cal} onGym={(id) => { const w = gym.workouts.find((x) => x.id === id); if (w) links.health('gym', w.date) }} />
+      <Boxes sheet stage={plainStage()} cal={cal} onGym={(id) => { const w = gym.workouts.find((x) => x.id === id); if (w) links.health('gym', w.date) }} />
     </Sheet>
   )
 }
@@ -58,7 +61,7 @@ function Top({ cal, hour }: { cal: Calendar; hour: number }) {
     : date === today ? 'Today' : date === tomorrow ? 'Tomorrow' : date === addDays(today, -1) ? 'Yesterday' : ''
   const day = days.on(date)
   const sees = big ? week.includes(today) : date === today
-  const note = big ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
+  const note = big ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day) : dayLine(day, days.on(addDays(date, 1)), hour)
   return (
     <div className="s-date s-crest on-field">
       <div className="s-date-row">
@@ -82,45 +85,98 @@ function Top({ cal, hour }: { cal: Calendar; hour: number }) {
   )
 }
 
+/** The Calendar in a day: what stands in front and what is behind it, and the hours a tap away. */
 function DayView({ world }: { world: World }) {
   const { calendar: cal, hour, today } = world
-  const { planning, tomorrow, days, exams, ideas, mode, todos } = cal
+  const { planning, tomorrow, days, exams, mode, both, todos, hold, queue } = cal
   const date = planning ? tomorrow : cal.date
   const day = days.on(date)
-  const dues = day.exams.filter((t) => !t.time)
-  const said = date <= today && mode === 'did' && !planning
-  /** What of the line that is being written has no hour. */
-  const loose = cal.laid?.loose.filter((x) => x.date === date) ?? []
+  const [hours, setHours] = useState(false)
+  const [ahead, setAhead] = useState(false)
+  const [all, setAll] = useState(false)
+  const [done, setDone] = useState(false)
+  const words = todos.draft ?? todos.aim
+  // What is being written with an hour is seen where it will lie.
+  const lies = todos.text !== null && !todos.picked && (cal.laid ? cal.laid.strokes.some((s) => s.date === date) : !!words?.time && words.date === date)
+  const open = hours || !!hold || lies
+  const past = day.off < 0
+  const front = past ? undefined : queue[0]
+  const others = past ? queue : queue.slice(1)
+  const list = all ? others : others.slice(0, 5)
+  const finished = day.tasks.filter((t) => t.done)
   const chip = (e: (typeof exams)[number]) => (
-    <button key={e.todo.id} type="button" className="s-exam" data-role={e.role} aria-label={`${e.todo.text}, ${e.todo.date < today ? examWhen(e.todo, today) : e.days ? `in ${e.days} day${e.days > 1 ? 's' : ''}` : 'today'}`} onClick={() => cal.pickUp(e.todo)}>
-      {e.todo.date >= today && <b>{e.days}</b>}<span><b>{e.todo.text}</b><small>{e.todo.date < today ? examWhen(e.todo, today) : e.days === 0 ? 'today' : e.days === 1 ? 'day left' : 'days left'}</small></span>
+    <button key={e.todo.id} type="button" className="s-exam" data-role={e.role} aria-label={`${e.todo.text}, ${examWhen(e.todo, today)}`} onClick={() => cal.pickUp(e.todo)}>
+      <span>{e.todo.date < today ? 'Open' : !e.days ? 'Today' : <><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</>}</span><b>{e.todo.text}</b>
     </button>
   )
   return (
     <>
-      <div className="s-loose" data-own>
-        {(day.tasks.length > 0 || dues.length > 0 || loose.length > 0) && (
-          <div className="s-slide" role="group" aria-label="Without an hour">
-            {loose.map((x) => <span key={x.key} className="s-task s-task-new" style={inkOf(x.kind)}><b>{x.text}</b></span>)}
-            {[...dues, ...day.tasks].map((t) => (
-              <span key={t.id} className="s-task" data-done={!!t.done || undefined} data-big={isBig(t) || undefined} data-id={t.id} style={inkOf(t.kind)}>
-                {date <= today && <button type="button" className="s-tick" aria-pressed={!!t.done} aria-label={t.done ? `${t.text} is not done after all` : `${t.text} is done`} onClick={() => cal.tick(t)}><Check on={!!t.done} size={20} /></button>}
-                <button type="button" onClick={() => cal.pickUp(todos.todos.find((x) => x.id === t.id) ?? t)}>{t.text}{t.routine && <small> daily</small>}</button>
-              </span>
-            ))}
+      <button type="button" className="s-day-strip" aria-expanded={open} onClick={() => setHours(!hours)}>
+        <span><BarHours /><DayBar day={day} hour={hour} /></span><b>{open ? 'List' : 'Hours'}</b>
+      </button>
+      {open ? <Timeline world={world} date={date} hour={hour} /> : (
+        <div className="s-list" data-scroll>
+          {front ? <Front cal={cal} it={front} off={day.off} /> : !others.length && <None cal={cal} past={past} />}
+          {list.length > 0 && <ul>{list.map((x) => <RowOf key={x.id} cal={cal} it={x} tick={day.off <= 0 || !!x.idea} />)}</ul>}
+          <div className="s-list-foot">
+            {others.length > 5 && <button type="button" onClick={() => setAll(!all)}>{all ? 'Only the first ones' : `and ${others.length - 5} more`}</button>}
+            {cal.ideas.length > 1 && <button type="button" onClick={() => cal.bring(cal.ideas)}>Take all {cal.ideas.length} along</button>}
+            {finished.length > 0 && <button type="button" aria-expanded={done || past} onClick={() => setDone(!done)}>{finished.length} done</button>}
           </div>
-        )}
-        {planning ? ideas.length > 0 && (
-          <div className="s-slide" role="group" aria-label="What tomorrow could have">
-            {ideas.map((x) => <button key={x.id} type="button" className="s-idea" style={inkOf(x.kind)} onClick={() => cal.bring([x])}><Icon id="other" kind="" size={14} /><b>{x.title}</b><small>{x.note}</small></button>)}
-            {ideas.length > 1 && <button type="button" className="act" onClick={() => cal.bring(ideas)}>Add all {ideas.length}</button>}
-          </div>
-        ) : exams.length > 0 && <div className="s-slide" role="group" aria-label="Exams and deadlines">{exams.map(chip)}</div>}
-        {said && (
-          <div className="skies s-sky-row" role="group" aria-label="How the day was"><span>{day.note ? 'It was' : 'How was it?'}</span>{skies.map((s) => <button key={s.id} type="button" aria-pressed={day.note?.sky === s.id} aria-label={s.name} onClick={() => cal.setSky(date, s.id)}><SkyIcon sky={s.id} size={26} /></button>)}</div>
-        )}
-      </div>
-      <Timeline world={world} date={date} hour={hour} />
+          {(done || past) && <ul>{finished.map((t) => <RowOf key={t.id} cal={cal} it={{ id: t.id, title: t.text, kind: t.kind, todo: t, why: '' }} tick />)}</ul>}
+          {date <= today && mode === 'did' && !planning && (
+            <div className="skies s-sky-row" role="group" aria-label="How the day was"><span>{day.note ? 'It was' : 'How was it?'}</span>{skies.map((s) => <button key={s.id} type="button" aria-pressed={day.note?.sky === s.id} aria-label={s.name} onClick={() => cal.setSky(date, s.id)}><SkyIcon sky={s.id} size={26} /></button>)}</div>
+          )}
+          {!planning && exams.length > 0 && <section className="s-ahead-list" aria-label="Exams and deadlines">{chip(exams[0])}{ahead ? exams.slice(1).map(chip) : exams.length > 1 && <button type="button" className="s-exam-more" onClick={() => setAhead(true)}>{exams.length - 1} more</button>}</section>}
+          {both && !planning && <button type="button" className="act s-plan-next" onClick={() => cal.plan(true)}>Plan tomorrow</button>}
+        </div>
+      )}
+      <Dock>
+        <div className="s-add s-cal-add">
+          <button type="button" onClick={() => todos.begin()}><Icon id="other" kind="" size={18} /><span>{mode === 'did' && !planning ? 'studied 2h, gym 45 min' : 'pay rent, call mom 8pm'}</span></button>
+          {both && !planning && <button type="button" className="s-mode" aria-pressed={mode === 'did'} onClick={() => cal.setMode(mode === 'did' ? 'plan' : 'did')}>I did</button>}
+        </div>
+      </Dock>
     </>
+  )
+}
+
+/** The one in front, as large as it fits, and what can be said about it. */
+function Front({ cal, it: x, off }: { cal: Calendar; it: Queued; off: number }) {
+  const { todos } = cal
+  const step = x.todo && stepOf(x.todo)
+  const wide = Math.min(pageWidth(), 680) - 40 - 58
+  const { size } = fit(x.title, wide, 132, 46, 3)
+  const [main, ...rest] = answersFor(cal, x, off)
+  return (
+    <section className="s-first" data-row={x.id} style={inkOf(x.kind)}>
+      <div className="s-first-top">{(off <= 0 || x.idea) && <button type="button" className="s-tick" aria-label={main?.label ?? x.title} onClick={() => cal.finish(x)}>{x.idea ? <Icon id="other" kind="" size={28} /> : <Check on={false} size={42} />}</button>}
+      <div>
+        <h2 style={{ fontSize: Math.max(24, size * 0.96) }}><button type="button" onClick={() => (x.todo ? cal.pickUp(todos.list.find((t) => t.id === x.id) ?? x.todo) : cal.finish(x))}>{x.title}</button></h2>
+        {step ? <><p className="s-step"><b>{step.step.text}</b><Marks t={x.todo!} /></p><FirstStep cal={cal} todo={x.todo!} /></> : <div className="s-why">{x.todo && allDone(x.todo) ? <b>That was the last step. Is all of it done?</b> : x.why && <span>{x.why}</span>}{x.todo && !x.idea && !x.exam && !x.todo.steps && <FirstStep key={x.id} cal={cal} todo={x.todo} />}</div>}
+      </div></div>
+      <div className="s-answers">{[main, ...rest].filter(Boolean).map((a) => <button key={a.name} type="button" className={a.main ? 'solid' : 'act'} aria-label={a.label} onClick={a.does}>{a.name}</button>)}</div>
+    </section>
+  )
+}
+function RowOf({ cal, it: x, tick }: { cal: Calendar; it: Queued; tick: boolean }) {
+  const done = !!x.todo?.done
+  return (
+    <li className="s-row" data-row={x.id} data-done={done || undefined} data-exam={x.exam || undefined} style={inkOf(x.kind)}>
+      {x.exam ? <span className="s-tick"><Icon id="exam" kind="study" size={20} /></span> : tick ? <button type="button" className="s-tick" aria-pressed={done} aria-label={x.idea ? `Add ${x.title} to tomorrow` : done ? `${x.title} is not done after all` : `${x.title} is done`} onClick={() => (done ? cal.tick(x.todo!) : cal.finish(x))}>{x.idea ? <Icon id="other" kind="" size={18} /> : <Check on={done} size={24} />}</button> : <span className="s-tick"><Check on={false} size={24} /></span>}
+      <button type="button" className="s-row-name" onClick={() => (x.todo ? cal.pickUp(cal.todos.list.find((t) => t.id === x.id) ?? x.todo) : cal.finish(x))}>{x.title}{(x.why || x.todo?.steps) && <small>{x.why}{x.todo && !done && <Marks t={x.todo} />}</small>}</button>
+    </li>
+  )
+}
+function None({ cal, past }: { cal: Calendar; past: boolean }) {
+  const { todos, planning } = cal
+  if (past) return <p className="s-none-yet">Nothing without an hour is written down for that day.</p>
+  if (todos.store.todos.length || todos.store.routines.length) return <div className="s-none-yet"><h2>{planning ? 'Tomorrow is planned' : 'Nothing is open'}</h2><p>Write what comes to mind. It stands here until it is done.</p></div>
+  return (
+    <div className="s-none-yet">
+      <h2>What do you have to do?</h2><p>Write it as you think it. With an hour it lies on the day, without one it stands here.</p>
+      {['pay rent, call mom 8pm, physics report friday', 'revise every day'].map((t) => <button key={t} type="button" className="act" onClick={() => { todos.begin(''); todos.setText(t) }}>{t}</button>)}
+      {!todos.store.classes.length && <button type="button" className="act" onClick={() => cal.start('class')}>Add your classes</button>}
+    </div>
   )
 }

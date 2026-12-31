@@ -85,7 +85,7 @@ describe('calendar', () => {
   })
   it('exams', () => expect(exams.map((e) => ({ id: e.todo.id, role: e.role, days: e.days, over: e.over, sessions: e.sessions.map((s) => s.id), done: e.done, next: e.next?.id, note: examNote(e) }))).toMatchSnapshot())
   it('the same as last week', () => expect(lastWeek(days, today, today, 860)).toMatchSnapshot())
-  it('what it says', () => expect({ day: dayLine(days.on(today), days.on(addDays(today, 1)), 14.33), did: didLine(days.on(today), 21), week: weekLine(weekOf(today).map((d) => days.on(d)), exams, today), usual: [usualMinutes(store as never, 'gym'), usualMinutes(store as never, 'study')] }).toMatchSnapshot())
+  it('what it says', () => expect({ day: dayLine(days.on(today), days.on(addDays(today, 1)), 14.33), did: didLine(days.on(today)), week: weekLine(weekOf(today).map((d) => days.on(d)), exams, today), usual: [usualMinutes(store as never, 'gym'), usualMinutes(store as never, 'study')] }).toMatchSnapshot())
 })
 
 describe('main page', () => {

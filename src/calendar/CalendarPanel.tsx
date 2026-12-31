@@ -1,14 +1,15 @@
-import { useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { addDays } from '../data/dates'
 import { Said } from '../health/Said'
 import type { Stage } from '../layout'
 import { weekOf } from './days'
 import { Arrow } from './Icon'
 import { DateToken, MonthDrop } from './MonthGrid'
-import { dayLine, didLine, longDay, monthDay, weekLine, weekName } from './say'
-import { examsWide } from './shapes'
+import { dayLine, dayText, didLine, examNote, examWhen, longDay, monthDay, weekLine, weekName } from './say'
+import { wide } from './shapes'
 import { SkyIcon, skyOf } from './skies'
 import { type Calendar } from './useCalendar'
+import { letGo } from './WriteLine'
 
 /** Between words and buttons: wide, but nothing at the start of a new line. */
 const gap = ' \u2003'
@@ -26,12 +27,10 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
   const { todos, today, tomorrow, view, date, days, exams, planning, finding, pointed, mode } = cal
   const { store } = todos
   const [picking, setPicking] = useState(false)
-  // The exams stand on the right; the words end before them.
-  const taken = view === 'timetable' ? 600 : examsWide(exams.length)
-  const room = stage.w - 96 - taken - (taken ? 24 : 0)
+  const room = stage.w - (view === 'timetable' ? 720 : 72)
   const said = fresh && !!(todos.said || store.waiting > 0)
   /** What was just done and Undo come first; the buttons stay. */
-  const line = (note: ReactNode, buttons: ReactNode) => (said ? <div className="said-line"><Said store={store} said={todos.said} undoable={todos.undoable} undo={todos.undo} />{buttons}</div> : <p>{note}{buttons}</p>)
+  const line = (note: ReactNode, buttons: ReactNode) => (said ? <div className="said-line"><Said store={store} said={todos.said} undoable={todos.undoable} undo={todos.undo} />{buttons}</div> : <p style={typeof note === 'string' ? { fontSize: Math.max(17, Math.min(27, Math.floor((27 * (room - (buttons ? 240 : 0))) / wide(note, 27, 650)))) } : undefined}>{note}{buttons}</p>)
   const week = weekOf(date)
   const seesToday = view === 'week' ? week.includes(today) : date === today
   const [prev, next] = view === 'week' ? [addDays(date, -7), addDays(date, 7)] : [addDays(date, -1), addDays(date, 1)]
@@ -51,7 +50,8 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
       </div>
       {near && <span className="near">{near}</span>}
       {!seesToday && <button type="button" className="act to-today" onClick={() => cal.look(today)}>Today</button>}
-      {view === 'day' && day.note && <span className="note-sky" title={skyOf(day.note.sky).name}><SkyIcon sky={day.note.sky} size={28} /></span>}
+      {view === 'day' && day.note && <span className="note-sky" title={skyOf(day.note.sky).name}><SkyIcon sky={day.note.sky} size={22} /></span>}
+      <Ahead cal={cal} />
     </div>
   )
   const body = () => {
@@ -86,13 +86,13 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
       return (
         <>
           <div className="when-row"><h1 ref={title} tabIndex={-1}>Plan {longDay(tomorrow, today)}</h1></div>
-          {line(pointed ?? `${dayLine(there, days.on(addDays(tomorrow, 1)), hour)}${there.blocks.length || there.tasks.length ? '' : cal.ideas.length ? ' Take a suggestion below, or click a time.' : ''}`, null)}
+          {line(pointed ?? `${dayLine(there, days.on(addDays(tomorrow, 1)), hour)}${there.blocks.length || there.tasks.length || !cal.ideas.length ? '' : ' Say what comes along.'}`, null)}
         </>
       )
     }
     /** Nothing was ever put here. */
     const blank = !store.todos.length && !store.routines.length && !store.classes.length
-    const note = blank && !(date === today && mode === 'did') && day.off >= 0 && view === 'day' ? 'Nothing is planned yet. Begin with your classes: typed once, they come back every week.' : view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
+    const note = blank && !(date === today && mode === 'did') && day.off >= 0 && view === 'day' ? 'Nothing is planned yet. Begin with your classes: typed once, they come back every week.' : view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day) : dayLine(day, days.on(addDays(date, 1)), hour)
     return (
       <>
         {heading}
@@ -102,7 +102,39 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
       </>
     )
   }
-  return <div className="calendar-words" style={{ '--words': `${Math.max(420, Math.round(room))}px` } as React.CSSProperties}>{body()}</div>
+  return <div className="calendar-words" onClick={letGo} style={{ '--words': `${Math.max(420, Math.round(room))}px` } as React.CSSProperties}>{body()}</div>
+}
+
+/** The next exam or deadline, and the way to the others. */
+function Ahead({ cal }: { cal: Calendar }) {
+  const { exams, today, todos, picked } = cal
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setOpen(false) } }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('keydown', key, true)
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true) }
+  }, [open])
+  if (!exams.length) return null
+  const one = (e: (typeof exams)[number], full: boolean) => {
+    const { id, text, date } = e.todo
+    return (
+      <button key={id} type="button" className="exam" data-id={id} data-role={e.role} data-picked={(!picked && todos.picked?.id === id) || undefined} aria-label={`${text}, ${examWhen(e.todo, today)}, ${examNote(e)}. Click it to change it, or to find time for it.`} onClick={() => { setOpen(false); cal.pickUp(e.todo) }}>
+        <span className="exam-in">{date < today ? 'Open' : !e.days ? 'Today' : <><b>{e.days}</b> {e.days === 1 ? 'day' : 'days'}</>}</span><b className="exam-name">{text}</b>
+        {full && <small>{date < today ? dayText(date, today) : examWhen(e.todo, today)}{e.sessions.length ? `, ${examNote(e)}` : ''}</small>}
+      </button>
+    )
+  }
+  return (
+    <div ref={box} className="exams">
+      {one(exams[0], false)}
+      {exams.length > 1 && <button type="button" className="exam-more" aria-expanded={open} onClick={() => setOpen(!open)}>{exams.length - 1} more</button>}
+      {open && <div className="exams-all on-desk">{exams.slice(1).map((e) => one(e, true))}</div>}
+    </div>
+  )
 }
 
 export function TimetableLines({ cal, title, line }: { cal: Calendar; title: Ref<HTMLHeadingElement>; line: (note: ReactNode, buttons: ReactNode) => ReactNode }) {

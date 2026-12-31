@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Routine, Todo } from '../data/format'
+import type { Routine, Todo, TodoStep } from '../data/format'
 import { addDays, fromKey, minutesNow } from '../data/dates'
 import { useStore } from '../data/store'
 import { tenseOf, whyNot } from '../words/tense'
@@ -9,6 +9,7 @@ import { clockText, timeOf } from '../health/workouts'
 import { makeDays } from '../calendar/days'
 import { settle } from '../calendar/lay'
 import { daysText, join } from '../calendar/say'
+import { movedTo } from './order'
 import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
 import { areaOf, atNight, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
@@ -182,7 +183,7 @@ export function useTodos() {
     if (base.done) {
       const open: Todo = { ...omit(base, 'did'), done: null, changed: stamp() }
       const r = base.routine ? inList(base.routine) : null
-      const plain = r && r.text === base.text && r.time === base.time && r.minutes === base.minutes
+      const plain = r && r.text === base.text && r.time === base.time && r.minutes === base.minutes && !base.steps && base.order === undefined
       return act([step('todos', was, plain ? null : open)], `${t.text} is open again.`, `${t.text}, done.`)
     }
     const real = happened(base, today, now)
@@ -209,6 +210,27 @@ export function useTodos() {
     const shown = next.did ? { date: next.date, time: next.did.start, minutes: next.did.minutes } : next
     act([step('todos', was, next)], `${t.text}, ${whenText(shown, today)}${base.routine && !base.done ? ', just this once' : ''}.`, `${t.text}, ${whenText(t, today)} again.`)
   }, [act, today])
+  /** What it is made of: said, ticked or taken away. */
+  const setSteps = useCallback((t: Todo, steps: TodoStep[], words: string, undone: string) => {
+    const was = stored(t.id)
+    const base = omit(was ?? t, 'steps')
+    act([step('todos', was, { ...base, ...(steps.length ? { steps } : {}), changed: stamp() })], words, undone)
+  }, [act])
+  /** One step done, or open again. */
+  const tickStep = useCallback((t: Todo, at: number) => {
+    const all = (stored(t.id) ?? t).steps ?? []
+    if (!all[at]) return
+    const { text, done } = all[at]
+    setSteps(t, all.map((s, i) => (i === at ? { ...s, done: !done } : s)), `${text}, ${done ? 'open again' : 'done'}.`, `${text} is ${done ? 'done' : 'open'} again.`)
+  }, [setSteps])
+  /** Pulls one to another place among those without an hour. */
+  const reorder = useCallback((list: Todo[], id: string, to: number) => {
+    const moved = movedTo(list, id, to)
+    const it = list.find((t) => t.id === id)
+    if (!moved.length || !it) return
+    const others = list.filter((t) => t.id !== id)
+    act(moved.map((m) => { const was = stored(m.id); return step('todos', was, { ...(was ?? list.find((t) => t.id === m.id)!), order: m.order, changed: stamp() }) }), to <= 0 ? `${it.text} comes first.` : `${it.text} comes after ${others[Math.min(to, others.length) - 1].text}.`, `${it.text} is where it was.`)
+  }, [act])
   /** Throws it out. A daily task only goes from this one day. */
   const remove = useCallback((t: Todo) => {
     const was = stored(t.id)
@@ -268,8 +290,8 @@ export function useTodos() {
   }, [store.problem, cancel])
 
   return useMemo(
-    () => ({ store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
-    [store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
+    () => ({ store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, setText, setAim, face, begin, pick, cancel, another, turnInto, add, finish, move, setSteps, tickStep, reorder, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key }),
+    [store, todos, list, today, text, draft, why, stays, setStays, ways, reads, turned, flip, aim, kind, role, facing, start, pop, picked, said, turn, undoable, burst, begin, pick, cancel, another, turnInto, add, finish, move, setSteps, tickStep, reorder, remove, stop, routineOf, act, did, setSaid, undo, forget, leave, key],
   )
 }
 export type TodoState = ReturnType<typeof useTodos>

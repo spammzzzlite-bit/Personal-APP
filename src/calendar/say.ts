@@ -101,7 +101,7 @@ function happenings(day: Day): string {
   const [study, fun] = [total(day, 'study'), total(day, 'fun')]
   const rest = [...day.blocks.filter((b) => b.did && b.kind !== 'study' && b.kind !== 'fun').map((b) => b.title), ...day.tasks.filter((t) => t.done).map((t) => t.text)].map((t) => cut(t, 30))
   const all = [study ? `${long(study)} of study` : '', fun ? `${long(fun)} of backchodi` : '', ...rest].filter(Boolean)
-  return sentence(join([...all.slice(0, 4), ...(all.length > 4 ? [`${all.length - 4} more`] : [])].map((t, i) => (i ? lower(t) : t))))
+  return all.length ? `Done: ${lower(join([...all.slice(0, 4), ...(all.length > 4 ? [`${all.length - 4} more`] : [])].map((t, i) => (i ? lower(t) : t))))}.` : ''
 }
 const quote = (day: Day) => (day.note?.text ? `“${cut(day.note.text, 90)}”` : '')
 /** What begins next on a day, a class included. `but` is what is spoken of already. */
@@ -140,12 +140,10 @@ export function dayLine(day: Day, next: Day, hour: number): string {
   const had = slots.length + day.exams.length + day.blocks.filter((b) => b.plan).length > 0
   return `Nothing ${had ? 'more ' : ''}planned today.${first ? ` Tomorrow starts with ${cut(first.title, 34)} at ${clock(first.at, true)}.` : ''}`
 }
-/** The evening looks back: what the day was, and what isn't ticked yet. */
-export function didLine(day: Day, hour: number): string {
-  const open = [...day.blocks.filter((b) => b.plan && !b.did && b.plan[0] <= hour).map((b) => b.title), ...day.tasks.filter((t) => !t.done).map((t) => t.text)]
+/** The evening looks back: what was done, said as done. */
+export function didLine(day: Day): string {
   const done = happenings(day)
-  if (!done) return `What did you do today? ${open.length ? `Tick ${open.length === 1 ? cut(open[0], 30) : 'what you did'}, then add the rest.` : 'Roughly when is enough.'}`
-  return [done, quote(day) || (open.length ? 'Tick the rest if you did it.' : '')].filter(Boolean).join(' ')
+  return done ? [done, quote(day)].filter(Boolean).join(' ') : 'What did you do today? Roughly when is enough.'
 }
 /** The line under a week. */
 export function weekLine(week: Day[], exams: Exam[], today: string): string {

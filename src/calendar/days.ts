@@ -6,6 +6,7 @@ import { keptBy } from '../data/derive'
 import { addDays, daysBetween, EARLY, fromKey, LAST } from '../data/dates'
 import { minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { didOf, placeOf, planOf, routinesOn } from '../todos/when'
+import { inOrder } from '../todos/order'
 import { areaOf, roleOf } from '../todos/words'
 
 /** A class on one date. */
@@ -114,9 +115,8 @@ export function makeDays(store: Store, today: string, hour: number) {
         return { id: w.id, title: nameFor(musclesOf(w)), kind: 'gym', area: 'health', plan: t && t.date === date ? planOf(t) : null, did: [from, Math.min(LAST, from + w.minutes / 60)], workout: w }
       }),
     ].sort((a, b) => (a.did ?? a.plan)![0] - (b.did ?? b.plan)![0])
-    // Open first, in the order you wrote them, then what is done.
-    // A tick leaves it where it is, so the next click never hits another one.
-    const tasks = rest.filter((x) => x.loose).map((x) => x.t).sort((a, b) => Number(!!a.routine) - Number(!!b.routine) || a.created.localeCompare(b.created) || a.id.localeCompare(b.id))
+    // In the order you gave them, or wrote them. A tick leaves it where it is, so the next click never hits another one.
+    const tasks = rest.filter((x) => x.loose).map((x) => x.t).sort(inOrder)
 
     const classes = slots.filter((s) => !s.off).map((s): Span => [s.from, s.to])
     // What wasn't done leaves its hours free again once they are over.

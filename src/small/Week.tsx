@@ -16,7 +16,7 @@ export function Week({ cal, hour }: { cal: Calendar; hour: number }) {
   const week = useMemo(() => weekOf(date), [date])
   return (
     <div className="s-week">
-      <div className="s-week-hours" aria-hidden="true">{[6, 12, 18, 24].map((h) => <span key={h} style={{ left: `${X(h)}%` }}>{clock(h % 24, true).replace(/:00/, '')}</span>)}</div>
+      <BarHours />
       {week.map((d) => <WeekDay key={d} day={days.on(d)} today={today} hour={hour} onOpen={() => cal.look(d, 'day')} />)}
       {offers.length > 0 && (
         <div className="s-offers">
@@ -32,6 +32,20 @@ export function Week({ cal, hour }: { cal: Calendar; hour: number }) {
   )
 }
 
+/** The four hours that are named over it. */
+export const BarHours = () => <div className="s-week-hours" aria-hidden="true">{[6, 12, 18, 24].map((h) => <span key={h} style={{ left: `${X(h)}%` }}>{clock(h % 24, true).replace(/:00/, '')}</span>)}</div>
+/** Where in the day everything is, from 6 to 6. */
+export function DayBar({ day, hour }: { day: Day; hour: number }) {
+  return (
+    <span className="s-week-bar">
+      {day.slots.filter((s) => !s.off).map((s) => <i key={s.lesson.id} style={place([s.from, s.to])} />)}
+      {day.blocks.map((b) => <i key={b.id} data-as="block" data-done={!!b.did || undefined} style={{ ...inks(b.area), ...place(b.did ?? b.plan!) }} />)}
+      {day.exams.map((t) => { const at = examSpan(t); return at && <i key={t.id} data-as="exam" style={place(at)} /> })}
+      {day.off === 0 && <i data-as="now" style={{ left: `${X(hour)}%` }} />}
+    </span>
+  )
+}
+
 function WeekDay({ day, today, hour, onOpen }: { day: Day; today: string; hour: number; onOpen: () => void }) {
   const on = fromKey(day.date)
   const slots = day.slots.filter((s) => !s.off)
@@ -43,12 +57,7 @@ function WeekDay({ day, today, hour, onOpen }: { day: Day; today: string; hour: 
       <span className="s-week-name"><b>{on.toLocaleDateString(undefined, { weekday: 'short' })}</b>{on.getDate()}</span>
       <span className="s-week-what">
         <span className="s-week-words">{exams.length > 0 && <b>{exams.join(', ')}{names.length > exams.length && ', '}</b>}{names.slice(exams.length).join(', ') || (exams.length ? '' : day.holiday?.text ?? (slots.length ? `${slots.length} class${slots.length > 1 ? 'es' : ''}` : day.off < 0 ? 'Nothing written down' : 'Free so far'))}</span>
-        <span className="s-week-bar">
-          {slots.map((s) => <i key={s.lesson.id} style={place([s.from, s.to])} />)}
-          {day.blocks.map((b) => <i key={b.id} data-as="block" data-done={!!b.did || undefined} style={{ ...inks(b.area), ...place(b.did ?? b.plan!) }} />)}
-          {day.exams.map((t) => { const at = examSpan(t); return at && <i key={t.id} data-as="exam" style={place(at)} /> })}
-          {day.off === 0 && <i data-as="now" style={{ left: `${X(hour)}%` }} />}
-        </span>
+        <DayBar day={day} hour={hour} />
       </span>
       {day.note && <span className="s-week-sky" title={skyOf(day.note.sky).name}><SkyIcon sky={day.note.sky} size={22} /></span>}
     </button>

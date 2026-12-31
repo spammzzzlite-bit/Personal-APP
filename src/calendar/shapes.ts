@@ -1,28 +1,34 @@
 import { hourX, type Stage } from '../layout'
 import { LAST, TURN } from '../data/dates'
+import { CALENDAR } from '../desk/fold'
 import { clamp } from '../motion'
 
 export type Shows = 'day' | 'week'
 /** Where the names on the left stand. */
 export const LEFT = 36
 /** The Calendar always shows the whole day, from the hour it begins to the hour the next one does. */
-export const calendarStage = (s: Stage, view: Shows): Stage => ({ ...s, from: Math.min(TURN, s.from), to: LAST, x0: view === 'day' ? 172 : 292, x1: view === 'day' ? s.w - 56 : s.w - 158 })
+export const calendarStage = (s: Stage, view: Shows): Stage => ({ ...s, from: Math.min(TURN, s.from), to: LAST, x0: view === 'day' ? 112 : 404, x1: view === 'day' ? s.w - 48 : s.w - 150 })
 
-/** Where the parts of each view are. */
-export const TRAY_Y = 172
-/** How many exams and deadlines stand below each other once they are a list. */
-export const ROWS = 3
-/** How wide the exams at the top right are. */
-export const examsWide = (n: number) => (n > ROWS ? 2 * 300 + 16 : n * 270)
-export const RULER_Y = 232
-export const dayPlaces = (s: Stage) => ({ top: 262, foot: s.h - 184, tasks: s.h - 168, last: s.h - 74 })
-export function weekPlaces(s: Stage) {
-  const top = 262
-  const pitch = (s.h - 14 - top) / 7
-  return { top, pitch, h: pitch }
+/** The parts of each view under the ground. */
+export const LINE_Y = CALENDAR + 12
+export const RULER_Y = LINE_Y + 60
+const TOP = RULER_Y + 30
+/** On how many steps the names of classes stand at most, and how tall one is. */
+export const NAMES = { day: { most: 5, tall: 18, top: 25 }, week: { most: 2, tall: 14, top: 13 } }
+/** How tall the classes of a day are with their names. */
+export const classesTall = (rows: number, big: boolean) => { const n = big ? NAMES.day : NAMES.week; return rows ? n.top + rows * n.tall + (big ? 9 : 2) : big ? 12 : 6 }
+/** A lane of the day, and the space to the next. */
+const LANE = 52
+/** The hours of a day are only as tall as what lies in them, and never more than half of the page. Under them is the queue, down to what Health says. */
+export function dayPlaces(s: Stage, lanes: number, classes: number) {
+  const most = (s.h - TOP) * 0.5
+  const foot = Math.round(TOP + Math.min(most, classesTall(classes, true) + Math.max(classes ? 1 : 2, lanes) * LANE + 8))
+  return { top: TOP, foot, queue: foot + (s.h < 820 ? 14 : 22), last: s.h - 46 }
 }
-/** The classes of a day stand in a row of their own, above everything else. */
-export const CLASSES = 58
+export function weekPlaces(s: Stage) {
+  const pitch = (s.h - 10 - TOP) / 7
+  return { top: TOP, pitch, h: pitch }
+}
 
 /** Where a stretch of hours is, wide enough to hit. */
 export function stretch(s: Stage, from: number, to: number, least = 12) {
