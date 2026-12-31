@@ -6,7 +6,7 @@ import { About, Box, Composer, Table, Waiting } from '../food/FoodPanel'
 import { Aim, lenses, usePhotos } from '../food/FoodWorld'
 import { amountOf, useFoodBars } from '../food/foodBars'
 import { gramsOf, isBlank, isGuess, kcalOf, kcalText, partText, sumGrams } from '../food/meals'
-import { Amount, howMuch } from '../food/DayTable'
+import { Amount, howMuch, TRIES, writeIn } from '../food/DayTable'
 import { portionText } from '../food/portions'
 import { dayRows, openRow, type SlotRow } from '../food/table'
 import { PORTION, type FoodState, type Lens } from '../food/useFood'
@@ -110,13 +110,14 @@ function TheRows({ food }: { food: FoodState }) {
   const lines = new Map(addUp(shown, (m) => amount(m.foods, lens)).map((x) => [x.of.id, x]))
   const offered = (r: SlotRow) => r.offers.slice(0, r.open ? MANY : r.meals.length ? 0 : FEW)
   return (
-    <div className="s-day">
+    <div className="s-ate">
       {rows.map((r) => (
         <section key={r.id} aria-label={r.name} data-open={r.open || undefined} data-ahead={r.ahead || undefined}>
           <button type="button" className="s-row-name" disabled={r.ahead || !steady} aria-label={`Something else for ${r.name.toLowerCase()}`} {...still} onClick={() => food.writeFor(r.id)}><b>{r.name}</b>{!r.ahead && steady && <span>something else</span>}</button>
           {r.meals.length > 0 && <ol>{r.meals.map((m) => <OneMeal key={m.id} food={food} meal={m} from={lines.get(m.id)!.from} to={lines.get(m.id)!.to} most={held ?? most} onHold={(on) => setHeld(on ? most : null)} />)}</ol>}
+          {r.open && !meals.length && TRIES.map((t) => <span key={t} className="s-usual"><button type="button" className="again" {...still} onClick={() => writeIn(food, t)}><span><b>{t}</b><small>write this</small></span></button></span>)}
           {offered(r).map((o) => (
-            <span key={o.key} className="s-again">
+            <span key={o.key} className="s-usual">
               <button type="button" className="again" disabled={r.ahead} aria-label={`Log ${o.name}, ${kcalText(o.foods)}`} {...still} onClick={() => food.logAgain(o, { date: day, slot: r.id, at: o.time })}><span><b>{o.name}</b><small><i>{portionText(o.name, o.foods)}</i><u>{howMuch(o.foods, lens)}</u></small></span></button>
               {!r.ahead && <button type="button" className="again-change" aria-label={`Change ${o.name} before logging it`} {...still} onClick={() => food.prepare(o, o.time)}><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>}
             </span>

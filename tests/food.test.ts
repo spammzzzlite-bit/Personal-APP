@@ -31,7 +31,7 @@ describe('how much of it', () => {
   })
   it.each<[string, Food[], string]>([
     ['Dal rice', dalRice, '1 bowl dal, 1 plate rice'], ['Peanuts', [food('Peanuts', '1 handful')], '1 handful'], ['Paneer and roti', [food('Paneer', '1 bowl'), food('Rotis', '3')], '1 bowl paneer, 3 rotis'],
-    ['Eggs and toast', [food('Egg bhurji', '3 eggs'), food('Toast', '2 slices')], 'egg bhurji (3 eggs), 2 slices toast'], ['Dal rice', [food('Dal', '2 × bowl'), food('Rice', '½ × plate'), food('Curd', '1½ × cup')], '2 bowls dal, ½ plate rice, 1½ cups curd'], ['Fruit', [food('Banana', '1')], 'banana'], ['Chai', [food('Chai', '')], ''], ['Rice', [food('Rice', '', { grams: 200 })], '200 g'], ['Rotis', [food('Roti', '2 rotis')], '2 rotis'],
+    ['Eggs and toast', [food('Egg bhurji', '3 eggs'), food('Toast', '2 slices')], 'egg bhurji (3 eggs), 2 slices toast'], ['Dal rice', [food('Dal', '2 × bowl'), food('Rice', '½ × plate'), food('Curd', '1½ × cup')], '2 bowls dal, ½ plate rice, 1½ cups curd'], ['Fruit', [food('Banana', '1')], 'banana'], ['Chai', [food('Chai', '')], ''], ['Chai', [food('Chai', '2 × cup')], '2 cups'], ['Egg', [food('Egg', '3')], '3 ×'], ['Rice', [food('Rice', '', { grams: 200 })], '200 g'], ['Rotis', [food('Roti', '2 rotis')], '2 rotis'],
   ])('is said under %s', (name, foods, want) => expect(portionText(name, foods)).toBe(want))
 })
 
@@ -97,6 +97,7 @@ describe('the table of the day', () => {
   it('takes what you had out of what is offered', () => {
     const had = meal('Usual 1', dalRice, '2026-12-17', '13:20')
     expect(dayRows([had], offered(3), 'lunch', 1500)[1].offers.map((o) => o.name)).toEqual(['Usual 0', 'Usual 2'])
+    expect(dayRows([had], offered(3), 'lunch', 1500)[1].offers.map((o) => o.n)).toEqual([1, 3])
     expect(dayRows([], offered(3), 'dinner', 900).map((r) => r.ahead)).toEqual([false, false, true, true])
   })
   it('gives each food of an open meal its own line, and the rest of the day the foot', () => {

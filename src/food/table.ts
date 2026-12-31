@@ -45,7 +45,8 @@ export interface SlotRow {
   id: SlotId
   name: string
   meals: Meal[]
-  offers: Offer[]
+  /** `n` is its key. It keeps that while others are logged, so that 1 and then 2 are the two you saw. */
+  offers: (Offer & { n: number })[]
   open: boolean
   /** It hasn't begun yet. */
   ahead: boolean
@@ -55,7 +56,7 @@ export function dayRows(meals: Meal[], offers: Record<string, Offer[]>, open: Sl
   return slots.map((s) => {
     const had = meals.filter((m) => slotOf(m.time) === s.id)
     const ahead = s.from * 60 > over
-    return { id: s.id, name: s.name, meals: had, offers: offering ? (offers[s.id] ?? []).filter((o) => !had.some((m) => sameMeal(m, o))) : [], open: open === s.id && !ahead, ahead }
+    return { id: s.id, name: s.name, meals: had, offers: offering ? (offers[s.id] ?? []).map((o, i) => ({ ...o, n: i + 1 })).filter((o) => !had.some((m) => sameMeal(m, o))) : [], open: open === s.id && !ahead, ahead }
   })
 }
 /** The row that is open: the one you chose, that of now, or on another day the first that has nothing yet. */

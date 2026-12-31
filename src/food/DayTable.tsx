@@ -25,8 +25,8 @@ const REST = 'rest'
 const TRY = 'try '
 /** Before the first meal: two of them as they will run here, in dashes. They have no numbers and are nobody's. */
 const SOON = [{ row: 1, foods: [[30, 78, 16]] }, { row: 3, foods: [[38, 60, 24]] }].map(({ row, foods }) => ({ row, count: countOf(foods.map(([protein, carbs, fat]) => ({ name: '', amount: '', protein, carbs, fat, estimated: [], drawing: 'bowl' }) as Food)) }))
-const TRIES = ['2 rotis, dal and a lassi', 'oats, a banana and milk', 'chicken biryani']
-const writeIn = (food: FoodState, t: string) => { food.setWords(t); document.querySelector<HTMLElement>('[data-box]')?.focus({ preventScroll: true }) }
+export const TRIES = ['2 rotis, dal and a lassi', 'oats, a banana and milk', 'chicken biryani']
+export const writeIn = (food: FoodState, t: string) => { food.setWords(t); document.querySelector<HTMLElement>('[data-box]')?.focus({ preventScroll: true }) }
 /** The second click of a double click is no second meal. */
 const TWICE = 350
 
@@ -84,7 +84,7 @@ export function DayTable({ stage, food, hour, here }: { stage: Stage; food: Food
   const { quick } = food
   useEffect(() => {
     const i = rows.findIndex((r) => r.open)
-    quick.current = draft || i < 0 ? [] : rows[i].offers.slice(0, Math.min(6, laid.rows[i].offers)).map((offer) => ({ offer, slot: rows[i].id }))
+    quick.current = draft || i < 0 ? [] : rows[i].offers.slice(0, laid.rows[i].offers).map((offer) => ({ offer, slot: rows[i].id, n: offer.n }))
     return () => void (quick.current = [])
   }, [quick, rows, laid, draft])
 
@@ -121,15 +121,15 @@ export function DayTable({ stage, food, hour, here }: { stage: Stage; food: Food
               <b>{row.name}</b>{!row.ahead && steady && laid.level < 2 && <span>something else</span>}
             </button>
             {row.meals.map((m, n) => <MealLine key={m.id} meal={m} place={r.meals[n]} laid={laid} food={food} stage={stage} near={lit === m.id} back={(!!lit && lit !== m.id) || trying} onHold={setHeld} />)}
-            {!blank && row.offers.slice(0, r.offers).map((offer, n) => {
+            {!blank && row.offers.slice(0, r.offers).map((offer) => {
               const spot = spots.get(`${row.id} ${offer.key}`)!
               return (
                 <span key={offer.key} className="again-spot" style={{ left: at.words + spot.x * (half + 10), width: half, transform: `translateY(${spot.y.toFixed(1)}px)` }}>
                   <button
-                    type="button" className="again" disabled={row.ahead} aria-label={`Log ${offer.name}, ${kcalText(offer.foods)}`} aria-keyshortcuts={row.open ? String(n + 1) : undefined} title={offer.name.length > 52 ? offer.name : undefined} {...still}
+                    type="button" className="again" disabled={row.ahead} aria-label={`Log ${offer.name}, ${kcalText(offer.foods)}`} aria-keyshortcuts={row.open && offer.n < 7 ? String(offer.n) : undefined} title={offer.name.length > 52 ? offer.name : undefined} {...still}
                     onPointerEnter={() => !row.ahead && food.setTryout({ ...offer, slot: row.id })} onPointerLeave={() => food.setTryout(null)} onFocus={() => food.setTryout({ ...offer, slot: row.id })} onBlur={() => food.setTryout(null)} onClick={() => log(offer, row.id)}
                   >
-                    {row.open && <kbd aria-hidden="true">{n + 1}</kbd>}
+                    {row.open && offer.n < 7 && <kbd aria-hidden="true">{offer.n}</kbd>}
                     <span><b>{offer.name}</b><small><i>{portionText(offer.name, offer.foods)}</i><u>{howMuch(offer.foods, lens)}</u></small></span>
                   </button>
                   {!row.ahead && <button type="button" className="again-change" aria-label={`Change ${offer.name} before logging it`} title="Change it first" {...still} onClick={() => food.prepare(offer, offer.time)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>}

@@ -1377,19 +1377,19 @@
   flex: 1 1 0;
 }
 .s-measure i.protein,
-.s-day i.protein {
+.s-ate i.protein {
   background: var(--flow-protein);
 }
 .s-measure i.carbs,
-.s-day i.carbs {
+.s-ate i.carbs {
   background: var(--flow-carbs);
 }
 .s-measure i.fat,
-.s-day i.fat {
+.s-ate i.fat {
   background: var(--flow-fat);
 }
 .s-measure i.other,
-.s-day i.other {
+.s-ate i.other {
   background: var(--flow-other);
 }
 .s-scale > span {
@@ -1457,10 +1457,10 @@
 .s-lenses button[aria-pressed='true'] {
   background: var(--slot);
 }
-.s-day {
+.s-ate {
   margin-top: 20px;
 }
-.s-day section {
+.s-ate section {
   padding: 10px 0 12px;
   border-top: 1px solid var(--rule);
 }
@@ -1479,16 +1479,16 @@
   font-size: 16px;
   font-weight: 600;
 }
-.s-day [data-open] .s-row-name b {
+.s-ate [data-open] .s-row-name b {
   color: var(--on-desk);
   font-weight: 700;
 }
-.s-day ol {
+.s-ate ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.s-day li {
+.s-ate li {
   padding-bottom: 8px;
 }
 .s-meal-line {
@@ -1520,6 +1520,7 @@
 .s-meal-line button > span {
   flex: none;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .s-meal-line .amount {
   flex: 0 1 auto;
@@ -1542,25 +1543,25 @@
   flex: none;
   margin-left: auto;
 }
-.s-again {
+.s-usual {
   position: relative;
   display: block;
 }
-.s-again + .s-again {
+.s-usual + .s-usual {
   margin-top: 8px;
 }
-.s-again .again {
+.s-usual .again {
   height: 60px;
   padding-right: 54px;
 }
-.s-again .again:disabled {
+.s-usual .again:disabled {
   height: 44px;
 }
-.s-again .again b {
+.s-usual .again b {
   font-size: 16.5px;
   line-height: 20px;
 }
-.s-again .again-change {
+.s-usual .again-change {
   top: 8px;
   right: 6px;
   width: 44px;

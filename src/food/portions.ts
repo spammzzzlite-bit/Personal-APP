@@ -69,8 +69,9 @@ export function portionText(name: string, foods: Food[]): string {
   const low = (t: string) => (/^\p{Lu}\p{Ll}/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t)
   return foods.map((f) => {
     const much = amountBeside(f.amount) || (f.grams ? `${f.grams} g` : '')
-    if (foods.length === 1 && f.name.toLowerCase() === name.toLowerCase()) return much
-    const count = much.replace(/ ×$/, '').replace(/^([\d.,¼⅓½⅔¾]+) × (?=\p{L}+$)/u, '$1 ').replace(/^((?:1[¼⅓½⅔¾.]|[2-9]|\d\d)\S* )(\p{L}+)$/u, (all, n: string, unit: string) => (MEASURE.test(unit) && !/s$|^(?:kg|gm?|ml|l|tsp|tbsp)$/i.test(unit) ? `${n}${unit}s` : all))
+    const said = much.replace(/^([\d.,¼⅓½⅔¾]+) × (?=\p{L}+$)/u, '$1 ').replace(/^((?:1[¼⅓½⅔¾.]|[2-9]|\d\d)\S* )(\p{L}+)$/u, (all, n: string, unit: string) => (MEASURE.test(unit) && !/s$|^(?:kg|gm?|ml|l|tsp|tbsp)$/i.test(unit) ? `${n}${unit}s` : all))
+    if (foods.length === 1 && f.name.toLowerCase() === name.toLowerCase()) return said
+    const count = said.replace(/ ×$/, '')
     if (much && stem(count).endsWith(stem(f.name))) return count
     return /\p{L}/u.test(count) && !MEASURE.test(count) ? `${low(f.name)} (${count})` : `${count} ${low(f.name)}`.trim()
   }).filter(Boolean).join(', ')

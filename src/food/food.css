@@ -120,6 +120,11 @@
 .food-band[data-open] p {
   margin-top: 13px;
 }
+.food-band[data-open] :is(.facts, .acts, p) {
+  flex: none;
+  flex-wrap: nowrap;
+  width: max-content;
+}
 .top .food-band .name,
 .top .food-band .name input {
   height: 54px;
@@ -353,7 +358,6 @@
 }
 .day-table[data-level='1'] :is(.meal-words, .meal-sum) > b {
   display: block;
-  overflow: hidden;
   font-size: 18.5px;
   line-height: 22px;
   text-overflow: ellipsis;
@@ -367,11 +371,14 @@
 }
 .day-table[data-level='2'] :is(.meal-words, .meal-sum) > b {
   display: block;
-  overflow: hidden;
   font-size: 16px;
   line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.day-table:is([data-level='1'], [data-level='2']) .meal-words > b {
+  overflow: hidden;
 }
 
 /* What you usually have then: dashed until it is yours */

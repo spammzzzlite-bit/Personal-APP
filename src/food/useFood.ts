@@ -456,7 +456,7 @@ export function useFood() {
   )
   const logAgain = useCallback((r: Ready, when?: { date?: string; slot?: SlotId; at?: string }) => logKnown([{ ready: r, times: 1 }], when), [logKnown])
   /** What the keys 1 to 6 log while the line is empty: what is offered in the open row, as it stands there. */
-  const quick = useRef<{ offer: Offer; slot: SlotId }[]>([])
+  const quick = useRef<{ offer: Offer; slot: SlotId; n: number }[]>([])
   /** What was just logged with them, in case the number was the beginning of "2 rotis". */
   const pressed = useRef({ keys: '', at: 0, many: 0 })
   const remove = useCallback(
@@ -614,7 +614,7 @@ export function useFood() {
       // The numbers of the open row log what stands there, at once. "2 rotis" begins with one too: what goes on after it takes that back.
       const box = target.matches('[data-box]')
       if (!draft && !words && !camera && (!typing || box) && !target.closest('[role="dialog"]')) {
-        const one = quick.current[Number(e.key) - 1]
+        const one = quick.current.find((q) => q.n === Number(e.key))
         // Whatever was done in between counts as meant.
         const was = pressed.current.many === meals.length ? pressed.current : { keys: '', at: 0 }
         if (/^[1-6]$/.test(e.key) && one) {

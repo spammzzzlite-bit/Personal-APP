@@ -76,7 +76,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - What moves on a canvas extends `Moving` (`src/daily/canvas.ts`): springs that sleep as soon as nothing moves.
 - `veil` in `Desk.tsx` is how much of the quiet ground is there on the way in and out, and everything that changes on the way (the ground, the body's outline) follows it, so nothing jumps.
 - **It is filled in afterwards**: at night, or days later, never during the thing itself. No timers, nothing live, no exact time needed.
-- **28 bars along the bottom, one per day** (`Bars.tsx`), are the same thing in Gym, Food and Daily; only what they measure differs. The Wall has its own small row there instead. There is one row of them (`DayBars.tsx`), which stays when you go from one
+- **28 bars along the bottom, one per day** (`Bars.tsx`), are the same thing in Gym, Food and Daily; only what they measure differs. In Food they are a slim row that grows while you point at it (`slim`), because the table needs the room. The Wall has its own small row there instead. There is one row of them (`DayBars.tsx`), which stays when you go from one
   new place to another and grows into what it stands for there. Each place says what its bars are in a hook (`useGymBars`, `useFoodBars`, `useDailyBars`). Run along them with the button down and the page goes back in
   time, click one for that day, `‹ ›` or the wheel for earlier. What is being written is a bar too: pull it up for longer, or along to another day.
 - On the left, always in the same places: the name of what it is about, day, time and length as one button each (`Drop.tsx` opens the answers under it), then the buttons.
@@ -106,16 +106,20 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 ## Food
 
-- **The day is threads** (`Flow.tsx`, `threads.ts`): each meal is a bundle on the left, one thread for 10 kcal, and they run to protein, carbs and fat on the right. What the three don't explain (alcohol) runs to
-  Other. They are drawn on a canvas that sleeps while nothing moves. `bundles.ts` finds everything its place, so that names never touch, also with 12 meals.
-- What they do: running over them plucks them, pointing at a meal or a food lights its own, another day makes them go over into its meals. While Claude thinks, grey ones look for their place. A usual meal you point at runs in as
-  dashes, before anything is logged. Pull the lower edge of a bundle for more or less of it.
+- **The page is the table of the day** (`DayTable.tsx`, places in `table.ts`): Breakfast, Lunch, Snacks, Dinner as rows. In each what you ate, with its whole name, how much of it and its kcal, and right there its threads begin, one for 10 kcal, and
+  run to protein, carbs and fat on the right (`threads.ts`). What the three don't explain (alcohol) runs to Other. They are drawn on a canvas that sleeps while nothing moves. `layDay` finds everything its place, so that names never touch, also with 12
+  meals: first fewer offers, then closer lines. Never put a list beside the drawing again: the list is the drawing.
+- What the threads do: running over them plucks them, pointing at a meal or a food lights its own, another day makes them go over into its meals. While Claude thinks, grey ones look for their place. A usual meal you point at runs in as
+  dashes, before anything is logged. Pull the lower edge of a bundle for more or less of it, or click the amount and type `1.5`, `300 g` where that is known, `3 rotis` or `600 kcal` (`timesOf` in `portions.ts`).
 - **Calories are on top**, protein beside them. The switch at the top right (`lens`) makes the headline, the threads and the bars about one of the three instead.
 - Only what was eaten is shown. No "too much", no "left for today". A target exists for calories and protein, only once the person sets one, and the app never suggests a number. It is a dashed line on the bars that can be pulled.
-- Logging: type anywhere (or paste, drop, choose or take a photo), Enter, check, Enter. Nothing is saved before the second
+- **The line** knows your meals (`knownIn`): the exact name of one, with or without an amount, or several ("dal rice, 2 chai") is logged with one Enter and never asks Claude. One whose name begins with what you typed comes first too; one that only
+  has the word in it ("roti", "paneer and roti") never does.
+- Logging something new: type anywhere (or paste, drop, choose or take a photo), Enter, check, Enter. Nothing is saved before the second
   Enter. A guess has a `~` until the person types over it, in the totals too. An empty calories field means: work them out again.
-- **Breakfast, Lunch, Snacks, Dinner** (`slots.ts`): up to three meals usually eaten then, kept or not. A click logs one at its usual time, with undo, and it is filled in its own place, so a second click never logs another. The pencil on it opens it
-  first. Logging something doesn't change what stands there today. What hasn't begun yet can't be clicked.
+- **What you usually have** (`slots.ts`) stands dashed in the rows that are still empty: up to six in the open row, that of now or the one you clicked, one or two in the others. A click logs one, at its usual time or now, with undo. The keys 1 to 6 log what is in the
+  open row while the line is empty; "2 rotis" begins with one too, so a space, a dot or another digit after it takes that back and goes on writing. A number stays with its meal when another is logged. The pencil opens one first. What hasn't begun yet can't be clicked.
+- When something was, if nobody says (`timeFor`): by day now, at night the usual hour of that meal. Something new at night is the meal of that hour, or now; the same thing a second time is roughly now.
 - A click on a meal opens it into its foods, in the same page: the numbers in a table, the name, the day and the time as in the gym. Closing it without a change needs no question.
 - Entering numbers by hand and the usual meals must work in every state: offline, signed out, or while Claude is still thinking.
 - **"Keep it, numbers later"**: any words are a meal without numbers (`unknown` on its food, its zeros mean nothing). A thin grey thread, "~" and "without poha and chai" beside every sum, a dashed end on its bar; Patterns leaves that day out, and it is never
@@ -342,7 +346,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   elsewhere, taken out, "Took all"; the list added to, changed, taken off; the one line with everything in it, with `+1500 steps`, and with nonsense; Weeks: a cell, `Tab`, `Escape`, several squares, each choice of the bars; a target for each of
   the three; kg and lb; a past day; an empty folder; reduced motion; that the canvas sleeps when nothing moves.
 - For the Wall, check at least: adding a picture and a line, also as the very first; throwing, pulling a little, scrolling, keys, running along the row; the back written on, left with Escape, and undone; taking down and undoing ten times in a row; moving one; making one today's; one piece alone, and twenty; reduced motion; that nothing is written while nothing moves; going from each place to another.
-- For food, check at least: estimate, change a number, tell Claude, log, undo; a usual meal clicked, changed first, and on a past day; the `+` of a time of day; each kind of trouble; entering by hand offline and while Claude thinks; a photo chosen,
+- For food, check at least: estimate, change a number, tell Claude, log, undo; a usual meal clicked, by its key, changed first, and on a past day; `2 rotis` typed while keys 1 and 2 have meals; an exact name and Enter; an amount typed over; a click on a row; each kind of trouble; entering by hand offline and while Claude thinks; a photo chosen,
   pasted, dropped and taken; a bundle pulled, on the day and in an open meal; a meal moved along the bars; each of the four views; a target set, pulled and taken away; beer; 2 AM; a day with 12 meals and one with none; Tab through the numbers.
 - For Home, check at least: 7:30, a class, before the gym, 10:35 PM and the day before an exam; into every field and back, by click and keys, also turning round halfway; every field under the hand; the whole evening from the keyboard, with skipping, going back and undo; a to-do typed,
   opened, ticked, struck through and moved; the water pulled; a day with 15 things; an empty data folder; one piece on the wall; the next day.
