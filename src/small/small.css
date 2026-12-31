@@ -1333,29 +1333,6 @@
 .s-food .write {
   margin-top: 18px;
 }
-.s-food .slots {
-  max-height: none;
-  gap: 12px;
-}
-.s-food .slots .slot {
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 40px;
-}
-.s-food .chip,
-.s-food .slot-more {
-  height: 66px;
-}
-.s-food .chip-open {
-  top: 0;
-  right: 0;
-  width: 34px;
-  height: 34px;
-  background: none;
-  color: var(--mute);
-  opacity: 1;
-}
-.s-food .chip:not([data-had]):not(:disabled) b {
-  padding-right: 18px;
-}
 .small-app .headline .tool {
   width: 42px;
   height: 42px;
@@ -1400,19 +1377,19 @@
   flex: 1 1 0;
 }
 .s-measure i.protein,
-.s-adding i.protein {
+.s-ate i.protein {
   background: var(--flow-protein);
 }
 .s-measure i.carbs,
-.s-adding i.carbs {
+.s-ate i.carbs {
   background: var(--flow-carbs);
 }
 .s-measure i.fat,
-.s-adding i.fat {
+.s-ate i.fat {
   background: var(--flow-fat);
 }
 .s-measure i.other,
-.s-adding i.other {
+.s-ate i.other {
   background: var(--flow-other);
 }
 .s-scale > span {
@@ -1480,44 +1457,118 @@
 .s-lenses button[aria-pressed='true'] {
   background: var(--slot);
 }
-.s-adding {
-  margin-top: 26px;
+.s-ate {
+  margin-top: 20px;
 }
-.s-adding ol {
-  margin: 4px 0 0;
+.s-ate section {
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--rule);
+}
+.s-row-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 40px;
+  color: var(--mute);
+  font-size: 14px;
+  text-align: left;
+}
+.s-row-name b {
+  font-size: 16px;
+  font-weight: 600;
+}
+.s-ate [data-open] .s-row-name b {
+  color: var(--on-desk);
+  font-weight: 700;
+}
+.s-ate ol {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.s-adding li {
-  padding-bottom: 6px;
-}
-.s-adding li + li {
-  border-top: 1px solid var(--rule);
+.s-ate li {
+  padding-bottom: 8px;
 }
 .s-meal-line {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 12px;
-  width: 100%;
-  padding: 9px 0 5px;
-  line-height: 20px;
+  gap: 0 14px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.s-meal-line > button:first-child {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 14px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 5px 0 1px;
+  text-align: left;
+}
+.s-meal-line b,
+.s-meal-line button > span {
+  font: 650 21px/25px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.012em;
 }
 .s-meal-line b {
-  flex: 1 1 60%;
   min-width: 0;
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+.s-meal-line button > span {
+  flex: none;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.s-meal-line > span {
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+.s-meal-line .amount {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 7px 6px;
+}
+.s-meal-line .amount-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.s-meal-line .amount-field input {
+  height: 34px;
+  font-size: 16px;
 }
 .s-meal-line small {
-  flex: 1 1 100%;
   color: var(--mute);
   font-size: 13.5px;
+}
+.s-meal-line > small {
+  flex: none;
+  margin-left: auto;
+}
+.s-usual {
+  position: relative;
+  display: block;
+}
+.s-usual + .s-usual {
+  margin-top: 8px;
+}
+.s-usual .again {
+  height: 60px;
+  padding-right: 54px;
+}
+.s-usual .again:disabled {
+  height: 44px;
+}
+.s-usual .again b {
+  font-size: 16.5px;
+  line-height: 20px;
+}
+.s-usual .again-change {
+  top: 8px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  background: none;
+  color: var(--mute);
+  opacity: 1;
 }
 .s-run {
   position: relative;

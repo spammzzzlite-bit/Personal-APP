@@ -14,6 +14,13 @@ export function deskPlaces(s: Stage) {
   return { base, height, top, free: { left: MARGIN + COLUMN + 36, right: s.w - MARGIN, top: 84, bottom: top - 34 } }
 }
 
+/** The same bars where a page needs the room itself: a slim row, and higher while you are at it. */
+export function slimPlaces(s: Stage, grown: boolean) {
+  const base = s.h - 32
+  const height = grown ? 64 : 20
+  return { base, height, top: base - height }
+}
+
 /** You, twice: from the front and from behind, with the names of the muscles beside you. */
 export function bodyPlaces(s: Stage) {
   const { free } = deskPlaces(s)

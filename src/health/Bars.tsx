@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { addDays, dayText, fromKey } from '../data/dates'
 import { MARGIN, type Stage } from '../layout'
 import { clamp } from '../motion'
-import { deskPlaces } from './places'
+import { deskPlaces, slimPlaces } from './places'
 import { DAYS } from './useDays'
 
 export interface Bar {
@@ -60,14 +60,17 @@ export interface BarsProps {
   onRun: (date: string) => void
   onBack: (to: (back: number) => number) => void
   label: string
+  /** A slim row that grows while you point at it, where the page itself has the room. */
+  slim?: boolean
 }
 
 /**
  * The last 28 days, one bar each, along the bottom of every place. The bars stay and only change what they stand for.
  * Point at one, or run along them, and the whole page is as it was on that day. A click stays there.
  */
-export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line, burst, onHover, onChoose, onRun, onBack, label }: BarsProps) {
-  const { top, base, height } = deskPlaces(stage)
+export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line, burst, onHover, onChoose, onRun, onBack, label, slim = false }: BarsProps) {
+  const [grown, setGrown] = useState(false)
+  const { top, base, height } = slim ? slimPlaces(stage, grown) : deskPlaces(stage)
   const width = (stage.w - 2 * MARGIN) / DAYS
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i - DAYS + 1 - back))
   const all = days.map(bar)
@@ -170,9 +173,12 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
 
   return (
     <div
-      ref={el} className="bars" role="group" aria-label={label} data-held={held !== null || undefined}
+      ref={el} className="bars" role="group" aria-label={label} data-held={held !== null || undefined} data-slim={slim || undefined} data-grown={(slim && grown) || undefined}
       style={{ top, height: stage.h - top }}
-      onPointerLeave={() => onHover(null)}
+      onPointerEnter={() => slim && setGrown(true)}
+      onPointerLeave={() => { onHover(null); setGrown(false) }}
+      onFocus={(e) => slim && e.target.matches(':focus-visible') && setGrown(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setGrown(false)}
       onPointerDown={(e) => {
         if (e.button) return
         ran.current = false
@@ -195,6 +201,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
         onBack((b) => Math.max(0, b - by))
       }}
     >
+      {slim && grown && <i className="bars-ground" />}
       <i className="bars-base" style={{ top: base - top, left: MARGIN, right: MARGIN }} />
       <button type="button" className="bars-more" style={{ left: 10, top: base - top + 9 }} ref={earlier} aria-label="Earlier days" onClick={() => onBack((b) => b + 14)}><Way /></button>
       {days.map((date, i) => {
@@ -223,7 +230,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
       {pulled && noted >= 0 && (
         <i className="bar-own" style={{ left: MARGIN + noted * width + 5, width: width - 10, height: tall(pulled.value), bottom: stage.h - base + (all[noted].value ? tall(all[noted].value) + 3 : 0) }} onPointerDown={grab}><i /></i>
       )}
-      {line && goal !== null && back === 0 && (
+      {line && goal !== null && back === 0 && (!slim || grown) && (
         <span
           className="goal-grip" role="slider" tabIndex={0} data-arrows aria-label="Target" aria-valuemin={line.least} aria-valuemax={line.most} aria-valuenow={goal} aria-valuetext={line.words(goal)}
           style={{ left: stage.w - MARGIN + 2, top: base - top - tall(goal) }} onPointerDown={grabLine}
@@ -235,7 +242,7 @@ export function Bars({ stage, today, back, day, pinned, bar, floor, pulled, line
           }}
         ><i />{aiming && <b>{line.words(goal)}</b>}</span>
       )}
-      {noted >= 0 && !aiming && (
+      {noted >= 0 && !aiming && (!slim || grown) && (
         <div className="bar-note" data-end={end} style={{ ...(end === 'left' ? { left: MARGIN } : end === 'right' ? { right: MARGIN } : { left: MARGIN + (noted + 0.5) * width }), top: base - top - stands - (pulled ? 20 : 8) }} aria-hidden="true">
           <b>{title}</b>{words && <span>{words}</span>}
         </div>

@@ -13,8 +13,9 @@ export interface Source {
   key: string
   /** How many threads go to each end. */
   count: Record<End, number>
-  /** The top of it. */
+  /** The top of it, and from one of its threads to the next. */
   y: number
+  gap: number
   /** Stands back, because something else is being written. */
   dim?: boolean
   /** Only being tried out. */
@@ -30,8 +31,8 @@ export interface Scene {
   sources: Source[]
   /** The top of each end. */
   tops: Record<End, number>
-  /** From one thread to the next. */
-  gap: number
+  /** From one thread to the next where they end. They open out on the way there. */
+  wide: number
   /** Claude is working: threads that look for where they belong, from this height on. */
   seeking: { y: number; tall: number } | null
 }
@@ -118,12 +119,12 @@ export class Threads {
       let n = 0
       for (const end of ends) {
         for (let i = 0; i < source.count[end]; i++) {
-          wanted.set(`${source.key}|${end}|${i}`, { source, end, nth: n, a: source.y + (n++ + 0.5) * scene.gap, b: scene.tops[end] + (used[end]++ + 0.5) * scene.gap })
+          wanted.set(`${source.key}|${end}|${i}`, { source, end, nth: n, a: source.y + (n++ + 0.5) * source.gap, b: scene.tops[end] + (used[end]++ + 0.5) * scene.wide })
         }
       }
-      this.bar(`<${source.key}`, source.y, n * scene.gap)
+      this.bar(`<${source.key}`, source.y, n * source.gap)
     }
-    for (const end of ends) this.bar(`>${end}`, scene.tops[end], used[end] * scene.gap)
+    for (const end of ends) this.bar(`>${end}`, scene.tops[end], used[end] * scene.wide)
     for (const [key, bar] of this.bars) if (key[0] === '<' && !scene.sources.some((s) => `<${s.key}` === key)) bar.toTall = 0
 
     // Those that lose their meal go on into another one, as long as there is one that needs them.
@@ -193,7 +194,7 @@ export class Threads {
     if (!s || x < s.x0 - 8 || x > s.x1 + 8) return null
     const share = this.share(x)
     let best: Thread | null = null
-    let near = Math.max(5, s.gap * 1.5)
+    let near = Math.max(5, s.wide * 1.5)
     for (const t of this.threads.values()) {
       if (t.going) continue
       const off = Math.abs(t.a + (t.b - t.a) * share - y)
@@ -293,7 +294,8 @@ export class Threads {
     ctx.setTransform(k, 0, 0, k, 0, 0)
     ctx.clearRect(0, 0, w, h)
     if (!s) return
-    const line = Math.min(1.5, s.gap * wideAt(s.gap))
+    const lines = new Map(s.sources.map((x) => [x.key, Math.min(1.5, Math.max(0.3, x.gap * wideAt(x.gap)))]))
+    const line = Math.min(1.5, ...lines.values())
     const wide = s.x1 - s.x0
     const middle = s.x0 + wide / 2
     ctx.lineCap = 'round'
@@ -322,10 +324,9 @@ export class Threads {
     const inks = Object.fromEntries(ends.map((end) => {
       const g = ctx.createLinearGradient(s.x0, 0, s.x1, 0)
       g.addColorStop(0, this.paint.start)
-      g.addColorStop(0.5, this.paint.ends[end])
+      g.addColorStop(0.42, this.paint.ends[end])
       return [end, g]
     })) as Record<End, CanvasGradient>
-    ctx.lineWidth = line
     const heads: [number, number, End][] = []
     for (const list of groups.values()) {
       const { source, end } = list[0]
@@ -333,6 +334,7 @@ export class Threads {
       const ghost = s.sources.some((x) => x.ghost && x.key === source)
       ctx.globalAlpha = alpha
       ctx.strokeStyle = inks[end]
+      ctx.lineWidth = lines.get(source) ?? line
       // What is only being tried out runs in short pieces, each thread out of step with the next.
       for (let step = 0; step < (ghost ? STEPS : 1); step++) {
         ctx.setLineDash(ghost ? [13, 9] : [])

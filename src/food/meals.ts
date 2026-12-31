@@ -1,7 +1,5 @@
 import type { Food, Macro, Meal, Usual } from '../data/format'
 import { LIMITS, MOST } from '../data/format'
-import { addDays } from '../data/dates'
-import { minutesOf } from '../health/workouts'
 import { caloriesOf } from './energy'
 
 export const macros: { id: Macro; name: string }[] = [
@@ -119,17 +117,4 @@ export function fitting(words: string, usuals: Usual[], meals: Meal[], count = 4
   usuals.forEach((u) => look(u, u.id))
   meals.filter(isKnown).forEach((m) => look(m))
   return [...found.values()].sort((a, b) => b.times - a.times || b.last.localeCompare(a.last)).slice(0, count)
-}
-
-/** The shelf in the order you are likely to want it: what you eat around this time comes first. */
-export function shelfFor(usuals: Usual[], meals: Meal[], minutes: number, today: string): Usual[] {
-  const from = addDays(today, -60)
-  const score = new Map(usuals.map((u) => [u.id, 0]))
-  for (const m of meals) {
-    if (!m.usual || m.date < from || !score.has(m.usual)) continue
-    const apart = Math.abs(minutesOf(m.time) - minutes) % 1440
-    const near = Math.min(apart, 1440 - apart)
-    score.set(m.usual, score.get(m.usual)! + 0.15 + Math.max(0, 1 - near / 150))
-  }
-  return [...usuals].sort((a, b) => score.get(b.id)! - score.get(a.id)! || b.created.localeCompare(a.created))
 }

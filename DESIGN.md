@@ -38,7 +38,7 @@ The colour of the needle (`--now`) is on a page only where now is: the line of t
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
+that is the page fills the rest. Food reads across: its ground is one band with the line in it, and the table has the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
 (`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
@@ -99,7 +99,7 @@ How they work is in `CLAUDE.md`.
 | Part | Interaction |
 |---|---|
 | Gym (new look) | The body as a chart, front and back. Paint the muscles you trained; run along the days and watch the red move over the body |
-| Food (new look) | The day as threads: every meal runs to its protein, carbs and fat. Run over them and they swing; pull a meal for more of it; point at a usual one and it runs in as dashes |
+| Food (new look) | The day as a table that is also the drawing: each meal stands in its row, and from its name threads open out to protein, carbs and fat. Run over them and they swing; pull a meal for more of it, or type how much; point at a usual one and it runs in as dashes, click it or press its number and it is yours |
 | Daily (new look) | The day as one line: it hangs as your night, runs along your weight, is the surface of your water and winds up into your steps. Every part can be pulled, and what you take is thrown into the glass and floats |
 | Wall | A room with depth. One piece stands in front, the others hang behind it. Throw it away and the next comes forward, turn it over and write on its back. Your pointer is the light: shadows fall away from it, and what is far back clears up where it goes |
 
