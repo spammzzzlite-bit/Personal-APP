@@ -169,7 +169,7 @@ describe('the order and the words', () => {
   it('due', () => expect(some.map((l) => dueOf(l, today)?.what ?? null)).toEqual([null, 'Write to them', 'Follow up', null, 'Follow up']))
   it('says it', () => {
     expect(factLine(some, today)).toBe('In 4 weeks: 1 letter, no answer yet.')
-    expect([statusOf([], today), statusOf(some, today), statusOf([some[0]], today), statusOf([lead('x', 'X', { stage: 'no' })], today)]).toEqual(['No one yet', '3 to write to', '1 open', 'None open'])
+    expect([statusOf([], today), statusOf(some, today), statusOf([some[0]], today), statusOf([lead('x', 'X', { stage: 'no' })], today)]).toEqual(['No one yet', '2 to write to', '1 open', 'None open'])
     expect([plannedText('2026-12-14', today), plannedText('2026-12-16', today), plannedText('2026-12-02', today), plannedText(today, today)]).toEqual(['planned for Monday', 'planned for yesterday', 'planned for Wed, Dec 2', 'for today'])
   })
   it('finds by everything that is known', () => {

@@ -155,7 +155,7 @@ function Front({ cal, it: x, off }: { cal: Calendar; it: Queued; off: number }) 
   const mine = !!todo && !x.idea && !x.exam && !x.old && cal.given?.id !== x.id
   const asks = mine && !cal.planning && (ends || wantsStep(todo, cal.today))
   const wide = Math.min(pageWidth(), 680) - 40 - 58
-  const { size } = fit(name, wide, 132, 46, 3)
+  const { size, lines } = fit(name, wide, 132, 46, 3)
   const [main, ...rest] = answersFor(cal, x, off)
   const open = () => (todo ? cal.pickUp(todos.list.find((t) => t.id === x.id) ?? todo) : cal.finish(x))
   return (
@@ -163,7 +163,7 @@ function Front({ cal, it: x, off }: { cal: Calendar; it: Queued; off: number }) 
       {step && <button type="button" className="s-whole" onClick={open}>{x.title}</button>}
       <div className="s-nextup-top">{(off <= 0 || x.idea) && <button type="button" className="s-tick" aria-label={main?.label ?? x.title} onClick={() => cal.finish(x)}>{x.idea ? <Icon id="other" kind="" size={28} /> : <Check on={false} size={42} />}</button>}
       <div>
-        <h2 style={{ fontSize: Math.max(24, size * 0.88) }}><button type="button" onClick={open}>{name}</button></h2>
+        <h2 style={{ fontSize: Math.max(24, size * 0.88) }}><button type="button" onClick={open}>{lines.map((l) => <span key={l}>{l} </span>)}</button></h2>
         <div className="s-why">
           {ends ? <b>That was the last step. Is all of it done?</b> : x.why && <span>{x.why}</span>}
           {todo && !x.idea && <Marks t={todo} />}

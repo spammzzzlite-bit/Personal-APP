@@ -205,6 +205,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **After the last question Enter is "Plan tomorrow"**: the dial turns on into tomorrow, and what is typed lies there. It stays until he does something.
 - **A deadline whose day is over is "Open, Mon, Dec 21"** everywhere, never "due today", "0 days" or "late".
 - **"No" is an answer**: didn't go, didn't have it, none today. It is kept for that day as a choice (`none-today` in the settings), never as a made-up entry. The button of Enter always says what it means; `Tab` leaves the question open.
+- The ring never counts what is open: the Calendar says its next hour. Who is "to write to" is who waits today on the page Outreach (`waits`), not everybody without a first letter.
 - What comes next is one thing everywhere, a class included (`nextOn` in `calendar/say.ts`). Sentences say AM and PM.
 - What the foot of the window would cut off the ring isn't drawn at all. No number stands alone: on the ring a word says what it is.
 - When the data file can't be read, the dial stands empty, the words say so and offer the newest copy, and the ring shows what that copy holds (`Broken.tsx`). Typing is off then.
@@ -228,14 +229,17 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - What people write around a link is no name (`chat.ts`): openings, praise and emoji go, who sent it and what it is for go to the note, and with only chatter left the address says the name. Several links without a name can be kept apart with one click, and undone.
 - With a file that can't be read a pasted link isn't kept, and that is said.
 - `lay.ts` is where the slips stand, only numbers with tests. `Drawer.tsx` draws a side of it for both layouts; a small window shows one side at a time. `P` pulls one by chance, never one of the last five; by length only when a paste said one.
-- `P` and `M` act at once and are given back to the word when a letter follows ("pm"), as `S` in Patterns.
+- `P` and `M` act at once and are given back to the word when a letter follows ("pm"), as `S` in Patterns. So does `T`, "Into today", but only with the focus in the drawer.
+- **Between Later and the day** (`day.ts`): a slip or one part of it becomes a to-do with its link; it stays in the drawer and is done in both at once. A to-do put into Later keeps its words, link and steps (as parts), and comes back whole.
+- Only when nothing at all is open the Calendar, and Home, offer one part of one "Must learn": Now (opens its link, 30 minutes on the hours), Another one, Not today. Never more than one, never beside something open.
 
 ## To-dos (`src/todos/`)
 
 - A to-do is `id, date, time, minutes, text, kind, done, created, changed`, in the list `todos`. `time: null` means any time.
   It can also have `did` (start and minutes, when that differed from the plan), `role` (`exam`, `due` or `plain`, only when the words don't say it
   already), `for` (the exam a study session is for), `routine` (the daily task it is one day of),
-  `order` (where you pulled it to) and `steps` (`text`, `done`).
+  `order` (where you pulled it to), `steps` (`text`, `done`, `link`), `link` (what opens with it), `since` (the first day it was there, when it was put off by up to 3 days; "Keep" sets it anew)
+  and `from` (the slip of Later it is, or the part of one).
 - Typing anywhere on Home or in the Calendar writes one. `words.ts` reads the day, the time and the kind out of the words.
   Any date works, also past ones, which count as done. `3/4` is 3 April: the day comes before the month. Several days (`wed and fri`) make one each,
   `every` makes a daily task. `tonight at 1` and `fri 1am` belong to the night before. Kinds are permanent ids (`fun` is Backchodi); a kind the app doesn't know belongs to the Calendar.
@@ -267,7 +271,11 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **The hours above, what is open below** (31 December, he called the to-do of the Calendar bad). The hours (`DayRow.tsx`, `dayPlaces`) are only as tall as what lies in them. Classes are strips on top, each name whole on a step under it (`onSteps` in `names.ts`); in the week two steps, and a name
   loses whole words before it is cut. `pack` gives everything else a lane so that nothing covers anything, names included.
 - **One thing stands in front** (`queued.ts`, `Queue.tsx`), as large as a headline, with Done, Tomorrow and Give it an hour. It is the first in his order; only something with an hour that begins within half an hour, or a deadline of today, goes before it and says so. The others get smaller behind it, what doesn't fit is
-  "and 6 more" (neutral, never "left"), what is done is one click away.
+  "and 6 more: laundry, recharge phone, …" (neutral, never "left"), what is done is one click away. An ordinary thing whose hour went by is open again at once ("It was at 4:00 PM"), not only the next morning.
+- **Its next step stands large, the whole name small above it**, on Home too, where `Space` ticks the step. After three days, or with eight words or more, and without a step, "What is the first small thing?" stands open as a field (`wantsStep`), and again after the last one.
+  "Just the first step, now" puts the to-do on the hours for 15 minutes from the next free moment, and says that moment. No timer, nothing rings.
+- **What has been there for more than a week** is said once, at the end of Plan tomorrow: look at them one at a time (Tomorrow, Keep, Later, Not needed) or put all of them in Later. Never a number of days, never by day. `useBegin.ts` has these helps.
+- **Letters are only printed where they work**: T and H once the keys are on a row. Before that one quiet "↓ for the keys".
 - **Keys of the queue** (`queueKey`): `Enter` is about the first one, always. `↑ ↓` go along, and only on one that has the focus or the pointer do `Space`, `T`, `D` (another day), `H`, `Delete` count, `→` only with the focus. A letter followed by another within 0.9 s was a word: what it did is taken back and the word begins with it
   ("tell mom"). `Alt ↑ ↓` moves it. `H` is the next free hour, again `H` the one after; it stays where it stood until you go on.
 - Pull a row into the hours and the free stretch leans open; pull something down out of them and it has no hour; along the queue it gets another place.
@@ -324,6 +332,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - A question (`src/words/ask.ts`) is never saved by any line. It is answered under the line with `answers.ts`, and `Enter` goes where the answer comes from.
 - College: a usual short name (`dbms`, `m3`) or a slip is only offered to click, and nothing is learned from it. A new subject only for what is plainly a name, said as "New subject: …". The compre is the endsem. Absent is 0 and says so. What is due, or has its day still to come, goes to the Calendar.
 - Weight x reps is never money. Without muscles it goes to the workout of that day, or the Gym asks which it was.
+- "what next", "who is due" and "what did i do today" are such questions: they answer with the queue, with Outreach and with what is done.
 - **Questions in Ctrl K** (`answers.ts`) are answered on the laptop with the pages' own numbers, always with what it is based on. What isn't written down is said, and one it doesn't know gets three it does. Free time is said as from when to when, never as a sum.
 - Money: "split 3 ways" without names writes down only your part and says so. A minus, or two people who each paid a part, is asked about, never guessed. A date that doesn't exist is said, everywhere.
 

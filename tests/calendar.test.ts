@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { makeDays } from '../src/calendar/days'
-import { behind, hoursFor, layQueue, nextHour, queueOf, soonOn } from '../src/calendar/queued'
+import { behind, freeFrom, hoursFor, layQueue, nextHour, queueOf, soonOn } from '../src/calendar/queued'
 import { onSteps } from '../src/calendar/names'
 import { emptyLists, problemWith, type Todo } from '../src/data/format'
 import type { Store } from '../src/data/store'
 import { inOrder, movedTo } from '../src/todos/order'
 import { allDone, readSteps, stepOf } from '../src/todos/steps'
+import { isOld, sinceOn, wantsStep } from '../src/todos/when'
+import { bitName, follow, learnable, learnOn, toDay, toLater } from '../src/later/day'
+import { didLine } from '../src/calendar/say'
+import type { Slip } from '../src/data/format'
 
 const T = '2026-12-17'
 /** The space before PM is a narrow one. */
@@ -133,5 +137,96 @@ describe('where they stand', () => {
     expect(onSteps([{ key: 'a', name: 'Design of Steel Structures', x: 0 }, { key: 'b', name: 'Physics', x: 50 }, { key: 'c', name: 'Maths', x: 120 }], size, 2, 900)[0].text).not.toMatch(/of$/)
     // At the edge it stays inside.
     expect(onSteps([{ key: 'a', name: 'Late evening seminar', x: 850 }], size, 2, 900)[0].x).toBe(760)
+  })
+})
+
+describe('what had its hour', () => {
+  it('is open again right away, in its own place, and says when it was', () => {
+    const call = todo('Call home', { time: '16:00', minutes: 20, kind: 'call' })
+    const all = [call, todo('Pay fees')]
+    expect(queueOf(dayOf(all, 16.2), 16.2)[0].why).toMatch(/^Now/)
+    const later = queueOf(dayOf(all, 17), 17)
+    expect(later.map((x) => [x.title, plainly(x.why)])).toEqual([['Call home', 'It was at 4:00 PM'], ['Pay fees', '']])
+    expect(queueOf(dayOf([{ ...call, done: { date: T, time: '16:20' } }], 17), 17)).toHaveLength(0)
+    // Study that didn't happen stays on the hours as an outline, as it does overnight.
+    expect(queueOf(dayOf([todo('Study', { time: '16:00', minutes: 20, kind: 'study' })], 17), 17)).toHaveLength(0)
+  })
+  it('of an evening what is still on is said before what was done', () => {
+    const day = (hour: number) => dayOf([todo('Buy notebooks', { done: { date: T, time: '11:00' } }), todo('Study Physics', { time: '21:30', minutes: 90, kind: 'study' })], hour)
+    expect(plainly(didLine(day(22), 22))).toBe('Now Study Physics until 11:00 PM. Done: buy notebooks.')
+    expect(didLine(day(23.5), 23.5)).toBe('Done: buy notebooks.')
+  })
+})
+describe('since when it has been there', () => {
+  const old = todo('Fix the bicycle', { date: '2026-12-08' })
+  it('is kept when it is put off, and begins anew when it is planned or kept', () => {
+    expect(sinceOn(old, '2026-12-18', T)).toEqual({ since: '2026-12-08' })
+    expect(sinceOn({ ...old, date: T, since: '2026-12-08' }, '2026-12-18', T)).toEqual({ since: '2026-12-08' })
+    expect(sinceOn(old, '2027-01-20', T)).toEqual({})
+    expect(sinceOn(todo('New'), T, T)).toEqual({})
+    expect(isOld(old, T)).toBe(true)
+    expect(isOld({ ...old, date: '2026-12-18', since: '2026-12-08' }, '2026-12-18')).toBe(true)
+    expect(isOld({ ...old, since: T }, T)).toBe(false)
+    expect(isOld(todo('Seven days', { date: '2026-12-10' }), T)).toBe(false)
+  })
+  it('asks for a first step after three days or of many words, and never of what has one', () => {
+    expect(wantsStep(todo('Pay fees'), T)).toBe(false)
+    expect(wantsStep(todo('Pay fees', { date: '2026-12-14' }), T)).toBe(true)
+    expect(wantsStep(todo('Finish the club deck and send it to everybody before friday'), T)).toBe(true)
+    expect(wantsStep({ ...old, steps: readSteps('find the pump') }, T)).toBe(false)
+    expect(wantsStep({ ...old, routine: 'r' }, T)).toBe(false)
+  })
+  it('finds the next free quarter of an hour, behind what is on', () => {
+    expect(freeFrom(dayOf([], 14.03), 14.03, 15)).toBeCloseTo(14 + 5 / 60)
+    expect(freeFrom(dayOf([todo('Talk', { time: '14:00', minutes: 60, kind: 'people' }), todo('Next', { time: '15:10', minutes: 30, kind: 'people' })], 14.1), 14.1, 15)).toBeCloseTo(15 + 40 / 60)
+  })
+})
+describe('between Later and the day', () => {
+  const at = `${T}T08:00:00.000Z`
+  const slip = (name: string, more: Partial<Slip> = {}): Slip => ({ id: name.replace(/\W+/g, '-'), date: '2026-12-01', time: '10:00', name, must: true, done: null, created: at, changed: at, ...more })
+  const pm = slip('How to become an AI PM', { link: 'https://a.example/doc', parts: [{ text: 'Basics', done: '2026-12-02' }, { text: 'Prompts', link: 'https://b.example/p', done: null }, { text: 'Evals', done: null }] })
+  const now = { date: T, time: '14:00', at }
+  it('offers one part of each, and none that is in the day', () => {
+    const all = learnable([pm, slip('Docker'), slip('Reels', { must: false }), slip('Old', { done: '2026-12-03' })], [], T)
+    expect(all.map(bitName)).toEqual(['Docker', 'How to become an AI PM: Prompts'])
+    expect(new Set([0, 1].map((n) => learnOn(all, T, n)))).toEqual(new Set(all))
+    expect(learnOn([], T, 3)).toBeNull()
+    expect(learnable([pm], [toDay({ slip: pm, part: 1 }, T, at)], T)).toEqual([])
+  })
+  it('makes a to-do with its link, which is done in both', () => {
+    const t = toDay({ slip: pm, part: 1 }, T, at, { time: '14:00', minutes: 30 })
+    expect(t).toMatchObject({ text: 'How to become an AI PM: Prompts', link: 'https://b.example/p', from: { slip: pm.id, part: 1 }, time: '14:00', minutes: 30, kind: 'study' })
+    expect(problemWith.todos(t)).toBeNull()
+    expect(follow([pm], t, T, at)).toEqual([])
+    const [s] = follow([pm], { ...t, done: { date: T, time: '14:30' } }, T, at)
+    expect((s.is as Slip).parts!.map((p) => p.done)).toEqual(['2026-12-02', T, null])
+    const whole = toDay({ slip: pm }, T, at)
+    expect(whole.steps).toEqual([{ text: 'Basics', done: true }, { text: 'Prompts', done: false, link: 'https://b.example/p' }, { text: 'Evals', done: false }])
+    expect((follow([pm], { ...whole, steps: whole.steps!.map((x) => ({ ...x, done: true })) }, T, at)[0].is as Slip).parts!.every((p) => p.done)).toBe(true)
+  })
+  it('puts a to-do away with its words, link and steps, and gets it back whole', () => {
+    const t = todo('Write to the alumni office', { link: 'https://c.example/', steps: [{ text: 'Find the address', done: true }, { text: 'Two sentences', done: false }] })
+    const [gone, kept] = toLater(t, [], now)
+    expect(gone.is).toBeNull()
+    expect(problemWith.slips(kept.is)).toBeNull()
+    expect(toDay({ slip: kept.is as Slip }, T, at)).toMatchObject({ text: t.text, link: t.link, steps: t.steps })
+    // What came from there isn't there twice.
+    expect(toLater(toDay({ slip: pm, part: 1 }, T, at), [pm], now)).toHaveLength(1)
+    expect(toLater(toDay({ slip: pm }, T, at), [pm], now)).toHaveLength(1)
+  })
+  it('old files need none of it, and nothing wrong gets in', () => {
+    expect(problemWith.todos(todo('Plain'))).toBeNull()
+    expect(problemWith.todos(todo('X', { link: 'javascript:alert(1)' }))).toMatch(/link/)
+    expect(problemWith.todos(todo('X', { since: 'monday' }))).toMatch(/since/)
+    expect(problemWith.todos(todo('X', { from: { slip: 'a', part: -1 } }))).toMatch(/from/)
+  })
+})
+describe('six classes at nearly the same time', () => {
+  it('keep their names as long as there is room beside them', () => {
+    const size = (t: string) => t.length * 7
+    const lay = (most: number) => onSteps(['Structural Analysis', 'Operating Systems', 'Numerical Methods', 'Transport Engineering', 'Corporate Finance', 'Physics'].map((name, i) => ({ key: name, name, x: 100 + i * 60 })), size, most, 1500)
+    expect(lay(6).every((o) => o.text === o.key)).toBe(true)
+    expect(lay(5).filter((o) => o.text === o.key).length).toBeGreaterThanOrEqual(4)
+    expect(lay(5).every((o) => o.w > 40 && /^\w{5,}/.test(o.text))).toBe(true)
   })
 })

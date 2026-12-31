@@ -1,6 +1,6 @@
 import { daysBetween } from '../data/dates'
 import { MOST_PARTS, MOST_STEPS, type Slip, type SlipPart, type Todo, type TodoStep } from '../data/format'
-import { step, type Step } from '../health/useUndo'
+import type { Step } from '../health/useUndo'
 import { comesAlong } from '../todos/when'
 import { kindOf, roleOf } from '../todos/words'
 import { nameOf, partName } from './say'
@@ -55,17 +55,17 @@ export function follow(slips: Slip[], t: Todo, today: string, at: string): Step[
   const done = t.done?.date ?? null
   const parts = part === undefined ? (t.steps ? partsBy(slip, t.steps, today) : slip.parts) : slip.parts?.map((p, i) => (i === part && !!p.done !== !!done ? { ...p, done } : p))
   const is: Slip = { ...slip, ...(parts ? { parts } : {}), ...(part === undefined ? { done } : {}) }
-  return JSON.stringify(is) === JSON.stringify(slip) ? [] : [step('slips', slip, { ...is, changed: at })]
+  return JSON.stringify(is) === JSON.stringify(slip) ? [] : [{ list: 'slips', was: slip, is: { ...is, changed: at } }]
 }
 /** Out of the day and into the drawer, with its words, its link and its steps. What came from there only goes back. */
 export function toLater(t: Todo, slips: Slip[], now: { date: string; time: string; at: string }): Step[] {
   const had = t.from && slips.find((s) => s.id === t.from!.slip)
-  const out = step('todos', t, null)
+  const out: Step = { list: 'todos', was: t, is: null }
   if (had && t.from!.part !== undefined && !t.steps) return [out]
   if (had && t.from!.part === undefined) return [out, ...follow(slips, { ...t, done: null }, now.date, now.at)]
   const parts = t.steps?.map((s): SlipPart => ({ text: s.text, ...(s.link ? { link: s.link } : {}), done: s.done ? now.date : null }))
   const slip: Slip = { id: crypto.randomUUID(), date: now.date, time: now.time, name: t.text, ...(t.link ? { link: t.link } : {}), ...(parts ? { parts } : {}), ...(t.kind === 'study' ? { must: true } : {}), done: null, created: now.at, changed: now.at }
-  return [out, step('slips', null, slip)]
+  return [out, { list: 'slips', was: null, is: slip }]
 }
 
 /** What there is to learn: of every slip the first part that is open, but nothing that is in the day already. */

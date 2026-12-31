@@ -2207,6 +2207,9 @@
   font: 700 30px/1.06 'Bricolage Grotesque Variable', sans-serif;
   letter-spacing: -0.02em;
 }
+.s-nextup h2 span {
+  display: block;
+}
 .s-nextup h2 button {
   width: 100%;
   font: inherit;
