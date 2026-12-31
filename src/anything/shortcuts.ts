@@ -51,6 +51,8 @@ export const groups: Group[] = [
   ] },
   { name: 'Daily', keys: [
     [['a to z'], 'The whole day in one line'],
+    [['Enter'], 'Keeps what the headline offers, and goes on to the next'],
+    [['Tab'], 'From one number to the next, ready to type. ↑ ↓ step it'],
     [['←', '→'], 'On an end of the night: 15 minutes. With ↑ ↓: an hour'],
     [['↑', '↓'], 'On your weight: 0.1. On the glass: 250 ml, with ← → 50 ml'],
     [['←', '→'], 'On your steps: 100. With ↑ ↓: 1,000'],

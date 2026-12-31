@@ -1757,61 +1757,80 @@
   margin: 18px calc(var(--gap) * -1) 10px;
 }
 .s-part-of {
-  position: relative;
+  display: flex;
+  margin-bottom: 4px;
 }
-/* Where the numbers stand, the line only passes by */
-.s-part-of::before {
+.s-number {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--words);
+  padding-left: var(--gap);
+}
+/* The line comes down between the words and the drawings, out of the one line above, and ends in the coil */
+.s-part-of .s-draw::before {
   content: '';
   position: absolute;
   top: 0;
-  bottom: 0;
+  bottom: -4px;
   left: 7.7px;
   width: 2.6px;
   background: var(--m0);
 }
-/* It comes out of the one line above, and ends in the coil */
-.s-part-of:first-child::before {
+.s-part-of:first-child .s-draw::before {
   top: -18px;
 }
-.s-part-of:last-child::before {
+.s-part-of:last-child .s-draw::before {
   display: none;
 }
-.s-part-of:last-child .figure-line::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -18.3px;
-  width: 2.6px;
-  background: var(--m0);
-}
-.s-part-of .figure-line {
-  margin: 0 var(--gap) 0 26px;
-}
-.s-part-of + .s-part-of .figure-line {
-  padding-top: 14px;
-}
-/* What the drawing says in words, and a target if you want one */
-.s-foot {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 40px;
-  margin: 0 var(--gap) 0 26px;
-}
-.small-app .headline .s-foot .s-note {
-  flex: 1;
+.small-app .s-part-of .figure-line {
+  display: block;
+  height: auto;
   margin: 0;
 }
-.s-foot .aim {
-  flex: none;
+.small-app .s-part-of .figure-line .big {
+  height: 34px;
+  margin-left: -6px;
+  padding: 0 6px;
+  background-color: transparent;
+  min-width: 0;
+  text-align: left;
+  font-size: 23px;
+  line-height: 34px;
 }
-.s-foot .aim .quiet {
-  height: 40px;
+.small-app .s-part-of .figure-line .typing {
+  position: relative;
+  z-index: 3;
+  width: max-content;
 }
-.small-app .s-foot .aim .drop {
-  right: 0;
-  left: auto;
+.small-app .s-part-of .times {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.small-app .s-part-of .pours .pour {
+  height: 34px;
+  padding: 0 9px;
+}
+/* What is usual stands under its drawing, and a target beside the name */
+.small-app .headline .s-part-of .s-note {
+  margin: 0;
+  padding-left: 26px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.s-number {
+  position: relative;
+}
+.s-number > .aim {
+  position: absolute;
+  top: -3px;
+  right: 4px;
+}
+.s-number > .aim .quiet {
+  height: 26px;
+  font-size: 12.5px;
+}
+.s-maybe.wet {
+  stroke: var(--water);
 }
 .s-draw {
   position: relative;
@@ -1936,7 +1955,7 @@
   top: 0;
   right: 0;
   left: 26px;
-  height: 110px;
+  height: 78px;
   cursor: crosshair;
   touch-action: pan-y;
 }

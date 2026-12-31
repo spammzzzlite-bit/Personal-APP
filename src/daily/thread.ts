@@ -16,9 +16,10 @@ export interface Drawn {
   trend: { left: number; right: number; ys: number[]; dots: { x: number; y: number }[]; bead: number; real: boolean; target: number | null; used: boolean; /** How many points at the old end are from before you first weighed yourself. */ before: number }
   /** The scale beside the bead: from its top down. */
   scale: { left: number; top: number; bottom: number; high: number; low: number; hand: number | null } | null
-  pool: Filled
+  /** `offer` is how full it usually is, as long as nothing is written down. */
+  pool: Filled & { offer: number | null }
   /** The coil, one loop for so many steps. */
-  coil: { left: number; y: number; high: number; turns: number; pitch: number; target: number | null }
+  coil: { left: number; y: number; high: number; turns: number; pitch: number; target: number | null; /** Where it would run, in dashes, as long as nothing is written down. */ offer: number | null }
   ink: string
   mute: string
   edge: string
@@ -290,6 +291,7 @@ export class Thread extends Moving {
     ctx.globalAlpha = 1
     this.weigh(s)
     this.pool.draw(ctx)
+    this.maybe(s)
     this.steps(s)
 
     const W = 4.6
@@ -363,7 +365,7 @@ export class Thread extends Moving {
       ctx.globalAlpha = 1
       this.knob(s.trend.right, bead, 10, s.trend.real)
     }
-    const { x, y } = this.end
+    const { x, y } = s.coil.offer ? this.coilAt(s.coil, s.coil.offer) : this.end
     this.knob(x, y, 9, s.coil.turns > 0)
     this.pool.drawFlying(ctx)
   }
@@ -458,6 +460,36 @@ export class Thread extends Moving {
       ctx.fillStyle = s.mute
       ctx.fillText(names === 5 && v % 10 ? (v / 10).toFixed(1) : String(v / 10), left + 27, y + 0.5)
     }
+    ctx.globalAlpha = 1
+  }
+  private coilAt({ left, y, high, pitch }: Drawn['coil'], t: number) {
+    const a = (t - 0.25) * 2 * Math.PI
+    return { x: left + t * pitch + Math.cos(a) * coilWide(high) * 0.5, y: y - Math.sin(a) * high }
+  }
+  /** What is only offered: the water where it usually stands, and the coil as far as it usually runs. */
+  private maybe(s: Drawn) {
+    const { ctx } = this
+    ctx.setLineDash([2, 8])
+    ctx.lineWidth = 2.4
+    ctx.globalAlpha = 0.75
+    const { pool, coil } = s
+    if (pool.offer) {
+      const y = pool.bottom - pool.offer * 0.9 * (pool.bottom - pool.top)
+      const lean = pool.taper * ((y - pool.top) / (pool.bottom - pool.top))
+      ctx.strokeStyle = s.water
+      ctx.beginPath()
+      ctx.moveTo(pool.left + lean + 6, y)
+      ctx.lineTo(pool.right - lean - 6, y)
+      ctx.stroke()
+    }
+    if (coil.offer) {
+      ctx.strokeStyle = s.full
+      ctx.beginPath()
+      const n = Math.ceil(coil.offer * 26)
+      for (let i = 0; i <= n; i++) { const p = this.coilAt(coil, (i / n) * coil.offer); ctx.lineTo(p.x, p.y) }
+      ctx.stroke()
+    }
+    ctx.setLineDash([])
     ctx.globalAlpha = 1
   }
   private steps(s: Drawn) {

@@ -13,14 +13,16 @@ describe('a day with a meal nobody knows', () => {
     ['thukpa', 'Estimate the meal', 'thukpa'],
     ['8200 steps, 2 l water', 'Log all of it', ''],
     ['8200 steps', 'Log it', ''],
-    // What can't be read is put right first.
-    ['8200 steps, 45, thukpa', 'Estimate the meal', 'thukpa'],
+    // What can't be read waits in the line too, and holds nothing up.
+    ['8200 steps, 45, thukpa', 'Log the other, estimate the meal', '45, thukpa'],
+    ['8200 steps, 2 l water, 45', 'Log the 2', '45'],
   ])('%s', (line, button, words) => {
     const parts = readLine(line, known)
     const { open, words: left } = apart(parts, () => false)
+    const stays = parts.filter((p) => p.is === 'puzzle' || p.is === 'meal')
     expect([doesText(parts, open.length), left]).toEqual([button, words])
-    // What stays in the line is read as the same meals again.
-    expect(readLine(left, known).map((p) => (p.is === 'meal' ? [p.name, p.slot] : p.is))).toEqual(open.map((p) => [p.name, p.slot]))
+    // What stays in the line is read as the same again.
+    expect(readLine(left, known).map((p) => (p.is === 'meal' ? [p.name, p.slot] : p.is))).toEqual(stays.map((p) => (p.is === 'meal' ? [p.name, p.slot] : p.is)))
   })
 })
 describe('what a copy says', () => {

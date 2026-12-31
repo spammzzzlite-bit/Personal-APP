@@ -26,6 +26,8 @@ export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
   // One of them stands across the whole window, with everyone else under it.
   if (id === 'outreach') return { band: bandOf(s, laid), wide: 0, tall: 0 }
+  // What the bars show stands over them, on their plate.
+  if (id === 'daily') return { band: HEAD, wide: WORDS, tall: free.bottom - 24 }
   // The drawer stands on the foot of the window.
   if (id === 'later') return { band: HEAD, wide: WORDS, tall: s.h }
   return { band: HEAD, wide: WORDS, tall: id === 'wall' ? 292 : free.bottom + 6 }

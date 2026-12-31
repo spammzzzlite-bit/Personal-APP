@@ -30,6 +30,8 @@ export interface World {
   links: Links
   /** The day whose “What else did you do?” is being answered: what is said without a verb or an hour was done then. */
   asked?: string
+  /** The day the words are about when they don't name one: the one the page shows they were typed on, or the one in front of the line. */
+  on?: string
   openBackups: () => void
   /** The one history of the app. Both say what they did, and where. */
   history: {

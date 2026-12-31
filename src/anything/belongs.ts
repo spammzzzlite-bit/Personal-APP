@@ -5,7 +5,6 @@ import { minutesNow } from '../data/dates'
 import { readTyped } from '../health/useGym'
 import { isRead, read as readLead } from '../outreach/read'
 import { isAsked } from '../words/ask'
-import { dayAside } from '../words/when'
 import { answerTo, cantAnswer, type Answer } from './answers'
 import type { World } from './world'
 import { isMark } from './areas'
@@ -75,12 +74,12 @@ export function elsewhere({ by, text, day, home }: Written, world: World): Read 
   if (kept && kept.sure > 0.9 && (by !== 'outreach' || /^\s*(?:later\b|\S+\s*$)/i.test(text))) return kept
   if ((day && day > today) || isAsked(text)) return null
   // About the day the page shows, unless the words name one.
-  const all = readAll(day && day !== today && !dayAside(text, today) ? `${Number(day.slice(8))} ${'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')[Number(day.slice(5, 7)) - 1]} ${text.trim()}` : text, world)
+  const all = readAll(text, day && day !== today ? { ...world, on: day } : world)
   const [best] = all
   if (!best) return null
   const alone = best.key === 'several'
   // How a day was, and a class with its days, are no to-dos.
-  if (home && best.sure >= 0.9 && (best.key === 'sky' || best.key === 'lesson')) return best
+  if ((home || by === 'daily') && best.sure >= 0.9 && (best.key === 'sky' || (home && best.key === 'lesson'))) return best
   // "no gym today" is an answer the evening keeps, wherever it is written.
   if (best.key === 'none' || (home && best.key === 'to-daily')) return best
   if (!alone && best.by[0] === by) return null
@@ -91,7 +90,7 @@ export function elsewhere({ by, text, day, home }: Written, world: World): Read 
   if (by === 'daily') {
     const { parts } = world.daily
     // What can only be something to do goes to the Calendar, and what is only a meal nobody knows is weighed.
-    if (parts.length && parts.every((p) => p.is === 'puzzle' && p.why.includes('Calendar'))) return best.by[0] === 'todos' && best.sure >= 0.6 ? best : null
+    if (parts.length && parts.every((p) => p.is === 'puzzle' && p.why.includes('Calendar')) && best.by[0] === 'todos') return best.sure >= 0.6 ? best : null
     if (!parts.some((p) => p.is === 'puzzle' || (p.is === 'meal' && !p.ready))) return null
   } else if (by === 'gym' || by === 'patterns') {
     if (!lost(by, text, world)) return null
