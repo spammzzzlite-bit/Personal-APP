@@ -1,6 +1,7 @@
 /* Money. What it shares with the other pages is in desk/kit.css and health/desk.css. */
 .money-world,
-.money-column {
+.money-band,
+.s-money {
   --accent: var(--area);
   --on-accent: var(--on-area);
 }
@@ -175,32 +176,19 @@
 .month-touch[data-on] {
   cursor: grab;
 }
-.month-touch:focus-visible {
+.month-touch:not([data-day]):focus-visible {
   outline: 2px solid var(--edge);
   outline-offset: 2px;
 }
-.ahead-touch {
-  position: absolute;
-  border-radius: 4px;
-}
-.ahead-touch:hover {
-  box-shadow: inset 0 0 0 1.5px var(--on-desk);
-}
-/* Where the box about a thing stands: at its step, but never over the lists on the left. */
-.box-anchor {
-  position: absolute;
-  pointer-events: none;
-}
+/* The day under the pointer: what was bought on it, at the hand */
 .step-note {
   position: absolute;
   z-index: 4;
-  display: flex;
-  gap: 8px;
-  padding: 3px 9px;
-  border-radius: 8px;
-  background: var(--panel);
-  box-shadow: 0 0 0 1px var(--edge);
-  color: var(--mute);
+  min-width: 170px;
+  padding: 7px 11px 8px;
+  border-radius: 9px;
+  background: var(--on-desk);
+  color: var(--desk);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   line-height: 20px;
@@ -209,14 +197,215 @@
   pointer-events: none;
 }
 .step-note[data-end='right'] {
-  transform: translate(calc(-100% + 18px), -100%);
+  transform: translate(calc(-100% + 24px), -100%);
 }
 .step-note[data-end='left'] {
-  transform: translate(-16px, -100%);
+  transform: translate(-24px, -100%);
+}
+.step-note p {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0;
+}
+.step-note p > span {
+  opacity: 0.76;
+}
+.step-note p[data-near] > span {
+  font-weight: 650;
+  opacity: 1;
 }
 .step-note b {
+  font-weight: 650;
+}
+.even {
+  color: var(--area);
+  font-weight: 600;
+}
+
+/* A bill at its step, a friend under it: the name, the amount to type over, and the one button */
+.due {
+  position: absolute;
+  z-index: 2;
+  margin-left: -5px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--desk) 82%, transparent);
+}
+.open-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.open-name {
+  height: 30px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.open-name b {
   color: var(--on-desk);
   font-weight: 650;
+}
+.open-name:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+.open-do {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px var(--area-line);
+  color: var(--area);
+  font-size: 14px;
+  font-weight: 650;
+}
+.open-do:hover {
+  background: var(--area);
+  box-shadow: none;
+  color: var(--on-area);
+}
+.due .open-one {
+  height: 28px;
+  font-size: 14.5px;
+}
+
+/* One day, open beside its step */
+.day-box {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 12px 34px rgb(0 0 0 / 0.13);
+  pointer-events: auto;
+}
+.day-things {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 9px 6px 10px 16px;
+}
+.day-top {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+.day-top h2 {
+  margin: 0;
+  font: 650 18px/36px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+}
+.day-top b {
+  flex: 1;
+  margin-left: 10px;
+  color: var(--mute);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.day-top h2:first-child:nth-last-child(4) {
+  flex: 1;
+}
+.day-things > p {
+  margin: 4px 10px 8px 0;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 21px;
+}
+.day-things > ul {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+.day-things li {
+  border-top: 1px solid var(--rule);
+}
+.thing-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.thing-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  align-content: center;
+  text-align: left;
+}
+.thing-name b,
+.thing-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thing-name b {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 19px;
+}
+.thing-name small {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+}
+.thing-name:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.thing-line .box-name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.day-things .thing-line .box-name input {
+  font-size: 16.5px;
+}
+.thing-sum {
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.day-things .lift-drop {
+  margin: 0;
+}
+.day-things [data-gone] :is(b, .num) {
+  color: var(--mute);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.spend-facts {
+  padding: 2px 10px 13px 0;
+}
+.spend-facts :is(.facts, .asks) {
+  margin: 0;
+  padding: 0;
+}
+.spend-facts > p {
+  margin: 9px 0 0;
+  color: var(--mute);
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.spend-facts > .quiet {
+  margin-top: 9px;
+  font-size: 14.5px;
+}
+.spend-facts .choices {
+  margin-top: 9px;
 }
 
 /* The most you want to spend, once you set it */
@@ -275,22 +464,32 @@
 }
 
 /* Above the stairs: which month, and what was taken out of it */
-.money-look {
+.money-row {
+  position: absolute;
   z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  height: 36px;
 }
-.money-look > * {
-  pointer-events: auto;
+.money-row > .aim {
+  margin-left: auto;
+}
+.money-row .aim .drop {
+  right: 0;
+  left: auto;
 }
 .going {
   display: flex;
   align-items: center;
   gap: 4px;
   height: 34px;
-  margin-right: -8px;
+  margin-left: -13px;
 }
 .going b {
-  min-width: 116px;
-  font: 650 17px/34px 'Bricolage Grotesque Variable', sans-serif;
+  min-width: 0;
+  padding: 0 4px;
+  font: 650 20px/34px 'Bricolage Grotesque Variable', sans-serif;
   text-align: center;
   white-space: nowrap;
 }
@@ -299,8 +498,6 @@
   background: none;
 }
 .taken {
-  position: absolute;
-  z-index: 5;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -340,7 +537,6 @@
   font-size: 14.5px;
 }
 .taken-how {
-  position: absolute;
   margin: 0;
   color: var(--mute);
   font-size: 14.5px;
@@ -411,77 +607,105 @@
   position: absolute;
 }
 
-/* The bars. One that stands far above the others is cut, and shows it. */
-.money-world .bar-solid.three {
-  opacity: 1;
-  background: linear-gradient(to top, var(--m0) calc(var(--one) * 100%), var(--m3) 0);
+/* The ground: what is left, the line, and what stands under it */
+.money-band {
+  position: relative;
+  height: 122px;
 }
-.money-world .bar-day[data-later] .bar-solid.three {
-  opacity: 0.28;
+.money-band > * {
+  pointer-events: auto;
 }
-.bar-solid.cut::after {
-  content: '';
-  position: absolute;
-  top: 13px;
-  right: -3px;
-  left: -3px;
-  height: 4px;
-  background: var(--desk);
-  transform: rotate(-9deg);
+.money-band > .desk-head {
+  width: 476px;
+  min-height: 0;
+  margin: 0;
 }
-
-/* The left: the line, what it was read as, and the lists */
-.money-column .desk-head {
-  min-height: 104px;
-  margin-bottom: 0;
+.money-band .desk-head p {
+  text-wrap: balance;
 }
-.money-column h1[data-size='long'] {
-  font-size: 29px;
+.money-band h1,
+.s-money h1 {
+  font-variant-numeric: tabular-nums;
 }
-.money-column h1[data-size='small'] {
-  overflow: hidden;
-  font-size: 24px;
-  text-overflow: ellipsis;
-}
-.money-column h1 {
-  white-space: nowrap;
-}
-.money-column .less {
+.money-band .less,
+.s-money .less {
   color: var(--on-desk);
   font-weight: 650;
 }
-.money-column .came {
+.money-band .came,
+.s-money .came {
   color: var(--on-desk);
   font-size: inherit;
   font-weight: 600;
+}
+.money-say {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  left: 520px;
 }
 .money-write {
   position: relative;
   z-index: 5;
 }
 .money-write .write {
-  margin-top: 14px;
+  margin: 0;
 }
-.money-write .write-line {
-  padding-left: 40px;
+.money-band .write-line {
+  height: 56px;
+  padding: 0 8px 0 52px;
+  border-radius: 14px;
 }
-.money-write[data-long] .write-line {
-  padding-left: 58px;
+.money-band .money-write[data-long] .write-line {
+  padding-left: 74px;
+}
+.money-band .write-line input {
+  font-size: 21px;
+}
+.money-band .write-go {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.money-write .write-for {
+  position: absolute;
+  z-index: 6;
+  top: 14px;
+  left: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 124px;
+  margin: 0;
+}
+.money-write .write-for .sign {
+  width: 9px;
+}
+.money-write[data-day] .write-line {
+  padding-left: 186px;
+}
+.money-write[data-day][data-long] .write-line {
+  padding-left: 206px;
+}
+.money-write[data-day][data-long] .write-for {
+  left: 72px;
 }
 .sign-pick {
   position: absolute;
   z-index: 6;
-  top: 5px;
-  left: 5px;
+  top: 9px;
+  left: 9px;
 }
 .sign-pick > button {
-  min-width: 30px;
-  height: 32px;
+  min-width: 36px;
+  height: 38px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: 9px;
   color: var(--mute);
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 650;
+  line-height: 38px;
 }
 .sign-pick > button:hover,
 .sign-pick > button[aria-expanded='true'] {
@@ -496,16 +720,121 @@
   font-size: 14px;
   line-height: 19px;
 }
-.desk-words .money-none {
-  margin-top: 16px;
-  font-size: 15px;
+.usuals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 11px;
 }
-.desk-column > .reads {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin-top: 12px;
+.usuals button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--mute);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.usuals b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.usuals button:hover {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+}
+.usuals button:active {
+  transform: translateY(1px);
+}
+
+/* What it was read as, side by side under the line. Many of them grow over the stairs. */
+.money-band .reads {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  gap: 26px;
+  margin: 0 -14px;
+  padding: 7px 14px 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--desk);
+}
+.money-band .reads ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 26px;
+}
+.money-band .reads li {
+  max-width: 430px;
+  padding: 0;
+  border: 0;
+}
+.money-band .reads[data-many] {
+  max-height: 480px;
   overflow-y: auto;
-  scrollbar-width: none;
+}
+.money-band .reads[data-many] li {
+  flex: 0 0 270px;
+}
+.money-band .reads .choices {
+  max-width: 420px;
+}
+.found {
+  position: absolute;
+  z-index: 20;
+  top: 64px;
+  right: 0;
+  left: 0;
+  max-height: 420px;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 12px 34px rgb(0 0 0 / 0.13);
+  scrollbar-width: thin;
+  list-style: none;
+}
+.found button {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 38px;
+  text-align: left;
+  white-space: nowrap;
+}
+.found button:hover,
+.found button:focus-visible {
+  background: var(--slot);
+}
+.found b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.found small {
+  color: var(--mute);
+  font-size: 14px;
+}
+.found span {
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.found .money-none {
+  padding: 8px 12px;
+  color: var(--mute);
 }
 .reads ul {
   margin: 0;
@@ -521,7 +850,7 @@
   align-items: center;
   gap: 8px;
   min-height: 24px;
-  font-size: 15.5px;
+  font-size: 16px;
 }
 .reads li b {
   overflow: hidden;
@@ -531,7 +860,6 @@
 }
 .reads li span {
   flex: none;
-  margin-left: auto;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -577,222 +905,181 @@
   stroke-linejoin: round;
 }
 .desk-words .reads-sum {
-  margin-top: 9px;
+  margin: 2px 0 0;
   font-size: 14.5px;
 }
 
-.money-list {
-  margin: 0 -8px;
-  padding: 0;
-  list-style: none;
-}
 /* While there is more below, the last row fades. */
-.money-list[data-scroll],
-.reads[data-scroll],
+.found[data-scroll],
+.money-band .reads[data-many],
+.day-things > ul[data-scroll],
 .owes-of[data-scroll] {
   mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
   animation: more 1s linear;
   animation-timeline: scroll(self);
 }
-.desk-column > .kinds-list,
-.desk-column > .money-list {
-  flex: 0 1 auto;
-  min-height: 62px;
-  margin-top: 14px;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.money-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  border-radius: 8px;
-  transition: background 0.12s;
-}
-.money-row:hover {
-  background: var(--slot);
-}
-.row-main {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  height: var(--row, 32px);
-  padding: 0 4px 0 8px;
-  font-size: 15px;
-  text-align: left;
-  white-space: nowrap;
-}
-.row-main b {
-  flex: none;
-  max-width: 190px;
-  margin-left: -6px;
-  padding-left: 6px;
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-.row-main small {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--mute);
-  font-size: 13.5px;
-  text-overflow: ellipsis;
-}
-.row-main > span {
-  flex: none;
-  min-width: 78px;
-  margin-left: auto;
-  padding-right: 4px;
-  font-weight: 600;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.money-row[data-lined] b {
-  width: 119px;
-}
-.measure {
-  position: relative;
-  flex: 1;
-  margin-right: 22px;
-  height: 6px;
-}
-.measure i {
+
+/* Under the stairs: where it went, as one strip, and what is open */
+.money-foot {
   position: absolute;
-  inset: 0 auto 0 0;
+}
+.where {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+}
+.where-back {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 134px;
+  height: 36px;
+  margin-top: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+}
+.where-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.where ul {
+  position: relative;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.where li {
+  position: absolute;
+  top: 0;
+  height: 46px;
+  transition:
+    left 0.35s cubic-bezier(0.3, 0.9, 0.25, 1),
+    width 0.35s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+.went {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  padding: 21px 0 0;
+  text-align: left;
+  touch-action: none;
+}
+.went i {
+  position: absolute;
+  top: 6px;
+  right: 3px;
+  left: 0;
+  height: 9px;
   border-radius: 2px;
   background: var(--m0);
   transition:
-    width 0.35s var(--ease, ease-out),
-    background 0.16s;
+    top 0.14s,
+    height 0.14s;
 }
-.row-main u {
-  margin-left: -6px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  text-decoration: inherit;
-  transition:
-    background 0.14s,
-    color 0.14s;
+.went span {
+  color: var(--mute);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
 }
-.money-row[data-on] u {
-  background: var(--on-desk);
-  color: var(--desk);
+.where li[data-last] .went {
+  justify-content: flex-end;
+  padding-right: 3px;
 }
-.money-row[data-gone] .row-main > span,
-.money-row[data-gone] b {
+.went b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.where li:hover .went i,
+.where li[data-meant] .went i,
+.went:focus-visible i {
+  top: 1px;
+  height: 14px;
+}
+.where li[data-gone] i {
+  background: none;
+  box-shadow: inset 0 0 0 1.2px var(--area-line);
+}
+.where li[data-gone] :is(b, span) {
   color: var(--mute);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
 }
-.money-row[data-gone] .measure i {
-  background: none;
-  box-shadow: inset 0 0 0 1.2px var(--area-line);
-}
-/* Beside the amount, where nothing else stands. */
-.row-lift {
+.went-out {
   position: absolute;
-  top: 0;
-  right: 88px;
+  top: -27px;
+  right: 3px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 100%;
+  width: 30px;
+  height: 27px;
   border-radius: 7px;
+  background: var(--desk);
   color: var(--mute);
   opacity: 0;
-  transition: opacity 0.12s;
 }
-.money-row:hover .row-lift,
-.money-row:focus-within .row-lift,
-.money-row[data-gone] .row-lift:enabled {
+.where li:hover .went-out,
+.where li:focus-within .went-out,
+.where li[data-gone] .went-out {
   opacity: 1;
 }
-.row-lift:hover {
+.went-out:hover {
   color: var(--on-desk);
 }
-.row-lift path {
+.went-out path {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.desk-column > .money-part {
+.open-row {
   display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 150px;
-  margin-top: 14px;
-}
-.desk-column > .places-part {
-  flex: 0 1 auto;
-}
-.money-part h2 {
-  flex: none;
-  margin: 0 0 3px;
-  color: var(--mute);
-  font: 600 13.5px/18px 'Instrument Sans Variable', sans-serif;
-}
-.money-part .money-list {
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.back-to {
-  display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  height: 28px;
-  margin: 0 0 4px -8px;
-  padding: 0 10px 0 8px;
-  border-radius: 7px;
-  color: var(--mute);
-  font-size: 14.5px;
-  font-weight: 600;
+  gap: 34px;
 }
-.back-to:hover {
-  background: var(--slot);
-  color: var(--on-desk);
+.open-row .open-do {
+  padding: 0 6px;
+  box-shadow: none;
 }
-.desk-column > .money-beside {
+/* What you owe each other on the left, what is due later on the right */
+.open-row-one[data-first] {
+  margin-left: auto;
+}
+.open-row > .answer {
+  margin-left: auto;
+}
+.open-row-one[data-first] ~ .answer {
+  margin-left: 0;
+}
+.open-row .drop {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: auto;
+  width: 440px;
+  padding: 12px 18px;
+}
+.other-ones {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 0 20px;
-  margin-top: 16px;
-}
-.desk-column > .money-beside[data-one] {
-  grid-template-columns: 1fr;
-}
-.money-beside .money-list {
-  max-height: 126px;
+  gap: 8px;
+  max-height: 320px;
   overflow-y: auto;
-  scrollbar-width: none;
 }
-/* A name and its amount, and what there is to say about it under them. */
-.row-main.two {
-  flex-wrap: wrap;
-  gap: 0 8px;
-  align-content: center;
-  height: 42px;
+.other-ones .open-one {
+  display: flex;
 }
-.row-main.two b {
-  flex: 1 1 0;
+.other-ones .open-name {
+  flex: 1;
   min-width: 0;
-  max-width: none;
-  line-height: 19px;
-}
-.row-main.two > span {
-  min-width: 0;
-  line-height: 19px;
-}
-.row-main.two small {
-  flex: 0 0 100%;
-  line-height: 17px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
 }
 .num {
   display: inline-flex;
@@ -830,21 +1117,6 @@
 .num:focus-within {
   box-shadow: inset 0 0 0 2px var(--on-desk);
 }
-.paid {
-  flex: none;
-  height: 28px;
-  margin: 0 8px 0 6px;
-  padding: 0 11px;
-  border-radius: 7px;
-  background: var(--area);
-  color: var(--on-area);
-  font-size: 14px;
-  font-weight: 650;
-}
-.paid:hover {
-  filter: brightness(1.08);
-}
-
 /* The box */
 .money-world .bubble {
   --pill: var(--area);

@@ -54,7 +54,7 @@ describe('headlines', () => {
     ['food', '611 kcal', ['Today, 1 meal, 25 g protein.'], false, 60, 66],
     ['gym', 'What did you train?', ['Click the muscles. Last time was pull day, 2 days ago.'], false, 50, 66],
     ['gym', 'Pull day', [], true, 60, 66],
-    ['money', '₹11,329 in December', ['₹12,000 came in. 76% of your ₹15,000 limit. ₹145 more than by the 17th last month.'], false, 0, 48],
+    ['money', '₹3,671 left for 14 days', ['₹12,000 came in. ₹11,329 of ₹15,000 spent. Wi-Fi ₹450 is still to come.'], false, 40, 52],
     ['daily', 'Thu, Nov 26', ['7 h of sleep.'], false, 50, 66],
     // Too long for any size there is: it keeps its own.
     ['food', 'Paneer butter masala with two rotis and a glass of cold lassi', [], false, 0, 0],

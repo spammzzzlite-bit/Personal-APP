@@ -3,7 +3,8 @@ import { dayText } from '../data/dates'
 import { clamp, reducedMotion } from '../motion'
 import { Flight, namesFor, wide, type Block, type Plot, type Rect } from './flight'
 import { onHand, theHand, useHolding } from './hand'
-import { dayIn, daysIn, marksTo, monthName, monthOf, sumOf } from './sums'
+import { aheadOf, dueSpots, evenOf } from './now'
+import { dayIn, daysIn, marksTo, monthName, monthOf, nth, plainText, sumOf } from './sums'
 import type { Money } from './useMoney'
 
 /** Set by the year when you go into one of its months: the small flight grows into the large one. */
@@ -13,9 +14,9 @@ interface Ghost extends Block { what: string; amount: string }
 
 /**
  * The month as stairs, wherever they stand: what is drawn, on which scale, what has its name beside it, and how it moves.
- * It draws into `root`, where the parts have the names Month.tsx gives them. `apart` is about how far two amounts on the scale are from each other.
+ * It draws into `root`, where the parts have the names Month.tsx gives them. `apart` is about how far two amounts on the scale are from each other, `room` and `tall` what a bill has beside its name.
  */
-export function useStairs(it: Money, plot: Plot, apart = 84) {
+export function useStairs(it: Money, plot: Plot, apart = 84, room = 76, tall = 30) {
   const { month, today, days, text, gone, limit, lastClimb, ahead, aiming, income } = it
   const holding = useHolding()
   // While something is in your hand it is about that, and nothing else steps back.
@@ -47,7 +48,9 @@ export function useStairs(it: Money, plot: Plot, apart = 84) {
   const most = held.current
   const high = plot.base - plot.top
   const y = (c: number) => plot.base - (c / most) * high
-  const now = (it.climb.at(-1) ?? 0)
+  /** What the month comes to by today, with what the line is about to add. */
+  const now = (it.climb.at(-1) ?? 0) + added
+  const even = here ? evenOf(limit, now, due, n - 1 - until) : null
 
   /* What moves */
   const root = useRef<HTMLDivElement>(null)
@@ -89,9 +92,10 @@ export function useStairs(it: Money, plot: Plot, apart = 84) {
     put('.steps-were', `M${plot.left} ${plot.base}${line(full, until)}`)
     put('.steps-last', `M${plot.left} ${plot.base}${line(Array.from({ length: n }, (_, i) => lastClimb[Math.min(i, lastClimb.length - 1)] ?? 0), n - 1)}`)
     const top = tops[until] ?? 0
-    const coming = box.querySelector<SVGGElement>('.steps-ahead')
-    if (coming) coming.setAttribute('transform', `translate(0 ${(at(top) - y(now)).toFixed(2)})`)
-    box.querySelectorAll<HTMLElement>('[data-due]').forEach((el) => (el.style.transform = `translate(${el.dataset.x}px, ${(Number(el.dataset.due) + at(top) - y(now)).toFixed(1)}px) translate(-100%, -50%)`))
+    // What is still to come, with its names, stands on where today is.
+    const by = `translate(0 ${(at(top) - y(now)).toFixed(2)})`
+    box.querySelector('.steps-ahead')?.setAttribute('transform', by)
+    box.querySelectorAll<HTMLElement>('[data-due]').forEach((el) => (el.style.transform = `translateY(${(at(top) - y(now)).toFixed(1)}px)`))
   }
   useLayoutEffect(() => {
     flight.still = reducedMotion()
@@ -127,33 +131,40 @@ export function useStairs(it: Money, plot: Plot, apart = 84) {
     return out
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last, lastText, limit, limitText, plot, most])
-  const names = useMemo(() => namesFor(all.filter((b) => !gone.has(b.id)), plot, col, y, reserved), [all, gone, plot, col, most, reserved]) // eslint-disable-line react-hooks/exhaustive-deps
   const marks = useMemo(() => marksTo(most, Math.max(3, Math.floor(high / apart))), [most, high, apart])
   /** What came in, on the scale. Above the top of it there is an arrow. */
   const cameAt = income > most ? plot.top + 8 : y(income)
-  const planned = useMemo(() => {
-    let sum = now
-    const list = ahead.map((d) => {
-      const amount = Math.round(d.bill.amount * 100)
-      // One from before today that is still open stands on today.
-      const at = { d, day: d.date <= today ? until : Number(d.date.slice(8)) - 1, from: sum, amount }
-      sum += amount
-      return at
-    })
+  /** The bills on their days, the way to the end of the month, and how much a day that is when there is a limit. */
+  const { planned, way, evenText, evenAt, busy } = useMemo(() => {
+    // One from before today that is still open stands on today.
+    const dues = ahead.map((d) => ({ d, day: d.date <= today ? until : Number(d.date.slice(8)) - 1, amount: Math.round(d.bill.amount * 100) }))
+    const { from, start, end } = aheadOf(dues, now, until, n, even)
+    const edge = plot.left + (until + 1) * col
+    const steps = dues.map((p, i) => ({ ...p, x: plot.left + p.day * col, from: from[i], top: y(from[i] + p.amount), under: y(from[i]) }))
+    const way = here && (dues.length || even !== null) && until < n - 1 ? `M${edge} ${y(start)}${steps.filter((p) => p.day > until).map((p) => `L${p.x} ${p.under}V${p.top}`).join('')}${even === null ? (steps.at(-1)?.day ?? 0) > until ? `H${steps.at(-1)!.x + col}` : '' : `L${plot.right} ${y(end)}`}` : ''
+    const evenText = even === null || even < 100 ? '' : `~${it.sign}${/\p{L}$/u.test(it.sign) ? ' ' : ''}${plainText(Math.floor(even / 100) * 100, it.sign)} a day until the ${nth(n)}`
     const taken = [...reserved]
-    return list.map((p) => {
-      const what = `${p.d.bill.what} ${text(p.amount)}`
-      const [x1, top] = [Math.min(plot.right, plot.left + (p.day + 1) * col), y(p.from + p.amount)]
-      const r = { x0: x1 - wide(what) - 6, x1, y0: top - 20, y1: top - 2 }
-      const named = r.x0 > plot.left + (until + 1) * col - 30 && !taken.some((t) => r.x0 < t.x1 && t.x0 < r.x1 && r.y0 < t.y1 && t.y0 < r.y1)
-      if (named) taken.push(r)
-      return { ...p, what: p.d.bill.what, x1, top, named }
-    })
+    let evenAt: { x: number; y: number } | null = null
+    if (evenText) {
+      const w = wide(evenText) + 8
+      const x = Math.max(edge + 6, plot.right - w)
+      const last = steps.at(-1)
+      // On the last stretch the line is lowest where the words begin.
+      const rise = ((x - edge) / col) * even!
+      evenAt = { x, y: y(start + rise + steps.filter((p) => p.day > until && p.x < x).reduce((sum, p) => sum + p.amount, 0)) + 9 }
+      if ((last && last.x + col > x && last.day > until) || x + w > plot.right + 70 || evenAt.y > plot.base - 20) evenAt = null
+      else taken.push({ x0: x, x1: x + w, y0: evenAt.y, y1: evenAt.y + 20 })
+    }
+    const spots = dueSpots(steps.map((p) => ({ x: p.x, under: p.under, over: p.top, wide: wide(`${p.d.bill.what.slice(0, 24)} ${text(p.amount)}`, 14.5) + room })), plot, edge - 4, taken, tall)
+    const planned = steps.map((p, i) => ({ ...p, spot: spots[i] }))
+    const busy = [...taken, ...planned.map((p) => ({ x0: p.spot.x, x1: p.spot.x + 120, y0: p.spot.y, y1: p.spot.y + tall }))]
+    return { planned, way, evenText, evenAt, busy }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ahead, now, until, reserved, plot, col, most, text])
+  }, [ahead, now, even, until, reserved, plot, col, most, text, room, tall])
+  const names = useMemo(() => namesFor(all.filter((b) => !gone.has(b.id)), plot, col, y, busy), [all, gone, plot, col, most, busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const say = (i: number) => {
     const left = things[i].filter((t) => !gone.has(t.id))
     return `${dayText(dayIn(month, i), today)}, ${left.length ? `${text(sumOf(left))}: ${left.map((t) => `${t.what} ${text(t.own)}`).join(', ')}` : 'nothing'}. ${text(it.climb[i])} so far`
   }
-  return { root, holding, lit, n, col, here, until, now, things, blocks, ghosts, all, last, most, high, y, names, marks, cameAt, planned, lastText, limitText, say }
+  return { root, holding, lit, n, col, here, until, now, things, blocks, ghosts, all, last, most, high, y, names, marks, cameAt, planned, lastText, limitText, way, evenText, evenAt, say }
 }

@@ -1,6 +1,5 @@
 import { clamp } from '../motion'
-import type { Stage } from '../layout'
-import { deskPlaces } from '../health/places'
+import { MARGIN, type Stage } from '../layout'
 
 /** One thing in the stairs. */
 export interface Block {
@@ -11,11 +10,20 @@ export interface Block {
 }
 
 export interface Plot { left: number; right: number; top: number; base: number; width: number }
-/** Where the stairs stand: beside the words, with room for the scale on the right and for the days below. */
-export function plotOf(stage: Stage): Plot {
-  const { free } = deskPlaces(stage)
-  const [left, right] = [free.left, free.right - 70]
-  return { left, right, top: free.top + 76, base: free.bottom - 24, width: right - left }
+/** How far the ground reaches down: what is left, and the line to write in. */
+export const MONEY_BAND = 206
+/** Everything of the page stands on the edge the words have. */
+export const EDGE = MARGIN - 12
+/** Under the stairs: the days, the strip of where it went, and who owes whom, when there is something. */
+export function footOf(stage: Stage, between: boolean) {
+  const owes = stage.h - 50
+  const strip = between ? owes - 66 : stage.h - 64
+  return { owes, strip }
+}
+/** Where the stairs stand: across the whole window, with room for the scale on the right. */
+export function plotOf(stage: Stage, between = true): Plot {
+  const [left, right] = [EDGE, stage.w - EDGE - 82]
+  return { left, right, top: MONEY_BAND + 66, base: footOf(stage, between).strip - 46, width: right - left }
 }
 
 interface Spring { v: number; s: number; to: number; k: number }

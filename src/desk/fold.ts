@@ -6,6 +6,7 @@ import { deskPlaces } from '../health/places'
 import { bandOf } from '../outreach/lay'
 import { BAND } from '../patterns/places'
 import { FOOD_BAND } from '../food/table'
+import { MONEY_BAND } from '../money/flight'
 
 /*
  * Going in, the ground fills the window and folds up: it draws back from the lower right until it holds only the header and the
@@ -24,6 +25,8 @@ export function foldOf(id: PageId, s: Stage, laid = false, broken = false): Fold
   // The Calendar reads across, and so do the day's table of Food, the year of Patterns and the weeks of Daily.
   if (id === 'calendar') return { band: CALENDAR, wide: 0, tall: 0 }
   if (id === 'food') return { band: FOOD_BAND, wide: 0, tall: 0 }
+  // So do the stairs of the month.
+  if (id === 'money') return { band: MONEY_BAND, wide: 0, tall: 0 }
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
   // One of them stands across the whole window, with everyone else under it.

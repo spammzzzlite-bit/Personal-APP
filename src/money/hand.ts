@@ -5,6 +5,9 @@ import { clamp } from '../motion'
 import { isIn, type Lift } from './sums'
 import type { Money } from './useMoney'
 
+/** A click that only closed the box does nothing else. */
+export const closing = { now: false }
+
 /** What you are lifting out of the month right now. */
 export interface Hand {
   lift: Lift

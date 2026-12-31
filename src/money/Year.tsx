@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Stage } from '../layout'
-import { plotOf } from './flight'
+import type { Plot } from './flight'
 import { grownFrom } from './stairs'
 import { climb, daysIn, dayIn, FEW, marksTo, monthName, monthOf, nth, sumOf, yearMonths } from './sums'
 import type { Money } from './useMoney'
@@ -8,9 +8,8 @@ import type { Money } from './useMoney'
 /** About as wide as it is written. */
 const wideOf = (t: string) => t.length * 7.2
 /** A year as twelve small flights of stairs, side by side on one scale, or as a few large ones when there are only a few. A click goes into one. */
-export function Year({ stage, it }: { stage: Stage; it: Money }) {
+export function Year({ stage, it, plot }: { stage: Stage; it: Money; plot: Plot }) {
   const { month, days, today, text, gone, lit, limitOf } = it
-  const plot = plotOf(stage)
   const year = month.slice(0, 4)
   const months = useMemo(() => yearMonths(days, year, today), [days, year, today])
   const few = months.length <= FEW
