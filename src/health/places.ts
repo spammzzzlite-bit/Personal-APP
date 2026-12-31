@@ -14,10 +14,10 @@ export function deskPlaces(s: Stage) {
   return { base, height, top, free: { left: MARGIN + COLUMN + 36, right: s.w - MARGIN, top: 84, bottom: top - 34 } }
 }
 
-/** The same bars where a page needs the room itself: a slim row, and as high as elsewhere while you are at it. */
+/** The same bars where a page needs the room itself: a slim row, and higher while you are at it. */
 export function slimPlaces(s: Stage, grown: boolean) {
   const base = s.h - 32
-  const height = grown ? 92 : 20
+  const height = grown ? 64 : 20
   return { base, height, top: base - height }
 }
 
