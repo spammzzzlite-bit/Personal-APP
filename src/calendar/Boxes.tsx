@@ -12,7 +12,7 @@ import { partOf, parts, possible } from '../day/parts'
 import { Choice, Exact, Fact, long, still } from './Answers'
 import { Bubble } from './Bubble'
 import { Check } from './Icon'
-import { FirstStep } from './Queue'
+import { FirstStep, linkNow, Opens } from './Queue'
 import { inkOf } from './DayRow'
 import { allOf } from './lay'
 import { saidOf } from './laid'
@@ -214,6 +214,7 @@ export function ItemBox({ stage, cal, home, line }: Omit<Props, 'onGym'> & { /**
             <FirstStep cal={cal} todo={picked} />
           </div>
         )}
+        {picked && !renamed && linkNow(picked) && <p className="box-opens"><Opens link={linkNow(picked)} /></p>}
         {r && <p>{upper(daysText(r.days))}. A change is only for this day.</p>}
         {(!picked || renamed) && other && <p>{other}</p>}
         {(picked || id) && <div className="acts">

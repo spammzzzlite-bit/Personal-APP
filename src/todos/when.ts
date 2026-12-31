@@ -1,5 +1,5 @@
 import type { Routine, Todo } from '../data/format'
-import { addDays, dayText, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
+import { addDays, dayText, daysBetween, fromKey, LAST, minutesNow, todayKey } from '../data/dates'
 import { clockText, durationText, minutesOf, timeOf } from '../health/workouts'
 import { possible } from '../day/parts'
 import { endOfPart } from '../words/when'
@@ -8,7 +8,7 @@ import type { Span } from '../data/dates'
 
 /** Ordinary tasks. Unfinished, they come along to the next day even if they had a time. Study, the gym, appointments and exams stay where they were. */
 const ORDINARY = new Set(['money', 'shop', 'call', 'home', 'read', 'plain'])
-const comesAlong = (t: Todo) => {
+export const comesAlong = (t: Todo) => {
   const role = roleOf(t)
   if (t.routine || role === 'exam') return false
   return !t.time || role === 'due' || ORDINARY.has(t.kind)
@@ -30,6 +30,25 @@ export function standing(t: Todo, today: string): Todo {
   const { did: _, rough: _rough, ...rest } = t
   return { ...rest, date: at.date, time: null }
 }
+
+/** Put off by more than this many days it is planned anew, and no longer the same old thing. */
+const NEAR = 3
+/** What moving an open one to this day says about since when it has been there. */
+export function sinceOn(t: Todo, date: string, today: string): { since?: string } {
+  if (t.done || t.routine) return {}
+  if (date <= today) return t.since ? { since: t.since } : t.date < today ? { since: t.date } : {}
+  return t.date <= today || t.since ? (daysBetween(today, date) <= NEAR ? { since: t.since ?? t.date } : {}) : {}
+}
+/** The first day it was there to be done. */
+export const thereSince = (t: Todo) => t.since ?? t.date
+/** It has been there for so many days, or is said in so many words, that a first step helps. */
+const STOOD = 3
+const WORDS = 8
+export const wantsStep = (t: Todo, today: string) =>
+  !t.done && !t.routine && !t.steps?.length && !['exam', 'due'].includes(roleOf(t) ?? '') && !['gym', 'walk', 'meal'].includes(t.kind) && (daysBetween(thereSince(t), today) >= STOOD || t.text.trim().split(/\s+/).length >= WORDS)
+/** Longer than this, and it is offered to be looked at again. */
+const WHILE = 7
+export const isOld = (t: Todo, today: string) => !t.done && !t.routine && !['exam', 'due'].includes(roleOf(t) ?? '') && daysBetween(thereSince(t), today) > WHILE
 
 export const planOf = (t: Todo): Span | null => (t.time ? [minutesOf(t.time) / 60, Math.min(LAST, endOf(t) / 60)] : null)
 /** When it really happened. Without anything else it was as planned. */

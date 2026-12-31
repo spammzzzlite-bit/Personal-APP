@@ -1,5 +1,6 @@
 import { AWAKE, examsOf, mondayOf } from '../calendar/days'
 import { dayLine, join, longDay, monthDay } from '../calendar/say'
+import { queueOf } from '../calendar/queued'
 import { takesText } from '../college/read'
 import { sumOf as standsAt, takes, type Course } from '../college/sums'
 import { readLine } from '../daily/line'
@@ -12,7 +13,8 @@ import { agoText, durationText, minutesOf, musclesOf, nameFor } from '../health/
 import type { AreaId } from '../modules'
 import { kindName, kinds, kindWord } from '../money/kinds'
 import { addMonths, cents, fold, groupsOf, listText, monthName, monthOf, moneyText, nameText, nth, oweText, sumOf, thingsIn, type Thing as Paid } from '../money/sums'
-import { inOrder as touchesOf, saidWay } from '../outreach/leads'
+import { inOrder as touchesOf, isOpen, saidWay } from '../outreach/leads'
+import { stepOf } from '../todos/steps'
 import { dayIn, whenText } from '../todos/when'
 import { valueIn, weightText } from '../weight/trend'
 import { ASKS, isAsked, said } from '../words/ask'
@@ -294,6 +296,43 @@ function lasted(t: string, { today, calendar: { days } }: World): Answer | null 
   }
 }
 
+/** "what next", "what should i do", "what is open": the queue of the Calendar, in its own order and with the next step of each. */
+function openNow(t: string, { today, hour, calendar: { days } }: World): Answer | null {
+  if (!/^what (?:next|now|is (?:next|open|up next|left|still open|pending|undone)|(?:should|do|can|must) i (?:do|need to do|have to do|begin with|start with)|to do|else)(?: (?:now|next|first|today|for today|right now))*$/.test(t)) return null
+  const day = days.on(today)
+  const list = queueOf(day, hour).filter((x) => !x.exam)
+  const at = { area: 'calendar' as const, where: 'the Calendar', go: (w: World) => w.links.day(today) }
+  const note = dayLine(day, days.on(addDays(today, 1)), hour).replace(/\.$/, '')
+  const [first, ...rest] = list
+  if (!first) return { ...at, title: 'Nothing is open', note }
+  const step = first.todo && stepOf(first.todo)
+  return {
+    ...at, title: step ? `${step.step.text}, for ${first.title}` : first.title, note: `${first.why ? `${first.why}. ` : ''}What stands first in the Calendar, in your order. ${note}`,
+    ...(rest.length ? { lines: rest.slice(0, 9).map((x): [string, string] => [x.title, x.why || (x.todo && stepOf(x.todo)?.step.text) || 'any time']) } : {}),
+  }
+}
+/** "who is due", "who do i write to": who waits in Outreach today, as its page has them. */
+function whom(t: string, { outreach }: World): Answer | null {
+  if (!/^who(?:m)? (?:is (?:due|next|waiting|left)|(?:do|should|must|can) i (?:need to |have to )?(?:write|e?mail|message|contact|reply|follow up|answer|call|talk)(?: (?:to|with))?|to (?:write|e?mail|message|contact)(?: to)?|waits|needs (?:a|an) (?:reply|answer|follow ?up))(?: (?:now|next|today|for me))*$/.test(t)) return null
+  const go = (id?: string) => (w: World) => { w.links.go('outreach'); if (id) w.outreach.look(id) }
+  const at = { area: 'outreach' as const, where: 'Outreach' }
+  if (!outreach.leads.length) return { ...at, title: 'Nobody is written down yet', note: 'Write one in Outreach, like wrote to Kite Labs', go: go() }
+  const [first, ...rest] = outreach.due
+  if (first) return { ...at, title: `${first.lead.name}: ${first.what}`, note: `${first.when}. As it is in Outreach`, ...(rest.length ? { lines: rest.slice(0, 9).map((d): [string, string] => [d.lead.name, `${d.what}, ${d.when}`]) } : {}), go: go(first.lead.id) }
+  const next = outreach.leads.filter((l) => l.next && isOpen(l)).sort((a, b) => a.next!.date.localeCompare(b.next!.date))[0]
+  return { ...at, title: 'Nobody waits for you today', note: next ? `Next is ${next.name}: ${next.next!.what}, ${dayIn(next.next!.date, outreach.today)}` : 'Nothing is planned with anybody in Outreach', go: go(next?.id) }
+}
+/** "what did i do today", "what have i done yesterday" */
+function didOn(t: string, { today, calendar: { days } }: World): Answer | null {
+  const m = t.match(/^what (?:did i|have i|i)(?: (?:do|did|done|get done|finish(?:ed)?|manage(?:d)?))?\b(.*)$/)
+  if (!m || !/\b(?:do|did|done|finish\w*|manage\w*)\b/.test(t.replace(/^what did i(?= (?!do\b|get|finish|manage))/, ''))) return null
+  const { over, rest } = overIn(tidy(m[1]) || 'today', today)
+  if (!over || over.from !== over.until || tidy(rest)) return null
+  const day = days.on(over.from)
+  const all = [...day.blocks.filter((b) => b.did).map((b): [string, string] => [b.title, `${clock(b.did![0], true)} to ${clock(b.did![1], true)}`]), ...day.tasks.filter((x) => x.done).map((x): [string, string] => [x.text, 'done'])]
+  return { area: 'calendar', title: all.length ? `${upper(over.name)}: ${all.length > 4 ? `${all.slice(0, 3).map(([a]) => a).join(', ')} and more` : join(all.map(([a]) => a))}` : `Nothing is written down as done ${over.name}`, note: all.length ? 'What stands as done in the Calendar, workouts included' : 'Write it on Home or in the Calendar, like studied physics 2h', ...(all.length ? { lines: all.slice(0, 12) } : {}), look: { is: 'day', date: over.from }, where: 'the Calendar', go: (w) => w.links.day(over.from) }
+}
+
 /** "what is due", "when is my physics exam", "what do i have tomorrow" */
 function due(t: string, asked: boolean, world: World): Answer | null {
   const { today, hour, gym: { store }, money, calendar: { days } } = world
@@ -356,7 +395,7 @@ export function answerTo(text: string, world: World): Answer | null {
   if (world.gym.store.problem || text.trim().length < 6 || !/\s/.test(text.trim())) return null
   const t = said(text)
   const asked = ASKS.test(t) || /\?\s*$/.test(text)
-  return owed(t, world) ?? lastTime(t, world) ?? free(t, asked, world) ?? best(t, asked, world) ?? lasted(t, world) ?? spent(t, asked, world) ?? (asked || /^(?:need|needed)\b/.test(t) ? needed(t, world) : null) ?? body(t, asked, world) ?? due(t, asked, world)
+  return openNow(t, world) ?? whom(t, world) ?? didOn(t, world) ?? owed(t, world) ?? lastTime(t, world) ?? free(t, asked, world) ?? best(t, asked, world) ?? lasted(t, world) ?? spent(t, asked, world) ?? (asked || /^(?:need|needed)\b/.test(t) ? needed(t, world) : null) ?? body(t, asked, world) ?? due(t, asked, world)
 }
 /** For a question that isn't known here: three that are, with what is really there. */
 export function cantAnswer(text: string, world: World): string | null {

@@ -21,7 +21,7 @@ export function LaterPanel({ title, onBackups, it, stage }: PanelProps & { it: L
       <Look it={it} />
       <Ways it={it} />
       <Said store={store} said={it.said} undoable={it.undoable} undo={it.undo} />
-      {it.open.length > 0 && <p className="lt-keys"><span><kbd>Ctrl V</kbd> anywhere keeps a link</span><span><kbd>↑</kbd><kbd>↓</kbd> one after the other, then <kbd>M</kbd> to the other side</span></p>}
+      {it.open.length > 0 && <p className="lt-keys"><span><kbd>Ctrl V</kbd> anywhere keeps a link</span><span><kbd>↑</kbd><kbd>↓</kbd> one after the other, then</span><span><kbd>M</kbd> to the other side</span><span><kbd>T</kbd> into today</span></p>}
     </div>
   )
 }

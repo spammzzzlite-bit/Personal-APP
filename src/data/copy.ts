@@ -19,7 +19,7 @@ export function headline(_page: 'home', s: Snapshot): { title: string; note: str
   const more = extra.length ? join(extra) : ''
   const tally = s.doneToday
     ? `${s.doneToday} of ${s.plannedToday} done today${more && `, plus ${more}`}.`
-    : [s.plannedToday > 1 ? `${s.plannedToday} to do today.` : '', more && `Today so far: ${more}.`].filter(Boolean).join(' ')
+    : more ? `Today so far: ${more}.` : ''
   const { focus, then, tomorrow } = s
   if (focus) {
     const span = (focus.plan ?? focus.did)!

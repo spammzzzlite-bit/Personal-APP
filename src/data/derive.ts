@@ -1,3 +1,4 @@
+import { inOrder } from '../todos/order'
 import type { Dose, Meal, Todo, Weight, Workout } from './format'
 import { addDays, daysBetween, fromKey, LAST, minutesNow, todayKey, type Span } from './dates'
 import { minutesOf, musclesOf, nameFor } from '../health/workouts'
@@ -166,7 +167,8 @@ export function derive(hour: number, { workouts, meals, weights, doses, todos }:
   const past = timed.filter((x) => x.plan![0] <= hour)
   const begun = past.filter((x) => hour < (x.todo!.minutes ? x.plan![1] : x.plan![0] + LINGERS)).at(-1)
   const ahead = timed.filter((x) => x.plan![0] > hour)
-  const loose = open.filter((x) => x.loose)
+  // The first is the one that stands first in the Calendar.
+  const loose = open.filter((x) => x.loose).sort((a, b) => inOrder(a.todo!, b.todo!))
   const soon = ahead[0] && ahead[0].plan![0] - hour <= 1 ? ahead[0] : undefined
   /** The one thing to do now, or else next. */
   const focus = today.find((x) => x.workout && x.state === 'now') ?? begun ?? soon ?? loose[0] ?? ahead[0] ?? past.at(-1) ?? null

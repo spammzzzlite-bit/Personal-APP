@@ -1,6 +1,6 @@
 import type { Break, Lesson, Todo } from '../data/format'
 import { clock } from '../data/derive'
-import { addDays, daysBetween, fromKey } from '../data/dates'
+import { addDays, daysBetween, fromKey, LAST } from '../data/dates'
 import { clockText, durationText, timeOf } from '../health/workouts'
 import { examSpan, type Block, type Day, type Exam, type Slot } from './days'
 
@@ -118,6 +118,17 @@ export function homeLine(note: string, day: Day, tomorrow: Day, hour: number, fo
   const first = !focus && !next && far !== note ? firstOf(tomorrow) : null
   return [far, next ? `${focus ? 'Then' : 'Next is'} ${cut(next.title, 26)} at ${clock(next.at, true)}.` : '', first ? `Tomorrow starts with ${cut(first.title, 26)} at ${clock(first.at, true)}.` : ''].filter(Boolean).join(' ')
 }
+/** What is on at this hour, and until when. */
+function nowOn(day: Day, hour: number): { title: string; until: number } | null {
+  const slots = day.slots.filter((s) => !s.off)
+  const open = day.blocks.filter((b) => b.plan && !b.did)
+  const exam = day.exams.map((t) => ({ t, at: examSpan(t) })).find((x) => x.at && hour >= x.at[0] && hour < x.at[1])
+  const inClass = slots.find((s) => hour >= s.from && hour < s.to)
+  const running = day.blocks.find((b) => b.workout && hour < b.did![1] && hour >= b.did![0]) ?? open.find((b) => hour >= b.plan![0] && hour < b.plan![1])
+  if (exam) return { title: exam.t.text, until: exam.at![1] }
+  if (inClass) return { title: `${inClass.lesson.name}${inClass.lesson.place ? `, ${inClass.lesson.place},` : ''}`, until: inClass.to }
+  return running ? { title: cut(running.title, 34), until: (running.did ?? running.plan)![1] } : null
+}
 /** The line under a date: what is on now, and what comes next. */
 export function dayLine(day: Day, next: Day, hour: number): string {
   if (day.off < 0) return [happenings(day), quote(day)].filter(Boolean).join(' ') || 'Nothing written down for this day.'
@@ -126,13 +137,7 @@ export function dayLine(day: Day, next: Day, hour: number): string {
     const first = firstOf(day)
     return [day.holiday ? `${day.holiday.text}, no classes.` : '', first ? `Starts with ${cut(first.title, 40)} at ${clock(first.at, true)}.` : 'Nothing planned yet.'].filter(Boolean).join(' ')
   }
-  const open = day.blocks.filter((b) => b.plan && !b.did)
-  const exam = day.exams.map((t) => ({ t, at: examSpan(t) })).find((x) => x.at && hour >= x.at[0] && hour < x.at[1])
-  const inClass = slots.find((s) => hour >= s.from && hour < s.to)
-  const running = day.blocks.find((b) => b.workout && hour < b.did![1] && hour >= b.did![0]) ?? open.find((b) => hour >= b.plan![0] && hour < b.plan![1])
-  const now = exam
-    ? { title: exam.t.text, until: exam.at![1] }
-    : inClass ? { title: `${inClass.lesson.name}${inClass.lesson.place ? `, ${inClass.lesson.place},` : ''}`, until: inClass.to } : running ? { title: cut(running.title, 34), until: (running.did ?? running.plan)![1] } : null
+  const now = nowOn(day, hour)
   const ahead = nextOn(day, hour)
   if (now) return `Now ${cut(now.title, 40)} until ${clock(now.until, true)}.${ahead ? ` Then ${cut(ahead.title, 34)} at ${clock(ahead.at, true)}.` : ''}`
   if (ahead) return `Next is ${cut(ahead.title, 40)} at ${clock(ahead.at, true)}.`
@@ -140,9 +145,11 @@ export function dayLine(day: Day, next: Day, hour: number): string {
   const had = slots.length + day.exams.length + day.blocks.filter((b) => b.plan).length > 0
   return `Nothing ${had ? 'more ' : ''}planned today.${first ? ` Tomorrow starts with ${cut(first.title, 34)} at ${clock(first.at, true)}.` : ''}`
 }
-/** The evening looks back: what was done, said as done. */
-export function didLine(day: Day): string {
+/** The evening looks back: what was done, said as done. What is still on comes first. */
+export function didLine(day: Day, hour = LAST): string {
   const done = happenings(day)
+  const now = nowOn(day, hour)
+  if (now) return `Now ${cut(now.title, 40)} until ${clock(now.until, true)}.${done ? ` ${done}` : ''}`
   return done ? [done, quote(day)].filter(Boolean).join(' ') : 'What did you do today? Roughly when is enough.'
 }
 /** The line under a week. */

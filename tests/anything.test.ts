@@ -453,6 +453,13 @@ describe('what belongs to another page', () => {
 
 describe('questions', () => {
   const w = () => worldAt('14:05')
+  it('what is next, whom to write to and what was done are answered in place', () => {
+    const t = (text: string) => answerTo(text, w())!.title.replace(/\u202f/g, ' ')
+    for (const q of ['what next', 'whats next?', 'what is open', 'what should i do', 'what should i do now', 'what is left']) expect(t(q)).toBe('Pay hostel fees')
+    for (const q of ['who is due', 'who do i write to', 'who should i email today']) expect(t(q)).toBe('Nova Studio: Answer their offer')
+    expect([t('what did i do today'), t('what have i done yesterday')]).toEqual(['Today: Buy notebooks', 'Yesterday: Study Databases'])
+    expect(answerTo('who do i write to', w())!.lines).toHaveLength(w().outreach.due.length - 1)
+  })
   it.each([
     ['what do i need in physics', 'Physics: A takes 88 % of what is left'], ['need for a b in physics', 'Physics: B takes 51 % of what is left'], ['what do I need to pass economics?', 'Economics: D takes 30 of the 100 not said yet'], ['whats my sgpa', '9.00 so far this semester'],
     ['how much did i spend on food', '₹3,035 on food this month'], ['how much did i spend this week', '₹1,215 this week'], ['spent on swiggy last month', '₹1,400 on Swiggy in November'], ['spending vs last month', '₹11,329 so far, ₹145 more than by the 17th of November'], ['how much did i spend on rockets', 'Nothing in Money is called Rockets'],

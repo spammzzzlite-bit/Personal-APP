@@ -17,6 +17,7 @@ import { nameOf, whenKept } from '../later/say'
 import { blanksOf, listed, mealsLeft, nonesOn, untouched, type Blank } from './evening'
 import type { AreaId } from '../modules'
 import type { RowId } from '../patterns/rows'
+import { allDone, stepOf } from '../todos/steps'
 import { valueIn, weightText } from '../weight/trend'
 import { loudOf, type FieldId } from './plan'
 
@@ -49,6 +50,14 @@ const cut = (t: string, most: number) => (t.length <= most ? t : `${t.slice(0, m
 const DAYS = 28
 const NOON = 12
 const ROWS: RowId[] = ['sleep', 'water', 'steps', 'calories', 'gym', 'study', 'done', 'spent', 'letters']
+
+/** What is said of now: of something with steps the next one, and its whole name in the line under it. */
+export function wordsNow(data: Snapshot): { title: string; whole: string; note: string } {
+  const { title, note } = headline('home', data)
+  const t = data.focus?.state !== 'done' ? data.focus?.todo : undefined
+  const next = t && stepOf(t)
+  return { title: next ? next.step.text : title, whole: next ? `${t.text}${title.match(/ (?:until|at) [\d:.]+$/)?.[0] ?? ''}.` : t && allDone(t) ? 'That was the last step. Is all of it done?' : '', note }
+}
 
 /** Everything the fields say and draw, from what is saved. */
 export function useFacts(world: World, data: Snapshot) {
@@ -110,7 +119,7 @@ export function useFacts(world: World, data: Snapshot) {
   let after = ''
   const said = ((): Record<FieldId, Said> => {
     if (empty) return FIRST
-    const words = headline('home', data)
+    const words = wordsNow(data)
     const ml = daily.amount('water', today)
     const steps = daily.amount('steps', today)
     const night = daily.slept(today)
@@ -121,12 +130,12 @@ export function useFacts(world: World, data: Snapshot) {
     const month = money.status.match(/^(\S+) in (.+)$/)
     const next = nextOn(days, hour, lesson ? null : focus?.id ?? null)
     const note = homeLine(words.note, days, calendar.days.on(addDays(today, 1)), hour, focus?.id ?? null)
-    const now = lesson ? `${lesson.lesson.name} until ${clock(lesson.to)}` : words.title
+    const now = lesson ? `${lesson.lesson.name} until ${clock(lesson.to)}` : headline('home', data).title
     if (focus || lesson) doing = now
     const of: Record<FieldId, Said> = {
       calendar: blanks.length ? { big: 'Write the day down', line: `${focus || lesson ? `${now}. ` : ''}What isn’t written down yet lies open on the dial.` }
         : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${next ? ` Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : ''}`.trim() || note }
-          : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: note } : { big: words.title, line: note },
+          : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: note } : { big: words.title, line: [words.whole, note].filter(Boolean).join(' ') },
       gym: last ? { big: nameFor(musclesOf(last)), line: `${upper(agoText(ago, last.date, today))}, ${whole(durationText(last.minutes))}.`, brief: agoText(ago, last.date, today) } : FIRST.gym,
       food: eaten.length ? { big: kcalText(eaten.flatMap((m) => m.foods)), line: missing('meals') || `${proteinText(eaten.flatMap((m) => m.foods))}. Last was ${cut(eaten.at(-1)!.name, 24)}.`, brief: 'today' }
         : food.meals.length ? { big: 'Nothing yet', line: missing('meals') || (usual[0] ? `${slot.name} is often ${cut(usual[0].name, 26)}.` : 'Write down what you ate.') } : FIRST.food,
@@ -143,7 +152,7 @@ export function useFacts(world: World, data: Snapshot) {
     // What matters now says it itself, and the Calendar what comes after that.
     if (loud === 'college' && due && due.days <= 1) of.college = { big: `${cut(due.todo.text, 40)} ${due.days ? 'tomorrow' : 'today'}`, line: `${due.todo.time ? `At ${clock(minutesOf(due.todo.time) / 60, true)}. ` : ''}${of.college.line.split('. ').slice(1).join('. ')}`.trim() }
     else {
-      of[loud] = { big: words.title, line: of[loud].line }
+      of[loud] = { big: words.title, line: [words.whole, of[loud].line].filter(Boolean).join(' ') }
       const far = words.note.replace(/(?:^| )Then .*$/, '')
       after = next ? `Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : 'It is the last thing with an hour today.'
       of.calendar = next ? { big: `Then ${cut(next.title, 26)} at ${clock(next.at)}`, line: far } : { big: 'Nothing after that', line: far }

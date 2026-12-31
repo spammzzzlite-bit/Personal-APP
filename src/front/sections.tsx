@@ -3,7 +3,8 @@ import { likely } from '../anything/likely'
 import type { World } from '../anything/world'
 import { nightOf } from '../daily/sleep'
 import { addDays } from '../data/dates'
-import type { Snapshot } from '../data/derive'
+import { nextOn } from '../calendar/say'
+import { clock, type Snapshot } from '../data/derive'
 import { kcalOf, mealsOn } from '../food/meals'
 import { quickPicks } from '../health/workouts'
 import { wayOf } from '../outreach/leads'
@@ -35,6 +36,7 @@ export interface Section {
 }
 const DAYS = [6, 5, 4, 3, 2, 1, 0]
 const bar = (x: number, h: number, on = true, w = 5) => <rect key={x} x={x - w / 2} y={17 - h} width={w} height={h} className={on ? 'on' : 'off'} />
+const cutTo = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t)
 const most = (list: number[]) => Math.max(1, ...list)
 const FIRST: Record<PlaceId, string> = { gym: 'Log a workout', food: 'Write a meal', daily: 'Write one', wall: 'Hang one', college: 'Add your timetable', calendar: 'Plan something', money: 'Type “chai 20”', outreach: 'Add someone', patterns: 'Fills by itself', later: 'Paste a link' }
 
@@ -52,7 +54,7 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
   const ml = daily.amount('water', today)
   const coming = college.coming.filter((c) => c.todo.date >= today)
   const spans = [...it.day.slots.filter((s) => !s.off).map((s) => [s.from, s.to]), ...it.day.blocks.map((b) => (b.did ?? b.plan)!)]
-  const left = data.plannedToday - data.doneToday
+  const ahead = nextOn(it.day, data.hour)
   const { steps } = money.stairs
   const letters = Math.min(4, outreach.letters.all)
   const month = money.status.match(/^(\S+) in (\S+)/)
@@ -75,7 +77,8 @@ export function sectionsOf(w: World, it: Facts, data: Snapshot, begin: () => voi
       art: Array.from({ length: 15 }, (_, i) => { const hit = coming.some((c) => c.days === i); return bar(i * 6.4 - 45, hit ? 32 : 8, hit, hit ? 3.5 : 1.5) }),
     },
     calendar: {
-      value: String(left || data.doneToday), what: left ? 'still open' : 'done today', acts: [{ key: 'add', text: 'Plan something', does: begin }],
+      // Its hour, or what is done. Never how much is left.
+      value: ahead ? clock(ahead.at) : data.doneToday ? String(data.doneToday) : '', what: ahead ? cutTo(ahead.title, 18) : data.doneToday ? 'done today' : 'Nothing planned', acts: [{ key: 'add', text: 'Plan something', does: begin }],
       art: <><path d="M-46 12H46" className="rule" />{spans.map(([a, b], i) => <rect key={i} x={-46 + ((a - 6) / 24) * 92} y={-9} width={Math.max(2.5, ((b - a) / 24) * 92 - 1)} height={16} className={a <= data.hour ? 'on' : 'off'} />)}<path d={`M${-46 + ((data.hour - 6) / 24) * 92} -16V17`} className="rule" /></>,
     },
     money: { value: month?.[1] ?? money.text(0), what: month ? `in ${month[2].replace(/\.$/, '')}` : 'this month', acts: [], art: steps.length ? <path className="stair" d={`M-45 17${steps.map((s, i) => `V${(17 - s * 33).toFixed(1)}H${(-45 + ((i + 1) / money.stairs.days) * 90).toFixed(1)}`).join('')}V17Z`} /> : <path d="M-45 16H45" className="rule" /> },

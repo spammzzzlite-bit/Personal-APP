@@ -15,9 +15,14 @@ import { waysOf } from '../anything/readers'
 import { elsewhere, whereOf } from '../anything/belongs'
 import { usualOf, nightsTo, offered } from '../daily/sleep'
 import type { Stroke as Lying } from '../calendar/lay'
+import { queueOf } from '../calendar/queued'
 import { firstOf } from '../calendar/say'
+import { bitLink, bitName } from '../later/day'
+import { siteOf } from '../later/sites'
 import { useLive } from '../later/live'
 import { AddLine } from '../todos/AddLine'
+import { stepOf } from '../todos/steps'
+import { wantsStep } from '../todos/when'
 import { areaOf } from '../todos/words'
 import { isAsked } from '../words/ask'
 import { Asked, Digits } from './Asked'
@@ -417,9 +422,22 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
   }, [t, todos, today, now])
 
   const act = (a: Act) => { a.does(); if (a.place) onLog(a.place) }
-  const does = (todo: Todo) => (todo.done ? todos.finish(todo) : finish(world, todo))
-  const tick = (todo: Todo): Act => ({ key: 'tick', text: todo.done ? 'Not done after all' : 'Done', by: 'Space', place: 'todos', does: () => does(todo) })
+  /** Of something with steps the next one is done, and only at the end all of it. */
+  const does = (todo: Todo) => { const next = !todo.done && stepOf(todo); if (next) todos.tickStep(todo, next.at); else if (todo.done) todos.finish(todo); else finish(world, todo) }
+  const tick = (todo: Todo): Act => ({ key: 'tick', text: todo.done ? 'Not done after all' : stepOf(todo) ? 'Step done' : 'Done', by: 'Space', place: 'todos', does: () => does(todo) })
   const change = (todo: Todo): Act => ({ key: 'change', text: 'Change', does: () => todos.pick(todo) })
+  const opens = (link: string) => () => { window.open(link, '_blank', 'noopener,noreferrer') }
+  /** What helps to begin it: what opens with it, and its next step for a quarter of an hour. */
+  const begins = (todo: Todo): Act[] => {
+    const next = stepOf(todo)
+    const link = next?.step.link ?? todo.link
+    const at = next && (!todo.time || todo.date < today) ? cal.begin.quarter() : null
+    return [
+      ...(link ? [{ key: 'link', text: `Open ${siteOf(link).name}`, does: opens(link) }] : []),
+      ...(at !== null ? [{ key: 'begin', text: `Just ${todo.steps!.some((s) => s.done) ? 'this step' : 'the first step'}, ${at - now < 0.2 ? 'now' : `at ${clock(at, true)}`}`, place: 'todos' as const, does: () => cal.begin.beginAt(todo) }] : []),
+      ...(wantsStep(todo, today) ? [{ key: 'step', text: 'First step?', does: () => todos.pick(todo) }] : []),
+    ]
+  }
   const actsOf = (x: Thing): Act[] => {
     if (x.usual) {
       const { usual } = x
@@ -445,7 +463,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (held) return { hour: clock(hourOf(quarter(at)), true), day, big: held.text, line: 'Turn the day until it lies where you want it.', acts: [{ key: 'put', text: 'Put it here', by: 'Enter', does: putDown }, { key: 'no', text: 'Leave it', does: () => setHeld(null) }] }
     if (pulled) return { hour: clock(hourOf(pulled.at), true), day, big: pulled.todo.text, line: 'Let go, and it lies there.', acts: [] }
     if (about) return { hour: about.value, day: about.what, big: leads[about.id].name, line: about.said.big === leads[about.id].name ? about.said.line : [about.said.big && `${about.said.big}${about.said.line && !/^(to|in|written)\b/.test(about.said.line) ? '.' : ''}`, about.said.line].filter(Boolean).join(' '), acts: [{ key: 'in', text: `Open ${leads[about.id].name}`, by: 'Enter', does: () => enter(about.id, overSlot ?? slot) }, ...about.acts] }
-    if (thing) return { hour: thing.hour === null ? 'Any time' : clock(thing.hour, true), day: pointed ? dayName(turnOf(thing.at)) : day, big: thing.title, line: thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
+    const step = thing?.todo && !thing.todo.done ? stepOf(thing.todo) : null
+    if (thing) return { hour: thing.hour === null ? 'Any time' : clock(thing.hour, true), day: pointed ? dayName(turnOf(thing.at)) : day, big: step?.step.text ?? thing.title, line: step ? `${thing.title}. ${thing.about}` : thing.about, acts: actsOf(thing), todo: thing.todo && !thing.todo.done ? thing.todo : undefined }
     if (away) {
       const past = at < now
       if (ahead && turn === 1) {
@@ -469,7 +488,14 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     const { big, line } = it.said[it.loud]
     const then = it.loud === 'calendar' ? line : it.after || `${line} ${it.said.calendar.big}.`
     const again: Act[] = it.yesterday ? [{ key: 'back', text: 'Finish yesterday', quiet: true, does: () => ask(1) }] : []
-    if (first) return { hour, day, big, line: then, todo: first, acts: [tick(first), change(first), ...again, add, ...quick] }
+    const learn = !it.lesson && !queueOf(it.day, five).length ? cal.begin.learn : null
+    if (learn) {
+      const link = bitLink(learn)
+      return { hour, day, big, line: `From what you wanted to learn: ${bitName(learn)}. ${then}`, todo: first, acts: [
+        { key: 'learn', text: cal.begin.learnAt === null ? 'Learn it now' : `Learn it at ${clock(cal.begin.learnAt, true)}`, place: 'todos', does: () => { if (link && cal.begin.learnAt === null) opens(link)(); cal.begin.learnNow(learn) } }, ...(cal.begin.more ? [{ key: 'other', text: 'Another one', does: cal.begin.another }] : []), { key: 'not', text: 'Not today', does: cal.begin.notToday }, ...(first ? [change(first)] : []), ...again, add,
+      ] }
+    }
+    if (first) return { hour, day, big, line: then, todo: first, acts: [tick(first), ...begins(first), change(first), ...again, add, ...quick] }
     const own = it.loud === 'calendar' ? [] : sections[places.indexOf(it.loud)].acts
     return { hour, day, big, line: then, acts: [...(it.lesson ? [{ key: 'in', text: 'Open College', does: () => { enter('college'); world.links.subject(it.lesson!.lesson.name) } }] : own.slice(0, 1)), add, ...again, ...quick] }
   })()

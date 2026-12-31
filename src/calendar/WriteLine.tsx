@@ -85,7 +85,11 @@ export function WriteLine({ stage, cal, date, top, onGrab, onTake }: Props) {
               <button type="button" aria-pressed={mode === 'did'} onClick={() => cal.setMode('did')}>I did</button>
             </div>
           )}
-          {(both || planning) && <button type="button" className={planning ? 'solid plan-next' : 'act plan-next'} onClick={() => cal.plan(!planning)}>{planning ? 'Done planning' : 'Plan tomorrow'}</button>}
+          {(both || planning) && <button type="button" className={planning ? 'solid plan-next' : 'act plan-next'} onClick={(e) => {
+            // The keys go on to the one that comes first, or the next Enter would shut it again.
+            e.currentTarget.blur()
+            cal.plan(!planning)
+          }}>{planning ? 'Done planning' : 'Plan tomorrow'}</button>}
         </div>
       )}
     </div>

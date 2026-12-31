@@ -17,8 +17,10 @@ export const WORDS = 460
 /** How far the ground reaches down in the Calendar: the date, and what is now. */
 export const CALENDAR = 156
 
-export function foldOf(id: PageId, s: Stage, laid = false): Fold {
+export function foldOf(id: PageId, s: Stage, laid = false, broken = false): Fold {
   const { free } = deskPlaces(s)
+  // A file that can't be read is said in the same place on every page, with all of its words on the ground.
+  if (broken) return { band: HEAD, wide: WORDS, tall: free.bottom + 6 }
   // The Calendar reads across, and so do the day's table of Food, the year of Patterns and the weeks of Daily.
   if (id === 'calendar') return { band: CALENDAR, wide: 0, tall: 0 }
   if (id === 'food') return { band: FOOD_BAND, wide: 0, tall: 0 }

@@ -8,7 +8,7 @@ import { useToday } from '../health/useDays'
 import { sayingOn, step, useUndo } from '../health/useUndo'
 import { clamp } from '../motion'
 import { isChar, keyDid, Letters, lineDone } from '../words/letters'
-import { byEnd, dayWords, dueOf, finds, FOLLOW, followed, groupsOf, happen, isOpen, laterOf, ordered, plannedText, statusOf, todoFor, todoOf, answersOf, inOrder, type Happened, type Way } from './leads'
+import { byEnd, dayWords, dueOf, finds, FOLLOW, followed, groupsOf, happen, isOpen, laterOf, ordered, plannedText, statusOf, todoFor, todoOf, answersOf, inOrder, waits, type Happened, type Way } from './leads'
 import { apply, dayFor, isRead, read, stepFrom, type Read, type Unread } from './read'
 import { kindOf, kinds, stageOf, stages } from './stages'
 
@@ -266,7 +266,7 @@ export function useOutreach() {
     }
     return { kinds: count('kind').map(([id, n]) => ({ id, name: kindOf(id).all, n })), stages: count('stage').map(([id, n]) => ({ id, name: stageOf(id).name, n })) }
   }, [inView, fits, kind, stage])
-  const due = useMemo(() => ordered(leads, today).flatMap((lead) => {
+  const due = useMemo(() => ordered(leads.filter((l) => waits(l, today)), today).flatMap((lead) => {
     const step = dueOf(lead, today)
     return step ? [{ lead, what: step.what, when: step.date ? plannedText(step.date, today) : lead.role ?? '' }] : []
   }), [leads, today])

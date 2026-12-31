@@ -22,6 +22,8 @@ export function dueOf(l: Lead, today: string): { what: string; date: string | nu
   if (l.next) return l.next.date <= today ? l.next : null
   return l.stage === 'write' ? { what: WRITE, date: null } : null
 }
+/** Whether somebody waits for you today. A first letter without a day doesn't: it is only offered. */
+export const waits = (l: Lead, today: string) => !!dueOf(l, today)?.date
 /** What doing it will have been: a talk, or a letter. */
 export const wayOf = (what: string): 'met' | 'sent' => (/\b(?:calls?|talk|speak|meet(?:ing)?|interview|coffee|chat|demo|visit|lunch)\b/i.test(what) ? 'met' : 'sent')
 
@@ -176,7 +178,7 @@ export function laterOf(l: Lead, today: string, date = addDays(today, LATER)): N
 export function statusOf(leads: Lead[], today: string): string {
   if (!leads.length) return 'No one yet'
   const open = leads.filter(isOpen)
-  const due = open.map((l) => dueOf(l, today)).filter((d) => !!d)
+  const due = open.filter((l) => waits(l, today)).map((l) => dueOf(l, today)!)
   if (due.length) return due.every((d) => wayOf(d.what) === 'sent') ? `${due.length} to write to` : `${due.length} for today`
   return open.length ? `${open.length} open` : 'None open'
 }

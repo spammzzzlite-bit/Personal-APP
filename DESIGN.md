@@ -82,7 +82,7 @@ there is, so they stand out without a warning colour. The page is light by day a
 
 The whole day is always there, from 6 AM to 6 AM, and nothing counts free time. It is a ruler: only as tall as what lies on it, with every name whole, on steps where they stand close. Whatever is moved, drawn or pointed at says its time, at the pointer and on the hours.
 
-Under the ruler is what is open. One thing stands in front, as large as a headline, with its three answers at its end; the others stand behind it and get smaller, like a row of people. When it goes, the next one comes forward and grows. The order is his, and a line under the name says why something else goes first. Names stand on the line of 6 AM, circles before it.
+Under the ruler is what is open. One thing stands in front, as large as a headline, with its three answers at its end; the others stand behind it and get smaller, like a row of people. When it goes, the next one comes forward and grows. The order is his, and a line under the name says why something else goes first. Names stand on the line of 6 AM, circles before it. What is large is always the next thing a hand can do: with steps that is the step, and the whole name stands small above it. Two things on a day are two large things with air, so that the page under them is no leftover. What is folded away is said by name.
 
 One line to write in, always in the same place, and what it was read as beside it. Whatever you click opens one small box right beside it, with only what is needed. Every other choice stays folded away until it is asked for. A day is picked from a month, never from a row of near days. Switches slide. The day is mostly written down at night, so roughly is always enough.
 
