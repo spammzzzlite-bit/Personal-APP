@@ -16,7 +16,8 @@ import { doseText, looksLike, readSupplement } from '../supplements/kinds'
 import { newPiece } from '../wall/pieces'
 import { convert, reached, spotsOf, targetOn, tenth, trendAt, trendNow, valueIn, weightText } from '../weight/trend'
 import { dayAside } from '../words/when'
-import { NONE, noneOn, withNone, type None } from '../front/evening'
+import { NONE, noneOn, nonesOn, withNone, type None } from '../front/evening'
+import { openNow, PARTS, usualIn, type Ask, type Num } from './asks'
 import { readLine, type Known, type Part } from './line'
 import { apart } from './apart'
 import { LATEST, longText, nightOf, nightsTo, offered, untilNow, savedAs, usualOf, type Night } from './sleep'
@@ -80,6 +81,10 @@ export function useHabits() {
   const [weeks, setWeeks] = useState(false)
   const [span, setSpan] = useState<Span>(28)
   const [editing, setEditing] = useState<Editing | null>(null)
+  /** The part whose number is being typed, what its field says before it is saved, and what you said not now to. */
+  const [hand, setHand] = useState<Ask | null>(null)
+  const [trying, setTrying] = useState<{ what: Num; date: string; value: number | Night } | null>(null)
+  const [later, setLater] = useState<ReadonlySet<string>>(new Set())
   /** The last thing that went in, so that it can answer. */
   const [burst, setBurst] = useState<{ key: number; date: string; what: What } | null>(null)
   const unit: Unit = settings.find((s) => s.id === 'unit')?.value === 'lb' ? 'lb' : 'kg'
@@ -236,6 +241,36 @@ export function useHabits() {
     setEditing(null)
   }, [on, sleptBy, act])
 
+  /** What is usual in the four weeks before a day, each from at least four of them. */
+  const usuals4 = useMemo(() => {
+    const days = Array.from({ length: 28 }, (_, i) => addDays(day, -i - 1))
+    const of = (get: (d: string) => number | null | undefined, by: number) => usualIn(days.flatMap((d) => get(d) || []), by)
+    return {
+      sleep: of((d) => { const s = sleptBy.get(d); if (!s) return null; const n = nightOf(s); return n.to - n.from }, 5), weight: of((d) => { const w = weighed.get(d); return w && valueIn(w, unit) }, 0.1),
+      water: of((d) => waterBy.get(d)?.ml, 50), steps: of((d) => stepsBy.get(d)?.count, 100),
+    }
+  }, [day, sleptBy, weighed, waterBy, stepsBy, unit])
+  /** What stands there in dashes as long as nothing is written down: what it usually is, or what you are typing. */
+  const offers = useMemo(() => {
+    const own = trying?.date === on ? trying : null
+    const free = (what: Num, has: boolean, usual: number | null) => (day !== on || has ? null : own?.what === what ? (own.value as number) : usual)
+    const trend = trendOn(on)
+    return {
+      sleep: day !== on || sleptBy.has(on) || dreaming ? null : own?.what === 'sleep' ? (own.value as Night) : offer,
+      weight: free('weight', weighed.has(on) || !!sliding, trend === null ? null : tenth(trend)),
+      water: free('water', waterBy.has(on) || pulling?.what === 'water', usuals4.water && Math.round(usuals4.water.middle / 250) * 250),
+      steps: free('steps', stepsBy.has(on) || pulling?.what === 'steps', usuals4.steps && Math.round(usuals4.steps.middle / 500) * 500),
+    }
+  }, [trying, day, on, sleptBy, dreaming, offer, weighed, sliding, trendOn, waterBy, stepsBy, pulling, usuals4])
+  /** What the field of a part says. The drawing goes with it: in dashes, or if it is written down already, as it will be. */
+  const attempt = useCallback((what: Num, value: number | Night | null) => {
+    const there = { sleep: sleptBy, weight: weighed, water: waterBy, steps: stepsBy }[what].has(on)
+    if (!there) return setTrying(value === null ? null : { what, date: on, value })
+    if (what === 'sleep') setDreaming(value === null ? null : { date: on, night: value as Night })
+    else if (what === 'weight') setSliding(value === null ? null : { date: on, value: value as number })
+    else setPulling(value === null ? null : { what, date: on, value: value as number })
+  }, [on, sleptBy, weighed, waterBy, stepsBy])
+
   /** When you took it: now, or at your usual time if you write it down later. */
   const doseOf = useCallback((s: Supplement, date: string, much: number | null = s.amount): Dose => {
     const lately = doses.filter((d) => d.supplement === s.id).sort((a, b) => a.created.localeCompare(b.created)).at(-1)
@@ -330,6 +365,24 @@ export function useHabits() {
     act([step('targets', was, { ...(was ?? { id, created: now }), what, date: today, value, ...more, changed: now } as Target)], value === null ? 'Target taken away.' : 'Target set.', value === null ? 'Target is back.' : 'Target changed back.')
   }, [targets, today, act, weights, unit])
 
+  /** What a day has, and what you have written down at all these days. */
+  const there = useCallback((date: string): Set<Ask> => new Set([sleptBy.has(date) && 'sleep', weighed.has(date) && 'weight', waterBy.has(date) && 'water', stepsBy.has(date) && 'steps', list.length > 0 && !missing(date).length && 'supplements'].filter((x): x is Ask => !!x)), [sleptBy, weighed, waterBy, stepsBy, list, missing])
+  const uses = useMemo(() => {
+    const days = Array.from({ length: 14 }, (_, i) => addDays(on, -i - 1))
+    const by: Record<Ask, (d: string) => boolean> = { sleep: (d) => sleptBy.has(d), weight: (d) => weighed.has(d), water: (d) => waterBy.has(d), steps: (d) => stepsBy.has(d), supplements: (d) => dosesBy.has(d) }
+    return new Set(PARTS.filter((a) => days.filter(by[a]).length > 2 && (a !== 'supplements' || list.length > 0)))
+  }, [on, sleptBy, weighed, waterBy, stepsBy, dosesBy, list])
+  const has = useMemo(() => there(on), [there, on])
+  /** What the page asks, one after the other: what you write down these days and isn't there yet, each at its hour. */
+  const openFor = useCallback((has: ReadonlySet<Ask>) => {
+    const not = new Set<Ask>([...(nonesOn(settings, on) as Ask[]), ...PARTS.filter((a) => later.has(`${on} ${a}`))])
+    return openNow({ hour: on === today ? minutesNow() / 60 : 24, has, uses, not })
+  }, [settings, on, today, later, uses])
+  const hour = Math.floor(minutesNow() / 60)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const gaps = useMemo(() => openFor(has), [openFor, has, hour])
+  const asks = useMemo(() => (day === on && !weeks && !text && !editing ? gaps : []), [day, on, weeks, text, editing, gaps])
+
   // The line for the whole day.
   /** What it has to know about a day to read it. */
   const knownOn = useCallback((date: string): Known => ({
@@ -339,7 +392,8 @@ export function useHabits() {
   const line = aside?.rest ?? text
   /** As long as the page asks how you slept, "1 to 9" is the answer. */
   const asksNight = on === today && !pinned && !sleptBy.has(today) && isMorning(minutesNow())
-  const parts = useMemo(() => readLine(line, asksNight ? { ...knownOn(on), asksNight } : knownOn(on)), [line, on, knownOn, asksNight])
+  const [asked] = gaps
+  const parts = useMemo(() => readLine(line, { ...knownOn(on), asksNight, asks: asked }), [line, on, knownOn, asksNight, asked])
   const foodsOf = useCallback((p: Mark): Guess | null => (p.ready ? { name: p.ready.name, foods: p.ready.foods, whole: true } : guesses[p.name] ?? null), [guesses])
 
   const write = useCallback((to: string) => {
@@ -364,7 +418,7 @@ export function useHabits() {
   }, [text, write])
 
   /** Asks about one meal after the other, with nothing but its words. */
-  const ask = useCallback(async (waiting: Mark[]) => {
+  const ponder = useCallback(async (waiting: Mark[]) => {
     stop.current()
     const control = new AbortController()
     stop.current = () => control.abort()
@@ -440,8 +494,10 @@ export function useHabits() {
     const was = settings.find((s) => s.id === NONE) ?? null
     act([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: stamp() })], noneOn(what, date, today), 'It is open again.')
   }, [settings, act, today])
+  const since = useRef(0)
   const save = useCallback(() => {
     if (!log(parts, on)) return
+    since.current = Date.now()
     // The page stays on the day the line named.
     if (aside) setPinned(on === today ? null : on)
     setText('')
@@ -460,8 +516,8 @@ export function useHabits() {
       setText(words)
     }
     setStuck(parts.some((p) => p.is === 'puzzle'))
-    if (open.length) void ask(open)
-  }, [parts, asking, foodsOf, ask, save, log, on, aside, today, setPinned])
+    if (open.length) void ponder(open)
+  }, [parts, asking, foodsOf, ponder, save, log, on, aside, today, setPinned])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()
@@ -484,6 +540,8 @@ export function useHabits() {
     setSliding(null)
     setDreaming(null)
     setAiming(null)
+    setHand(null)
+    setTrying(null)
   }, [])
   const forget = useCallback(() => {
     forgetSteps()
@@ -505,10 +563,40 @@ export function useHabits() {
     setSaid(null)
   }, [today, setPinned, setSaid])
 
+  const ask = hand ?? (dreaming || sliding || pulling ? null : asks[0] ?? null)
+  /** From one part to the next: Enter goes on to what is still open, Tab to the one beside it. False where there is none. */
+  const goOn = useCallback((from: Ask | null, by: 1 | -1, kept: boolean): boolean => {
+    const to = kept ? openFor(new Set([...has, from!])).find((a) => PARTS.indexOf(a) > PARTS.indexOf(from!)) ?? null : from ? PARTS[PARTS.indexOf(from) + by] ?? null : asks[0] ?? 'sleep'
+    setHand(to === 'supplements' ? null : to)
+    if (to === 'supplements') setTimeout(() => document.querySelector<HTMLElement>('[data-took-all], .pill-take, .s-pill')?.focus({ preventScroll: true }))
+    return !!to
+  }, [openFor, has, asks])
+  /** Keeps what the question offers, and goes on to the next one. */
+  const keepAsked = useCallback(() => {
+    if (!ask) return
+    if (ask === 'supplements') return tookAll()
+    const { sleep, weight: heavy, water: ml, steps: count } = offers
+    if (ask === 'sleep' && sleep) rest(sleep)
+    else if (ask === 'weight' && heavy !== null) weigh(heavy)
+    else if (ask === 'water' && ml) put('water', ml)
+    else if (ask === 'steps' && count) put('steps', count)
+    else return setHand(ask)
+    goOn(ask, 1, true)
+  }, [ask, offers, rest, weigh, put, tookAll, goOn])
+  const notNow = useCallback(() => { if (ask) setLater((s) => new Set([...s, `${on} ${ask}`])); setHand(null) }, [ask, on])
+  /** Words typed where a number was asked for. */
+  const intoLine = useCallback((words: string) => {
+    setHand(null)
+    write(words)
+    setTimeout(() => document.querySelector<HTMLElement>('.headline input[data-line]')?.focus({ preventScroll: true }))
+  }, [write])
+  // Another day, or another way to write, and nothing is in hand.
+  useEffect(() => { setHand(null); setTrying(null) }, [on, weeks])
+
   /** Nothing of all this was ever written down. */
   const blank = !steps.length && !water.length && !sleeps.length && !doses.length && !weights.length && !pulling && !sliding && !dreaming
   /** Before noon the night is what is new: as long as it isn't written down, the page asks for it. */
-  const morning = day === today && on === today && !pinned && !weeks && !text && !blank && !sleptBy.has(today) && !dreaming && isMorning(minutesNow())
+  const morning = !pinned && ask === 'sleep' && on === today && isMorning(minutesNow())
   /** The day before, with the cursor in the line: what wasn't written down last night. */
   const toYesterday = useCallback(() => {
     setPinned(addDays(today, -1))
@@ -539,10 +627,16 @@ export function useHabits() {
       keep()
       return true
     }
-    if (e.key === 'Enter' && morning && offer && !e.repeat && (inLine || (!typing && !editing && (!byTab() || el.tagName !== 'BUTTON')))) {
+    const free = !typing && !editing && (!byTab() || !el.matches('button, a, [role="slider"]'))
+    if (e.key === 'Enter' && ask && !text && (inLine || free)) {
       e.preventDefault()
-      rest(offer)
+      // The Enter that logged a line isn't an answer to the next question.
+      if (!e.repeat && Date.now() - since.current > 700) keepAsked()
       return true
+    }
+    if (e.key === 'Tab' && !text && !weeks && !editing && !store.problem && (inLine ? !e.shiftKey : el === document.body)) {
+      e.preventDefault()
+      return goOn(null, 1, false)
     }
     if (e.key === 'Enter' && (inLine || (text && !typing && (!byTab() || el.tagName !== 'BUTTON')))) {
       enter()
@@ -562,7 +656,7 @@ export function useHabits() {
       return true
     }
     return typing || !!el.closest('[data-arrows]')
-  }, [undo, asking, editing, text, pinned, weeks, cancelAsk, write, setPinned, keep, enter, morning, offer, rest])
+  }, [undo, asking, editing, text, pinned, weeks, cancelAsk, write, setPinned, keep, enter, ask, keepAsked, goOn, store.problem])
   useEffect(() => {
     if (store.problem) reset()
   }, [store.problem, reset])
@@ -585,20 +679,20 @@ export function useHabits() {
   }, [list, dosesBy])
 
   return useMemo(() => ({
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, asks, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
-    choose, look, leave, undo, forget, key, toYesterday,
+    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, notNow, intoLine,
   }), [
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, asks, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
-    choose, look, leave, undo, forget, key, toYesterday,
+    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, notNow, intoLine,
   ])
 }
 /** Where one thing stands in the line. There may be more spaces in it, or a comma between the two halves of a night. */

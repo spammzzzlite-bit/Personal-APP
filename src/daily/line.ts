@@ -42,6 +42,8 @@ export interface Known {
   latest: number
   /** The page is asking how you slept, so that hours alone, "1 to 9", are the night. */
   asksNight?: boolean
+  /** Whose number the page is asking for, so that one alone is that. */
+  asks?: string
   /** The steps and the water that day already has, for "+1500 steps". */
   has: { steps: number; water: number }
 }
@@ -215,6 +217,7 @@ function readOne(words: string, known: Known): Part[] | null {
   return null
 }
 
+const ANSWER: Record<string, RegExp> = { weight: /(?:kg|lbs?)$/, water: /(?:ml|l water)$/, steps: /steps$/ }
 /** Takes "push day 1h evening, dal rice, 8200 steps, 2.5 l water, creatine" apart. All of it happens here, on the laptop. */
 export function readLine(text: string, known: Known): Part[] {
   if (isAsked(text)) return [{ is: 'puzzle', words: text.trim(), why: 'That is a question, and nothing to write down.' }]
@@ -258,6 +261,11 @@ export function readLine(text: string, known: Known): Part[] {
     }
     const meal = readMeal(piece, known)
     const offer = meal?.ready ? [] : near(piece, known)
+    const own = pieces.length === 1 && known.asks ? offer.find((o) => /\d/.test(piece) && ANSWER[known.asks!]?.test(o.words)) : null
+    if (own) {
+      out.push(...readOne(own.words, known)!.map((p) => ({ ...p, words: piece })))
+      continue
+    }
     if (offer.length) {
       out.push({ is: 'puzzle', words: piece, why: /^[\d.,\s+k]+$/i.test(piece) ? `${piece} what?` : 'This can’t be read.', offer })
       continue

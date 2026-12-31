@@ -4,23 +4,25 @@ import { addDays, dayText, daysBetween } from '../data/dates'
 import { dailyAt } from '../day/theme'
 import type { Stage } from '../layout'
 import { clamp, reducedMotion } from '../motion'
-import { kmOf, kmText, readSteps } from '../steps/walks'
+import { kmOf, kmText } from '../steps/walks'
 import { Thumb } from '../Thumb'
-import { readWeight, trendAt, weightText } from '../weight/trend'
-import { Figure, readMl, Target } from './Figure'
+import { trendAt, weightText } from '../weight/trend'
+import { usualText } from './asks'
+import { Target } from './Figure'
+import { SleepFigure, StepsFigure, WaterFigure, WeightFigure } from './Numbers'
 import { dailyPlaces, HEADING, LITRES, loopFor, roomFor, STEPS } from './places'
 import { follow, glass as glassHook, type Hand } from './pull'
-import { atText, longText, readNight, shortAt, spanText, steadyText, type Night } from './sleep'
+import { atText, longText, shortAt, steadyText, type Night } from './sleep'
 import { coilWide, SAMPLES, Thread, type Drawn, type Hang } from './thread'
 import { mlText, spans, type Habits } from './useHabits'
 
-const POURS = [250, 500, 1000]
 const QUARTER = 15
 type Held = 'night' | 'trend' | 'pool' | 'coil'
 
 /** The day as one line: it hangs as your night, runs along your weight, is the surface of what you drank and winds up into your steps. */
 export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits; hour: number }) {
-  const { day, on, today, unit, spots, nights, usual, offer, stepsBy, dosesBy } = habits
+  const { day, on, today, unit, spots, nights, usual, offers, usuals4, stepsBy, dosesBy } = habits
+  const offer = offers.sleep
   const places = useMemo(() => dailyPlaces(stage), [stage])
   const { sleep, weight, glass, steps, free, peg, gutter } = places
   const live = day === on
@@ -62,7 +64,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
     return { before: Math.max(0, Math.ceil((-zero / (span - 1)) * (SAMPLES - 1))), trend: Array.from({ length: SAMPLES }, (_, i) => trendAt(spots, at(i))), dots: before.filter((s) => s.date >= oldest && s.date < day) }
   }, [spots, day, span, oldest])
   const aim = habits.aimOn('weight', day)
-  const value = heavy ?? chart?.trend.at(-1) ?? null
+  const value = heavy ?? offers.weight ?? chart?.trend.at(-1) ?? null
   const [frozen, setFrozen] = useState<[number, number] | null>(null)
   const [low, high] = useMemo(() => {
     if (frozen) return frozen
@@ -82,9 +84,9 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
   const ml = habits.amount('water', day)
   const thirst = habits.aimOn('water', day)
   const [sip, setSip] = useState<number | null>(null)
-  const holds = sip ?? roomFor(Math.max(ml, (thirst ?? 0) * 1.02), LITRES)
+  const holds = sip ?? roomFor(Math.max(ml, offers.water ?? 0, (thirst ?? 0) * 1.02), LITRES)
   const rim = glass.top + HEADING + 16
-  const floor = glass.top + glass.height - 6
+  const floor = glass.top + glass.height - 28
   const walked = habits.amount('steps', day)
   const goal = habits.aimOn('steps', day)
   const [stride, setStride] = useState<number | null>(null)
@@ -94,14 +96,15 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
     for (let i = 0; i < 28; i++) most = Math.max(most, stepsBy.get(addDays(day, -i))?.count ?? 0)
     return most
   }, [stepsBy, day, goal])
-  const far = stride ?? roomFor(Math.max(walked, reach), STEPS)
+  const far = stride ?? roomFor(Math.max(walked, offers.steps ?? 0, reach), STEPS)
   const loop = loopFor(far)
   const wide = steps.width - 16
   const round = Math.min(80, (steps.height - HEADING - 70) / 2)
   const middle = steps.top + HEADING + 12 + round
   /** Where its end stands: it goes round with the steps. */
-  const phase = (Math.min(walked, far) / loop - 0.25) * 2 * Math.PI
-  const tip = { x: steps.left + 8 + (Math.min(walked, far) / far) * wide + Math.cos(phase) * coilWide(round) * 0.5, y: middle - Math.sin(phase) * round }
+  const shown = Math.min(walked || offers.steps || 0, far)
+  const phase = (shown / loop - 0.25) * 2 * Math.PI
+  const tip = { x: steps.left + 8 + (shown / far) * wide + Math.cos(phase) * coilWide(round) * 0.5, y: middle - Math.sin(phase) * round }
   const taken = dosesBy.get(day)
 
   useLayoutEffect(() => {
@@ -128,15 +131,15 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
       },
       scale: chart ? { left: right + 22, top, bottom, high, low, hand } : null,
       pool: {
-        left: glass.left, right: glass.left + glass.width, top: rim, bottom: floor, taper: 16, share: Math.min(1, ml / holds), target: thirst === null ? null : thirst / holds, marks, day,
+        left: glass.left, right: glass.left + glass.width, top: rim, bottom: floor, taper: 16, share: Math.min(1, ml / holds), target: thirst === null ? null : thirst / holds, offer: offers.water && offers.water / holds, marks, day,
         pills: [...(taken?.entries() ?? [])].map(([id, d]) => ({ id, drawing: d[0].drawing, tint: colours.tints[`food-${d[0].tint}`] ?? colours.tints['food-gold'] })),
         light: colours.light, deep: colours.deep, ink: colours.ink, mute: colours.mute, edge: colours.edge, pale: colours.pale,
       },
-      coil: { left: steps.left + 8, y: middle, high: round, turns: walked / loop, pitch: (wide * loop) / far, target: goal === null || goal > far ? null : steps.left + 8 + (wide * goal) / far },
+      coil: { left: steps.left + 8, y: middle, high: round, turns: walked / loop, pitch: (wide * loop) / far, target: goal === null || goal > far ? null : steps.left + 8 + (wide * goal) / far, offer: offers.steps && Math.min(far, offers.steps) / loop },
       ink: colours.ink, mute: colours.mute, edge: colours.edge, full: colours.full, water: colours.line, pale: colours.pale, desk: colours.desk, dark: colours.dark,
     }
     if (habits.blank) Object.assign(drawn, {
-      sample: true, night: hangOf({ from: 60, to: 540 }), offer: null, pool: { ...drawn.pool, share: 0.5, marks: [] }, coil: { ...drawn.coil, turns: (far * 0.62) / loop },
+      sample: true, night: hangOf({ from: 60, to: 540 }), offer: null, pool: { ...drawn.pool, share: 0.5, marks: [], offer: null }, coil: { ...drawn.coil, turns: (far * 0.62) / loop, offer: null },
       trend: { ...drawn.trend, used: true, before: 0, ys: Array.from({ length: SAMPLES }, (_, i) => bottom - (bottom - top) * (0.3 + 0.22 * Math.sin(i / 11) + i / 160)), bead: top + 20 },
     } satisfies Partial<Drawn>)
     t.set(drawn)
@@ -294,13 +297,7 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
         onPointerMove={touch} onPointerLeave={() => (last.current = null)}
       >
         <section aria-label="Sleep" style={{ left: fx(sleep.left), top: 0, width: sleep.width }}>
-          <Figure
-            name="Sleep" value={n ? n.to - n.from : null} text={(v) => longText(Math.round(v))} held={held === 'night'} live={live} typed={n ? `${shortAt(n.from)} to ${shortAt(n.to)}` : ''} hint="1 to 9"
-            read={(t) => { const r = readNight(t, { usual, latest: habits.latestOn(on), bare: true }); return r && ('night' in r ? { is: r.night } : r) }}
-            onSet={(to) => habits.rest(to)} onDrop={n ? () => habits.rest(null) : undefined}
-          >
-            {n ? <span className="times">{spanText(n)}</span> : live && offer && <button type="button" className="pour" {...still} onClick={() => habits.rest(offer)}>{habits.early ? 'Up just now' : 'As usual'}, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
-          </Figure>
+          <SleepFigure habits={habits} held={held === 'night'} walk />
           <div className="hours" style={{ top: fy(peg) - 26 }}>
             {hours.map((m) => <i key={m} style={{ left: xOf(m) - sleep.left }}>{atText(m).replace(':00', '')}</i>)}
             {usual && usual.nights >= 4 && [usual.from, usual.to].map((m, i) => <b key={i} style={{ left: xOf(m - usual.give) - sleep.left, width: usual.give * 2 * minute }} />)}
@@ -323,21 +320,17 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
         )}
 
         <section aria-label="Weight" style={{ left: fx(weight.left), top: 0, width: weight.width }}>
-          <Figure
-            name="Weight" value={heavy} text={(v) => `${weightText(v)} ${unit}`} held={held === 'trend'} live={live} typed={heavy === null ? '' : weightText(heavy)} hint={value === null ? '72.4' : weightText(value)}
-            read={(t) => { const v = readWeight(t, unit); return v === null ? null : { is: v } }} onSet={(v) => habits.weigh(v)} onDrop={habits.weighed.has(on) && heavy !== null ? () => habits.weigh(null) : undefined}
-            beside={<button type="button" className="quiet" {...still} onClick={() => habits.setUnit(unit === 'kg' ? 'lb' : 'kg')}>{unit === 'kg' ? 'in lb' : 'in kg'}</button>}
-            corner={<Target habits={habits} what="weight" />}
-          >
+          <WeightFigure habits={habits} held={held === 'trend'} walk corner={<Target habits={habits} what="weight" />}>
             {far_ > 28 && (
               <span className="switch small" role="group" aria-label="How far back">
                 <Thumb at={String(habits.span)} />
                 {spans.filter((_, i) => !i || far_ > spans[i - 1].days).map((s) => <button key={s.days} type="button" aria-pressed={habits.span === s.days} {...still} onClick={() => habits.setSpan(s.days)}>{s.name}</button>)}
               </span>
             )}
-          </Figure>
+          </WeightFigure>
           <p className="line-note" style={{ top: weight.height - 20 }}>
-            {chart && old && change !== null ? (Math.abs(change) < 0.05 ? `The line is where it was ${agoText(span)}` : `${weightText(Math.abs(change))} ${unit} ${change < 0 ? 'less' : 'more'} than ${agoText(span)}`) : !chart && live ? 'Type what you weighed. A line comes from the second time on.' : ''}
+            {usuals4.weight && <span>{usualText(usuals4.weight, weightText)} {unit}</span>}
+            {chart && old && change !== null ? (Math.abs(change) < 0.05 ? <span>{`The line is where it was ${agoText(span)}`}</span> : <span>{`${weightText(Math.abs(change))} ${unit} ${change < 0 ? 'less' : 'more'} than ${agoText(span)}`}</span>) : !chart && live ? 'Type what you weighed. A line comes from the second time on.' : ''}
           </p>
         </section>
         {chart && (
@@ -375,12 +368,8 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
         )}
 
         <section aria-label="Water" style={{ left: fx(glass.left), top: fy(glass.top), width: glass.width }}>
-          <Figure
-            name="Water" value={ml || null} text={(v) => mlText(held === 'pool' ? v : Math.round(v / 10) * 10)} held={held === 'pool'} live={live} typed={ml ? mlText(ml) : ''} hint="2 l"
-            read={(t) => { const v = readMl(t, ml); return v === null ? null : { is: v } }} onSet={(v) => habits.put('water', v)} corner={<Target habits={habits} what="water" />}
-          >
-            {live && <span className="pours">{POURS.map((p) => <button key={p} type="button" className="pour" aria-label={`Add ${mlText(p)}`} {...still} onClick={() => habits.put('water', ml + p)}>+{p < 1000 ? p : '1 l'}</button>)}</span>}
-          </Figure>
+          <WaterFigure habits={habits} held={held === 'pool'} walk more corner={<Target habits={habits} what="water" />} />
+          <p className="line-note" style={{ top: glass.height - 20 }}>{usualText(usuals4.water, mlText) ?? (live && !ml ? 'Pour with the buttons, or pull it up in the glass.' : '')}</p>
         </section>
         <div
           className="glass" data-off={!live || undefined} style={{ left: fx(glass.left), top: fy(rim), width: glass.width, height: floor - rim }}
@@ -395,13 +384,10 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
         />
 
         <section aria-label="Steps" style={{ left: fx(steps.left), top: fy(steps.top), width: steps.width }}>
-          <Figure
-            name="Steps" value={walked || null} text={(v) => Math.round(v).toLocaleString()} held={held === 'coil'} live={live} typed={walked ? String(walked) : ''} hint="6,000"
-            read={(t) => { const v = readSteps(t, walked); return v === null ? null : { is: v } }} onSet={(v) => habits.put('steps', v)} corner={<Target habits={habits} what="steps" />}
-          />
+          <StepsFigure habits={habits} held={held === 'coil'} walk corner={<Target habits={habits} what="steps" />}>{walked > 0 && <span className="times">about {kmText(kmOf(walked))} km</span>}</StepsFigure>
           <div className="miles" style={{ top: HEADING + 12 + round * 2 + 12 }}>{[1, 2, 3, 4, 5].map((i) => <i key={i} style={{ left: 8 + (wide * i) / 5 }}>{((far * i) / 5000).toLocaleString()}k</i>)}</div>
-          <p className="line-note trip" style={{ top: steps.height - 20 }}>
-            {walked > 0 && <span>About {kmText(kmOf(walked))} km</span>}
+          <p className="line-note trip" style={{ top: steps.height - 20, width: steps.width }}>
+            {usuals4.steps && <span>{usualText(usuals4.steps, (n) => n.toLocaleString())}</span>}
             {trip && km > 0 && <><span>{trip.name}: {kmText(km)} of {kmText(trip.km)} km</span><i><i style={{ width: `${Math.min(100, (km / trip.km) * 100)}%` }} /></i></>}
             {habits.blank && <span>Type how many, or pull the coil.</span>}
             {!trip && done.length > 0 && <span>Every long walk, end to end</span>}
@@ -410,13 +396,13 @@ export function OneLine({ stage, habits, hour }: { stage: Stage; habits: Habits;
         <div className="coil-grip" data-off={!live || undefined} style={{ left: fx(steps.left) - 8, top: fy(middle - round) - 14, width: steps.width + 8, height: round * 2 + 26 }} onPointerDown={pullSteps} />
         {live && (
           <span
-            className="grip across" role="slider" tabIndex={0} data-arrows aria-label="Steps" aria-valuemin={0} aria-valuemax={far} aria-valuenow={walked} aria-valuetext={`${walked.toLocaleString()} steps`}
+            className="grip across" role="slider" tabIndex={0} data-arrows aria-label="Steps" aria-valuemin={0} aria-valuemax={far} aria-valuenow={walked} aria-valuetext={walked ? `${walked.toLocaleString()} steps` : 'nothing yet'}
             style={{ left: fx(tip.x), top: fy(tip.y) }} onPointerDown={pullSteps}
             onKeyDown={(e) => {
               const by = { ArrowRight: 100, ArrowUp: 1000, ArrowLeft: -100, ArrowDown: -1000 }[e.key]
               if (!by) return
               e.preventDefault()
-              habits.put('steps', walked + by)
+              habits.put('steps', (walked || offers.steps || 0) + by)
             }}
           />
         )}

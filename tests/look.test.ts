@@ -55,7 +55,7 @@ describe('headlines', () => {
     ['gym', 'What did you train?', ['Click the muscles. Last time was pull day, 2 days ago.'], false, 50, 66],
     ['gym', 'Pull day', [], true, 60, 66],
     ['money', '₹11,329 in December', ['₹12,000 came in. 76% of your ₹15,000 limit. ₹145 more than by the 17th last month.'], false, 0, 48],
-    ['daily', 'Thu, Nov 26', ['7 h of sleep.'], false, 35, 50],
+    ['daily', 'Thu, Nov 26', ['7 h of sleep.'], false, 50, 66],
     // Too long for any size there is: it keeps its own.
     ['food', 'Paneer butter masala with two rotis and a glass of cold lassi', [], false, 0, 0],
   ])('%s: %s', (page, text, under, facts, least, most) => {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { still } from '../calendar/Answers'
 import { LIMITS } from '../data/format'
 import { Drop } from '../health/Drop'
@@ -21,6 +21,8 @@ interface Props<T> {
   /** null is nothing yet. */
   value: number | null
   text: (value: number) => string
+  /** What it usually is, while there is nothing: in dashes, and only there once you keep it. */
+  shown?: string
   /** It is in your hand, so it says at once what it is. */
   held: boolean
   live: boolean
@@ -31,8 +33,21 @@ interface Props<T> {
   keys?: 'decimal' | 'numeric'
   /** What the words mean, or why they can't be read. */
   read: (text: string) => { is: T } | { why: string } | null
-  onSet: (value: T) => void
+  /** `asIs` when it is exactly what was offered. */
+  onSet: (value: T, asIs: boolean) => void
   onDrop?: () => void
+  /** One step up or down, or a different one with Shift. `at` is where the cursor stands. null when there is nothing to step from. */
+  step?: (text: string, way: 1 | -1, far: boolean, at: number) => string | null
+  /** On a page that goes through all of them: whether this one is in hand, and where it goes from here. `kept` after Enter. */
+  open?: boolean
+  onOpen?: (open: boolean) => void
+  onGo?: (by: 1 | -1, kept: boolean) => boolean
+  /** What stands in the field when there is nothing yet. Only Enter keeps it as it is. */
+  offered?: string
+  /** What the field says now, for the drawing. null when it is let go. */
+  onTry?: (value: T | null) => void
+  /** Words that are no such number go into the line for everything. */
+  onWords?: (text: string) => void
   /** Stands beside the field while you type. */
   beside?: ReactNode
   /** Beside the name, and beside the number. */
@@ -40,36 +55,79 @@ interface Props<T> {
   children?: ReactNode
 }
 /** The name and the number of one part. A click on the number types another one. */
-export function Figure<T>({ name, value, text: say, held, live, typed, hint, keys, read, onSet, onDrop, beside, corner, children }: Props<T>) {
-  const [text, setText] = useState<string | null>(null)
+export function Figure<T>({ name, value, text: say, shown, held, live, typed, hint, keys, read, onSet, onDrop, step, open, onOpen, onGo, offered = '', onTry, onWords, beside, corner, children }: Props<T>) {
+  const [words, setText] = useState<string | null>(null)
+  const start = typed || offered
+  // On a page that goes through them it is open when it is in hand.
+  const text = open === undefined ? words : open && live ? words ?? start : null
   const meant = text?.trim() ? read(text) : null
-  const settle = () => {
-    if (meant && 'is' in meant) onSet(meant.is)
-    setText(null)
+  const asIs = !typed && !!offered && text === offered
+  const done = useRef(false)
+  const shut = () => { done.current = true; setText(null); onTry?.(null) }
+  const close = () => { shut(); onOpen?.(false) }
+  useEffect(() => { if (open) done.current = false; else setText(null) }, [open])
+  const change = (to: string) => {
+    setText(to)
+    const r = to.trim() ? read(to) : null
+    onTry?.(r && 'is' in r ? r.is : null)
+  }
+  /** What was typed or stepped is saved wherever you go. What is only offered is not, unless you say so. */
+  const settle = (kept: boolean) => {
+    if (done.current) return
+    const is = meant && 'is' in meant && (kept || !asIs) ? meant : null
+    close()
+    if (is && text !== typed) onSet(is.is, asIs)
   }
   return (
     <div className="figure-line" data-typing={text !== null || undefined}>
       <h2>{name}</h2>
       <span className="figure-aim">{corner}</span>
       {text === null ? (
-        <button type="button" className="big" disabled={!live} data-none={value === null || undefined} aria-label={`${name}: ${value === null ? 'nothing yet' : say(value)}. Click to type it`} {...still} onClick={() => setText(typed)}>
-          {value === null ? '–' : held ? <span>{say(value)}</span> : <Roll value={value} text={say} />}
+        <button type="button" className="big" disabled={!live} data-none={(value === null && !shown) || undefined} data-shown={(value === null && !!shown) || undefined} aria-label={`${name}: ${value === null ? `nothing yet${shown ? `, usually ${shown}` : ''}` : say(value)}. Click to type it`} {...still} onClick={() => { done.current = false; if (onOpen) onOpen(true); else setText(typed) }}>
+          {value === null ? live && shown ? shown : '–' : held ? <span>{say(value)}</span> : <Roll value={value} text={say} />}
         </button>
       ) : (
         <span className="typing">
           <input
-            className="big" autoFocus autoComplete="off" inputMode={keys} value={text} placeholder={hint} aria-label={`${name} that day`} data-puzzled={(!!text.trim() && !(meant && 'is' in meant)) || undefined}
-            onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)} onBlur={settle}
+            className="big" autoFocus autoComplete="off" inputMode={keys} value={text} placeholder={hint} aria-label={`${name} that day`} data-puzzled={(!!text.trim() && !(meant && 'is' in meant)) || undefined} data-shown={asIs || undefined}
+            style={{ width: `${Math.max(7, text.length + 1.5)}ch` }}
+            onFocus={(e) => e.target.select()} onChange={(e) => change(e.target.value)} onBlur={() => settle(false)}
             onKeyDown={(e) => {
+              const way = { ArrowUp: 1, ArrowDown: -1 }[e.key] as 1 | -1 | undefined
+              if (way && step) {
+                e.preventDefault()
+                e.stopPropagation()
+                const el = e.currentTarget
+                const [from, to] = [el.selectionStart ?? 0, el.selectionEnd ?? 0]
+                const whole = to - from === text.length
+                const next = step(text.trim() || hint, way, e.shiftKey, whole ? text.length : to)
+                if (next === null) return
+                change(next)
+                requestAnimationFrame(() => (whole ? el.select() : el.setSelectionRange(from, from)))
+                return
+              }
+              if (e.key === 'Tab' && onGo) {
+                settle(false)
+                if (onGo(e.shiftKey ? -1 : 1, false)) e.preventDefault()
+                e.stopPropagation()
+                return
+              }
               if (e.key !== 'Enter' && e.key !== 'Escape') return
               e.preventDefault()
               e.stopPropagation()
-              if (e.key === 'Escape') setText(null)
-              else if (!text.trim() || (meant && 'is' in meant)) e.currentTarget.blur()
+              if (e.key === 'Escape') return close()
+              if (text.trim() && !(meant && 'is' in meant)) {
+                if (!onWords || (meant && 'why' in meant && /^[\d\s:.,]+$/.test(text))) return
+                close()
+                return onWords(text)
+              }
+              if (e.repeat) return
+              settle(true)
+              onGo?.(1, true)
             }}
           />
           {beside}
-          {onDrop && <button type="button" className="quiet" {...still} onClick={() => { setText(null); onDrop() }}>Take away</button>}
+          {onDrop && <button type="button" className="quiet" {...still} onClick={() => { close(); onDrop() }}>Take away</button>}
           {meant && 'why' in meant && <em role="alert">{meant.why}</em>}
         </span>
       )}

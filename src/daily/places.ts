@@ -15,9 +15,9 @@ export function dailyPlaces(s: Stage) {
   const sleep: Box = { left: free.left + 16, top: free.top, width: wide * 0.46 - 16, height }
   const from = sleep.left + sleep.width + 58
   const weight: Box = { left: from, top: free.top, width: free.right - from, height }
-  const glass: Box = { left: free.left + 16, top: low, width: 292, height }
-  const walk = glass.left + glass.width + 66
-  const steps: Box = { left: walk, top: low, width: free.right - walk, height }
+  // Two columns: the glass under the night, the steps under the weight.
+  const glass: Box = { left: free.left + 16, top: low, width: from - 66 - free.left - 16, height }
+  const steps: Box = { left: from, top: low, width: free.right - from, height }
   return { free, sleep, weight, glass, steps, /** What the night hangs from. */ peg: sleep.top + HEADING + 27, gutter: free.left - 6 }
 }
 /** In 4 weeks: the rows over the bars, in the same columns. */

@@ -223,5 +223,5 @@ it('asks which one when two on the list fit', () => {
   const [d] = known.supplements.filter((s) => s.name === 'Vitamin D3')
   const more = { ...known, supplements: [...known.supplements, { ...d, id: 'c', name: 'Vitamin C' }, { ...d, id: 'o', name: 'Omega-3 fish oil' }] }
   const one = (text: string) => { const [p] = readLine(text, more); return p.is === 'dose' ? p.of.name : p.is === 'puzzle' ? p.offer?.map((o) => o.name).join(' or ') ?? '?' : p.is }
-  expect(['vitamin', 'vit c', 'd3', 'omega', 'omega 3', 'fish oil', 'fish', 'fish curry', 'vitamin b'].map(one)).toEqual(['Vitamin D3 or Vitamin C', 'Vitamin C', 'Vitamin D3', 'Omega-3 fish oil', 'Omega-3 fish oil', 'Omega-3 fish oil', 'meal', 'meal', 'meal'])
+  expect(['vitamin', 'vit c', 'd3', 'omega', 'omega 3', 'fish oil', 'fish', 'fish curry', 'vitamin b'].map(one)).toEqual(['Vitamin D3 or Vitamin C', 'Vitamin C', 'Vitamin D3', 'Omega-3 fish oil', 'Omega-3 fish oil', 'Omega-3 fish oil', 'meal', 'meal', 'Vitamin D3? or Vitamin C?'])
 })

@@ -92,7 +92,8 @@
   font-size: 14px;
 }
 .figure-line input.big {
-  width: 186px;
+  min-width: 120px;
+  max-width: 260px;
   background: var(--panel);
   box-shadow: inset 0 0 0 2px var(--on-desk);
   outline: none;
@@ -131,7 +132,8 @@
 .figure-line {
   grid-template-columns: auto 1fr;
 }
-[aria-label='Sleep'] > .figure-line .beside {
+[aria-label='Sleep'] > .figure-line .beside,
+[aria-label='Steps'] > .figure-line .beside {
   justify-self: start;
   margin-left: 12px;
 }
@@ -143,6 +145,8 @@
 }
 .line-note {
   position: absolute;
+  display: flex;
+  gap: 18px;
   left: 0;
   margin: 0;
   color: var(--mute);
@@ -266,6 +270,12 @@
   padding: 0 9px;
   font-size: 13.5px;
 }
+.figure-line[data-typing] {
+  grid-template-columns: 1fr auto;
+}
+.figure-line .switch {
+  width: max-content;
+}
 .switch.small button {
   height: 28px;
   padding: 0 11px;
@@ -292,12 +302,10 @@
   transform: translateY(-50%);
 }
 .trip {
-  display: flex;
   align-items: center;
-  gap: 18px;
 }
 .trip > i {
-  width: 130px;
+  flex: 0 1 130px;
   height: 3px;
   margin-left: -6px;
   overflow: hidden;
@@ -760,13 +768,8 @@ li:hover > .pill-edit,
 /* The line for the whole day, and what it was read as */
 .daily-column .desk-head {
   position: relative;
-  min-height: 122px;
-  margin-bottom: 8px;
-}
-.daily-column .mode {
-  position: absolute;
-  top: 6px;
-  right: 0;
+  min-height: 168px;
+  margin-bottom: 12px;
 }
 .daily-column[data-weeks],
 .daily-column[data-weeks] .desk-head {
@@ -776,7 +779,7 @@ li:hover > .pill-edit,
 .daily-column[data-weeks] .desk-head > * {
   pointer-events: auto;
 }
-.daily-column[data-weeks] .desk-head > :not(h1, .mode) {
+.daily-column[data-weeks] .desk-head > :not(h1) {
   position: absolute;
   top: 9px;
   left: 428px;
@@ -883,29 +886,44 @@ li:hover > .pill-edit,
   margin: 0 0 5px;
   font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
 }
-.bars-switch {
+.bars-of {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
   pointer-events: auto;
 }
-.desk-words .acts.morning {
-  flex-wrap: wrap;
+.daily-column .asked {
+  margin-top: 12px;
 }
-.morning kbd {
+.asked kbd {
   margin-left: 9px;
   font: 500 12.5px 'Instrument Sans Variable', sans-serif;
   opacity: 0.62;
 }
 @media (pointer: coarse) {
-  .morning kbd {
+  .asked kbd {
     display: none;
   }
 }
-.daily-column [data-morning] h1 {
-  max-width: 268px;
-  font-size: 28px;
-  white-space: nowrap;
+/* What is only offered: in dashes until it is kept */
+.figure-line .big[data-shown] {
+  color: var(--mute);
 }
-
-.s-daily .acts.morning {
+.figure-line button.big[data-shown] {
+  background: linear-gradient(90deg, var(--mute) 50%, transparent 0) 7px 100% / 8px 1.5px repeat-x;
+  background-clip: content-box;
+  font-weight: 600;
+}
+.figure-line input.big[data-shown] {
+  box-shadow: none;
+  outline: 2px dashed var(--on-desk);
+  outline-offset: -2px;
+}
+.s-daily .acts.asked {
   margin-bottom: 12px;
 }

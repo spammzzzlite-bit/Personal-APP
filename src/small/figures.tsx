@@ -1,66 +1,13 @@
 import { useRef, useState } from 'react'
 import { still } from '../calendar/Answers'
 import { doesText } from '../daily/apart'
-import { Figure, readMl } from '../daily/Figure'
 import { follows, PartRow, Under } from '../daily/DailyPanel'
 import { Pill } from '../daily/PillList'
-import { longText, readNight, shortAt, spanText } from '../daily/sleep'
-import { mlText, type Habits } from '../daily/useHabits'
+import type { Habits } from '../daily/useHabits'
 import { Plus } from '../desk/kit'
-import { readSteps } from '../steps/walks'
 import { amountText } from '../supplements/kinds'
-import { readWeight, weightText } from '../weight/trend'
 
-/*
- * The numbers of a day, for the night on the main page and for Daily: one tap for the usual answer, or tap the number and
- * type it. What they read and save is Daily's own.
- */
-interface Props { habits: Habits; held?: boolean }
 const live = (h: Habits) => h.day === h.on
-
-export function SleepFigure({ habits, held = false }: Props) {
-  const { day, on, usual, offer } = habits
-  const n = habits.slept(day)
-  return (
-    <Figure
-      name="Sleep" value={n ? n.to - n.from : null} text={(v) => longText(Math.round(v))} held={held} live={live(habits)} typed={n ? `${shortAt(n.from)} to ${shortAt(n.to)}` : ''} hint="1 to 9"
-      read={(t) => { const r = readNight(t, { usual, latest: habits.latestOn(on), bare: true }); return r && ('night' in r ? { is: r.night } : r) }} onSet={(to) => habits.rest(to)} onDrop={n ? () => habits.rest(null) : undefined}
-    >
-      {n ? <span className="times">{spanText(n)}</span> : live(habits) && offer && <button type="button" className="pour" aria-label={`${habits.early ? "Up just now" : "As usual"}, about ${shortAt(offer.from)} to ${shortAt(offer.to)}`} {...still} onClick={() => habits.rest(offer)}>{habits.early ? 'Up just now' : 'As usual'}, ~{shortAt(offer.from)} to {shortAt(offer.to)}</button>}
-    </Figure>
-  )
-}
-export function WeightFigure({ habits, held = false }: Props) {
-  const { day, on, unit, last } = habits
-  const heavy = habits.heavy(day)
-  return (
-    <Figure
-      name="Weight" value={heavy} text={(v) => `${weightText(v)} ${unit}`} held={held} live={live(habits)} typed={heavy === null ? '' : weightText(heavy)} hint={last ? weightText(habits.trendOn(day) ?? last.value) : '72.4'} keys="decimal"
-      read={(t) => { const v = readWeight(t, unit); return v === null ? null : { is: v } }} onSet={(v) => habits.weigh(v)} onDrop={habits.weighed.has(on) && heavy !== null ? () => habits.weigh(null) : undefined}
-      beside={<button type="button" className="quiet" {...still} onClick={() => habits.setUnit(unit === 'kg' ? 'lb' : 'kg')}>{unit === 'kg' ? 'in lb' : 'in kg'}</button>}
-    />
-  )
-}
-export function WaterFigure({ habits, held = false, more }: Props & { more?: boolean }) {
-  const ml = habits.amount('water', habits.day)
-  return (
-    <Figure
-      name="Water" value={ml || null} text={(v) => mlText(held ? v : Math.round(v / 10) * 10)} held={held} live={live(habits)} typed={ml ? mlText(ml) : ''} hint="2 l"
-      read={(t) => { const v = readMl(t, ml); return v === null ? null : { is: v } }} onSet={(v) => habits.put('water', v)} onDrop={ml ? () => habits.put('water', 0) : undefined}
-    >
-      {live(habits) && <span className="pours">{(more ? [250, 500, 1000] : [250, 500]).map((p) => <button key={p} type="button" className="pour" aria-label={`Add ${mlText(p)}`} {...still} onClick={() => habits.put('water', ml + p)}>+{p < 1000 ? p : '1 l'}</button>)}</span>}
-    </Figure>
-  )
-}
-export function StepsFigure({ habits, held = false }: Props) {
-  const walked = habits.amount('steps', habits.day)
-  return (
-    <Figure
-      name="Steps" value={walked || null} text={(v) => Math.round(v).toLocaleString()} held={held} live={live(habits)} typed={walked ? String(walked) : ''} hint="6,000" keys="numeric"
-      read={(t) => { const v = readSteps(t, walked); return v === null ? null : { is: v } }} onSet={(v) => habits.put('steps', v)} onDrop={walked ? () => habits.put('steps', 0) : undefined}
-    />
-  )
-}
 
 /** What you take, each a pill to tap. One that is in is filled, and another tap takes it out. */
 export function Pills({ habits, onAdd, onChange }: { habits: Habits; onAdd?: () => void; onChange?: (id: string) => void }) {
