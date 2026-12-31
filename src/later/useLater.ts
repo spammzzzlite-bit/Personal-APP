@@ -7,13 +7,12 @@ import type { Module } from '../desk/module'
 import { hush, step, useUndo } from '../health/useUndo'
 import { timeOf } from '../health/workouts'
 import { clamp } from '../motion'
+import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 import { chance } from './lay'
 import { Live, type Side } from './live'
 import { hasLink, isRefused, readPaste, type Draft } from './read'
 import { fits, hayOf, nameOf, partName, sameAddress, siteName } from './say'
 
-/** A letter that does something at once is given back to the word when more letters follow this soon. */
-const QUICK = 450
 /** The ones that came out by chance last, by name. */
 const PULLED = 'pulled'
 const byNewest = (a: Slip, b: Slip) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.created.localeCompare(a.created)
@@ -173,7 +172,7 @@ export function useLater() {
   const set = useCallback((text: string) => {
     const hits = text.trim() ? [...standing('maybe', text), ...standing('must', text)] : []
     const { at, side } = live.state
-    live.set({ text, out: null, pulled: false, at: hits.some((s) => s.id === at) ? at : null, ...(hits.length && !hits.some((s) => sideOf(s) === side) ? { side: sideOf(hits[0]) } : {}) })
+    live.set({ text, out: null, pulled: false, keyed: false, at: hits.some((s) => s.id === at) ? at : null, ...(hits.length && !hits.some((s) => sideOf(s) === side) ? { side: sideOf(hits[0]) } : {}) })
   }, [live, standing])
   /** Enter: an address is kept, and so are words nothing fits. Otherwise it takes out the first that fits. */
   const enter = useCallback((anyway = false) => {
@@ -186,10 +185,10 @@ export function useLater() {
     if (made) live.set({ text: '', at: null, side: sideOf(made) })
   }, [live, standing, keepText])
 
-  const leave = useCallback(() => { setSaid(null); live.set({ text: '', at: null, out: null, pulled: false, site: null }) }, [live, setSaid])
+  const leave = useCallback(() => { setSaid(null); live.set({ text: '', at: null, out: null, pulled: false, keyed: false, site: null }) }, [live, setSaid])
   const forget = useCallback(() => { leave(); forgetSteps(); live.set({ kept: null, says: null }) }, [leave, forgetSteps, live])
 
-  const pressed = useRef<{ key: string; when: number; back: () => void } | null>(null)
+  const letters = useRef(new Letters()).current
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
     const typing = el.matches('input, textarea')
@@ -211,30 +210,34 @@ export function useLater() {
       return true
     }
     const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10, ...(typing ? {} : { Home: -1e6, End: 1e6 }) }[e.key]
-    if (by) { e.preventDefault(); if (typing) el.blur(); leaf(by); return true }
+    if (by) { e.preventDefault(); if (typing) el.blur(); leaf(by); letters.end(); live.set({ keyed: true }); return true }
     if (typing) return true
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (!now.current.open.length) return false; across(e.key === 'ArrowLeft' ? 'maybe' : 'must'); return true }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (!now.current.open.length) return false; across(e.key === 'ArrowLeft' ? 'maybe' : 'must'); letters.end(); live.set({ keyed: true }); return true }
     const it = find(s.at)
     if (e.key === 'Delete' && it) { letGo(it); return true }
-    if (e.key === ' ') { if (button || !it) return false; live.set({ out: s.out ? null : it.id, pulled: false }); return true }
-    if (!/^[\p{L}\p{N}"“#@/]$/u.test(e.key)) return false
     const when = performance.now()
+    /** Right behind P or M anything goes on with the word. */
+    const after = letters.live(when)
+    if (e.key === ' ' && !after) { if (button || !it) return false; live.set({ out: s.out ? null : it.id, pulled: false }); return true }
+    if (!isChar(e) || !(after || /^[\p{L}\p{N}"“#@/]$/u.test(e.key))) return false
     const low = e.key.toLowerCase()
-    // P and M do it at once. When more letters follow they were the beginning of a word, like "pm".
-    if (!s.text && !e.repeat && ((low === 'p' && now.current.open.length) || (low === 'm' && it))) {
-      const was = { at: s.at, out: s.out, pulled: s.pulled, side: s.side }
-      if (pressed.current && when - pressed.current.when < QUICK && pressed.current.key !== low) { /* a word: below */ } else {
-        if (low === 'p') pull()
-        else move(it!, it!.must ? 'maybe' : 'must')
-        pressed.current = { key: low, when, back: () => { if (low === 'm') undo(); live.set(was) } }
-        return true
+    // P and M do it at once. When more letters follow they were the beginning of a word, like "pm". M is for the one you went to, never for one under the pointer.
+    const mine = it && s.keyed ? it : null
+    if (!s.text && ((low === 'p' && now.current.open.length) || (low === 'm' && mine)) && letters.free(low, when)) {
+      if (e.repeat) return true
+      const was = { at: s.at, out: s.out, pulled: s.pulled, side: s.side, keyed: s.keyed }
+      const shown = now.current.settings.find((x) => x.id === PULLED)?.value ?? ''
+      if (low === 'p') { pull(); live.set({ keyed: true }) }
+      else {
+        move(mine!, mine!.must ? 'maybe' : 'must')
+        keyDid(`${nameOf(mine!)}: ${mine!.must ? 'maybe' : 'must learn'}.`, () => { undo(); lineDone() })
       }
+      letters.did(e.key, when, () => { if (low === 'm') undo(); else setChoice(PULLED, shown); live.set(was); lineDone() })
+      return true
     }
-    const word = !s.text && pressed.current && when - pressed.current.when < QUICK ? pressed.current : null
-    word?.back()
-    pressed.current = null
+    const word = !s.text && letters.word(e.key, when)
     // At once, or the next key is still lost.
-    flushSync(() => set(s.text + (word?.key ?? '') + e.key))
+    flushSync(() => set(word || s.text + e.key))
     const field = document.querySelector<HTMLInputElement>('input[data-line]')
     field?.focus({ preventScroll: true })
     field?.setSelectionRange(field.value.length, field.value.length)

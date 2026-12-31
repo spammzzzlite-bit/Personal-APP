@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { World } from '../anything/world'
+import { useKeyDid } from '../words/letters'
 
 /** How long what was just done is said. Ctrl+Z works longer. */
 const SAYS = 9000
@@ -30,7 +31,9 @@ export function useSaid(world: World) {
   const undoable = it?.undoable ?? 0
   const back = useCallback(() => latest.current?.undo(), [])
   const { store } = gym
-  return useMemo(() => ({
-    words: it?.said ?? null, undoable, undo: undoable ? back : null, fresh: !!(last?.fresh && it?.said), shown: !!(last?.fresh && it?.said) || store.waiting > 0 || !!store.refused,
-  }), [it?.said, undoable, back, last?.fresh, store.waiting, store.refused])
+  /** What a key did before what is being typed is said until the line is done. */
+  const did = useKeyDid()
+  return useMemo(() => (did ? { words: did.words, undoable: 1, undo: did.undo, fresh: true, shown: true, did: true } : {
+    words: it?.said ?? null, undoable, undo: undoable ? back : null, fresh: !!(last?.fresh && it?.said), shown: !!(last?.fresh && it?.said) || store.waiting > 0 || !!store.refused, did: false,
+  }), [did, it?.said, undoable, back, last?.fresh, store.waiting, store.refused])
 }

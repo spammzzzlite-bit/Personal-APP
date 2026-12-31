@@ -61,7 +61,7 @@ export function Drawer({ it, side, w, h, k, small = false }: { it: LaterState; s
   const turned = useRef(0)
 
   const on = (e: { clientY: number }) => { const box = el.current!.getBoundingClientRect(); return under(up, (box.bottom - e.clientY) / k) }
-  const go = (i: number | null) => { if (live.state.out) return; live.set({ at: i === null ? null : list[i].id, ...(i === null ? {} : { side }) }) }
+  const go = (i: number | null) => { if (live.state.out) return; live.set({ keyed: false, at: i === null ? null : list[i].id, ...(i === null ? {} : { side }) }) }
   const point = (e: React.PointerEvent) => {
     if (e.pointerType === 'touch' || e.buttons) return
     const s = stays.current
@@ -74,7 +74,7 @@ export function Drawer({ it, side, w, h, k, small = false }: { it: LaterState; s
     if (e.button) return
     const free = !slip
     const first = slip ?? (() => { const i = on(e); return i === null ? null : list[i] })()
-    if (free) { if (live.state.out) live.set({ out: null, pulled: false }); live.set({ at: first?.id ?? null, side }) }
+    if (free) { if (live.state.out) live.set({ out: null, pulled: false }); live.set({ at: first?.id ?? null, side, keyed: false }) }
     let way: 'along' | 'aside' | null = null
     const goes = (to: number) => (side === 'maybe' ? to > FAR : to < -FAR) || (small && Math.abs(to) > 84)
     const done = () => { setDx(0); live.set({ over: null }) }
@@ -91,7 +91,7 @@ export function Drawer({ it, side, w, h, k, small = false }: { it: LaterState; s
       cancel: done,
     })
   }
-  const click = (e: React.MouseEvent) => { const i = on(e); if (i !== null) live.set({ at: list[i].id, out: list[i].id, side, pulled: false }) }
+  const click = (e: React.MouseEvent) => { const i = on(e); if (i !== null) live.set({ at: list[i].id, out: list[i].id, side, pulled: false, keyed: false }) }
   const wheel = (e: React.WheelEvent) => {
     if (live.state.out || !n) return
     turned.current += e.deltaMode ? e.deltaY * 30 : e.deltaY

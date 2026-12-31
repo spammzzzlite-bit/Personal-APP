@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { addDays } from '../data/dates'
 import { Said } from '../health/Said'
+import { useKeyDid } from '../words/letters'
 import type { Stage } from '../layout'
 import { weekOf } from './days'
 import { Arrow } from './Icon'
@@ -28,9 +29,11 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
   const { store } = todos
   const [picking, setPicking] = useState(false)
   const room = stage.w - (view === 'timetable' ? 720 : 72)
-  const said = fresh && !!(todos.said || store.waiting > 0)
+  /** What a key did before the word you are typing. */
+  const did = useKeyDid()
+  const said = !!did || (fresh && !!(todos.said || store.waiting > 0))
   /** What was just done and Undo come first; the buttons stay. */
-  const line = (note: ReactNode, buttons: ReactNode) => (said ? <div className="said-line"><Said store={store} said={todos.said} undoable={todos.undoable} undo={todos.undo} />{buttons}</div> : <p style={typeof note === 'string' && view !== 'timetable' ? { fontSize: Math.max(17, Math.min(27, Math.floor((27 * (room - (buttons ? 240 : 0))) / wide(note, 27, 650)))) } : undefined}>{note}{buttons}</p>)
+  const line = (note: ReactNode, buttons: ReactNode) => (said ? <div className="said-line"><Said store={store} said={did?.words ?? todos.said} undoable={did ? 1 : todos.undoable} undo={did?.undo ?? todos.undo} />{buttons}</div> : <p style={typeof note === 'string' && view !== 'timetable' ? { fontSize: Math.max(17, Math.min(27, Math.floor((27 * (room - (buttons ? 240 : 0))) / wide(note, 27, 650)))) } : undefined}>{note}{buttons}</p>)
   const week = weekOf(date)
   const seesToday = view === 'week' ? week.includes(today) : date === today
   const [prev, next] = view === 'week' ? [addDays(date, -7), addDays(date, 7)] : [addDays(date, -1), addDays(date, 1)]

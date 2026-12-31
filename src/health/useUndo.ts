@@ -134,6 +134,8 @@ export function doAgain(): Taken | null {
 }
 /** Says something on a page that was done on another one. */
 export const tellOn = (by: Undoer, words: string, plain = false) => show(by, { said: words, turn: (views.get(by) ?? EMPTY).turn, far: true, plain })
+/** What a page says now, at once and not only when it is drawn again. */
+export const sayingOn = (by: Undoer) => views.get(by)?.said ?? null
 /** Where it was is said elsewhere already. */
 export const hush = (by: Undoer) => show(by, { said: null, far: false, plain: false })
 /** Nothing has been done yet. For the tests. */

@@ -165,7 +165,7 @@ export function Queue({ cal, day, today, width, room, hands, held, to, ghost, lo
               <button
                 key={a.name} type="button" className={a.main ? 'solid' : 'act'} data-answer aria-label={a.label} {...still} onPointerEnter={a.peek ? () => onPeek(x) : undefined} onPointerLeave={a.peek ? () => onPeek(null) : undefined}
                 onClick={(e) => { if (e.detail > 1 && a.main) return; onPeek(null); by(false); a.does() }}
-              >{a.name}<kbd>{a.key}</kbd></button>
+              >{a.name}{(on?.by === 'key' || (big && a.key === 'Enter')) && <kbd>{a.key}</kbd>}</button>
             ))}
           </div>
         )}

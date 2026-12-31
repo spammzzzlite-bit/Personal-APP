@@ -17,11 +17,10 @@ import { linesFor, middleOf, offersFor, type Offer } from './offers'
 import { meant, readQuestion } from './read'
 import { dayNumber, fromNumber, gather, isRow, type RowId } from './rows'
 import { days, nameOfQuestion, wallText } from './say'
+import { isChar, Letters } from '../words/letters'
 
 /** With fewer days than this there is nothing to ask yet. */
 export const BEGINS = 5
-/** Within this many ms the next letter still belongs to the S before it. */
-const QUICK = 600
 const stamp = () => new Date().toISOString()
 export type Edge = 'from' | 'to'
 
@@ -209,7 +208,7 @@ export function usePatterns() {
   }, [live, stop, setSaid])
   const forget = useCallback(() => { leave(); forgetSteps(); live.set({ q: NOTHING, thing: null, sorted: false, back: 0 }) }, [leave, forgetSteps, live])
 
-  const pressedS = useRef(-QUICK)
+  const letters = useRef(new Letters()).current
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
     const typing = el.tagName === 'INPUT'
@@ -233,23 +232,25 @@ export function usePatterns() {
     }
     if (typing) return true
     const at = performance.now()
-    if (/^[\p{L}\p{N}<>]$/u.test(e.key)) {
+    const after = isChar(e) && letters.live(at)
+    if (after || /^[\p{L}\p{N}<>]$/u.test(e.key)) {
       // S sorts at once. When more letters follow it was the beginning of a word, like "slept".
-      if (!s.text && e.key.toLowerCase() === 's' && now.current.table.written) {
-        pressedS.current = at
+      if (!s.text && e.key.toLowerCase() === 's' && now.current.table.written && letters.free(e.key, at)) {
+        if (e.repeat) return true
+        const { sorted, hovered, pinned } = s
+        letters.did(e.key, at, () => live.set({ sorted, hovered, pinned }))
         sort()
         return true
       }
-      const word = !s.text && at - pressedS.current < QUICK
-      if (word) sort()
-      pressedS.current = -QUICK
+      const word = !s.text && letters.word(e.key, at)
       // At once, or the next key is still lost.
-      flushSync(() => write(s.text + (word ? 's' : '') + e.key))
+      flushSync(() => write(word || s.text + e.key))
       const field = document.querySelector<HTMLInputElement>('.headline input[data-line], input[data-line]')
       field?.focus({ preventScroll: true })
       field?.setSelectionRange(field.value.length, field.value.length)
       return true
     }
+    letters.end()
     if (el.closest('[data-arrows]')) return false
     const by = { '[': -1, ']': 1, PageUp: -1, PageDown: 1 }[e.key]
     if (by) { turnTo(by); return true }

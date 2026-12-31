@@ -149,7 +149,7 @@ export function useHabits() {
     const changes = numbered(what, date, value)
     const items = changes.flatMap((s) => (s.list === 'steps' && s.is ? [s.is] : []))
     const note = what === 'steps' && value > was ? noteAbout({ ...store, steps: [...steps.filter((s) => s.date !== date), ...items] }, 'steps', today) : undefined
-    act(changes, value ? `${was ? `${sayOf(what, value)} now.` : logged(date === today ? note : undefined)}${carded(walked(changes))}` : `${sayOf(what, was)} taken away.`, was ? `${sayOf(what, was)} again.` : `${sayOf(what, value)} taken back.`)
+    act(changes, value ? `${was ? `${sayOf(what, value)} now.` : logged(sayOf(what, value), date, today, date === today ? note : undefined)}${carded(walked(changes))}` : `${sayOf(what, was)} taken away.`, was ? `${sayOf(what, was)} again.` : `${sayOf(what, value)} taken back.`)
     setBurst({ key: Date.now(), date, what })
     setEditing(null)
   }, [on, stepsBy, waterBy, numbered, store, steps, today, act])
@@ -197,7 +197,7 @@ export function useHabits() {
     const target = targetOn(targets, 'weight', today)
     const there = (list: Weight[]) => { const now = trendNow(spotsOf(list, unit)); return !!target && now !== null && reached(now, target, unit) }
     // The line has to get there, so it takes more than one light morning.
-    const words = date === today && there(after) && !there(weights) ? 'Your line is at your target.' : was ? `${say(is)} now.` : logged(date === today ? noteAbout({ ...store, weights: after }, 'weights', today) : undefined)
+    const words = date === today && there(after) && !there(weights) ? 'Your line is at your target.' : was ? `${say(is)} now.` : logged(say(is), date, today, date === today ? noteAbout({ ...store, weights: after }, 'weights', today) : undefined)
     act([step('weights', was, is)], words, was ? `${say(was)} again.` : `${say(is)} taken back.`)
     setBurst({ key: Date.now(), date, what: 'weight' })
     setEditing(null)
@@ -296,8 +296,8 @@ export function useHabits() {
     if (!changes.length) return
     const { id, date } = cells[0]
     const name = list.find((x) => x.id === id)?.name ?? dosesBy.get(date)?.get(id)?.[0].name ?? 'It'
-    if (cells.length > 1) act(changes, to ? 'Logged, all of these.' : 'All of these taken off.', to ? 'Taken back.' : 'They are back.')
-    else if (to) act(changes, logged(date === today ? noteAbout({ ...store, doses: [...doses, ...made] }, 'doses', today, name) : undefined), `${name} taken back.`)
+    if (cells.length > 1) act(changes, to ? `${made.length} days or supplements logged.` : 'All of these taken off.', to ? 'Taken back.' : 'They are back.')
+    else if (to) act(changes, logged(name, date, today, date === today ? noteAbout({ ...store, doses: [...doses, ...made] }, 'doses', today, name) : undefined), `${name} taken back.`)
     else act(changes, `${name} taken off ${date === today ? 'today' : dayText(date, today)}.`, `${name} is back.`)
     setBurst({ key: Date.now(), date, what: 'supplements' })
   }, [today, dosesBy, list, act, doseOf, store, doses])
@@ -305,7 +305,7 @@ export function useHabits() {
   const tookAll = useCallback((date: string = on) => {
     const left = missing(date)
     if (!left.length) return
-    act(left.map((s) => step('doses', null, doseOf(s, date))), 'Everything on your list, logged.', 'Taken back.')
+    act(left.map((s) => step('doses', null, doseOf(s, date))), logged(listed(left.map((s) => s.name), 4), date, today), 'Taken back.')
     setBurst({ key: Date.now(), date, what: 'supplements' })
   }, [on, missing, act, doseOf])
 
@@ -449,16 +449,16 @@ export function useHabits() {
     const eaten: Meal[] = [...meals]
     const busy = workoutsOn(workouts, date).map((w) => [minutesOf(w.start) / 60, (minutesOf(w.start) + w.minutes) / 60] as [number, number])
     for (const p of parts) {
-      if (p.is === 'steps') { changes.push(...numbered('steps', date, p.count)); names.push('steps') }
-      else if (p.is === 'water') { changes.push(...numbered('water', date, p.ml)); names.push('water') }
+      if (p.is === 'steps') { changes.push(...numbered('steps', date, p.count)); names.push(sayOf('steps', p.count)) }
+      else if (p.is === 'water') { changes.push(...numbered('water', date, p.ml)); names.push(sayOf('water', p.ml)) }
       else if (p.is === 'dose') { changes.push(step('doses', null, doseOf(p.of, date, p.amount))); names.push(p.of.name) }
       else if (p.is === 'weight') {
         changes.push(step('weights', weighed.get(date) ?? null, weighIn(date, p.value)))
-        names.push('weight')
+        names.push(`${weightText(p.value)} ${unit}`)
       } else if (p.is === 'sleep') {
         const was = sleptBy.get(date) ?? null
         changes.push(step('sleeps', was, { ...(was ? { id: was.id, created: was.created } : { id: crypto.randomUUID(), created: now }), date, ...savedAs(p.night), changed: now }))
-        names.push('sleep')
+        names.push(`${longText(p.night.to - p.night.from)} of sleep`)
       } else if (p.is === 'gym') {
         const minutes = p.minutes ?? freshMinutes(workouts)
         const latest = latestStart(date)
@@ -468,7 +468,7 @@ export function useHabits() {
         const made: Workout = { id: crypto.randomUUID(), date, start: at.start, minutes, ...(at.rough ? { rough: true } : {}), ...(p.lifts.length ? { lifts: p.lifts } : {}), muscles: p.muscles, created: now, changed: now }
         busy.push([minutesOf(made.start) / 60, (minutesOf(made.start) + minutes) / 60])
         changes.push(step('workouts', null, made))
-        names.push('workout')
+        names.push(nameFor(p.muscles))
       } else if (p.is === 'meal') {
         const { name, foods } = foodsOf(p)!
         const slot = p.slot === 'late' ? null : p.slot
@@ -484,7 +484,7 @@ export function useHabits() {
   const log = useCallback((parts: Part[], date: string) => {
     const { changes, names } = changesFor(parts, date)
     if (!changes.length) return false
-    const all = names.length > 1 ? `${names.length} things logged${date === today ? '' : ` on ${dayText(date, today)}`}.` : date === today ? 'Logged.' : `Logged on ${dayText(date, today)}.`
+    const all = logged(listed(names, 4), date, today)
     act(changes, `${all}${carded(walked(changes))}`, 'All of it taken back.')
     setBurst({ key: Date.now(), date, what: show })
     return true
@@ -494,10 +494,8 @@ export function useHabits() {
     const was = settings.find((s) => s.id === NONE) ?? null
     act([step('settings', was, { id: NONE, value: withNone(settings, date, what), changed: stamp() })], noneOn(what, date, today), 'It is open again.')
   }, [settings, act, today])
-  const since = useRef(0)
   const save = useCallback(() => {
     if (!log(parts, on)) return
-    since.current = Date.now()
     // The page stays on the day the line named.
     if (aside) setPinned(on === today ? null : on)
     setText('')
@@ -571,18 +569,21 @@ export function useHabits() {
     if (to === 'supplements') setTimeout(() => document.querySelector<HTMLElement>('[data-took-all], .pill-take, .s-pill')?.focus({ preventScroll: true }))
     return !!to
   }, [openFor, has, asks])
-  /** Keeps what the question offers, and goes on to the next one. */
+  /** There was none of it, when the page asks for it: a bare Enter says that and never a number nobody measured. */
+  const noneNow = useCallback((what: Num) => { if (what !== 'sleep' && gaps.includes(what)) noneOf(what, on) }, [gaps, noneOf, on])
+  /** The answer of Enter, and on to the next question. Your usual night is kept roughly; what is measured or counted has to come from you. */
   const keepAsked = useCallback(() => {
     if (!ask) return
     if (ask === 'supplements') return tookAll()
-    const { sleep, weight: heavy, water: ml, steps: count } = offers
-    if (ask === 'sleep' && sleep) rest(sleep)
-    else if (ask === 'weight' && heavy !== null) weigh(heavy)
-    else if (ask === 'water' && ml) put('water', ml)
-    else if (ask === 'steps' && count) put('steps', count)
-    else return setHand(ask)
+    if (ask === 'sleep') { if (!offers.sleep) return setHand(ask); rest(offers.sleep) } else noneNow(ask)
     goOn(ask, 1, true)
-  }, [ask, offers, rest, weigh, put, tookAll, goOn])
+  }, [ask, offers, rest, noneNow, tookAll, goOn])
+  /** A press on the usual number, with its name on the button. */
+  const asUsual = useCallback(() => {
+    if ((ask !== 'water' && ask !== 'steps') || !offers[ask]) return
+    put(ask, offers[ask]!)
+    goOn(ask, 1, true)
+  }, [ask, offers, put, goOn])
   const notNow = useCallback(() => { if (ask) setLater((s) => new Set([...s, `${on} ${ask}`])); setHand(null) }, [ask, on])
   /** Words typed where a number was asked for. */
   const intoLine = useCallback((words: string) => {
@@ -630,8 +631,7 @@ export function useHabits() {
     const free = !typing && !editing && (!byTab() || !el.matches('button, a, [role="slider"]'))
     if (e.key === 'Enter' && ask && !text && (inLine || free)) {
       e.preventDefault()
-      // The Enter that logged a line isn't an answer to the next question.
-      if (!e.repeat && Date.now() - since.current > 700) keepAsked()
+      if (!e.repeat) keepAsked()
       return true
     }
     if (e.key === 'Tab' && !text && !weeks && !editing && !store.problem && (inLine ? !e.shiftKey : el === document.body)) {
@@ -686,13 +686,13 @@ export function useHabits() {
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
-    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, notNow, intoLine,
+    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
-    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, notNow, intoLine,
+    choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   ])
 }
 /** Where one thing stands in the line. There may be more spaces in it, or a comma between the two halves of a night. */

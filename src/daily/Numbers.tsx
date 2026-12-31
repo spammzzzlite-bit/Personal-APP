@@ -27,6 +27,7 @@ function walking<T>(habits: Habits, what: Num, walk: boolean | undefined, offer:
     open: habits.hand === what, onOpen: (open: boolean) => habits.setHand(open ? what : null), onGo: (by: 1 | -1, kept: boolean) => habits.goOn(what, by, kept),
     onTry: (v: T | null) => habits.attempt(what, v === null ? null : is(v)), onWords: habits.intoLine,
     offered: offer === null ? '' : say(offer),
+    ...(what === 'sleep' ? {} : { onNone: () => habits.noneNow(what) }),
   }
 }
 

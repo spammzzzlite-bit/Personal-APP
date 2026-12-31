@@ -35,6 +35,8 @@ interface Props<T> {
   read: (text: string) => { is: T } | { why: string } | null
   /** `asIs` when it is exactly what was offered. */
   onSet: (value: T, asIs: boolean) => void
+  /** Enter on what is only offered, where that is not enough to save it: a weight nobody measured. */
+  onNone?: () => void
   onDrop?: () => void
   /** One step up or down, or a different one with Shift. `at` is where the cursor stands. null when there is nothing to step from. */
   step?: (text: string, way: 1 | -1, far: boolean, at: number) => string | null
@@ -55,13 +57,14 @@ interface Props<T> {
   children?: ReactNode
 }
 /** The name and the number of one part. A click on the number types another one. */
-export function Figure<T>({ name, value, text: say, shown, held, live, typed, hint, keys, read, onSet, onDrop, step, open, onOpen, onGo, offered = '', onTry, onWords, beside, corner, children }: Props<T>) {
+export function Figure<T>({ name, value, text: say, shown, held, live, typed, hint, keys, read, onSet, onNone, onDrop, step, open, onOpen, onGo, offered = '', onTry, onWords, beside, corner, children }: Props<T>) {
   const [words, setText] = useState<string | null>(null)
   const start = typed || offered
   // On a page that goes through them it is open when it is in hand.
   const text = open === undefined ? words : open && live ? words ?? start : null
   const meant = text?.trim() ? read(text) : null
-  const asIs = !typed && !!offered && text === offered
+  /** Nothing was typed or stepped yet. Whatever was is yours, also when it is the usual number again. */
+  const asIs = !typed && !!offered && words === null
   const done = useRef(false)
   const shut = () => { done.current = true; setText(null); onTry?.(null) }
   const close = () => { shut(); onOpen?.(false) }
@@ -76,7 +79,9 @@ export function Figure<T>({ name, value, text: say, shown, held, live, typed, hi
     if (done.current) return
     const is = meant && 'is' in meant && (kept || !asIs) ? meant : null
     close()
-    if (is && text !== typed) onSet(is.is, asIs)
+    if (is && asIs && onNone) onNone()
+    else if (is && text !== typed) onSet(is.is, asIs)
+    else if (kept && !typed && !text?.trim()) onNone?.()
   }
   return (
     <div className="figure-line" data-typing={text !== null || undefined}>

@@ -31,6 +31,7 @@ import { around, places, thingsOn, under, type PlaceId, type Thing } from './thi
 import { PLACES, angleAt, angleOf, band, coasts, cut, DAY, frameOf, hourOf, next, opening, passed, placeAt, ringTo, settle, shapeOf, shortWay, slotAt, TRACK, turnOf } from './turn'
 import { useWalkOn } from './walk'
 import { SHORT, stopsOf, usualHours, type StopId } from './wind'
+import { isChar, Letters } from '../words/letters'
 import './front.css'
 
 /** The dial has weight: it takes a moment to come and rocks once as it falls into its detent. */
@@ -475,7 +476,10 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
 
   /* Keys */
   const goalRef = useRef<number | null>(null)
-  const digit = useRef<{ key: string; when: number } | null>(null)
+  const digits = useRef(new Letters())
+  /** The digit that brought the place there that is under the mark. */
+  const lone = useRef('')
+  const follow = () => { setChosen(false); bring(places.indexOf(follows ?? it.loud)) }
   keys.current = (e) => {
     if (!here || e.ctrlKey || e.metaKey || e.altKey) return false
     const target = (e.target ?? document.body) as HTMLElement
@@ -503,21 +507,20 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     if (k === 'Home') return turnTo(now), true
     if (up) return choose((slotAt(inner.get(), wideSlot) + (chosen ? -up : 0) + 10 * PLACES) % PLACES), true
     // "8200 steps" begins like the key of a place: what follows at once says that you are typing.
-    const first = digit.current
+    const when = performance.now()
+    const digit = /^\d$/.test(k)
+    if (!isChar(e)) digits.current.end()
+    else if (digits.current.live(when) && !(digit && !away && digits.current.free(k, when))) return todos.begin(digits.current.word(k, when)!), true
     // A space right behind a lone digit is never Done, however long you thought about it.
-    if (first && ((k === ' ' && chosen) || (/^\d$/.test(k) && performance.now() - first.when < 320) || (/^[\p{L} .,:]$/u.test(k) && performance.now() - first.when < 1500))) {
-      digit.current = null
-      setChosen(false)
-      bring(places.indexOf(follows ?? it.loud))
-      return todos.begin(first.key + k), true
-    }
-    digit.current = null
-    if (/^\d$/.test(k) && !away) {
-      digit.current = { key: k, when: performance.now() }
+    else if (k === ' ' && chosen && lone.current) return follow(), todos.begin(`${lone.current} `), true
+    if (digit && !away) {
       const { activeElement: el } = document
       if (root.current!.contains(el)) (el as HTMLElement).blur()
+      digits.current.did(k, when, follow)
+      lone.current = k
       return choose((Number(k) + 9) % 10), true
     }
+    lone.current = ''
     if (k === 'Escape') {
       if (pulled) return setPulled(null), true
       if (held) return setHeld(null), true
@@ -527,6 +530,8 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     }
     if (held) {
       if (k === 'Enter') putDown()
+      // "mail raj": M only took it up, so nothing is lost with the word.
+      if (/^\p{L}$/u.test(k)) return setHeld(null), todos.begin(`m${k}`), true
       return k.length === 1 || k === 'Enter'
     }
     if (target.closest('button, [role="button"]') && (k === 'Enter' || k === ' ')) return false
@@ -537,7 +542,7 @@ export function Front({ stage, world, data, here, reduced, title, logged, keys, 
     }
     const todo = thing?.todo ?? (away ? undefined : data.focus?.state !== 'done' && !it.lesson ? data.focus?.todo : undefined)
     if (k === ' ' && todo) return act(tick(todo)), true
-    if (!chosen && k === 'm' && thing?.todo && !thing.todo.done) return turnTo(thing.at), hold(thing.todo), true
+    if (!chosen && !pointed && k === 'm' && thing?.todo && !thing.todo.done) return turnTo(thing.at), hold(thing.todo), true
     if (k === 'Delete' && thing?.todo) return todos.remove(thing.todo), onLog('todos'), true
     // What you begin to type while the dial is turned to an open hour goes there.
     if (/^[\p{L}\p{N}]$/u.test(k) && away && !ahead && (!on || (on.as === 'night' && Math.abs(on.at - at) > 0.06))) return plan(k), true

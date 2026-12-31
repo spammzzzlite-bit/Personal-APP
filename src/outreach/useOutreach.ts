@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { minutesNow } from '../data/dates'
 import type { Lead, Todo, Touch } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module, Views } from '../desk/module'
 import { useToday } from '../health/useDays'
-import { step, useUndo } from '../health/useUndo'
+import { sayingOn, step, useUndo } from '../health/useUndo'
 import { clamp } from '../motion'
+import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 import { byEnd, dayWords, dueOf, finds, FOLLOW, followed, groupsOf, happen, isOpen, laterOf, ordered, plannedText, statusOf, todoFor, todoOf, answersOf, inOrder, type Happened, type Way } from './leads'
 import { apply, dayFor, isRead, read, stepFrom, type Read, type Unread } from './read'
 import { kindOf, kinds, stageOf, stages } from './stages'
@@ -26,8 +28,6 @@ export type View = 'open' | 'closed'
 const views: Views['all'] = [{ id: 'open', name: 'Open' }, { id: 'closed', name: 'Closed' }]
 const stamp = () => new Date().toISOString()
 const dayText = (date: string, today: string) => dayWords(date, today).replace(/^on /, '')
-/** A letter that does something at once is given back to the word when more letters follow this soon: "l" and "lantern replied". */
-const QUICK = 450
 /** What was saved, in a few words. */
 function shortly(r: Read, today: string): string {
   const { who, touch, next, change } = r
@@ -53,6 +53,8 @@ export function useOutreach() {
   const [opened, setOpened] = useState<string | null>(null)
   /** Whom you chose to stand in front. Otherwise it is who is next. */
   const [picked, setPicked] = useState<string | null>(null)
+  /** You took hold of the one in front with the arrows or Tab: only then the letters and digits answer. */
+  const [keyed, setKeyed] = useState(false)
   /** You look for someone, or want to see only some of them. */
   const [looking, setLooking] = useState(false)
   /** What was done last, and the day that came out of it. It can still be moved there. */
@@ -77,6 +79,7 @@ export function useOutreach() {
 
   const write = useCallback((text: string) => {
     setText(text)
+    if (text) setKeyed(false)
     setTried(false)
   }, [])
   const groups = useMemo(() => groupsOf(leads, today), [leads, today])
@@ -298,6 +301,7 @@ export function useOutreach() {
     setOpened(null)
     setNear(null)
     setPicked(null)
+    setKeyed(false)
     setJust(null)
     setSay('')
     setLooking(false)
@@ -310,8 +314,14 @@ export function useOutreach() {
   /** From another page to one of them. */
   const look = useCallback((id: string) => open(id), [open])
 
-  /** The letter that was pressed last, when it did something. */
-  const pressed = useRef<{ key: string; when: number } | null>(null)
+  /** What the last letters and digits did. */
+  const taps = useRef(new Letters()).current
+  // A click is about what you click, and no longer about who has the keys.
+  useEffect(() => {
+    const down = () => setKeyed(false)
+    window.addEventListener('pointerdown', down, true)
+    return () => window.removeEventListener('pointerdown', down, true)
+  }, [])
   const key = useCallback((e: KeyboardEvent): boolean => {
     const target = e.target as HTMLElement
     const typing = target.tagName === 'INPUT'
@@ -342,9 +352,11 @@ export function useOutreach() {
         setStage(null)
         setLooking(false)
       } else if (picked) pick(null)
+      else if (keyed) setKeyed(false)
       else return false
       return true
     }
+    const now = performance.now()
     const idle = typing && target.matches('[data-line]') && !text
     if ((typing && !(idle && /^Arrow(?:Up|Down)$/.test(e.key))) || target.closest('.bubble')) return typing && e.key !== 'Enter'
     if (e.key === '/') {
@@ -353,7 +365,11 @@ export function useOutreach() {
     }
     if (target.closest('[data-arrows]') && e.key.startsWith('Arrow')) return true
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      walk(e.key === 'ArrowDown' ? 1 : -1)
+      taps.end()
+      // First you take hold of the one in front, then you go on.
+      if (keyed || !ahead || opened) walk(e.key === 'ArrowDown' ? 1 : -1)
+      if (idle) target.blur()
+      setKeyed(true)
       return true
     }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && ahead) {
@@ -369,33 +385,40 @@ export function useOutreach() {
       open(ahead.id)
       return true
     }
+    if (!isChar(e)) return false
     const low = e.key.toLowerCase()
-    const word = pressed.current && e.timeStamp - pressed.current.when < QUICK && pressed.current.key !== low && /^[a-z]$/.test(low) ? pressed.current.key : null
-    pressed.current = null
+    const by = keyed && ahead && !text && !opened && isOpen(ahead) ? answersOf(ahead, today).find((a) => a.key === low) : null
+    const does = !keyed || !ahead || text || opened || !isOpen(ahead) ? null
+      : by ? () => answer(ahead, by.way) : low === 'l' && laterOf(ahead, today) ? () => later(ahead) : low === 'n' && ahead.next && ahead.next.date <= today ? () => drop(ahead) : null
+    if (does && taps.free(low, now)) {
+      if (e.repeat) return true
+      const { id } = ahead!
+      const back = () => { undo(); pick(id); lineDone() }
+      does()
+      taps.did(e.key, now, back)
+      keyDid(sayingOn('outreach'), () => { undo(); lineDone() })
+      return true
+    }
+    const word = taps.word(e.key, now)
     if (word) {
-      undo()
-      write(word)
-    } else if (ahead && !text && !opened && isOpen(ahead)) {
-      const by = answersOf(ahead, today).find((a) => a.key === low)
-      const does = by ? () => answer(ahead, by.way) : low === 'l' && laterOf(ahead, today) ? () => later(ahead) : low === 'n' && ahead.next && ahead.next.date <= today ? () => drop(ahead) : null
-      if (does) {
-        if (!e.repeat) {
-          does()
-          if (!by) pressed.current = { key: low, when: e.timeStamp }
-        }
-        return true
-      }
+      e.preventDefault()
+      // At once, or the next key is still lost.
+      flushSync(() => write(word))
+      const field = document.querySelector<HTMLInputElement>('[data-line]')
+      field?.focus()
+      field?.setSelectionRange(word.length, word.length)
+      return true
     }
     // Whatever you start typing is about one of them. With one open it is about that one.
-    if (e.key.length === 1 && e.key !== ' ') document.querySelector<HTMLElement>(opened ? '[data-told-say]' : '[data-line]')?.focus()
+    if (e.key !== ' ') document.querySelector<HTMLElement>(opened ? '[data-told-say]' : '[data-line]')?.focus()
     return false
-  }, [box, find, text, say, opened, picked, looking, kind, stage, near, ahead, today, undo, write, open, pick, walk, answer, later, drop, setNear])
+  }, [box, find, text, say, opened, picked, keyed, looking, kind, stage, near, ahead, today, undo, write, open, pick, walk, answer, later, drop, setNear])
 
   const status = statusOf(leads, today)
   const header = useMemo<Views | null>(() => (leads.length ? { label: 'In Outreach', at: view, all: views, go: show } : null), [leads.length > 0, view, show])
   const values = {
-    store, leads, today, said, turn, undoable, view, kind, stage, find, looking, opened, picked, near, text, tried, reading, tryout, say, box, burst, just, front, ahead, order, groups, inView, sorts, due, letters, status, half, views: header,
-    setKind, setStage, setFind, setLooking, setNear, setBox, setSay, setView, write, take, enter, open, pick, walk, look, show, log, answer, later, drop, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
+    store, leads, today, said, turn, undoable, view, kind, stage, find, looking, opened, picked, keyed, near, text, tried, reading, tryout, say, box, burst, just, front, ahead, order, groups, inView, sorts, due, letters, status, half, views: header,
+    setKind, setStage, setFind, setLooking, setNear, setBox, setSay, setView, setKeyed, write, take, enter, open, pick, walk, look, show, log, answer, later, drop, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => values, Object.values(values)) satisfies Module

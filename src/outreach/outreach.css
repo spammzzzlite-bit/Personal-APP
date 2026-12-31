@@ -753,6 +753,12 @@ path.ends {
   font: 600 14px 'Instrument Sans Variable', sans-serif;
   opacity: 0.66;
 }
+.o-keys {
+  flex: none;
+  margin-left: 6px;
+  color: var(--mute);
+  font-size: 14.5px;
+}
 .o-say {
   flex: 1;
   min-width: 0;

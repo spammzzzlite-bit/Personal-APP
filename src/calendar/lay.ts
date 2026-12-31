@@ -112,6 +112,25 @@ function goesOn(x: One, last: One | undefined, today: string, now: number, read:
   return long <= 720 ? { ...is, date: last.is.date, time: timeOf(from), minutes: long, said: { ...is.said, time: true } } : null
 }
 
+/** Behind these goes a list: "call mom, dad" is one call, and "buy milk, eggs" one thing to buy. */
+const LISTS = /^\s*(?:(?:i|we|to|pls|please|need|have|want)\s+)*(?:buy|get|order|bring|pack|call|text|message|msg|mail|e-?mail|ask|tell|meet|invite|remind|thank)\s/i
+/** It begins with what to do, so it is something of its own. */
+const DOES = /^\s*(?:(?:i|we|to|pls|please|need|have|want)\s+)*(?:buy|get|order|bring|pack|call|text|message|msg|mail|e-?mail|ask|tell|meet|invite|remind|thank|pay|submit|finish|send|clean|wash|fix|book|print|return|reply|write|read|do|go|make|check|update|prepare|renew|recharge|pick|drop|collect|watch|start|complete|apply|register|cancel|move|study|revise)\s/i
+/** Whether the words begin with their day: "friday: laundry", "20 dec dentist". */
+export function dayFirst(w: string, today: string, now: number): boolean {
+  const all = w.trim().replace(/:/g, ' ').split(/\s+/)
+  return [1, 2, 3, 4].some((n) => all.length > n && !!readTodo(`${all.slice(0, n).join(' ')} abc`, today, now, { date: today })?.said.day && readTodo(`${all.slice(0, n).join(' ')} abc`, today, now, { date: today })?.text.toLowerCase() === 'abc')
+}
+const EACH = /(?:^|\s+)(?:(?:do\s+)?(?:all(?:\s+of\s+(?:it|them|these))?|both|everything|all\s+(?:three|four|five)))\s+((?:(?:on|for|by)\s+)?\S+(?:\s+\S+){0,2})$/i
+/** "rent, laundry, both friday": the day at its end is for all of it. */
+function forAll(parts: string[], today: string, now: number): { parts: string[]; all?: string } {
+  const last = parts.at(-1)
+  const m = last?.match(EACH)
+  const is = m && readTodo(`abc ${m[1]}`, today, now, { date: today })
+  if (!m || !is?.said.day || is.text.toLowerCase() !== 'abc' || is.time) return { parts }
+  const left = last!.slice(0, m.index).trim()
+  return { parts: [...parts.slice(0, -1), ...(left ? [left] : [])], all: is.date }
+}
 /**
  * Lays a line of several things along the day: "study physics 2h evening, gaming 1h, then gym 45 min". What has an hour stands there,
  * what has a part of the day where that is free, and everything else right behind what was said before it. What you pulled
@@ -120,7 +139,7 @@ function goesOn(x: One, last: One | undefined, today: string, now: number, read:
  */
 export function layDay(line: string, where: Where, store: Store, days: Days, slid: ReadonlyMap<string, number> = new Map()): Laid | null {
   const { today, now, date, done, evening = false, start } = where
-  const words = splitLine(line).filter((w) => /\p{L}{2}/u.test(w))
+  const { parts: words, all: shared } = forAll(splitLine(line).filter((w) => /\p{L}{2}/u.test(w)), today, now)
   if (words.length < 2) return null
   const nots = words.filter((w) => tenseOf(w) === 'not')
   // A night is written in Daily.
@@ -141,8 +160,8 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
   }
   if (!all.length) return null
   const strict = ({ is }: One) => is.role === 'exam' || is.role === 'due' || !!is.every || !!is.dates
-  // A day that is said once is for all of them, but not that of an exam, and never against what the verb says.
-  const named = all.find((x) => x.is.said.day && !strict(x))?.is.date
+  // A day belongs to its own part. Said first, "friday: a, b", or as "both friday" it is for all of them, but never against what the verb says.
+  const named = shared ?? (own[0] === words[0] && dayFirst(own[0], today, now) && !strict(all[0]) ? all[0].is.date : undefined)
   if (named) for (const x of all) {
     if (x.is.said.day || strict(x) || (named > today ? x.tense === 'did' : named < today && x.tense === 'ahead')) continue
     if (named !== today) x.done = named < today
@@ -152,7 +171,8 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
   const lies = (x: One) => sized(x) || (x.done && OWN.has(x.is.kind))
   const placed = (x: One) => sized(x) || x.is.said.day || strict(x)
   // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is what follows something with its hour, and anything beside two that have theirs.
-  const apart = (x: One, i: number) => x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || (placed(x) && i < all.length - 1)
+  const list = LISTS.test(all[0].w)
+  const apart = (x: One, i: number) => !list || x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || DOES.test(x.w) || (placed(x) && i < all.length - 1)
   const many = all.filter(placed).length
   if (all.length > 1 && !all.every((x) => x.tense === 'did') && (!many || (many < 2 && !all.every(lies) && !all.every(apart)))) return null
 
@@ -207,5 +227,5 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
   const kept = all.filter(strict).map(({ is, done }) => settle(draftOf(is, today, now, { done }), days, today, now))
   /** What neither its verb nor its day settles. */
   const free = all.filter((x) => !x.tense && !strict(x) && (x.is.date === today || !x.is.said.day))
-  return { date: named ?? (strokes[0] ?? loose[0] ?? kept[0]).date, strokes, loose, kept, left, nots, ...(free.length ? { turns: free.some((x) => x.done) ? 'done' as const : 'open' as const } : {}) }
+  return { date: named ?? (loose.find((x) => x.date === today) ?? strokes[0] ?? loose[0] ?? kept[0]).date, strokes, loose, kept, left, nots, ...(free.length ? { turns: free.some((x) => x.done) ? 'done' as const : 'open' as const } : {}) }
 }

@@ -13,7 +13,7 @@ import { amountText } from '../supplements/kinds'
 import { doesText } from './apart'
 import { partName, type Part } from './line'
 import { PillList } from './PillList'
-import { EVENING, inWords, questionOf } from './asks'
+import { EVENING, inWords, NONE_OF, questionOf } from './asks'
 import { longText, shortAt, spanText } from './sleep'
 import { mlText, placeOf, type Habits } from './useHabits'
 import { valueIn, weightText } from '../weight/trend'
@@ -100,7 +100,7 @@ export function headOf(habits: Habits): string {
 const NUMBER = { water: 'Water', steps: 'Steps', supplements: 'Supplements' } as const
 /** Under the headline: how the question is answered, with the usual one press away, or how to get back to today. */
 export function Below({ habits, brief }: { habits: Habits; /** On a small window the buttons say enough. */ brief?: boolean }) {
-  const { text, day, today, pinned, weeks, ask, hand, trying, offers, early, blank, has, uses, unit } = habits
+  const { text, day, today, pinned, weeks, ask, hand, trying, offers, early, blank, has, uses } = habits
   if (weeks) return <p>Click any day to write in it. Over the squares you can also pull.</p>
   if (day !== today) {
     const ago = daysBetween(day, today)
@@ -116,15 +116,18 @@ export function Below({ habits, brief }: { habits: Habits; /** On a small window
     const said = later.map((x, i) => (i ? x.toLowerCase() : x)).join(', ').replace(/, (\w+)$/, ' and $1')
     return <p>{blank || !has.size ? 'One line is enough.' : later.length && minutesNow() / 60 < EVENING ? `${said} can wait until tonight.` : [...uses].every((a) => has.has(a)) ? 'All of it is written down.' : ''}</p>
   }
-  const { sleep, weight, water, steps } = offers
-  const value = ask === 'sleep' ? sleep && `${shortAt(sleep.from)} to ${shortAt(sleep.to)}` : ask === 'weight' ? weight !== null && `${weightText(weight)} ${unit}` : ask === 'water' ? water && mlText(water) : ask === 'steps' ? steps && `${steps.toLocaleString()} steps` : null
-  // As soon as you change it, it is yours.
-  const says = ask === 'supplements' ? 'Took all' : value && (trying ? value : `~${value}${ask === 'sleep' && early ? '' : ask === 'weight' ? ', as on the line' : ', as usual'}`)
+  const { sleep, water, steps } = offers
+  const night = ask === 'sleep' && sleep ? `${shortAt(sleep.from)} to ${shortAt(sleep.to)}` : null
+  const usual = ask === 'water' ? water && mlText(water) : ask === 'steps' ? steps && steps.toLocaleString() : null
+  // What Enter says, always. A number that is measured or counted is only saved once you typed, stepped or pulled it.
+  const says = ask === 'supplements' ? (habits.missing(today).length < habits.list.length ? 'Took the rest' : 'Took all') : ask === 'sleep' ? night && `~${night}${early ? '' : ', as usual'}` : NONE_OF[ask]!
+  const field = hand === ask
   return (
     <>
-      {!brief && <p>{text ? 'Or everything of today in one line.' : hand ? 'Up and down change it, Tab goes on without it.' : ask === 'supplements' ? 'Or click the ones you took.' : !says ? 'Just type the number.' : ask === 'sleep' ? 'The dots are your usual night. Pull, or write 1 to 9.' : ask === 'weight' ? 'The ring is where your line is. Pull it, or type it.' : 'The dashes are your usual. Pull them, or type it.'}</p>}
+      {!brief && <p>{text ? 'Or everything of today in one line.' : field ? (trying ? 'Enter keeps it.' : 'Type it, or up and down from your usual.') : ask === 'supplements' ? 'Or click the ones you took.' : ask === 'sleep' && !says ? 'Just type the hours.' : ask === 'sleep' ? 'The dots are your usual night. Pull, or write 1 to 9.' : ask === 'weight' ? 'Type it. The ring is only where your line is.' : 'Type it, or pull it. The dashes are only your usual.'}</p>}
       <div className="acts asked">
-        {says && <button type="button" className="solid" {...still} onClick={habits.keepAsked}>{says}{!text && <kbd>Enter</kbd>}</button>}
+        {says && !(field && trying) && <button type="button" className={ask === 'sleep' || ask === 'supplements' ? 'solid' : 'act'} {...still} onClick={habits.keepAsked}>{says}{!text && <kbd>Enter</kbd>}</button>}
+        {usual && !field && <button type="button" className="act" {...still} onClick={habits.asUsual}>As usual, {usual}</button>}
         <button type="button" className="act" {...still} onClick={habits.notNow}>Not now</button>
         {ask === 'sleep' && habits.morning && <button type="button" className="act" {...still} onClick={habits.toYesterday}>Yesterday</button>}
       </div>

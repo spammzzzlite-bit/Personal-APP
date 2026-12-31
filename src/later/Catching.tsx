@@ -5,10 +5,10 @@ import { remember, withTitle } from './pasted'
 import { hasLink, isRefused, readPaste } from './read'
 import { nameOf } from './say'
 import type { LaterState } from './useLater'
+import { isChar, Letters } from '../words/letters'
 import './later.css'
 
 const SAYS = 9000
-const QUICK = 450
 const FIELD = 'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, [contenteditable="true"]'
 const inField = (e: Event) => e.target instanceof Element && e.target.matches(FIELD)
 
@@ -97,25 +97,25 @@ function Kept({ it, small }: { it: LaterState; small: boolean }) {
   }, [kept, says, held, live])
   useEffect(() => {
     if (!shown || kept?.apart) return
-    let pressed = -QUICK
+    const letters = new Letters()
     let mine = false
     const onKey = (e: KeyboardEvent) => {
       if (mine || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || inField(e) || document.querySelector('[aria-modal="true"]')) return
+      if (!isChar(e)) return letters.end()
       const now = performance.now()
-      if (e.key.toLowerCase() === 'm' && now - pressed > QUICK) {
+      if (e.key.toLowerCase() === 'm' && letters.free(e.key, now)) {
         e.preventDefault()
         e.stopImmediatePropagation()
         if (e.repeat) return
-        pressed = now
-        latest.current.turnKept()
-      } else if (now - pressed < QUICK && /^\p{L}$/u.test(e.key)) {
-        // It was the beginning of a word, and goes to the page as if nothing had been here.
-        pressed = -QUICK
-        latest.current.turnKept()
-        mine = true
-        e.target!.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }))
-        mine = false
+        letters.did(e.key, now, () => latest.current.turnKept())
+        return latest.current.turnKept()
       }
+      const word = letters.word(e.key, now)
+      if (!word) return
+      // It was the beginning of a word, and goes to the page as if nothing had been here.
+      mine = true
+      for (const key of word.slice(0, -1)) e.target!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      mine = false
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)

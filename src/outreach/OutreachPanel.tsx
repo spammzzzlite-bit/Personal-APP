@@ -5,7 +5,8 @@ import type { Lead } from '../data/format'
 import { hold, Line } from '../desk/kit'
 import type { PanelProps } from '../desk/module'
 import { Unreadable } from '../health/Said'
-import { useSomewhere } from '../health/useDays'
+import { byTab, useSomewhere } from '../health/useDays'
+import { useKeyDid } from '../words/letters'
 import { bandOf, cordAt, TOP } from './lay'
 import { LeadBox } from './LeadBox'
 import { answersOf, dayName, dayWords, dueOf, factLine, followed, happen, isOpen, laterOf, siteOf, stepWords } from './leads'
@@ -34,7 +35,7 @@ export function OutreachPanel({ stage, title, onBackups, links, it }: PanelProps
       <div className="o-front" style={{ width: stage.w, height: bandOf(stage, open) - TOP }} data-open={open || undefined}>
         <div className="o-side">
           <OneLine it={it} />
-          {!(isRead(it.reading) || (it.reading && it.text)) && <Lately it={it} />}
+          <Lately it={it} />
         </div>
         <div className="o-cord" style={{ top: cord.y - TOP - cord.room / 2 }}>
           {lead ? <Telling key={lead.id} it={it} lead={lead.id === TRYOUT ? { ...lead, touches: [] } : leads.find((l) => l.id === lead.id) ?? lead} as={it.tryout ?? (front && wish)} k={stage.k} width={stage.w} height={cord.room} plain={open} /> : <Sample today={today} k={stage.k} width={stage.w} height={cord.room} />}
@@ -97,6 +98,9 @@ export function OneLine({ it }: { it: Outreach }) {
 /** The last four weeks in a sentence, and under it what was just done, with its day to pull and the way back. */
 function Lately({ it }: { it: Outreach }) {
   const { store, said, undoable, undo, leads, today } = it
+  const did = useKeyDid()
+  // Under what you type there is only what a key did before it.
+  if (it.reading && it.text) return did && <p className="o-said" role="status"><span>{did.words}</span><button type="button" className="quiet" {...still} onClick={did.undo}>Undo</button></p>
   const text = store.waiting ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.' : store.refused ?? said
   return (
     <>
@@ -161,16 +165,19 @@ export function Answers({ it, offer, onOver, large }: { it: Outreach; offer: Lea
     return <div className="o-answers"><button type="button" className="act" {...still} onClick={once(() => { it.set(lead.id, { stage: back }, `${lead.name} is open again.`); it.setView('open'); it.pick(lead.id) })}>Open again</button></div>
   }
   const next = day ?? laterOf(lead, today)
+  /** The keys only answer once you have taken hold of the one in front. */
+  const cap = (key: string) => it.keyed && <Key>{key}</Key>
   const enter = () => {
     if (day) return it.later(lead)
     const all = answersOf(lead, today)
     if (say.trim()) it.answer(lead, (all.find((a) => a.main) ?? all[0]).way)
   }
   return (
-    <div className="o-answers" role="group" aria-label={`What happened with ${lead.name}`}>
-      {answersOf(lead, today).map((a) => <button key={a.way} type="button" className={a.main && !day ? 'solid' : 'act'} {...still} {...over(a.way)} onClick={once(() => it.answer(lead, a.way))}><Key>{a.key}</Key>{a.name}</button>)}
-      {next && <button type="button" className={day ? 'solid' : 'act'} data-on={lead.next && lead.next.date <= today ? '' : undefined} {...still} {...over('later')} onClick={once(() => it.later(lead))}><Key>L</Key>{dueOf(lead, today) ? 'Later' : 'Follow up'}, {dayWords(next.date, today).replace(/^on (\w{3}), .*$/, '$1').replace(/^on /, '')}</button>}
-      {lead.next && lead.next.date <= today && <button type="button" className="act" data-on="" {...still} {...over('drop')} onClick={once(() => it.drop(lead))}><Key>N</Key>No longer needed</button>}
+    <div className="o-answers" role="group" aria-label={`What happened with ${lead.name}`} onFocusCapture={(e) => { if (byTab() && !e.target.matches('input')) it.setKeyed(true) }}>
+      {answersOf(lead, today).map((a) => <button key={a.way} type="button" className={a.main && !day ? 'solid' : 'act'} {...still} {...over(a.way)} onClick={once(() => it.answer(lead, a.way))}>{cap(a.key)}{a.name}</button>)}
+      {next && <button type="button" className={day ? 'solid' : 'act'} data-on={lead.next && lead.next.date <= today ? '' : undefined} {...still} {...over('later')} onClick={once(() => it.later(lead))}>{cap('L')}{dueOf(lead, today) ? 'Later' : 'Follow up'}, {dayWords(next.date, today).replace(/^on (\w{3}), .*$/, '$1').replace(/^on /, '')}</button>}
+      {lead.next && lead.next.date <= today && <button type="button" className="act" data-on="" {...still} {...over('drop')} onClick={once(() => it.drop(lead))}>{cap('N')}No longer needed</button>}
+      {!it.keyed && !large && <span className="o-keys" aria-hidden="true"><Key>↓</Key>then by key</span>}
       <input
         data-say className="o-say" value={say} maxLength={2000} autoComplete="off" spellCheck={false} aria-label={`What was said with ${lead.name}, if you like. Or a day, to put it off`} placeholder={large ? 'What was said, or a day' : 'What did you write? Or a day, like friday'}
         onChange={(e) => it.setSay(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) { enter(); e.currentTarget.blur() } } }}

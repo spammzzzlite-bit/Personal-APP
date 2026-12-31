@@ -32,6 +32,8 @@ export interface Open {
 }
 /** What a day adds up to is known when it is over. */
 export const EVENING = 20
+/** What can only be measured or counted. A bare Enter never saves one: it says there was none, in these words, on Home as well. */
+export const NONE_OF: Partial<Record<Ask, string>> = { weight: 'Didn’t weigh', steps: 'Not counted', water: 'None today' }
 /** What is open now, in order. The night and the scale belong to the morning, the rest to the evening. */
 export const openNow = ({ hour, has, uses, not }: Open): Ask[] => PARTS.filter((a) => uses.has(a) && !has.has(a) && !not.has(a) && (a === 'sleep' || a === 'weight' || hour >= EVENING || hour < TURN))
 

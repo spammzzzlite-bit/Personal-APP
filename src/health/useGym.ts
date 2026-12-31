@@ -315,7 +315,7 @@ export function useGym() {
     if (of) did('Changed.', 'Changed back.', () => saveWorkout(of))
     else {
       const note = date === today ? noteAbout({ ...store, workouts: [...workouts, workout] }, 'workouts', today) : undefined
-      did(logged(note), `${nameFor(musclesOf(workout))} taken back.`, () => removeWorkout(workout.id))
+      did(logged(nameFor(musclesOf(workout)), workout.date, today, note), `${nameFor(musclesOf(workout))} taken back.`, () => removeWorkout(workout.id))
     }
     setBurst({ key: Date.now(), date })
     setPinned(date === today ? null : date)

@@ -1,3 +1,4 @@
+import { dayIn } from '../todos/when'
 import type { Saved, Target } from '../data/format'
 import { addDays, fromKey } from '../data/dates'
 import { targetOn } from '../weight/trend'
@@ -79,5 +80,5 @@ export function notesFor(health: Health, today: string): Note[] {
 
 /** The best thing to say right after logging something. */
 export const noteAbout = (health: Health, about: Note['about'], today: string, name = '') => notesFor(health, today).find((n) => n.about === about && n.text.startsWith(name))?.text
-/** "Logged." and what it adds up to. */
-export const logged = (note: string | undefined) => (note ? `Logged. ${note}.` : 'Logged.')
+/** What was written down, by its name and on which day, and what it adds up to: "8,200 steps, today. 40,000 steps in 7 days." */
+export const logged = (what: string, date: string, today: string, note?: string) => `${what[0].toUpperCase()}${what.slice(1)}, ${dayIn(date, today).replace(/^on /, '')}.${note ? ` ${note}.` : ''}`

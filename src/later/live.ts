@@ -9,6 +9,8 @@ export interface State {
   out: string | null
   /** It came out by chance. */
   pulled: boolean
+  /** You went to it with the keys, so M is about it. Never because the pointer rests there. */
+  keyed: boolean
   /** The site you point at in the words: what is from there comes up a little. */
   site: string | null
   /** In a small window only one side is there. */
@@ -20,7 +22,7 @@ export interface State {
   /** Something can't be kept, or was just taken back. */
   says: { text: string; key: number; long?: boolean } | null
 }
-const START: State = { text: '', at: null, out: null, pulled: false, site: null, side: 'maybe', kept: null, over: null, says: null }
+const START: State = { text: '', at: null, out: null, pulled: false, keyed: false, site: null, side: 'maybe', kept: null, over: null, says: null }
 
 /** What changes with every move of the hand is kept outside of React's own state, as in Patterns: only the slips that move are drawn again. */
 export class Live {

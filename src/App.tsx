@@ -38,6 +38,7 @@ import { Words } from './Words'
 import { pageStyle, type PageId } from './day/theme'
 import { foldOf } from './desk/fold'
 import { JustDone } from './desk/JustDone'
+import { arrived, hearKeys } from './words/letters'
 import { Broken } from './front/Broken'
 import { BackupPanel } from './BackupPanel'
 import { Unreadable } from './health/Said'
@@ -228,6 +229,10 @@ export function App() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [visit, clear])
+
+  // One Enter answers one thing, on every page, and the one that opened a page answers nothing on it.
+  useEffect(hearKeys, [])
+  useEffect(arrived, [page, place])
 
   // Focus goes to the new page's headline, and back to the door it came from.
   const from = useRef<Page>(page)

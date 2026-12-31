@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Aim, Count, Food, Meal, Target, Usual } from '../data/format'
 import { LIMITS, MOST } from '../data/format'
 import { minutesNow } from '../data/dates'
 import { remove as removeOne, removeMeal, removeUsual, save as saveOne, saveMeal, saveUsual, useStore } from '../data/store'
 import { byTab, useDays, useToday } from '../health/useDays'
-import { useUndo } from '../health/useUndo'
+import { sayingOn, useUndo } from '../health/useUndo'
 import { latestStart, minutesOf, NIGHT, timeOf } from '../health/workouts'
 import { targetOn } from '../weight/trend'
+import { logged } from '../health/notes'
 import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
 import { eaten, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
 import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
+import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
 /** What you are writing down, or looking into, and is not saved like this yet. */
@@ -426,7 +429,7 @@ export function useFood() {
     saveMeal(meal)
     const unkeep = () => void (kept && (was ? saveUsual(was) : removeUsual(kept.id)))
     if (of) did(kept && !was ? 'Changed, and kept as a usual meal.' : 'Changed.', 'Changed back.', () => { saveMeal(of); unkeep() })
-    else did(kept && !was ? 'Logged, and kept as a usual meal.' : 'Logged.', `${short(name)} taken back.`, () => { removeMeal(meal.id); unkeep() })
+    else did(kept && !was ? `${short(name)}, logged and kept as a usual meal.` : logged(short(name), meal.date, today), `${short(name)} taken back.`, () => { removeMeal(meal.id); unkeep() })
     land(date)
     clear()
     setTrouble(null)
@@ -457,8 +460,8 @@ export function useFood() {
   const logAgain = useCallback((r: Ready, when?: { date?: string; slot?: SlotId; at?: string }) => logKnown([{ ready: r, times: 1 }], when), [logKnown])
   /** What the keys 1 to 6 log while the line is empty: what is offered in the open row, as it stands there. */
   const quick = useRef<{ offer: Offer; slot: SlotId; n: number }[]>([])
-  /** What was just logged with them, in case the number was the beginning of "2 rotis". */
-  const pressed = useRef({ keys: '', at: 0, many: 0 })
+  /** What the digits of the open row logged just now. */
+  const letters = useRef(new Letters()).current
   const remove = useCallback(
     (m: Meal) => {
       removeMeal(m.id)
@@ -615,25 +618,25 @@ export function useFood() {
       const box = target.matches('[data-box]')
       if (!draft && !words && !camera && (!typing || box) && !target.closest('[role="dialog"]')) {
         const one = quick.current.find((q) => q.n === Number(e.key))
-        // Whatever was done in between counts as meant.
-        const was = pressed.current.many === meals.length ? pressed.current : { keys: '', at: 0 }
-        if (/^[1-6]$/.test(e.key) && one) {
+        const now = performance.now()
+        if (/^[1-6]$/.test(e.key) && one && letters.free(e.key, now, /^\d+$/)) {
           if (e.repeat) return true
           e.preventDefault()
           logKnown([{ ready: one.offer, times: 1 }], { date: day, slot: one.slot, at: one.offer.time })
-          pressed.current = { keys: was.keys + e.key, at: performance.now(), many: meals.length + 1 }
+          letters.did(e.key, now, () => { takeBack(); lineDone() })
+          keyDid(sayingOn('food'), () => { takeBack(); lineDone() })
           return true
         }
-        if (was.keys && (/^[\s.,/\d]$/.test(e.key) || (/^\p{L}$/u.test(e.key) && performance.now() - was.at < 450))) {
+        const word = isChar(e) ? letters.word(e.key, now) : (letters.end(), null)
+        if (word) {
           e.preventDefault()
-          for (const _ of was.keys) takeBack()
           setSaid(null)
-          setWords(was.keys + e.key)
-          pressed.current = { keys: '', at: 0, many: 0 }
-          document.querySelector<HTMLElement>('[data-box]')?.focus()
+          flushSync(() => setWords(word))
+          const field = document.querySelector<HTMLInputElement>('[data-box]')
+          field?.focus()
+          field?.setSelectionRange(word.length, word.length)
           return true
         }
-        if (e.key.length === 1 || e.key === 'Escape') pressed.current = { keys: '', at: 0, many: 0 }
       }
       // Enter logs, unless you walked to a button with Tab and mean that one.
       if (e.key === 'Enter' && draft && !asking && (typing || !byTab() || target.tagName !== 'BUTTON')) {

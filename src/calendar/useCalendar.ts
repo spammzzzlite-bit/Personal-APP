@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { DayNote, Lesson, Todo, Workout } from '../data/format'
 import { addDays, fromKey, LAST, minutesNow } from '../data/dates'
 import type { Muscle } from '../health/muscles'
-import { step } from '../health/useUndo'
+import { sayingOn, step } from '../health/useUndo'
 import { latestStart, minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { whenText, type TodoState } from '../todos/useTodos'
@@ -22,6 +23,7 @@ import { inOrder } from '../todos/order'
 import { readSteps, stepOf, withSteps } from '../todos/steps'
 import { behind, hoursFor, lengthFor, nextHour, queueOf, type Queued } from './queued'
 import { clock } from '../data/derive'
+import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 
 export type View = 'day' | 'week' | 'timetable'
 export const views: { id: View; name: string }[] = [{ id: 'day', name: 'Day' }, { id: 'week', name: 'Week' }, { id: 'timetable', name: 'Timetable' }]
@@ -47,8 +49,6 @@ export interface Idea {
 }
 /** From this hour on you are asked what you did, and not what you plan. */
 export const EVENING = 20
-/** A letter that does something at once is given back to the word when another one follows this soon. */
-const QUICK = 900
 /** The one of the queue that is meant: you went to it with the keys, or the pointer is on it. */
 export interface On { id: string; by: 'key' | 'hand' }
 /** A spot in a day. Without an hour it is on the sill. */
@@ -668,20 +668,21 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (more.length) todos.setSteps(t, withSteps(t, more), more.length > 1 ? `${more.length} steps for ${t.text}.` : `${more[0].text}, a step of ${t.text}.`, 'The steps are as they were.')
   }, [todos])
 
-  /** The letters of the queue that were just pressed, and may have been the beginning of a word. */
-  const pressed = useRef<{ keys: string; when: number; back: (() => void)[] }>({ keys: '', when: 0, back: [] })
+  /** The letters of the queue that did something just now, and may have been the beginning of a word. */
+  const letters = useRef(new Letters()).current
   /** Enter, Space, T, D, H, Delete and the arrows for the one of the queue that is meant. */
   const queueKey = (e: KeyboardEvent, el: HTMLElement): boolean => {
     if (view !== 'day' || picked || noting || offering || el.closest('[data-answer]')) return false
     const button = el.closest('button, a, [role="slider"]')
     if (button && !button.closest('.queue')) return false
-    const at = on && queue.find((x) => x.id === on.id)
+    // Only what you went to: a pointer that rests on one means nothing with the keys.
+    const at = on?.by === 'key' && queue.find((x) => x.id === on.id)
     const down = { ArrowDown: 1, ArrowUp: -1 }[e.key]
     if (down) {
       const list = queue.filter((x) => !x.exam)
       if (!list.length) return false
       if (e.altKey) {
-        const it = at ?? first
+        const it = at || first
         const i = orderly.findIndex((t) => t.id === it?.id)
         if (i < 0) return true
         reorder(it!.id, i + down)
@@ -695,24 +696,16 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (e.ctrlKey || e.metaKey || e.altKey) return false
     const low = e.key.toLowerCase()
     const when = performance.now()
-    if (when - pressed.current.when > QUICK) pressed.current = { keys: '', when, back: [] }
-    const { keys, back } = pressed.current
-    const acts = /^[tdh]$/.test(low)
-    // "tell mom": what T did is taken back, and the word has all its letters. "th…" is the same with two of them.
-    if (keys && /^\p{L}$/u.test(e.key) && (!acts || !on)) {
-      pressed.current = { keys: '', when, back: [] }
-      for (const f of back.reverse()) f()
-      todos.begin(keys + e.key)
-      return true
-    }
     // Without going to one, only Enter means the first: a letter begins something new.
-    const it = at ?? (e.key === 'Enter' ? first : null)
+    const it = at || (e.key === 'Enter' ? first : null)
     if (!it || !['Enter', ' ', 'ArrowRight', 'Delete', 't', 'd', 'h'].includes(e.key.length === 1 ? low : e.key)) return false
-    // With the pointer only resting on one, the arrow still goes to the next day.
-    if (e.key === 'ArrowRight' && on?.by !== 'key') return false
+    if (/^[tdh]$/.test(low) && !letters.free(low, when)) return false
     if (e.repeat) return true
-    const letter = (does: () => void, undo: () => void) => { does(); pressed.current = { keys: keys + e.key, when, back: [...back, undo] } }
-    if (!acts) pressed.current = { keys: '', when, back: [] }
+    const letter = (does: () => void, undo: () => void) => {
+      does()
+      letters.did(e.key, when, () => { undo(); lineDone() })
+      if (low !== 'd') keyDid(sayingOn('todos'), () => { todos.undo(); lineDone() })
+    }
     if (e.key === 'Enter' || e.key === ' ') finish(it)
     else if (e.key === 'ArrowRight') defer(it)
     else if (e.key === 'Delete') { if (it.todo && !it.idea) { goOn(it); todos.remove(it.todo) } }
@@ -724,8 +717,15 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
 
   const key = useCallback((e: KeyboardEvent): boolean => {
     const el = e.target as HTMLElement
-    // Whatever comes between two letters ends the word.
-    if (e.key.length > 1 || e.ctrlKey || e.metaKey || e.altKey) pressed.current = { keys: '', when: 0, back: [] }
+    // "tell mom", "dentist 4pm": what T or D did is taken back, also from the box that D opened, and the word has all its letters.
+    if (!isChar(e)) letters.end()
+    else if (letters.live(performance.now()) && (text === null || !!todos.picked) && !(/^[tdh]$/i.test(e.key) && letters.free(e.key, performance.now()) && !todos.picked)) {
+      const word = letters.word(e.key, performance.now())!
+      e.preventDefault()
+      setOn(null)
+      flushSync(() => todos.begin(word))
+      return true
+    }
     if (el.closest('[role="dialog"]')) return false
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !(el.tagName === 'INPUT' && (el as HTMLInputElement).value)) {
       if (!todos.undoable) return false
