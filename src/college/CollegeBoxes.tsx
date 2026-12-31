@@ -55,7 +55,7 @@ export function CollegeBox({ stage, it, picked }: { stage: Stage; it: College; p
   }
   if (picked.is === 'topics') {
     const c = by(picked.key)
-    return c ? box(`topics${c.key}`, '.college-world .learn-all', `What there is to learn in ${c.name}`, <div className="box"><div className="box-name"><h2>{c.name}</h2><Close it={it} /></div><Topics it={it} course={c} /></div>) : null
+    return c ? box(`topics${c.key}`, '.college-world .topic-line-all', `What there is to learn in ${c.name}`, <div className="box"><div className="box-name"><h2>{c.name}</h2><Close it={it} /></div><Topics it={it} course={c} /></div>) : null
   }
   if (picked.is === 'semester') return box('semester', '.college-world .semester-say', 'What the semester is made of', <div className="box"><div className="box-name"><h2>{it.over ? 'That semester' : 'This semester'}</h2><Close it={it} /></div><SemesterWords it={it} /></div>)
   if (picked.is === 'grade') return box(`grade${picked.at}${picked.key}`, `.college-world [data-grade="${picked.at}"]`, 'A grade', <GradeBox it={it} at={picked.at} course={by(picked.key) ?? null} />)

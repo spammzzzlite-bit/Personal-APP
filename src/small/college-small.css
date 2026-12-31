@@ -110,16 +110,16 @@
 .s-college .front-mark .dial {
   height: 44px;
 }
-.s-front {
+.s-next-one {
   position: relative;
   margin: 0 calc(var(--gap) * -1);
   padding: 6px var(--gap) 18px;
   border-bottom: 1px solid var(--edge);
 }
-.s-front .s-beam {
+.s-next-one .s-beam {
   height: 60px;
 }
-.s-front .s-beam-grip {
+.s-next-one .s-beam-grip {
   top: 14px;
   bottom: 14px;
 }
@@ -130,12 +130,12 @@
   height: auto;
   margin-top: 16px;
 }
-.s-college .learn {
+.s-college .topic-line {
   max-width: none;
   height: 44px;
   text-align: left;
 }
-.s-college .learn-all {
+.s-college .topic-line-all {
   width: fit-content;
   height: 44px;
 }

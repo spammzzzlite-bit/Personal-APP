@@ -134,7 +134,7 @@ function Every({ world }: { world: World }) {
 function InFront({ it, course: c, most }: { it: College; course: Course; most: number }) {
   const sum = it.seen.sums.get(c.key)!
   return (
-    <section className="college-world s-front" aria-label={c.name}>
+    <section className="college-world s-next-one" aria-label={c.name}>
       <button type="button" className="beam-name s-course-name" aria-expanded={!!it.shown} onClick={() => it.openOne(it.shown ? null : c.key)}><b>{c.name}</b><Grade it={it} sum={sum} /></button>
       <div className="s-course-says"><Credits it={it} course={c} /><span>{sum.weight > 100 ? `Its marks count ${own(sum.weight)} of 100 together` : reach(sum)}</span></div>
       <Cuts it={it} course={c} most={most} />

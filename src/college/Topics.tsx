@@ -69,8 +69,8 @@ export function ToLearn({ it, course, width, top }: { it: College; course: Cours
     <div className="to-learn" style={{ top }} role="group" aria-label={`What there is to learn in ${course.name}`}>
       {topics.length > 0 && <b>To learn</b>}
       {topics.length > 0 && !left.length && <span>All of it is done</span>}
-      {shown.map((t) => <button key={t.id} type="button" className="learn" role="checkbox" aria-checked={!!t.done} data-done={!!t.done || undefined} title={t.text} {...still} onClick={() => it.tick(t)}><Box done={!!t.done} /><span>{t.text}</span></button>)}
-      <button type="button" className="learn-all quiet" onClick={all}>{topics.length ? 'All topics' : <><Plus /> What there is to learn</>}</button>
+      {shown.map((t) => <button key={t.id} type="button" className="topic-line" role="checkbox" aria-checked={!!t.done} data-done={!!t.done || undefined} title={t.text} {...still} onClick={() => it.tick(t)}><Box done={!!t.done} /><span>{t.text}</span></button>)}
+      <button type="button" className="topic-line-all quiet" onClick={all}>{topics.length ? 'All topics' : <><Plus /> What there is to learn</>}</button>
     </div>
   )
 }

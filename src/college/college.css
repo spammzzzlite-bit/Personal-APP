@@ -774,24 +774,24 @@ section:not([data-front]) > .outcome b {
 .to-learn > span {
   color: var(--mute);
 }
-.learn {
+.topic-line {
   display: flex;
   gap: 9px;
   align-items: center;
   max-width: 300px;
   height: 32px;
 }
-.learn > span {
+.topic-line > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.learn[data-done] > span {
+.topic-line[data-done] > span {
   color: var(--mute);
 }
-.learn svg {
+.topic-line svg {
   flex: none;
 }
-.learn-all {
+.topic-line-all {
   display: flex;
   gap: 7px;
   align-items: center;
@@ -888,22 +888,22 @@ section:not([data-front]) > .outcome b {
   width: 32px;
   height: 34px;
 }
-:is(.topic-tick, .learn) rect {
+:is(.topic-tick, .topic-line) rect {
   fill: none;
   stroke: var(--area-line);
   stroke-width: 1.6;
 }
-:is(.topic-tick, .learn) path {
+:is(.topic-tick, .topic-line) path {
   fill: none;
   stroke: var(--on-area);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-:is(.topic-tick, .learn):hover rect {
+:is(.topic-tick, .topic-line):hover rect {
   fill: var(--area-tint);
 }
-[data-done] :is(.topic-tick, .learn) rect {
+[data-done] :is(.topic-tick, .topic-line) rect {
   fill: var(--area);
   stroke: var(--area);
 }
