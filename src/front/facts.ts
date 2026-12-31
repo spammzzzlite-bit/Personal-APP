@@ -9,7 +9,7 @@ import { addDays, dayText, daysBetween } from '../data/dates'
 import { clock, type Snapshot } from '../data/derive'
 import { mlText } from '../daily/useHabits'
 import { longText } from '../daily/sleep'
-import { gramsOf, kcalText, mealsOn, sumGrams } from '../food/meals'
+import { kcalText, proteinText, mealsOn } from '../food/meals'
 import { slots, slotOf } from '../food/slots'
 import { agoText, minutesOf, durationText, lastOf, musclesOf, nameFor, timeOf, tones, trained } from '../health/workouts'
 import type { Place } from '../health/sides'
@@ -118,7 +118,6 @@ export function useFacts(world: World, data: Snapshot) {
     const { last } = body
     const ago = last ? daysBetween(last.date, today) : 0
     const names = outreach.due.map((d) => cut(d.lead.name, 24))
-    const grams = gramsOf(eaten.flatMap((m) => m.foods))
     const month = money.status.match(/^(\S+) in (.+)$/)
     const next = nextOn(days, hour, lesson ? null : focus?.id ?? null)
     const note = homeLine(words.note, days, calendar.days.on(addDays(today, 1)), hour, focus?.id ?? null)
@@ -129,7 +128,7 @@ export function useFacts(world: World, data: Snapshot) {
         : lesson ? { big: now, line: `${lesson.lesson.place ? `${lesson.lesson.place}.` : ''}${next ? ` Then ${cut(next.title, 26)} at ${clock(next.at, true)}.` : ''}`.trim() || note }
           : evening && !data.plannedToday ? { big: days.note ? 'Nothing left for today' : 'How was today?', line: note } : { big: words.title, line: note },
       gym: last ? { big: nameFor(musclesOf(last)), line: `${upper(agoText(ago, last.date, today))}, ${whole(durationText(last.minutes))}.`, brief: agoText(ago, last.date, today) } : FIRST.gym,
-      food: eaten.length ? { big: kcalText(eaten.flatMap((m) => m.foods)), line: missing('meals') || `${sumGrams(grams.protein)} g protein. Last was ${cut(eaten.at(-1)!.name, 24)}.`, brief: 'today' }
+      food: eaten.length ? { big: kcalText(eaten.flatMap((m) => m.foods)), line: missing('meals') || `${proteinText(eaten.flatMap((m) => m.foods))}. Last was ${cut(eaten.at(-1)!.name, 24)}.`, brief: 'today' }
         : food.meals.length ? { big: 'Nothing yet', line: missing('meals') || (usual[0] ? `${slot.name} is often ${cut(usual[0].name, 26)}.` : 'Write down what you ate.') } : FIRST.food,
       daily: night ? { big: longText(night.to - night.from), line: missing('weight', 'water', 'steps', 'supplements') || whole(`${upper(others.join(', '))}.`), brief: 'slept' }
         : daily.used ? { big: ml ? mlText(ml) : steps ? steps.toLocaleString() : 'Last night?', line: missing('night', 'weight', 'water', 'steps', 'supplements') || (others.length ? whole(`${upper(others.join(', '))}.`) : 'Nothing written down yet today.'), brief: ml ? 'of water' : steps ? 'steps' : undefined } : FIRST.daily,

@@ -10,7 +10,7 @@ Reviews of the whole app (design, originality, polish, function): 7, 8, 6, 6, th
 
 1. Look at everything in a real browser: motion, touch, speed, the box of a day at the right edge of Patterns. In the drawings the bars of Food are missing on large windows. They are in the page with their heights, so it is most likely the drawing.
 2. The second backup folder on Windows itself: drive letters, a slow stick. Copies made by hand are all kept there, each with its pictures.
-3. Known gaps: "met priya at 5, paid 60" stays one to-do. Sets alone in the Gym ask which day it was. Daily's line can't keep a meal without numbers yet, Food and Home can. In the Calendar's "I did", a bare word counts as done.
+3. Known gaps: "met priya at 5, paid 60" stays one to-do. Sets alone in the Gym ask which day it was. Daily's line can't keep a meal without numbers yet, Food and Home can. A key held back longer than 1.2 s keeps what it did, and the word goes on without its first letter: that is said beside the line, with Undo. "sleep by 12" is read as noon.
 4. `tests/anything.test.ts` has a speed limit (16 ms a letter) that fails when all files run side by side on a slow machine. Run that file alone.
 5. Set aside until the user has a plan: joining Outreach with other tools.
 

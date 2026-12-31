@@ -35,6 +35,11 @@ export function withoutText(foods: Food[], room = 2): string {
 export const isKnown = (m: { foods: Food[] }) => !isOpen(m.foods)
 /** Something you didn't say and nobody knows, though the rest is there. */
 export const hasGaps = (foods: Food[]) => foods.some((f) => f.unknown || f.gaps?.length)
+/** "25 g protein", with a ~ when it isn't known of all of it. */
+export function proteinText(foods: Food[]): string {
+  const not = foods.filter((f) => f.unknown || f.gaps?.includes('protein')).length
+  return foods.length && not === foods.length ? 'protein not known' : `${not ? '~' : ''}${sumGrams(gramsOf(foods).protein)} g protein`
+}
 export const isGuess = (foods: Food[], macro: Macro) => foods.some((f) => f.unknown || f.gaps?.includes(macro) || (f[macro] > 0 && f.estimated.includes(macro)))
 export const kcalOf = (foods: Food[]) => Math.round(foods.reduce((sum, f) => sum + caloriesOf(f), 0))
 /** Calories are a guess when they are one themselves, or are worked out from one. */

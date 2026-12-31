@@ -2,7 +2,7 @@ import { useMemo, useRef, type Ref, type RefObject, type UIEvent } from 'react'
 import { still } from '../calendar/Answers'
 import { daysBetween, minutesNow, TURN } from '../data/dates'
 import { mealParts } from '../day/parts'
-import { gramsOf, isBlank, isOpen, kcalText, mealsOn, sumGrams, withoutText } from '../food/meals'
+import { gramsOf, isBlank, isOpen, kcalText, proteinText, mealsOn, sumGrams, withoutText } from '../food/meals'
 import { deskPlaces } from '../health/places'
 import { Said, Unreadable } from '../health/Said'
 import type { Place } from '../health/sides'
@@ -156,7 +156,7 @@ export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
           : p.is === 'weight' ? [`${weightText(p.value)} ${habits.unit}`, instead(weighed && valueIn(weighed, habits.unit), p.value, weightText)]
             : p.is === 'sleep' ? [longText(p.night.to - p.night.from), spanText(p.night)]
             : p.is === 'dose' ? [p.of.name, [amountText({ amount: p.amount, unit: p.of.unit }), habits.dosesBy.get(habits.on)?.has(p.of.id) && 'once more that day'].filter(Boolean).join(', ')]
-              : p.is === 'meal' ? [guess?.name ?? p.name, `${p.slot ? `${mealParts.find((s) => s.id === p.slot)!.name}, ` : ''}${guess?.foods.length ? `${kcalText(guess.foods)}, ${sumGrams(gramsOf(guess.foods).protein)} g protein` : thinking ? 'Claude is thinking…' : 'not estimated yet'}`]
+              : p.is === 'meal' ? [guess?.name ?? p.name, `${p.slot ? `${mealParts.find((s) => s.id === p.slot)!.name}, ` : ''}${guess?.foods.length ? `${kcalText(guess.foods)}, ${proteinText(guess.foods)}` : thinking ? 'Claude is thinking…' : 'not estimated yet'}`]
                 : [p.words, p.why]
   return (
     <li data-is={p.is} data-thinking={thinking || undefined}>

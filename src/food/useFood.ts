@@ -15,7 +15,7 @@ import { kindOf } from './kinds'
 import { eaten, hasGaps, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
 import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
-import { withRest } from './given'
+import { gapsText, withRest } from './given'
 import { isChar, keyDid, Letters, lineDone } from '../words/letters'
 import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
@@ -451,7 +451,8 @@ export function useFood() {
       setTryout(null)
       made.forEach(saveMeal)
       const names = made.map((m) => short(m.name)).join(' and ')
-      did(`${names} logged.`, `${names} taken back.`, () => made.forEach((m) => removeMeal(m.id)))
+      const gaps = gapsText(made.flatMap((m) => m.foods))
+      did(`${names} logged${gaps && `, ${gaps}`}.`, `${names} taken back.`, () => made.forEach((m) => removeMeal(m.id)))
       if (!now.current) {
         setWords('')
         setSlot(null)

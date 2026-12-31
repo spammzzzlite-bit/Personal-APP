@@ -11,6 +11,7 @@ import { Roll } from '../Roll'
 import { splitOf } from './energy'
 import { Table } from './FoodPanel'
 import { eaten, gramsOf, hasGaps, isBlank, isGuess, kcalText, macros, NONE_YET, partText, sumGrams } from './meals'
+import { gapsText } from './given'
 import { portionText, timesOf } from './portions'
 import type { Offer } from './slots'
 import { countOf, dayRows, FOOD_BAND, layDay, layList, LIST_HEAD, openRow, sourcesOf, tablePlaces, type Counts, type Laid } from './table'
@@ -198,7 +199,7 @@ export function Amount({ meal, foods, food }: { meal: Meal; foods: Food[]; food:
     food.release(meal, keep ? timesOf(text, meal.foods) : null, true)
     setText(null)
   }
-  if (text === null) return <button type="button" className="amount" aria-label={`How much of ${meal.name}: ${portionText(meal.name, foods) || 'as it is'}. Click to change it`} title="Change how much" {...still} onClick={() => { over.current = false; setText('') }}>{portionText(meal.name, foods) || '1 ×'}</button>
+  if (text === null) return <button type="button" className="amount" aria-label={`How much of ${meal.name}: ${portionText(meal.name, foods) || 'as it is'}. Click to change it`} title="Change how much" {...still} onClick={() => { over.current = false; setText('') }}>{[portionText(meal.name, foods), gapsText(foods)].filter(Boolean).join(', ') || '1 ×'}</button>
   return (
     <span className="amount-field">
       <input
@@ -338,7 +339,7 @@ function Ends({ foods, own, trying, blank, seen, ats, talls, x, food, onEnd }: {
             onClick={() => food.setLens(lens === id ? 'calories' : macro)}
           >
             <span>{name}</span>
-            <b>{blank ? null : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : foods.some((f) => f.unknown || (macro && f.gaps?.includes(macro))) ? '–' : `0 ${unit}`}</b>
+            <b>{blank ? null : own && !now && own.some((f) => macro && f.gaps?.includes(macro)) ? '–' : all || now ? <Roll value={now} text={(n) => `${guess && now > 0 ? '~' : ''}${sumGrams(n)} ${unit}`} /> : foods.some((f) => f.unknown || (macro && f.gaps?.includes(macro))) ? '–' : `0 ${unit}`}</b>
             <span>{own ? (trying ? `on top of ${sumGrams(all)} ${unit}` : `of ${sumGrams(all)} ${unit}`) : ' '}</span>
           </button>
         )

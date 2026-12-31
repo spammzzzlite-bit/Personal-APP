@@ -1,5 +1,5 @@
 import type { Supplement } from '../data/format'
-import { gramsOf, isBlank, isOpen, kcalText, withoutText } from '../food/meals'
+import { isBlank, kcalText, proteinText, withoutText } from '../food/meals'
 import { longText, nightOf } from '../daily/sleep'
 import { mlText } from '../daily/useHabits'
 import type { Place } from '../health/sides'
@@ -18,7 +18,7 @@ export function sumsOf(day: Day, supplements: Supplement[]): Sum[] {
   if (steps) out.push({ place: 'daily', big: steps.count.toLocaleString(), small: 'steps' })
   if (meals.length) {
     const foods = meals.flatMap((m) => m.foods)
-    out.push({ place: 'food', big: kcalText(foods), small: isBlank(foods) ? withoutText(foods) : `${isOpen(foods) ? '~' : ''}${Math.round(gramsOf(foods).protein)} g protein` })
+    out.push({ place: 'food', big: kcalText(foods), small: isBlank(foods) ? withoutText(foods) : proteinText(foods) })
   }
   if (weight) out.push({ place: 'daily', big: `${weightText(weight.value)} ${weight.unit}`, small: 'weight' })
   if (sleep) { const n = nightOf(sleep); out.push({ place: 'daily', big: longText(n.to - n.from), small: 'sleep' }) }
