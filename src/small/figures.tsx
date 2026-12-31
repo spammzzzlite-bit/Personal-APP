@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { still } from '../calendar/Answers'
 import { doesText } from '../daily/apart'
 import { Figure, readMl } from '../daily/Figure'
-import { PartRow } from '../daily/DailyPanel'
+import { follows, PartRow, Under } from '../daily/DailyPanel'
 import { Pill } from '../daily/PillList'
 import { longText, readNight, shortAt, spanText } from '../daily/sleep'
 import { mlText, type Habits } from '../daily/useHabits'
@@ -96,13 +96,15 @@ export function Pills({ habits, onAdd, onChange }: { habits: Habits; onAdd?: () 
 /** The whole day in one line, and what it was read as. The same line as in Daily, with its meals going to Claude only when you ask. */
 export function WholeLine({ habits }: { habits: Habits }) {
   const { text, parts, asking, open, trouble, stuck } = habits
+  const under = useRef<HTMLSpanElement>(null)
   const puzzled = parts.some((p) => p.is === 'puzzle')
   const button = asking ? 'Stop' : doesText(parts, open.length)
   return (
     <div className="s-whole">
       <div className="lift-line" data-puzzled={(stuck && puzzled) || undefined}>
+        <Under habits={habits} of={under} />
         <input
-          data-line value={text} maxLength={600} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="done" placeholder="slept 1 to 9, 72.4 kg, 8200 steps" aria-label="The whole day in one line"
+          onScroll={follows(under)} data-line value={text} maxLength={600} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="done" placeholder="slept 1 to 9, 72.4 kg, 8200 steps" aria-label="The whole day in one line"
           onChange={(e) => habits.write(e.target.value)} onFocus={() => habits.setHovered(null)}
           // On the main page Enter is for to-dos, and this line isn't one.
           onKeyDown={(e) => {
@@ -118,7 +120,6 @@ export function WholeLine({ habits }: { habits: Habits }) {
         <>
           <ul className="parts" aria-label="What it was read as">{parts.map((p, i) => <PartRow key={`${p.is} ${p.words} ${i}`} part={p} habits={habits} />)}</ul>
           {trouble && <p className="parts-note" role="alert">{trouble} The rest can be logged without it: take the meal out with its cross.</p>}
-          {stuck && puzzled && <p className="parts-note" role="alert">Put right what is marked, or take it out.</p>}
           <div className="acts">
             <button type="button" className="solid" {...still} onClick={asking ? habits.cancelAsk : habits.enter}>{button}</button>
             {!asking && <button type="button" className="act" {...still} onClick={() => habits.write('')}>Clear</button>}

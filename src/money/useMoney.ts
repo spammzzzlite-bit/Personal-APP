@@ -173,13 +173,13 @@ export function useMoney() {
     write('')
   }, [parts, query, keep, write])
   /** The same from outside this page: what a line would be read as, and writing it down. */
-  const readFor = useCallback((line: string) => {
-    // Neither the day nor the month this page stands on counts there, so every part says its own day.
-    const from = { ...known, day: today, now: minutesNow(), tell: true }
+  const readFor = useCallback((line: string, on = today) => {
+    // Neither the day nor the month this page stands on counts there, so every part says its own day. `on` is the day the words are about.
+    const from = { ...known, day: on, now: minutesNow(), tell: true }
     const parts = readMoney(line, from)
     return { parts, reads: sayAll(parts, from) }
   }, [known, today])
-  const logLine = useCallback((line: string) => keep(readFor(line).parts), [keep, readFor])
+  const logLine = useCallback((line: string, on?: string) => keep(readFor(line, on).parts), [keep, readFor])
 
   const change = useCallback((s: Spend, by: Partial<Spend>) => {
     const is = { ...s, ...by, changed: now() }

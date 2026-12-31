@@ -1,4 +1,4 @@
-import { useMemo, type Ref } from 'react'
+import { useMemo, useRef, type Ref, type RefObject, type UIEvent } from 'react'
 import { still } from '../calendar/Answers'
 import { mealParts } from '../day/parts'
 import { gramsOf, isBlank, isOpen, kcalText, mealsOn, sumGrams, withoutText } from '../food/meals'
@@ -13,7 +13,7 @@ import { doesText } from './apart'
 import { partName, type Part } from './line'
 import { PillList } from './PillList'
 import { longText, shortAt, spanText } from './sleep'
-import { mlText, type Habits } from './useHabits'
+import { mlText, placeOf, type Habits } from './useHabits'
 import { Thumb } from '../Thumb'
 import { valueIn, weightText } from '../weight/trend'
 
@@ -40,6 +40,7 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
     night && `${longText(night.to - night.from)} of sleep`, heavy !== null && `${weightText(heavy)} ${habits.unit}`, steps && `${steps.toLocaleString()} steps`,
     water && `${mlText(water)} of water`, taken && `${taken} supplement${taken > 1 ? 's' : ''}`,
   ].filter(Boolean) as string[]
+  const under = useRef<HTMLSpanElement>(null)
   const steady = !hovered || hovered === (pinned ?? today)
   const puzzled = parts.some((p) => p.is === 'puzzle')
   const button = asking ? 'Stop' : doesText(parts, open.length)
@@ -57,8 +58,9 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
       </div>
       {!habits.weeks && <>
       <div className="lift-line" data-puzzled={(stuck && puzzled) || undefined}>
+        <Under habits={habits} of={under} />
         <input
-          data-line value={text} maxLength={600} autoComplete="off" spellCheck={false} placeholder="slept 1 to 9, 72.4 kg, 8200 steps, dal rice" aria-label="The whole day in one line"
+          data-line value={text} maxLength={600} autoComplete="off" spellCheck={false} placeholder="slept 1 to 9, 72.4 kg, 8200 steps, dal rice" aria-label="The whole day in one line" onScroll={follows(under)}
           onChange={(e) => habits.write(e.target.value)} onFocus={() => habits.setHovered(null)}
         />
       </div>
@@ -66,7 +68,6 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
         <>
           <ul className="parts" data-many={parts.length > 4 || undefined} data-scroll aria-label="What it was read as">{parts.map((p, i) => <PartRow key={`${p.is} ${p.words} ${i}`} part={p} habits={habits} />)}</ul>
           {trouble && <p className="parts-note" role="alert">{trouble}{parts.length > open.length && ' The rest can be logged without it: take the meal out with its cross.'}</p>}
-          {stuck && puzzled && <p className="parts-note" role="alert">Put right what is marked, or take it out.</p>}
           <div className="acts">
             <button type="button" className="solid" {...still} onClick={asking ? habits.cancelAsk : habits.enter}>{button}</button>
             {!asking && <button type="button" className="act" {...still} onClick={() => habits.write('')}>Clear</button>}
@@ -78,6 +79,21 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
     </div>
   )
 }
+
+/** The same words behind the field, for the stroke under what isn't clear. A word you are in the middle of isn't a riddle yet. */
+export function Under({ habits: { text, parts, stuck }, of }: { habits: Habits; of: RefObject<HTMLSpanElement | null> }) {
+  let at = 0
+  const bits = parts.flatMap((p) => {
+    const from = p.is === 'puzzle' ? placeOf(p, text) : null
+    const to = from && from.index! + from[0].length
+    if (!to || from.index! < at || !(stuck || (p.is === 'puzzle' && p.offer) || to < text.trimEnd().length)) return []
+    const was = at
+    at = to
+    return [text.slice(was, from.index), <u key={to}>{from[0]}</u>]
+  })
+  return <span className="gym-under" aria-hidden="true"><span ref={of}>{bits}{text.slice(at)}</span></span>
+}
+export const follows = (of: RefObject<HTMLSpanElement | null>) => (e: UIEvent<HTMLInputElement>) => { if (of.current) of.current.style.transform = `translateX(${-e.currentTarget.scrollLeft}px)` }
 
 export const ASLEEP = 'How did you sleep?'
 /** Before noon: your usual night, dotted on the line, is one Enter away. And the day before, which you may not have written down. */
@@ -103,7 +119,7 @@ export const First = ({ habits }: { habits: Habits }) => (
 )
 /** What is there already is replaced, and that is said before it happens. */
 const instead = (was: number | undefined, is: number, say: (n: number) => string) => (was && was !== is ? `instead of ${say(was)}` : '')
-const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', water: 'Water', weight: 'Weight', sleep: 'Sleep', dose: 'Supplement', meal: 'Meal', puzzle: '?' }
+const NAMES: Record<Part['is'], string> = { gym: 'Workout', steps: 'Steps', water: 'Water', weight: 'Weight', sleep: 'Sleep', dose: 'Supplement', meal: 'Meal', puzzle: 'Not clear' }
 export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
   const guess = p.is === 'meal' ? habits.foodsOf(p) : null
   const thinking = p.is === 'meal' && habits.asking === p.name
@@ -121,6 +137,7 @@ export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
     <li data-is={p.is} data-thinking={thinking || undefined}>
       <i>{NAMES[p.is]}</i>
       <span><b>{big}</b>{small && <small>{small}</small>}</span>
+      {p.is === 'puzzle' && p.offer?.map((o) => <button key={o.name} type="button" className="gym-offer" {...still} onClick={() => habits.instead(p, o.words)}>{o.name}</button>)}
       <button type="button" className="lift-drop" aria-label={`Take ${p.words} out of the line`} {...still} onClick={() => habits.without(p)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>
     </li>
   )

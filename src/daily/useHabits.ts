@@ -352,10 +352,15 @@ export function useHabits() {
   }, [setSaid])
   /** One thing goes out of the line, with its words. */
   const without = useCallback((p: Part) => {
-    // In the line there may be more spaces, or a comma between the two halves of a night.
-    const found = text.match(new RegExp(p.words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s,]+')))
+    const found = placeOf(p, text)
     if (!found) return
     write(`${text.slice(0, found.index!)}${text.slice(found.index! + found[0].length)}`.replace(/(?:^|[,;\n])\s*(?:and\s*)?(?=[,;\n]|$)/gi, '').replace(/^\s*[,;]\s*/, '').trim())
+  }, [text, write])
+
+  /** Something that wasn't clear is what you say now. */
+  const instead = useCallback((p: Part, words: string) => {
+    const found = placeOf(p, text)
+    if (found) write(`${text.slice(0, found.index!)}${words}${text.slice(found.index! + found[0].length)}`)
   }, [text, write])
 
   /** Asks about one meal after the other, with nothing but its words. */
@@ -447,16 +452,16 @@ export function useHabits() {
   /** Enter in the line: ask about the meals, and once everything is there, save it all. */
   const enter = useCallback(() => {
     if (!parts.length || asking) return
-    if (parts.some((p) => p.is === 'puzzle')) return setStuck(true)
     const { now, open, words } = apart(parts, (p) => !!foodsOf(p)?.whole)
-    if (!open.length) return save()
-    // What is known doesn't wait for the meal. Only the meal stays in the line.
-    if (now.length) {
-      const again = readLine(words, { ...knownOn(on), asksNight })
-      if (again.length === open.length && again.every((p, i) => p.is === 'meal' && p.name === open[i].name) && log(now, on)) setText(aside ? text.replace(line, words) : words)
+    if (!words) return save()
+    // What is clear doesn't wait for the rest. Only that stays in the line, for the same day.
+    if (now.length && log(now, on)) {
+      if (aside) setPinned(on === today ? null : on)
+      setText(words)
     }
-    void ask(open)
-  }, [parts, asking, foodsOf, ask, save, log, knownOn, asksNight, on, aside, text, line])
+    setStuck(parts.some((p) => p.is === 'puzzle'))
+    if (open.length) void ask(open)
+  }, [parts, asking, foodsOf, ask, save, log, on, aside, today, setPinned])
   /** Claude can't be reached, or you don't want to wait: everything else is saved, and the meals stay in the line. */
   const cancelAsk = useCallback(() => {
     stop.current()
@@ -586,16 +591,18 @@ export function useHabits() {
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key, toYesterday,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
-    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, enter, cancelAsk, setHovered, setBack,
+    amount, put, mark, missing, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key, toYesterday,
   ])
 }
+/** Where one thing stands in the line. There may be more spaces in it, or a comma between the two halves of a night. */
+export const placeOf = (p: Part, text: string) => text.match(new RegExp(p.words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[\\s,]+')))
 /** From when the day begins until noon. */
 export const isMorning = (minutes: number) => minutes >= TURN * 60 && minutes < 720
 export type Habits = ReturnType<typeof useHabits>

@@ -6,13 +6,15 @@ import { readLift, SETS_ROW } from '../health/lifts'
 import { muscles, starters, type Muscle } from '../health/muscles'
 import { minutesOf, parseDuration, timeOf } from '../health/workouts'
 import { readSteps } from '../steps/walks'
-import { readSupplement } from '../supplements/kinds'
+import { amountText, readSupplement } from '../supplements/kinds'
+import { kindOf as foodOf } from '../food/kinds'
 import { kindOf } from '../todos/words'
 import { readWeight } from '../weight/trend'
 import { apart } from '../anything/match'
 import { isAsked } from '../words/ask'
 import { NOT, tenseOf } from '../words/tense'
 import { Rest, SMALL, takeHours, takeLong, takePart } from '../words/when'
+import { listed, near, plain, type Offer } from './near'
 import { readNight, type Habit, type Night } from './sleep'
 
 /** One thing out of the line for the whole day. `words` is what you typed for it. */
@@ -25,8 +27,8 @@ export type Part = { words: string } & (
   | { is: 'dose'; of: Supplement; amount: number | null }
   /** Without `ready` its words are the only thing that goes to Claude. */
   | { is: 'meal'; name: string; slot: MealPart | null; ready: Ready | null }
-  /** It can't be read, or could mean two things. It is never guessed, and never sent. */
-  | { is: 'puzzle'; why: string }
+  /** It can't be read, or could mean two things. It is never guessed, and never sent. What it may have been is one click each. */
+  | { is: 'puzzle'; why: string; offer?: Offer[] }
 )
 export type MealPart = (typeof mealParts)[number]['id']
 export interface Known {
@@ -63,6 +65,12 @@ const FILL = /^(day|body|and|n|with|the|a|an|at|in|for|of|to|my|then|did|was|had
 const PARTS: Record<string, PartId> = { morning: 'morning', noon: 'afternoon', afternoon: 'afternoon', evening: 'evening', night: 'night', tonight: 'night', late: 'late' }
 /** What the Calendar is for. It never goes to Claude as if it were food. */
 const ELSEWHERE = new Set(['study', 'money', 'call', 'home', 'read', 'fun', 'care', 'shop', 'walk'])
+/** What a day also holds, and nobody eats. */
+const EVENTS = /\b(?:movies?|films?|part(?:y|ies)|match|meetings?|trip|concert|show|temple|bank|class(?:es)?|lectures?|labs?|exams?|quiz|laundry|doctor|dentist|birthday|fest)\b/i
+/** These verbs are said of food too. */
+const KITCHEN = /^(?:i\s+)?(?:made|cooked|baked|ordered|got|finished|tried)\b/i
+/** You did it, and it is nothing to eat: "went to a movie". */
+const isDeed = (words: string) => foodOf(words) === 'other' && ((tenseOf(words) === 'did' && !KITCHEN.test(words)) || EVENTS.test(words))
 
 const tidy = (text: string) => text.replace(/^(?:[\s,;:.&-]|\+(?!\s*\d))+|[\s,;:+&-]+$/g, '').replace(/^(?:and|then|also|plus|i|had|ate|drank|took|did)\s+/i, '').replace(/(?<=\S)\s+(?:khay[ai]|piy[ai])$/i, '').replace(/\s+/g, ' ').trim()
 const number = (text: string) => Number(text.replace(/,(?=\d{3}(?!\d))/g, '').replace(',', '.'))
@@ -85,9 +93,8 @@ function readWater(text: string, has: number): { ml: number } | { why: string } 
 }
 
 const FORM = /^(?:powder|monohydrate|capsules?|caps?|tablets?|tabs?|pills?|softgels?|supplement)$/
-const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
-/** One from your list, by its name or the beginning of it. */
-function readDose(text: string, list: Supplement[]): { of: Supplement; amount: number | null }[] | null {
+/** One from your list, by its name, the beginning of it, or any word that is only in this one: "d3" is Vitamin D3. */
+function readDose(text: string, { supplements: list, usuals, meals }: Known): { of: Supplement; amount: number | null }[] | { why: string; offer: Offer[] } | null {
   if (/^(?:all\s+(?:my\s+|the\s+)?)?(?:supplements|supps)$/i.test(text) || /^(?:took\s+)?(?:all|everything) (?:on|from) (?:my|the) list$/i.test(text)) return list.length ? list.map((of) => ({ of, amount: of.amount })) : null
   const said = readSupplement(text)
   if (!said) return null
@@ -95,11 +102,15 @@ function readDose(text: string, list: Supplement[]): { of: Supplement; amount: n
   if (asked.length < 2) return null
   const fits = list.filter((s) => plain(s.name) === asked)
   // "creatine powder" is creatine. "creatine and curd" is more than that, and nothing you type may get lost.
-  const near = fits.length ? fits : list.filter((s) => (asked.length > 3 && plain(s.name).startsWith(asked)) || (asked.startsWith(plain(s.name)) && FORM.test(asked.slice(plain(s.name).length))))
+  const begun = fits.length ? fits : list.filter((s) => (asked.length > 3 && plain(s.name).startsWith(asked)) || (asked.startsWith(plain(s.name)) && FORM.test(asked.slice(plain(s.name).length))))
+  // What you eat under this name stays that.
+  const some = begun.length || usuals.some((u) => plain(u.name) === asked) || meals.some((m) => plain(m.name) === asked) ? begun : listed(said.name, list)
+  if (!some.length) return null
   // Two that fit are one too many.
-  if (near.length !== 1) return null
-  const [of] = near
-  return said.amount !== null && said.unit !== of.unit ? null : [{ of, amount: said.amount ?? of.amount }]
+  if (some.length > 1) return { why: 'Which one?', offer: some.slice(0, 3).map((s) => ({ words: s.name, name: s.name })) }
+  const [of] = some
+  if (said.amount !== null && said.unit !== of.unit) return { why: of.amount === null ? 'On your list it has no amount.' : `On your list it is ${amountText(of)}.`, offer: [{ words: of.name, name: `${of.name}, as usual` }] }
+  return [{ of, amount: said.amount ?? of.amount }]
 }
 
 /** The hour most of your workouts begin at, in minutes, so that "6 to 7:30" is in the half of the day you train in. */
@@ -176,19 +187,20 @@ function readOne(words: string, known: Known): Part[] | null {
   if (MONEY.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in Money.' }]
   const water = readWater(words, known.has.water)
   if (water) return ['ml' in water ? { is: 'water', words, ml: water.ml } : { is: 'puzzle', words, why: water.why }]
-  const heavy = words.match(/^(?:weight|weighed(?: in)?(?: at)?|weigh-?in)\s*:?\s*(.+)$/i)?.[1] ?? (/^\d{2,3}(?:[.,]\d+)?\s*(?:kg|lbs?)$/i.test(words) ? words : null)
+  const heavy = words.match(/^(?:weight|weighed(?: in)?(?: at)?|weigh-?in)\s*:?\s*(.+)$/i)?.[1] ?? (/^\d{2,3}(?:[.,]\d+)?\s*(?:kgs?|lbs?)$/i.test(words) ? words.replace(/kgs$/i, 'kg') : null)
   if (heavy) {
     const value = readWeight(heavy, known.unit)
     return [value === null ? { is: 'puzzle', words, why: `What did you weigh? Like 72.4 ${known.unit}.` } : { is: 'weight', words, value }]
   }
-  const doses = readDose(words, known.supplements)
+  const doses = readDose(words, known)
+  if (doses && 'why' in doses) return [{ is: 'puzzle', words, ...doses }]
   if (doses) return doses.map((d) => ({ is: 'dose', words, ...d }))
   const gym = readGym(words, known)
   // Only an hour or a length is no workout, unless one stands in the same line.
   if (gym && (gym.muscles.length || gym.gym)) return [{ is: 'gym', words, muscles: gym.muscles, minutes: gym.minutes, part: gym.part, time: gym.time, lifts: [] }]
   // "legs 45": it may be the minutes, the weight or how often.
   const bare = words.match(/^(.*\D)\s(\d{1,3})$/)
-  if (bare && readGym(bare[1], known)?.muscles.length) return [{ is: 'puzzle', words, why: `${bare[2]} what? Like ${bare[1].trim()} ${bare[2]} min.` }]
+  if (bare && readGym(bare[1], known)?.muscles.length) return [{ is: 'puzzle', words, why: `${bare[2]} what?`, offer: [{ words: `${words} min`, name: `${bare[2]} min?` }] }]
   if (/\d\s*(?:kg|lbs?)?\s*[x×]\s*\d/i.test(words) || SETS_ROW.test(words)) {
     const lift = readLift(words, known.unit)
     if (lift) return [{ is: 'gym', words, muscles: [], minutes: null, part: null, time: null, lifts: [lift] }]
@@ -199,7 +211,7 @@ function readOne(words: string, known: Known): Part[] | null {
   if (/^(?:no|not|didn['’]?t|forgot|skipped)\b/i.test(words) || tenseOf(words) === 'not') return [{ is: 'puzzle', words, why: NOT }]
   if (OTHER_DAY.test(words) && /\d/.test(words)) return [{ is: 'puzzle', words, why: 'This can’t be read. Another day is picked in the bars below.' }]
   // Something with a length is something you did, not something you ate.
-  if (ELSEWHERE.has(kindOf(words)) || /\b\d+(?:[.,]\d+)?\s*(?:h|hrs?|hours?|mins?|minutes|km)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in the Calendar.' }]
+  if (ELSEWHERE.has(kindOf(words)) || isDeed(words) || /\b\d+(?:[.,]\d+)?\s*(?:h|hrs?|hours?|mins?|minutes|km)\b/i.test(words)) return [{ is: 'puzzle', words, why: 'This one belongs in the Calendar.' }]
   return null
 }
 
@@ -245,6 +257,11 @@ export function readLine(text: string, known: Known): Part[] {
       continue
     }
     const meal = readMeal(piece, known)
+    const offer = meal?.ready ? [] : near(piece, known)
+    if (offer.length) {
+      out.push({ is: 'puzzle', words: piece, why: /^[\d.,\s+k]+$/i.test(piece) ? `${piece} what?` : 'This can’t be read.', offer })
+      continue
+    }
     out.push(meal ?? { is: 'puzzle', words: piece, why: /^[\d.,\s]+$/.test(piece) ? `${piece} what? Like ${piece} steps, or ${piece} ml.` : 'This can’t be read.' })
   }
   return settle(out)

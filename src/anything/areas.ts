@@ -74,7 +74,7 @@ export const money: Reader = {
     // Without a number it can only be that somebody paid all of it back.
     if (!/\d|\b(?:back|returned|settled|squared|owes?|paid)\b/i.test(text) || text.trim().startsWith('/')) return []
     const { money, links } = world
-    const { parts, reads } = money.readFor(text)
+    const { parts, reads } = money.readFor(text, world.on)
     if (!parts.length) return []
     const sures = parts.map((p) => moneySure(p, world))
     const good = parts.filter((p) => p.is !== 'puzzle')
@@ -99,7 +99,7 @@ export const money: Reader = {
       detail: all.length > 1 ? `${all.map((x) => `${x.r.what} ${money.text(x.r.amount)}${inside([same ? '' : x.when, ...x.notes])}`).join(', ')}${same && when ? `, ${when}` : ''}`
         : [[p.is === 'spend' || p.is === 'income' ? kindName(p.kind, p.is === 'income' ? 'in' : 'out').toLowerCase() : '', when].filter(Boolean).join(', '), ...notes].filter(Boolean).join('. '),
       does: () => {
-        money.logLine(text)
+        money.logLine(text, world.on)
         return doneText(parts.filter((x) => x.is !== 'puzzle'), money.sign)
       },
     }]
@@ -195,7 +195,7 @@ export const outreach: Reader = {
   read(text, world) {
     const { outreach, today, money } = world
     if (!/\s/.test(text.trim())) return []
-    const r = readLead(text, outreach.leads, today, minutesNow())
+    const r = readLead(text, outreach.leads, today, minutesNow(), world.on)
     if (!isRead(r) || r.open) return []
     const { lead } = r
     let sure: number

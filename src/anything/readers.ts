@@ -9,6 +9,7 @@ import { liftsIn, readLine, type Part } from '../daily/line'
 import { longText, nightOf, spanText } from '../daily/sleep'
 import { litres, mlText } from '../daily/useHabits'
 import { kindOf as foodOf } from '../food/kinds'
+import { timeFor } from '../food/useFood'
 import { kcalText } from '../food/meals'
 import { sameLift, setText } from '../health/lifts'
 import { asOne, step, type Step, type Undoer } from '../health/useUndo'
@@ -108,6 +109,8 @@ export function sayChange(s: Step, world: World, date: string): { title: string;
 
 /** Sentences of the day line that say it belongs somewhere else, which is no help here: this line is for everything. */
 const ELSEWHERE = /Calendar|in Money|can’t be read|isn’t written down/
+/** The day words are about that name none. */
+const dayOf = (world: World) => world.on ?? world.today
 /** What a number without a unit can be. The numbers of a day are all of very different sizes. */
 function bare(text: string, { daily }: World): { line: string; sure: number }[] {
   if (!/^\+?\s*\d[\d.,]*\s*k?$/i.test(text)) return []
@@ -128,7 +131,9 @@ const day: Reader = {
   read(text, world) {
     const { today, daily, food, gym, links } = world
     const aside = dayAside(text, today)
-    const date = aside?.date ?? today
+    const date = aside?.date ?? dayOf(world)
+    /** Its day is said: in the words, or by the page they were typed on. */
+    const told = date !== today || !!aside
     const line = (aside?.rest ?? text).trim().replace(/^(?:i\s+)?(?:took|take|had)\s+(?:all|everything)(?:\s+(?:of them|my (?:supplements|pills)))?$/i, 'all supplements')
     if (tenseOf(line) === 'not') return []
     const known = daily.knownOn(date)
@@ -163,10 +168,10 @@ const day: Reader = {
       const sure = Math.min(...parts.map((p) => {
         if (p.is === 'dose') return daily.dosesBy.get(date)?.has(p.of.id) ? 0.5 : 0.9
         // With its day said, and there already, it is rather looked for than had twice.
-        if (aside && p.is === 'meal' && food.meals.some((m) => m.date === date && m.name === p.name)) return 0.5
-        if (aside && p.is === 'gym' && gym.workouts.some((w) => w.date === date && nameFor(musclesOf(w)) === nameFor(p.muscles))) return 0.5
+        if (told && p.is === 'meal' && food.meals.some((m) => m.date === date && m.name === p.name)) return 0.5
+        if (told && p.is === 'gym' && gym.workouts.some((w) => w.date === date && nameFor(musclesOf(w)) === nameFor(p.muscles))) return 0.5
         if (p.is === 'meal') return 0.88
-        if (p.is === 'gym') return p.minutes || p.lifts.length || aside || world.hour >= EVENING ? 0.88 : 0.72
+        if (p.is === 'gym') return p.minutes || p.lifts.length || told || world.hour >= EVENING ? 0.88 : 0.72
         return 0.95
       }))
       return log(parts, parts.length > 1 ? 0.95 : sure, 'line')
@@ -187,7 +192,7 @@ const day: Reader = {
     if (parts.length !== 1 || parts[0].is !== 'meal') return []
     const [{ name, slot }] = parts
     return [{
-      key: 'to-food', area: 'health', verb: 'Open', sure: aside && food.meals.some((m) => m.date === date) ? 0.3 : foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
+      key: 'to-food', area: 'health', verb: 'Open', sure: told && food.meals.some((m) => m.date === date) ? 0.3 : foodOf(name) !== 'other' ? 0.55 : slot ? 0.7 : 0.2,
       title: `Open in Food: ${upper(name)}`, detail: 'its numbers aren’t known yet',
       does: () => {
         links.health('food', date)
@@ -200,10 +205,11 @@ const day: Reader = {
 /** "bench 80x5": it goes to the workout of that day, and without one the Gym asks what else it was. */
 const lift: Reader = {
   id: 'lift', area: 'health', by: 'gym',
-  read(text, { today, daily, gym, links }) {
+  read(text, world) {
     if (!/\d/.test(text)) return []
+    const { today, daily, gym, links } = world
     const aside = dayAside(text, today)
-    const date = aside?.date ?? today
+    const date = aside?.date ?? dayOf(world)
     const line = (aside?.rest ?? text).trim()
     const lifts = liftsIn(readLine(line, daily.knownOn(date)), daily.unit)
     if (!lifts) return []
@@ -223,7 +229,7 @@ function missingToday(text: string, world: World): string | null {
   if (!/\s|\d/.test(text.trim()) && !/^(?:slept|water)$/i.test(text.trim())) return null
   if (bare(text, world).length) return null
   const aside = dayAside(text, world.today)
-  const parts = readLine(aside?.rest ?? text, world.daily.knownOn(aside?.date ?? world.today))
+  const parts = readLine(aside?.rest ?? text, world.daily.knownOn(aside?.date ?? dayOf(world)))
   const [p] = parts
   return parts.length === 1 && p.is === 'puzzle' && !ELSEWHERE.test(p.why) ? p.why : null
 }
@@ -238,9 +244,13 @@ export function draftWhen(d: Draft, today: string): string {
 }
 /** What you do of an evening and write down afterwards. */
 const DONE = new Set(['study', 'fun', 'walk', 'read', 'people', 'home', 'shop', 'call'])
+const isDeed = (words: string) => tenseOf(words) === 'did' || kindOf(words) !== 'plain'
 /** "gym 45 min, read 30 min": several things in one line, each laid out like in the Calendar. */
-function laidOut(text: string, { today, hour, asked, todos, calendar: { days }, gym: { store } }: World, now: number): Reading[] {
-  const laid = asked ? layDone(text, { today, now, date: asked }, store, days) : layLine(text, { today, now, evening: hour >= EVENING }, store, days)
+function laidOut(text: string, { today, hour, asked, on, todos, calendar: { days }, gym: { store } }: World, now: number): Reading[] {
+  // On a day that is over it was done then, as long as the words say that it is something one does.
+  const then = asked ?? (on && on < today && splitLine(text).length > 1 && splitLine(text).every(isDeed) ? on : null)
+  if (!then && on && on !== today) return []
+  const laid = then ? layDone(text, { today, now, date: then }, store, days) : layLine(text, { today, now, evening: hour >= EVENING }, store, days)
   // The night in it is asked about by Daily.
   if (!laid || laid.left.length) return []
   const past = allOf(laid).every((x) => x.past)
@@ -258,11 +268,12 @@ const todo: Reader = {
   id: 'todo', area: 'calendar', by: 'todos',
   read(text, world) {
     const { today, todos, calendar, gym: { store } } = world
+    const on = dayOf(world)
     const now = minutesNow()
     const several = laidOut(text, world, now)
     if (several.length) return several
     if (whyNot(text)) return []
-    const read = atNight(readTodo(text, today, now, { date: today }), text)
+    const read = atNight(readTodo(text, today, now, { date: on, ...(on < today ? { done: true } : {}) }), text)
     if (!read || !/\p{L}{2}/u.test(read.text)) return []
     const reading = (d: Draft, key: string, sure: number): Reading => ({
       key, sure, area: areaOf(d.kind), look: { is: 'plan', draft: d }, verb: d.past ? 'Log' : 'Add',
@@ -277,12 +288,12 @@ const todo: Reader = {
     const said = read.said.day || read.said.time
     // "17 november" in December is the one that was: that rather looks for something. A question does too.
     const far = isMark(text) || (!/20\d\d/.test(text) && (plan.date > addDays(today, 200) || (plan.past && plan.date < addDays(today, -13) && plan.kind === 'plain' && !read.said.time && !plan.minutes))) || /^(?:what|when|how|where|did i)\b/i.test(text.trim())
-    const out = [reading(plan, 'todo', far ? 0.3 : plan.past ? 0.86 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
+    const out = [reading(plan, 'todo', far || (on < today && !read.said.day && (!isDeed(text) || (plan.kind === 'meal' && !read.said.time))) ? 0.3 : plan.past ? 0.86 : said ? 0.85 : words === 1 && plan.role ? 0.2 : kindOf(text) !== 'plain' && words > 1 ? 0.65 : 0.3)]
 
     const tense = tenseOf(text)
     if (isMark(text) || tense === 'ahead' || plan.past) return out
     const past = tense === 'did'
-    const did = doneDraft(text, { today, now }, store, calendar.days)
+    const did = doneDraft(text, { today, now, date: on }, store, calendar.days)
     if (past) out[0].sure = 0.5
     if (!did) return out
     const { read: then, draft } = did
@@ -306,9 +317,10 @@ const NONES: [None, RegExp][] = [
 /** "no gym today", "skipped lunch": what the evening keeps as an answer is offered as that. */
 const none: Reader = {
   id: 'none', area: 'health', by: 'daily',
-  read(text, { today, daily }) {
+  read(text, world) {
+    const { today, daily } = world
     if (tenseOf(text) !== 'not' || splitLine(text).length > 1) return []
-    const date = dayAside(text, today)?.date ?? today
+    const date = dayAside(text, today)?.date ?? dayOf(world)
     const what = NONES.find(([, is]) => is.test(text))?.[0]
     if (!what || date > today || date < addDays(today, -2)) return []
     const title = noneOn(what, date, today).replace(/\.$/, '')
@@ -346,9 +358,10 @@ const SKY = new RegExp(`^(?:(?:it was|today was|had)\\s+)?(?:an?\\s+)?(rough|gre
 /** How the day was: "good day", or "rough day: the lab broke". */
 const sky: Reader = {
   id: 'sky', area: 'calendar', by: 'todos',
-  read(text, { today, todos, gym: { store } }) {
+  read(text, world) {
+    const { today, todos, gym: { store } } = world
     const aside = dayAside(text, today)
-    const date = aside?.date ?? today
+    const date = aside?.date ?? dayOf(world)
     const found = (aside?.rest ?? text).trim().match(SKY)
     if (!found) return []
     const word = { gray: 'grey', ok: 'okay' }[found[1].toLowerCase()] ?? found[1].toLowerCase()
@@ -433,11 +446,15 @@ const EATS = /^\s*(?:i\s+)?(?:had|ate|eaten)\b|\skhay[ai][\s.!]*$/i
 /** What you ate, by its words alone: in a line with other things it is kept, and its numbers can come later. */
 function mealIn(words: string, world: World): Read | null {
   const { today, daily, food } = world
-  const [p, more] = readLine(words, daily.knownOn(today))
+  const date = dayOf(world)
+  const [p, more] = readLine(words, daily.knownOn(date))
   if (more || p?.is !== 'meal' || p.ready || !(p.slot || foodOf(p.name) !== 'other' || EATS.test(words))) return null
+  const slot = p.slot === 'late' ? null : p.slot
   const hour = mealParts.find((m) => m.id === p.slot)?.at
   const at = hour === undefined ? minutesNow() : Math.min(minutesNow(), hour * 60)
-  return { key: 'meal', area: 'health', by: ['food'], title: upper(p.name), detail: 'a meal, its numbers can come later', sure: 0.85, look: { is: 'words', title: upper(p.name), note: 'Kept without numbers.' }, does: () => { food.keepNamed(p.name, timeOf(Math.floor(at / 5) * 5), today); return `${upper(p.name)}, kept without numbers.` } }
+  // On a day that is over it was at its usual hour, and not at this one.
+  const time = date === today ? timeOf(Math.floor(at / 5) * 5) : timeFor(food.meals, date, today, { slot }).time
+  return { key: 'meal', area: 'health', by: ['food'], title: upper(p.name), detail: `a meal${asideOf(date, today)}, its numbers can come later`, sure: 0.85, look: { is: 'words', title: upper(p.name), note: 'Kept without numbers.' }, does: () => { food.keepNamed(p.name, time, date); return `${upper(p.name)}, kept without numbers${asideOf(date, today)}.` } }
 }
 /**
  * "8200 steps, chai 20, wrote to kite labs": several things for several pages, each saved where it belongs and all of it taken
@@ -448,8 +465,10 @@ function readSeveral(text: string, world: World): Read | null {
   if (cut.length < 2 || cut.length > 12) return null
   // A day that stands in front is for all of them.
   const front = dayAside(cut[0], world.today)
-  const day = front && cut[0].toLowerCase().endsWith(front.rest.toLowerCase()) ? cut[0].slice(0, -front.rest.length) : ''
-  if (day) cut = cut.map((t, i) => (i ? day + t : t))
+  if (front && cut[0].toLowerCase().endsWith(front.rest.toLowerCase())) {
+    cut = [front.rest, ...cut.slice(1)]
+    world = { ...world, on: front.date }
+  }
   const groups: { by: Undoer; words: string; answer: boolean; is?: Read; firm: boolean }[] = []
   const nots: string[] = []
   for (const [i, words] of cut.entries()) {
@@ -472,7 +491,7 @@ function readSeveral(text: string, world: World): Read | null {
       // One of them has to be plainly what it is: "buy milk, eggs" is one thing.
       const firm = (clear && by !== 'todos') || tenseOf(words) === 'did'
       if (same && !alone) same.firm ||= firm
-      if (same && !alone) same.words += `, ${day && by === 'daily' ? words.slice(day.length) : words}`
+      if (same && !alone) same.words += `, ${words}`
       else groups.push({ by, words, ...(alone ? { is: alone } : {}), firm, answer: best?.look?.is === 'lead' && best.look.news && best.look.lead.touches.at(-1)?.way === 'reply' })
     }
   }
