@@ -1,7 +1,7 @@
 import type { Lead, Touch } from '../data/format'
 import { minutesOf } from '../health/workouts'
 import { readTodo } from '../todos/words'
-import { dayWords, FOLLOW, happen, isOpen, readLink, saidWay, siteOf, upper, WRITE } from './leads'
+import { dayWords, FOLLOW, followed, happen, isOpen, readLink, saidWay, siteOf, upper, WRITE } from './leads'
 import { stageOf, type KindId, type StageId } from './stages'
 import { isAsked } from '../words/ask'
 import { datesIn, type Part } from '../words/when'
@@ -25,6 +25,8 @@ export interface Read {
   touch?: Touch
   next?: { date: string; what: string }
   change?: { stage?: StageId; pay?: string; link?: string }
+  /** A letter you don't want to follow up. */
+  alone?: boolean
   /** Only the name was typed: open it. */
   open?: boolean
   /** Their name, and what will be saved, in words. */
@@ -78,6 +80,7 @@ const names = new Map<string, string[]>()
 const wordsIn = (name: string) => names.get(name) ?? (names.size > 2000 && names.clear(), names.set(name, tokens(name)).get(name)!)
 /** Words that many names have, so that one alone says nobody. */
 const COMMON = /^(?:labs?|studios?|company|co|inc|ltd|the|and|of|group|media|digital|agency|design|tech|health|works?|global|solutions?|systems?|partners|ventures|capital|india)$/
+const coreOf = (words: string[]) => (words.filter((w) => !COMMON.test(w)).join('') || words.join(''))
 /** How many letters two words differ by, as long as it is few. */
 function apart(a: string, b: string): number {
   if (Math.abs(a.length - b.length) > 2) return 3
@@ -94,12 +97,13 @@ function apart(a: string, b: string): number {
  * "splintr unit". It is only used where a sentence says that somebody is meant, and then it says so.
  */
 function nearTo(words: string[], leads: Lead[]): Who {
-  const joined = words.join('')
+  const core = coreOf(words)
   const fit = leads.filter((lead) => [lead.name, lead.person ?? ''].some((name) => {
     const own = wordsIn(name)
     if (words.some((w) => w.length > 3 && !COMMON.test(w)) && words.every((w) => own.includes(w))) return true
-    const first = own.slice(0, words.length).join('')
-    return joined.length >= 5 && [first, own.join('')].some((x) => apart(joined, x) <= (joined.length >= 7 ? 2 : 1))
+    const first = own.slice(0, words.length)
+    // "Pine Labs" is not Kite Labs: what many names have makes nobody the same.
+    return core.length >= 5 && [first, own].some((x) => apart(core, coreOf(x)) <= (core.length >= 7 ? 2 : 1))
   }))
   const open = fit.filter(isOpen)
   const list = open.length ? open : fit
@@ -189,6 +193,7 @@ const kindIn = (words: string): KindId => (INTERN.test(words) ? 'internship' : C
 /** The first of these after the first word is where a name ends and what it is about begins. */
 const ROLE = /^(?:interns?|internship|trainee|freelanc\w*|clients?|project|pilot|website|landing|contract|consult\w*|retainer|gig|growth|marketing|marketer|sales|sdr|bdr|gtm|product|design|designer|ui|ux|engineer\w*|developer|dev|software|frontend|backend|data|analyst|analytics|research\w*|content|copywrit\w*|writer|editor|social|community|founders?|chief|operations|ops|strategy|finance|business|manager|associate|assistant|lead|junior|senior|part-time|full-time|summer|winter|remote|video|seo|partnerships|hr|recruit\w*|job|role)$/i
 
+const isRole = (s: string) => s.trim().split(/\s+/).some((w) => ROLE.test(w))
 function fresh(text: string): Fresh | null {
   let rest = text
   let person: string | undefined
@@ -203,7 +208,6 @@ function fresh(text: string): Fresh | null {
     rest = rest.replace(inside[0], ' ')
   }
   const at = tidy(rest).match(/^([^,]+?)\s+(?:at|from|@)\s+(.+)$/i)
-  const isRole = (s: string) => s.split(/\s+/).some((w) => ROLE.test(w))
   if (at) {
     if (isRole(at[1])) role = at[1]
     else person ??= at[1]
@@ -231,7 +235,7 @@ function fresh(text: string): Fresh | null {
 
 const NAMES = { internship: 'an internship', client: 'a client', other: '' }
 function aboutFresh(f: Fresh): string {
-  return [f.role && `${f.role}${f.kind !== 'other' && !(f.kind === 'internship' ? INTERN : CLIENT).test(f.role) ? `, ${NAMES[f.kind]}` : ''}`, f.person && `with ${f.person}`, f.pay && `pays ${f.pay}`, f.link && `at ${siteOf(f.link)}`].filter(Boolean).join(', ')
+  return [f.role ? `${f.role}${f.kind !== 'other' && !(f.kind === 'internship' ? INTERN : CLIENT).test(f.role) ? `, ${NAMES[f.kind]}` : ''}` : NAMES[f.kind], f.person && `with ${f.person}`, f.pay && `pays ${f.pay}`, f.link && `at ${siteOf(f.link)}`].filter(Boolean).join(', ')
 }
 const stepText = (n: { date: string; what: string }, today: string) => `${n.what}, ${dayWords(n.date, today).replace(/^on /, '')}`
 
@@ -271,11 +275,21 @@ function turnedRound(text: string): string | null {
 }
 /** `on` is the day something was when its words don't say: today, or the day you are looking at. */
 export function read(typed: string, leads: Lead[], today: string, now: number, on = today): Read | Unread | null {
+  const alone = typed.replace(NOT_AGAIN, '')
+  const r = readLine(alone, leads, today, now, on)
+  if (!isRead(r) || r.touch?.way !== 'sent' || r.next) return r
+  if (alone !== typed) return { ...r, alone: true }
+  // A letter sets the next step by itself, and says so before it is saved.
+  const is = apply(r, today, '', '')
+  return is.next ? { ...r, ...(is.next !== r.lead?.next ? { next: is.next } : {}), says: is.next !== r.lead?.next ? `${r.says} Next: ${stepText(is.next, today)}.` : r.says } : r
+}
+const NOT_AGAIN = /[\s,;.]+(?:and\s+)?(?:no|without(?:\s+an?)?)\s+follow(?:\s+|-)?up\s*$/i
+function readLine(typed: string, leads: Lead[], today: string, now: number, on: string): Read | Unread | null {
   const text = typed.replace(/\s+/g, ' ').trim()
   if (tokens(text).join('').length < 2) return null
   if (isAsked(text)) return { why: 'That is a question, and nothing to write down.' }
   const said = turnedRound(text)
-  if (said) return read(said, leads, today, now, on)
+  if (said) return readLine(said, leads, today, now, on)
   const forced = text.match(/^(?:new|add)\s+(.+)$/i)
   if (forced) return start(forced[1], leads, today, now)
 
@@ -283,15 +297,15 @@ export function read(typed: string, leads: Lead[], today: string, now: number, o
   const then = tail(text, today, now)
   if (then) {
     const swapped = then.rest.match(/^(.+?)[\s,]+(?:wrote|written|sent|e-?mailed|mailed|messaged|pinged|applied)(?=$|\s)(.*)$/i)
-    const r = read(swapped && !SENT.test(then.rest) ? `wrote to ${swapped[1]}${swapped[2]}` : then.rest, leads, today, now, on)
+    const r = readLine(swapped && !SENT.test(then.rest) ? `wrote to ${swapped[1]}${swapped[2]}` : then.rest, leads, today, now, on)
     if (r && !isRead(r)) return r
     // Only the name stood before it: "kite labs, try again monday".
     if (r?.open && r.lead) return then.next ? { lead: r.lead, next: then.next, who: r.who, says: `${stepText(then.next, today)}.${instead(r.lead, today)}` } : { why: 'When? Add a day, like “friday” or “in 3 days”.' }
     if (r?.touch && !r.next && !r.change) {
       if (then.next) return { ...r, next: then.next, says: `${r.says} Next: ${stepText(then.next, today)}.${r.lead && apply(r, today, '', '').next ? instead(r.lead, today) : ''}` }
-      // Without a day it is asked for, right after the letter.
-      const { next } = apply(r, today, '', '')
-      if (r.touch.way === 'sent' && r.touch.date === today) return { ...r, says: next ? `${r.says} Next stays ${stepText(next, today)}.` : `${r.says} Then it asks when to follow up.` }
+      // Without a day it is the usual one, and what is planned already stays.
+      const next = r.lead?.next && apply(r, today, '', '').next
+      if (r.touch.way === 'sent' && r.touch.date === today) return next ? { ...r, says: `${r.says} Next stays ${stepText(next, today)}.` } : r
     }
   }
   const other = moved(text, leads, today, now)
@@ -472,7 +486,7 @@ function moved(text: string, leads: Lead[], today: string, now: number): Read | 
   const { next } = who.lead
   if (!clear) return !to && !by ? { why: 'To when? Add a day, like “to friday 5pm”.' } : null
   if (!next && (!kind || by)) return { why: `Nothing is planned with ${who.lead.name} yet. Write what it is behind the name, like “call friday 4pm”.` }
-  const [, base, hour] = next?.what.match(/^(.*?)( (?:at|around) \d{1,2}(?::\d\d)? [AP]M| in the (?:morning|afternoon|evening)|(?: late)? at night)?$/) ?? []
+  const [, base, hour] = next?.what.match(HOURED) ?? []
   const word = (w: string) => w.toLowerCase().replace(/^follow.?up$/, 'follow up').replace('meeting', 'meet')
   const same = !!next && (!kind || word(base).includes(word(kind)))
   const date = by ? ahead(`in ${by}`, next!.date, 0).date! : when!.day || !next || next.date < today ? when!.date! : next.date
@@ -481,6 +495,18 @@ function moved(text: string, leads: Lead[], today: string, now: number): Read | 
   return { lead: who.lead, next: is, who: who.lead.name, says: `${stepText(is, today)}.${was}${who.near ? NEW : ''}` }
 }
 const instead = (l: Lead, today: string) => (l.next ? ` Instead of ${l.next.what === FOLLOW ? 'the follow-up' : quoted(l.next.what)} ${l.next.date < today ? `planned ${dayWords(l.next.date, today)}` : dayWords(l.next.date, today)}.` : '')
+
+/** Only a day, or an hour, while one of them stands in front: their step, on that day. */
+export function dayFor(typed: string, lead: Lead, today: string, now: number): Read | null {
+  if (!isOpen(lead) || typed.trim().length < 3) return null
+  const when = ahead(typed.replace(/^\s*(?:later|until|till|on|to)\s+/i, ''), today, now)
+  if (!when.date || when.rest || when.date < today) return null
+  const planned = lead.next?.what ?? (lead.stage === 'write' ? WRITE : FOLLOW)
+  const [, base, hour] = planned.match(HOURED) ?? [, planned]
+  const next = { date: when.day || !lead.next || lead.next.date < today ? when.date : lead.next.date, what: `${base}${hourOf(when) || (hour ?? '')}`.slice(0, 200) }
+  return { lead, next, who: lead.name, says: `${stepText(next, today)}.` }
+}
+const HOURED = /^(.*?)( (?:at|around) \d{1,2}(?::\d\d)? [AP]M| in the (?:morning|afternoon|evening)|(?: late)? at night)?$/
 
 /** A letter or a talk, with someone who is there or someone new. */
 function happened(words: string, way: 'sent' | 'met', date: string, object: string, leads: Lead[], today: string): Read | Unread | null {
@@ -497,11 +523,34 @@ function happened(words: string, way: 'sent' | 'met', date: string, object: stri
     const { off } = happen(who.lead, touch, today)
     return { lead: who.lead, touch, who: who.lead.name, says: `${did}${off ? ` ${off.what} for ${dayWords(off.date, today).replace(/^on /, '')} goes.` : ''}${who.near ? NEW : ''}` }
   }
-  const f = fresh(name)
+  const { known, said } = aboutNew(rest, object)
+  // "Growth Loop" is a name, and behind a comma "growth intern" is what it is about.
+  const f = fresh(`${name}${known.length ? `, ${known.join(', ')}` : ''}`)
   if (!f) return null
   const about = aboutFresh(f)
-  return { lead: null, fresh: f, touch, who: f.name, says: `New${about ? `: ${about}` : ''}. ${did}` }
+  const own: Touch = { date, way, ...(said ? { text: said } : {}) }
+  return { lead: null, fresh: { ...f, kind: kindIn(`${words} ${object}`) }, touch: own, who: f.name, says: `New${about ? `: ${about}` : ''}. ${saidWay[way]} ${dayWords(date, today)}${said ? `: ${quoted(said)}` : ''}.` }
 }
+/** Behind the name of someone new: what it is about, what it pays and with whom is known from then on, and the rest is what was said. */
+function aboutNew(rest: string[], object: string): { known: string[]; said: string } {
+  const [known, said] = [[] as string[], [] as string[]]
+  const place = object.match(/^for\s+(?:an?\s+|the\s+)?(.+)$/i)
+  if (place && isRole(place[1])) known.push(place[1])
+  else if (object) said.push(object)
+  for (const piece of rest.map(tidy).filter(Boolean)) {
+    const own = tidy(piece.replace(/^(?:for|as|about|regarding)\s+(?:an?\s+|the\s+|my\s+|their\s+)?|^an?\s+/i, ''))
+    const { rest: left, pay } = takePay(` ${own}`)
+    // "about the pilot" is what the letter said as well.
+    const told = /^(?:about|regarding|that|saying|asking|again)\b/i.test(piece)
+    const thing = !!tidy(left) && tidy(left).split(' ').length < 6 && isRole(left) && !TOLD.test(own)
+    if (told) { said.push(tidy(piece.replace(/^(?:about|that|saying)\s+/i, ''))); if (thing && !/^(?:about|regarding)\s+(?:the|my|their|our)\b/i.test(piece)) known.push(own) }
+    else if (thing || (pay && !tidy(left)) || /^(?:with|person|contact)\s+\p{L}|^(?:https?:|www\.)/iu.test(piece)) known.push(/^(?:with|person|contact)\s/i.test(piece) ? `(${piece.replace(/^\w+\s+/, '')})` : own)
+    else said.push(piece)
+  }
+  return { known, said: upper(said.join(', ')) }
+}
+/** What was in the letter, and no place there: "sent my design samples", "asked for the marketing one". */
+const TOLD = /^(?:sent|asked|asking|told|said|shared|offered|offering|attached|with|my|our|their|his|her|two|three|four|five|\d+\s+\w+s)\b/i
 function turned(lead: Lead, stage: StageId, rest: string, today: string, now: number, on: string): Read {
   const paid = takePay(` ${rest}`)
   const pay = stage === 'offer' && rest ? (paid.pay ?? (/\d/.test(rest) && !/[,]/.test(rest) ? rest.replace(/^of\s+/i, '') : undefined)) : undefined
@@ -547,6 +596,7 @@ export function apply(r: Read, today: string, at: string, id: string): Lead {
   const base: Lead = r.lead ?? { id, name: r.fresh!.name, ...without(r.fresh!, 'name'), stage: 'write', next: null, touches: [], created: at, changed: at }
   let is = r.touch ? happen(base, r.touch, today).is : base
   is = { ...is, ...r.change, ...(r.next ? { next: r.next } : {}), changed: at }
+  if (r.touch && !r.next && !r.alone) is = followed(is, r.touch, today)
   return stageOf(is.stage).closed ? { ...is, next: null } : is
 }
 const without = <T extends object, K extends keyof T>(x: T, key: K): Omit<T, K> => {

@@ -4,9 +4,9 @@ import { DAYS } from '../health/useDays'
 import { clamp } from '../motion'
 import { inOrder, startOf, type Way } from './leads'
 
-/* Where a thread runs and what hangs on it. Only numbers: Cord.tsx draws them, OutreachWorld.tsx says where they stand. */
+/* Where a cord runs and what hangs on it. Only numbers: Cord.tsx draws them. */
 
-/** As many days as are still to come, behind the same 28 as in the bars. */
+/** As many days as are still to come, behind the last 28. */
 export const AHEAD = 14
 export const ALL = DAYS + AHEAD
 export interface Axis {
@@ -25,7 +25,6 @@ export function axisFor(width: number, today: string, back: number): Axis {
   return { from, width, step, today, now: (DAYS + back - 0.5) * step }
 }
 export const xOf = (a: Axis, date: string) => (daysBetween(a.from, date) + 0.5) * a.step
-export const dateAt = (a: Axis, x: number) => addDays(a.from, clamp(Math.floor(x / a.step), 0, ALL - 1))
 
 export interface Knot {
   /** Which of its touches it is. */
@@ -37,8 +36,8 @@ export interface Knot {
   y: number
 }
 /** What hangs on a thread. Several of one day hang under each other, like beads. */
-export function knotsOf(l: Lead, a: Axis, slim: boolean): Knot[] {
-  const [first, next] = slim ? [5, 4.5] : [11, 9]
+export function knotsOf(l: Lead, a: Axis, slim: boolean, large = false): Knot[] {
+  const [first, next] = large ? [24, 15] : slim ? [5, 4.5] : [11, 9]
   const count = new Map<string, number>()
   return inOrder(l.touches).flatMap((t) => {
     const x = xOf(a, t.date)
@@ -47,7 +46,7 @@ export function knotsOf(l: Lead, a: Axis, slim: boolean): Knot[] {
     const key = `${t.date}${side}`
     const nth = count.get(key) ?? 0
     count.set(key, nth + 1)
-    return [{ i: t.i, way: t.way, date: t.date, x: x + (side ? 0 : nth * 5), y: side * (first + Math.min(nth, 2) * next) }]
+    return [{ i: t.i, way: t.way, date: t.date, x: x + (side ? 0 : nth * (large ? 13 : 5)), y: side * (first + Math.min(nth, 2) * next) }]
   })
 }
 
@@ -70,7 +69,7 @@ const [TURN, POINT] = [30, 3]
 /** Moves everything on the way: the thread gives where it was touched, and its ends stay where they are. */
 export type Bend = (x: number) => number
 /** The strands of a thread. Where both write they wind round each other, elsewhere they lie on one line. */
-export function strands(from: number, to: number, live: (x: number) => number, high: number, bend: Bend | null): string[] {
+export function strands(from: number, to: number, live: (x: number) => number, high: number, bend: Bend | null, turn = TURN): string[] {
   const out: string[] = Array.from({ length: STRANDS }, () => '')
   if (to - from < 1) return out
   const n = Math.max(2, Math.round((to - from) / POINT))
@@ -79,7 +78,7 @@ export function strands(from: number, to: number, live: (x: number) => number, h
     const wide = high * live(x)
     const off = bend ? bend(x) : 0
     for (let s = 0; s < STRANDS; s++) {
-      const y = off + (wide > 0.05 ? wide * Math.sin((x / TURN + s / STRANDS) * 2 * Math.PI) : 0)
+      const y = off + (wide > 0.05 ? wide * Math.sin((x / turn + s / STRANDS) * 2 * Math.PI) : 0)
       out[s] += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(2)}`
     }
   }

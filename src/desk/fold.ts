@@ -3,6 +3,7 @@ import type { Stage } from '../layout'
 import { HEAD } from '../layout'
 import { lerp } from '../motion'
 import { deskPlaces } from '../health/places'
+import { bandOf } from '../outreach/lay'
 import { BAND } from '../patterns/places'
 
 /*
@@ -19,6 +20,8 @@ export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
+  // One of them stands across the whole window, with everyone else under it.
+  if (id === 'outreach') return { band: bandOf(s, laid), wide: 0, tall: 0 }
   // The drawer stands on the foot of the window.
   if (id === 'later') return { band: HEAD, wide: WORDS, tall: s.h }
   return { band: HEAD, wide: WORDS, tall: id === 'wall' ? 292 : free.bottom + 6 }

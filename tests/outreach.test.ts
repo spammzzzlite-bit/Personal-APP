@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Lead, Todo, Touch } from '../src/data/format'
 import { problemWith } from '../src/data/format'
-import { dueOf, factLine, finds, happen, headline, ordered, perDay, plannedText, readLink, startOf, statusOf, todoFor, todoOf } from '../src/outreach/leads'
-import { apply, isRead, read, stepFrom } from '../src/outreach/read'
+import { answersOf, dueOf, factLine, finds, followed, groupsOf, happen, laterOf, ordered, plannedText, readLink, startOf, statusOf, stepWords, todoFor, todoOf } from '../src/outreach/leads'
+import { bandOf, frontAxis, layWords, slotsOf } from '../src/outreach/lay'
+import { apply, dayFor, isRead, read, stepFrom } from '../src/outreach/read'
 import { seedOutreach } from './seed-outreach'
 
 const today = '2026-12-17' // a Thursday
@@ -102,8 +103,8 @@ describe('a letter, and what comes after it', () => {
   })
   it('keeps the words that plan nothing', () => {
     expect(got('wrote to nova about the follow up plan')).toMatchObject({ touch: { text: 'The follow up plan' } })
-    expect(got('wrote to nova about the follow up plan').next).toBeUndefined()
-    expect(got('wrote to nova, follow up').says).toBe('You wrote today. Then it asks when to follow up.')
+    expect(got('wrote to nova, no follow up').next).toBeUndefined()
+    expect(saved('wrote to nova, no follow up').next).toBeNull()
   })
   it('a part of the day is no exact hour', () => expect(got('nova call friday afternoon').next).toEqual({ date: '2026-12-18', what: 'Call in the afternoon' }))
 })
@@ -167,9 +168,7 @@ describe('the order and the words', () => {
   it('first what waits for you', () => expect(ordered(some, today).map((l) => l.id)).toEqual(['p', 't', 'w', 'f', 'q']))
   it('due', () => expect(some.map((l) => dueOf(l, today)?.what ?? null)).toEqual([null, 'Write to them', 'Follow up', null, 'Follow up']))
   it('says it', () => {
-    expect(headline(some, today)).toBe('3 to write to today')
-    expect(headline([some[0]], today)).toBe('No one waits for you')
-    expect(factLine(some, today)).toBe('5 open, no answers in 4 weeks.')
+    expect(factLine(some, today)).toBe('In 4 weeks: 1 letter, no answer yet.')
     expect([statusOf([], today), statusOf(some, today), statusOf([some[0]], today), statusOf([lead('x', 'X', { stage: 'no' })], today)]).toEqual(['No one yet', '3 to write to', '1 open', 'None open'])
     expect([plannedText('2026-12-14', today), plannedText('2026-12-16', today), plannedText('2026-12-02', today), plannedText(today, today)]).toEqual(['planned for Monday', 'planned for yesterday', 'planned for Wed, Dec 2', 'for today'])
   })
@@ -204,6 +203,100 @@ describe('invented data', () => {
   it('has everything', () => {
     expect(seeded.length).toBe(9)
     expect(new Set(seeded.map((l) => l.stage)).size).toBe(6)
-    expect(perDay(seeded).size).toBeGreaterThan(12)
+  })
+})
+
+describe('someone new keeps all that was said', () => {
+  type Is = [name: string, role: string | undefined, kind: string, pay?: string, text?: string, person?: string]
+  it.each<[string, Is]>([
+    ['wrote to Morph, growth intern', ['Morph', 'Growth intern', 'internship']],
+    ['applied to Springer Capital, intern', ['Springer Capital', 'Intern', 'internship']],
+    ['applied to X, intern', ['X', 'Intern', 'internship']],
+    ['sent proposal to Orbit, landing page 15k', ['Orbit', 'Landing page', 'client', '15k', 'Proposal']],
+    ['wrote to Dandelion for a growth internship', ['Dandelion', 'Growth internship', 'internship']],
+    ['applied to Zepto as product intern', ['Zepto', 'Product intern', 'internship']],
+    ['applied to razorpay, product intern, 40k a month', ['Razorpay', 'Product intern', 'internship', '40k a month']],
+    ['emailed Humming Studio, freelance video editor', ['Humming Studio', 'Freelance video editor', 'client']],
+    ['messaged Tern, seo project, 8k', ['Tern', 'Seo project', 'client', '8k']],
+    ['wrote to Nila at Morph, growth intern', ['Morph', 'Growth intern', 'internship', undefined, undefined, 'Nila']],
+    ['wrote to Morph, growth intern, with Nila', ['Morph', 'Growth intern', 'internship', undefined, undefined, 'Nila']],
+    ['applied for growth intern at Blinkit', ['Blinkit', 'Growth intern', 'internship']],
+    ['mailed Saffron Works, founder’s office intern', ['Saffron Works', 'Founder’s office intern', 'internship']],
+    ['pinged Quill, content writer, $12 an hour', ['Quill', 'Content writer', 'other', '$12 an hour']],
+    ['sent my cv to Heron, summer intern', ['Heron', 'Summer intern', 'internship', undefined, 'My cv']],
+    ['sent a pitch to Blue Finch, website redesign', ['Blue Finch', 'Website redesign', 'client', undefined, 'A pitch']],
+    ['wrote to Harbour Co, landing page, they sell boats', ['Harbour Co', 'Landing page', 'client', undefined, 'They sell boats']],
+    ['wrote to Cedar about their sign-up page', ['Cedar', undefined, 'other', undefined, 'Their sign-up page']],
+    ['wrote to Cedar, sent two samples', ['Cedar', undefined, 'other', undefined, 'Sent two samples']],
+    ['wrote to Cedar, asked for the marketing lead', ['Cedar', undefined, 'other', undefined, 'Asked for the marketing lead']],
+    ['dmed Pine Labs, marketing intern yesterday', ['Pine Labs', 'Marketing intern', 'internship']],
+    ['applied to Atlas growth intern', ['Atlas', 'Growth intern', 'internship']],
+    ['talked with Birch Studio, retainer 20k a month', ['Birch Studio', 'Retainer', 'client', '20k a month']],
+    ['wrote to Elm: data analyst intern', ['Elm', 'Data analyst intern', 'internship']],
+    ['wrote to Fir - ux research intern', ['Fir', 'Ux research intern', 'internship']],
+    ['texted Oak, consulting gig', ['Oak', 'Consulting gig', 'client']],
+    ['written to Maple, sales intern, follow up in 5 days', ['Maple', 'Sales intern', 'internship']],
+  ])('%s', (t, [name, role, kind, pay, text, person]) => {
+    const l = saved(t)
+    expect([l.name, l.role, l.kind, l.pay, l.touches[0].text, l.person]).toEqual([name, role, kind, pay, text, person])
+  })
+})
+
+describe('a letter sets the next step by itself', () => {
+  it('and says so before it is saved', () => {
+    expect(got('wrote to Morph, growth intern').says).toBe('New: Growth intern. You wrote today. Next: Follow up, Mon, Dec 21.')
+    expect(saved('wrote to Morph').next).toEqual({ date: '2026-12-21', what: 'Follow up' })
+  })
+  it('not over something that is planned, for someone closed, or for one from long ago', () => {
+    const l = lead('a', 'A', { stage: 'written' })
+    expect(followed({ ...l, next: { date: '2026-12-18', what: 'Call' } }, { way: 'sent', date: today }, today).next!.what).toBe('Call')
+    expect([followed({ ...l, stage: 'no' }, { way: 'sent', date: today }, today).next, followed(l, { way: 'sent', date: '2026-12-10' }, today).next, followed(l, { way: 'met', date: today }, today).next]).toEqual([null, null, null])
+  })
+  it.each<[string, { date: string; what: string } | null]>([['friday', { date: '2026-12-18', what: 'Call at 4 PM' }], ['in 5 days', { date: '2026-12-22', what: 'Call at 4 PM' }], ['monday 6pm', { date: '2026-12-21', what: 'Call at 6 PM' }], ['later monday', { date: '2026-12-21', what: 'Call at 4 PM' }], ['friday they called', null], ['thanks', null]])('only a day moves it: %s', (t, next) => {
+    expect(dayFor(t, lead('a', 'A', { next: { date: today, what: 'Call at 4 PM' } }), today, now)?.next ?? null).toEqual(next)
+  })
+  it('later is a few days on, and not for what is still to come', () => {
+    expect(laterOf(lead('a', 'A', { next: { date: '2026-12-14', what: 'Answer their offer' } }), today)).toEqual({ date: '2026-12-20', what: 'Answer their offer' })
+    expect(laterOf(lead('a', 'A', { next: { date: '2026-12-19', what: 'Call' } }), today)).toBeNull()
+  })
+})
+
+describe('who stands where', () => {
+  const wrote = (date: string, way: Touch['way'] = 'sent') => ({ touches: [{ date, way }] })
+  const some = [lead('q', 'Quiet', wrote('2026-12-10')), lead('w', 'Write', { stage: 'write' }), lead('p', 'Past', { next: { date: '2026-12-14', what: 'Follow up' }, ...wrote('2026-12-08') }), lead('f', 'Friday', { next: { date: '2026-12-18', what: 'Call' } }), lead('h', 'Heard', wrote('2026-12-01', 'reply')), lead('x', 'Gone', { stage: 'no' })]
+  it('everyone once', () => {
+    const g = groupsOf(some, today)
+    expect([g.today, g.next, g.rest].map((l) => l.map((x) => x.id))).toEqual([['p'], ['f'], ['h', 'w', 'q']])
+  })
+  it('the step in words', () => expect(some.map((l) => Object.values(stepWords(l, today)).filter(Boolean).join(', '))).toEqual(['They haven’t answered, you wrote on Dec 10', 'Write to them', 'Follow up, they haven’t answered since Dec 8', 'Call, tomorrow', 'They answered, on Dec 1', 'No']))
+  it('the answers that fit it', () => {
+    const of = (what: string) => answersOf(lead('a', 'A', { next: { date: today, what } }), today)
+    expect([of('Answer their offer')[0].name, of('Follow up')[0].name, of('Hand in the task')[0].name, of('Call at 4 PM').find((a) => a.main)!.name]).toEqual(['I answered', 'I wrote', 'I sent it', 'We talked'])
+    expect(answersOf(some[1], today).map((a) => a.key)).toEqual(['1'])
+  })
+  it('kinds apart, when there are several', () => expect(factLine([lead('a', 'A', { kind: 'internship', ...wrote(today) }), lead('b', 'B', { kind: 'client', ...wrote(today, 'reply') })], today)).toBe('In 4 weeks. Internships: 1 letter, no answer yet. Clients: no letters, 1 answer.'))
+  it('columns', () => expect([[2, 3, 3], [5, 2], [9], []].map(slotsOf)).toEqual([[1, 1, 1], [2, 1], [3], []]))
+})
+
+describe('the words around the cord', () => {
+  const axis = { now: 1000, width: 1500 }
+  const knot = (i: number, way: Touch['way'], x: number, long = 80) => ({ i, way, x, long })
+  it('never stand over one another, and reach their knot', () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const knots = Array.from({ length: 14 }, (_, i) => knot(i, (['sent', 'reply', 'met', 'note'] as const)[(i * seed) % 4], (i * 73 * seed) % 1000))
+      const all = layWords(knots, axis, 1100)
+      for (const up of [true, false]) {
+        const side = all.filter((w) => w.up === up).sort((a, b) => a.left - b.left)
+        side.slice(1).forEach((w, i) => expect(w.left).toBeGreaterThanOrEqual(side[i].left + side[i].width))
+        if (!up) side.forEach((w) => expect(w.left + w.width).toBeLessThanOrEqual(1100))
+      }
+      for (const w of all) { const { x } = knots[w.i]; expect(x >= w.left && x <= w.left + w.width).toBe(true) }
+    }
+  })
+  it('the last ones first', () => expect(layWords([knot(0, 'sent', 500), knot(1, 'sent', 540)], axis, null).map((w) => w.i)).toEqual([1, 0]))
+  it('today stays where it is, whoever is in front', () => {
+    const at = [lead('a', 'A', { created: `${today}T10:00:00` }), lead('b', 'B', { created: '2026-11-01T10:00:00' }), lead('c', 'C', { next: { date: '2027-01-08', what: 'Call' } })].map((l) => frontAxis(1536, l, today))
+    expect(Math.max(...at.map((a) => a.now)) - Math.min(...at.map((a) => a.now))).toBeLessThan(16)
+    expect(bandOf({ h: 778 }, false)).toBeLessThan(520)
   })
 })

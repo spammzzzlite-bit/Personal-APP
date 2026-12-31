@@ -10,257 +10,6 @@
   --pill: var(--area);
   --pill-text: var(--on-area);
 }
-.of-outreach .bar-solid.three {
-  opacity: 1;
-  background: linear-gradient(to top, var(--mine) 0%, var(--mine) calc(var(--one) * 100%), var(--theirs) calc(var(--one) * 100%), var(--theirs) calc(var(--two) * 100%), var(--m4) calc(var(--two) * 100%), var(--m4) 100%);
-}
-.of-outreach .bar-day[data-later] .bar-solid.three {
-  opacity: 0.28;
-}
-
-/* The words above the threads */
-.sorts {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  height: 32px;
-  color: var(--mute);
-  font-size: 14.5px;
-}
-.sorts > div {
-  display: flex;
-  pointer-events: auto;
-}
-.sorts > div + div {
-  margin-left: 11px;
-  padding-left: 10px;
-  border-left: 1px solid var(--edge);
-}
-.sorts > div > button {
-  display: flex;
-  gap: 6px;
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-weight: 600;
-  line-height: 30px;
-  white-space: nowrap;
-  transition: background 0.14s;
-}
-.sorts i {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
-}
-.sorts > div > button:hover {
-  color: var(--on-desk);
-}
-.sorts > div > button[aria-pressed='true'] {
-  background: var(--on-desk);
-  color: var(--desk);
-}
-.sorts-find {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 116px;
-  height: 32px;
-  margin-left: auto;
-  padding: 0 7px 0 10px;
-  border-radius: 9px;
-  box-shadow: inset 0 0 0 1px var(--edge);
-  cursor: text;
-  pointer-events: auto;
-  transition:
-    width 0.2s var(--ease),
-    box-shadow 0.14s;
-}
-.sorts-find:focus-within,
-.sorts-find[data-on] {
-  width: 196px;
-  background: var(--panel);
-  color: var(--on-desk);
-}
-.sorts-find:focus-within {
-  box-shadow: inset 0 0 0 2px var(--on-desk);
-}
-.sorts-find input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: 500 14.5px 'Instrument Sans Variable', sans-serif;
-  outline: none;
-  user-select: text;
-}
-.sorts-find input::placeholder {
-  color: var(--mute);
-  opacity: 1;
-}
-.sorts-find button {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-}
-
-/* The days they run through */
-.thread-days {
-  position: absolute;
-}
-.thread-days > i {
-  position: absolute;
-}
-.day-line {
-  top: 26px;
-  bottom: 0;
-  width: 1px;
-  background: var(--rule);
-}
-.day-line span {
-  position: absolute;
-  top: -24px;
-  color: var(--mute);
-  font-size: 13px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.day-now,
-.day-held {
-  position: absolute;
-  top: 24px;
-  bottom: 0;
-  width: 1.5px;
-  margin-left: -0.75px;
-  background: var(--area);
-}
-.day-held {
-  background: none;
-  border-left: 1.5px dashed var(--area);
-}
-.day-now b,
-.day-held b {
-  position: absolute;
-  top: -24px;
-  left: 0;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 7px;
-  background: var(--area);
-  color: var(--on-area);
-  font: 650 13px/22px 'Instrument Sans Variable', sans-serif;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.day-held b {
-  background: var(--on-desk);
-  color: var(--desk);
-}
-.day-band {
-  top: 26px;
-  bottom: 0;
-  border-radius: 6px;
-  background: color-mix(in oklab, var(--slot) 70%, transparent);
-}
-.day-over {
-  position: absolute;
-  top: 0;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 7px;
-  box-shadow: inset 0 0 0 1px var(--edge);
-  color: var(--on-desk);
-  font: 600 13px/22px 'Instrument Sans Variable', sans-serif;
-  white-space: nowrap;
-}
-.day-over[data-on] {
-  background: var(--on-desk);
-  color: var(--desk);
-}
-
-/* The threads */
-.threads {
-  position: absolute;
-  overflow: auto;
-  overflow-x: hidden;
-  scrollbar-width: none;
-}
-.threads[data-scroll] {
-  pointer-events: auto;
-  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
-  animation: more 1s linear;
-  animation-timeline: scroll(self);
-}
-.threads > div {
-  position: relative;
-}
-.lead-row {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transition:
-    transform 0.34s var(--ease),
-    height 0.34s var(--ease);
-}
-.lead-name {
-  position: absolute;
-  inset: 0 auto 0 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 0 8px 0 12px;
-  border-radius: 9px;
-  color: var(--mute);
-  text-align: left;
-  pointer-events: auto;
-}
-.lead-name b,
-.lead-name span {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lead-name b {
-  color: var(--on-desk);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.lead-row[data-due] .lead-name b {
-  font-weight: 700;
-}
-.lead-name span {
-  font-size: 13.5px;
-  line-height: 18px;
-}
-.lead-row[data-near] .lead-name {
-  background: var(--slot);
-}
-.lead-name:focus-visible {
-  outline-offset: -3px;
-}
-.lead-row[data-as='slim'] .lead-name b {
-  color: var(--mute);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.lead-row[data-as='slim'] .lead-name:hover b {
-  color: var(--on-desk);
-}
-.lead-thread {
-  position: absolute;
-  top: 0;
-}
 .cord {
   position: relative;
 }
@@ -296,10 +45,6 @@
 .cord:not([data-due]) .strand,
 .cord:not([data-due]) .begins {
   opacity: 0.5;
-}
-.lead-row[data-near] .strand,
-.lead-row[data-as='open'] .strand {
-  opacity: 1 !important;
 }
 .cord[data-shut] .strand {
   stroke: var(--mute);
@@ -345,8 +90,7 @@ path.ends {
 .knot[data-back] {
   opacity: 0.2;
 }
-.knot[data-lit] circle,
-.knot[data-day] circle {
+.knot[data-lit] circle {
   stroke: var(--on-desk);
   stroke-width: 2;
 }
@@ -360,14 +104,10 @@ path.ends {
   stroke-width: 1.8;
 }
 .cord:has(.knob:hover) .open-knot circle,
-.cord:has(.knob:focus-visible) .open-knot circle,
-[data-held] .open-knot circle {
+.cord:has(.knob:focus-visible) .open-knot circle {
   fill: var(--area-tint);
 }
 /* What is being typed is there as a trial, before it is saved. */
-.lead-row[data-trial] .lead-name {
-  background: var(--slot);
-}
 .knot[data-trial] circle,
 .open-knot[data-trial] circle {
   fill: var(--desk) !important;
@@ -392,198 +132,11 @@ path.ends {
   outline-width: 2.5px;
   outline-offset: -5px;
 }
-.cord-end {
-  position: absolute;
-  width: 16px;
-  height: 16px;
-}
-.next-words {
-  position: absolute;
-  display: flex;
-  gap: 7px;
-  height: 20px;
-  color: var(--mute);
-  font-size: 13.5px;
-  line-height: 20px;
-  white-space: nowrap;
-}
-.next-words[data-flip] {
-  justify-content: flex-end;
-}
-.next-words b {
-  overflow: hidden;
-  color: var(--on-desk);
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-.next-words i {
-  flex: none;
-  font-style: normal;
-}
-.next-none {
-  position: absolute;
-  height: 26px;
-  padding: 0 7px;
-  border-radius: 7px;
-  color: var(--mute);
-  font-size: 13.5px;
-  line-height: 26px;
-  opacity: 0;
-  pointer-events: auto;
-  transition: opacity 0.14s;
-}
-.lead-row[data-near] .next-none,
-.lead-row:hover .next-none,
-.lead-row[data-as='open'] .next-none,
-.next-none:focus-visible {
-  opacity: 1;
-}
-.next-none:hover {
-  background: var(--slot);
-  color: var(--on-desk);
-}
-[data-holding] .next-words,
-[data-holding] .lead-words {
-  opacity: 0.25;
-}
-[data-held] .next-words {
-  opacity: 0 !important;
-}
-.threads-foot,
-.threads-none {
-  position: absolute;
-  top: 0;
-  left: 12px;
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  height: 34px;
-  color: var(--mute);
-  font-size: 14px;
-  white-space: nowrap;
-}
-.threads-none {
-  height: 60px;
-  font-size: 16px;
-}
-.threads-none .quiet {
-  color: var(--on-desk);
-  pointer-events: auto;
-}
-.threads-foot button {
-  height: 28px;
-  margin-left: -8px;
-  padding: 0 8px;
-  border-radius: 7px;
-  font-weight: 600;
-  pointer-events: auto;
-}
-.threads-foot button:hover {
-  background: var(--slot);
-  color: var(--on-desk);
-}
-/* What was said, beside its knot */
-.lead-words {
-  position: absolute;
-  z-index: 3;
-  width: 340px;
-  padding: 9px 13px 11px;
-  border-radius: 11px;
-  background: var(--panel);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 10px 30px rgb(0 0 0 / var(--lift));
-  color: var(--on-desk);
-  font-size: 14.5px;
-  line-height: 20px;
-  animation: fade 0.12s;
-}
-.lead-words[data-up] {
-  transform: translateY(-100%);
-}
-.lead-words b {
-  font-weight: 650;
-}
-.lead-words i {
-  margin-left: 8px;
-  color: var(--mute);
-  font-size: 13.5px;
-  font-style: normal;
-}
-.lead-words p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 2px 0 0;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
 
 /* One of them, open */
-.lead-row[data-as='open'] {
-  z-index: 2;
-}
-.lead-row[data-as='open']::before {
-  content: '';
-  position: absolute;
-  inset: 3px 0 5px;
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.lead-row[data-as='open'] .knot[data-way='met'] circle,
-.lead-row[data-as='open'] .open-knot circle {
-  fill: var(--panel);
-}
-.lead-title {
-  position: absolute;
-  top: 14px;
-  left: 6px;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  width: 244px;
-  height: 36px;
-}
-.lead-title input {
-  flex: 1;
-  min-width: 0;
-  height: 36px;
-  margin: 0;
-  padding: 0 6px 0 10px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--on-desk);
-  font: 650 20px 'Bricolage Grotesque Variable', sans-serif;
-  text-overflow: ellipsis;
-  outline: none;
-  pointer-events: auto;
-  user-select: text;
-}
-.lead-title input:hover {
-  background: var(--slot);
-}
-.lead-title input:focus {
-  background: none;
-  box-shadow: inset 0 0 0 2px var(--on-desk);
-}
-.lead-title .bubble-close {
-  margin: 0;
-  color: var(--mute);
-  pointer-events: auto;
-}
-.story-now {
-  position: absolute;
-  top: 4px;
-  width: 1.5px;
-  height: 58px;
-  margin-left: -0.75px;
-  background: var(--area);
-}
 .story {
   position: absolute;
-  inset: 66px 16px 16px;
+  inset: 16px 12px 18px;
   animation: fade 0.2s;
   pointer-events: auto;
 }
@@ -593,7 +146,7 @@ path.ends {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 250px;
+  width: 330px;
 }
 .story-known dl {
   margin: 0;
@@ -601,13 +154,13 @@ path.ends {
 .story-known dl > div {
   display: flex;
   align-items: center;
-  height: 29px;
+  height: 33px;
 }
 .story-known dt {
   flex: none;
-  width: 48px;
+  width: 62px;
   color: var(--mute);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .story-known dd {
   display: flex;
@@ -616,7 +169,7 @@ path.ends {
   margin: 0;
 }
 .story-known .fact {
-  max-width: 190px;
+  max-width: 250px;
   height: 26px;
   padding: 0 8px;
   border-radius: 7px;
@@ -673,7 +226,7 @@ path.ends {
 }
 .story-said {
   position: absolute;
-  inset: 0 0 0 256px;
+  inset: 0 0 0 370px;
   display: flex;
   flex-direction: column;
 }
@@ -735,12 +288,6 @@ path.ends {
 }
 .story-ways .act:disabled {
   opacity: 0.45;
-}
-.story-when {
-  margin-right: 4px;
-  color: var(--mute);
-  font-size: 13.5px;
-  white-space: nowrap;
 }
 .story-list {
   position: relative;
@@ -877,7 +424,6 @@ path.ends {
   overflow: hidden;
   clip-path: inset(50%);
 }
-
 /* The small box */
 .lead-box .choices {
   gap: 6px;
@@ -896,10 +442,6 @@ path.ends {
   width: 0;
   height: 36px;
 }
-.lead-box .lead-after span {
-  color: var(--mute);
-}
-
 /* The words on the left */
 .desk-words .lead-reads {
   margin: 0;
@@ -911,196 +453,558 @@ path.ends {
   color: var(--on-desk);
   font-weight: 650;
 }
-.lead-after {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  margin-top: 8px;
-  color: var(--on-desk);
-  font-size: 14.5px;
+
+/* The one in front, across the whole window */
+.headline.outreach {
+  position: relative;
 }
-.lead-after span {
-  margin-right: 5px;
-}
-.lead-after .choice {
-  background: var(--slot);
-}
-.lead-after .choice:hover {
-  box-shadow: inset 0 0 0 1.5px var(--area-line);
-}
-.lead-list {
-  margin: 18px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.lead-list h2 {
-  margin: 0 0 4px;
-  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
-}
-.lead-list ul {
-  margin: 0 -10px;
-  padding: 0;
-  list-style: none;
-}
-.lead-due {
-  display: flex;
-  align-items: center;
-  height: 52px;
-  margin-bottom: 4px;
-  padding-right: 10px;
-  border-radius: 11px;
-}
-.lead-due[data-near] {
-  background: color-mix(in oklab, var(--slot) 60%, transparent);
-}
-.lead-what {
-  flex: 1 1 0;
-  width: 0;
-  min-width: 0;
-  height: 100%;
-  padding: 0 10px;
-  border-radius: 11px;
-  color: var(--mute);
-  font-size: 14px;
-  line-height: 19px;
-  text-align: left;
-}
-.lead-what b,
-.lead-what span {
-  display: block;
+.headline.outreach h1 {
   overflow: hidden;
+  width: 990px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.lead-what b {
-  color: var(--on-desk);
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 21px;
-}
-.lead-was {
-  padding: 0 10px;
+.desk-words .o-step {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 990px;
+  margin-top: 8px;
   color: var(--mute);
-  font-size: 14px;
+  font-size: 19px;
+  line-height: 26px;
+  white-space: nowrap;
 }
-.lead-acts {
+.o-step b {
+  color: var(--on-desk);
+  font-size: 22px;
+  font-weight: 650;
+}
+.desk-words .o-known {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 990px;
+  margin-top: 3px;
+  font-size: 15.5px;
+  line-height: 26px;
+  white-space: nowrap;
+}
+.o-known > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o-known > span:empty {
+  display: none;
+}
+.o-known .quiet {
   display: flex;
   flex: none;
-}
-.desk-words .lead-acts .act {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 9px 0 0 9px;
+  gap: 8px;
+  align-items: center;
+  color: var(--on-desk);
   font-size: 14.5px;
-  line-height: 34px;
 }
-.desk-words .lead-acts .lead-other {
-  justify-content: center;
-  width: 32px;
-  margin-left: -1px;
-  padding: 0;
-  border-radius: 0 9px 9px 0;
+.o-known .keycap {
+  display: inline-block;
 }
-.lead-acts .drop {
-  right: 0;
-  left: auto;
+.desk-words > .o-front {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
-.desk-words .lead-rest {
-  margin: 4px 0 0;
-  font-size: 14px;
+.o-side {
+  position: absolute;
+  top: 16px;
+  right: 36px;
+  width: 400px;
+  pointer-events: auto;
 }
-.lead-next button {
+.o-side .write {
+  margin: 0;
+}
+.desk-words .o-facts {
+  margin: 9px 2px 0;
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.desk-words .o-said {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 8px 2px 0;
+  color: var(--on-desk);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 24px;
+}
+.o-said > span {
+  flex: 1;
+  min-width: 0;
+  animation: arrive 0.3s;
+}
+.o-day {
+  margin: -3px 0 -3px 1px;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: var(--area);
+  color: var(--on-area);
+  font-weight: 650;
+  line-height: 22px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.o-day[data-held] {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.o-cord {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+.o-telling {
+  position: relative;
+}
+.o-telling .strand {
+  stroke-width: 2.3;
+}
+.o-telling .cord .strand,
+.o-telling .cord .begins {
+  opacity: 1;
+}
+.o-telling .knot path {
+  stroke-width: 1.8;
+}
+.o-telling .knot[data-way='met'] circle,
+.o-telling .open-knot circle {
+  stroke-width: 2.6;
+}
+.o-telling .to-come {
+  stroke-width: 1.8;
+}
+.o-telling[data-holding] .open-knot circle {
+  fill: var(--area);
+}
+.o-today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: linear-gradient(var(--area), var(--area)) 0 22px / 100% calc(50% + 14px) no-repeat;
+}
+.o-today b {
+  z-index: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: var(--area);
+  color: var(--on-area);
+  font: 650 13px/22px 'Instrument Sans Variable', sans-serif;
+  transform: translateX(-50%);
+}
+/* The days ahead show themselves to a hand that wants to put something there. */
+.o-ahead i {
+  position: absolute;
+  top: calc(50% - 3px);
+  width: 1px;
+  height: 7px;
+  background: var(--edge);
+}
+.o-ahead span {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  color: var(--mute);
+  font: 500 12.5px/20px 'Instrument Sans Variable', sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.14s;
+}
+.o-ahead[data-on] span,
+.o-telling:has(.knob:hover, .knob:focus-visible) .o-ahead span {
+  opacity: 1;
+}
+.o-words p {
+  position: absolute;
+  margin: 0;
+  background: var(--desk);
+  color: var(--on-desk);
+  font-size: 14.5px;
+  line-height: 20px;
+  transition: opacity 0.16s;
+}
+.o-words p b {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o-words p b i {
+  margin-left: 7px;
+  font-style: normal;
+  font-weight: 500;
+}
+.o-words p > span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--mute);
+  -webkit-box-orient: vertical;
+}
+/* What was said last is what counts now. */
+.o-words p[data-last] > span,
+.o-words p[data-last] > b,
+.o-words p[data-trial] > *,
+.o-words .o-step-at b {
+  color: var(--on-desk);
+}
+.o-words p[data-back],
+.o-telling[data-holding] .o-words p {
+  opacity: 0.35;
+}
+.o-words .o-pull {
+  background: none;
+  color: var(--mute);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+.desk-words .o-more {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: 330px;
+  margin: 0;
+  padding: 9px 13px 11px;
+  border-radius: 11px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 10px 30px rgb(0 0 0 / var(--lift));
+  color: var(--on-desk);
+  font-size: 14.5px;
+  line-height: 20px;
+  pointer-events: none;
+}
+.o-more b {
+  font-weight: 650;
+}
+.o-more i {
+  margin-left: 8px;
+  color: var(--mute);
+  font-style: normal;
+}
+.o-more span {
+  display: block;
+}
+.o-hand {
+  position: absolute;
+  z-index: 4;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font: 650 16px/34px 'Instrument Sans Variable', sans-serif;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.o-hand span:not(:empty) {
+  margin-left: 9px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.o-sample .o-words p b i {
+  display: none;
+}
+
+/* The answers */
+.o-answers {
+  position: absolute;
+  right: 36px;
+  bottom: 16px;
+  left: 36px;
   display: flex;
   gap: 8px;
   align-items: center;
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 9px;
-  color: var(--mute);
-  font-size: 14.5px;
-  white-space: nowrap;
+  pointer-events: auto;
 }
-.lead-next button:hover,
-.lead-next[data-near] button {
-  background: var(--slot);
-}
-.lead-next b {
+.desk-words .o-answers .solid,
+.desk-words .o-answers .act {
   flex: none;
-  max-width: 190px;
-  overflow: hidden;
-  color: var(--on-desk);
-  font-weight: 600;
-  text-overflow: ellipsis;
+  height: 44px;
+  padding: 0 17px;
+  border-radius: 11px;
+  font: 650 16px/44px 'Instrument Sans Variable', sans-serif;
 }
-.lead-next span {
+.desk-words .o-answers .solid {
+  background: var(--area);
+  color: var(--on-area);
+}
+.o-answers kbd {
+  margin-right: 9px;
+  font: 600 14px 'Instrument Sans Variable', sans-serif;
+  opacity: 0.66;
+}
+.o-say {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-}
-.lead-next i {
-  flex: none;
-  font-style: normal;
-}
-.lead-day {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: 16px -10px 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.lead-day button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: var(--mute);
-  font-size: 14.5px;
-  line-height: 20px;
-  text-align: left;
-}
-.lead-day button:hover {
-  background: var(--slot);
-}
-.lead-day b {
-  overflow: hidden;
+  height: 44px;
+  margin: 0 0 0 10px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 1.5px solid var(--edge);
+  background: none;
   color: var(--on-desk);
-  font-size: 15.5px;
+  font: 500 16px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.o-say:focus {
+  border-color: var(--on-desk);
+}
+.o-say::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+.o-offer {
+  margin-right: 8px;
+  color: var(--mute);
+  font-size: 16.5px;
+}
+.o-offer b {
+  color: var(--on-desk);
   font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.lead-day i {
-  font-style: normal;
+.desk-words > .o-box {
+  position: absolute;
+  top: -72px;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
 }
-.lead-day span {
-  grid-column: 1 / 3;
+.o-box .bubble {
+  --pill: var(--area);
+  --pill-text: var(--on-area);
+  pointer-events: auto;
 }
 
-/* Before there is anyone */
-.outreach-empty {
+/* Everyone else, each once */
+.o-under {
   position: absolute;
+  display: flex;
+  gap: 44px;
+  padding: 14px 12px 0;
+  animation: fade 0.2s;
 }
-.outreach-empty .empty {
-  width: 560px;
+.o-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
 }
-.thread-sample {
-  position: absolute;
-  height: 80px;
+.o-group h2 {
+  margin: 0;
+  color: var(--mute);
+  font: 650 14px/32px 'Instrument Sans Variable', sans-serif;
 }
-.thread-sample .day-now {
-  top: -26px;
-  bottom: -8px;
+.o-under:has(.sorts[data-on]) .o-group {
+  margin-top: 38px;
 }
-.thread-sample > span {
-  position: absolute;
+.o-group ul {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: start;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 10px;
+  overflow: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  list-style: none;
+  pointer-events: auto;
+  mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent calc(100% + 1px));
+  animation: more 1s linear;
+  animation-timeline: scroll(self);
+}
+.o-group li {
+  border-top: 1px solid var(--rule);
+}
+.o-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  color: var(--on-desk);
+  text-align: left;
+}
+.o-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0 7px;
+}
+.o-row b,
+.o-row small {
+  display: block;
+}
+.o-row b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.o-row[data-loud] b {
+  font-weight: 700;
+}
+.o-row[data-loud] small {
+  color: var(--on-desk);
+}
+.o-row small {
   color: var(--mute);
   font-size: 14px;
-  line-height: 20px;
+  font-weight: 500;
+  line-height: 19px;
+}
+.o-row:hover b {
+  color: var(--area);
+}
+.o-row:hover .strand {
+  opacity: 1 !important;
+}
+.o-row[aria-current] {
+  background: var(--slot);
+}
+.o-row-cord {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+}
+.o-row-cord > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+}
+.o-row-cord .cord {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.o-row .cord-touch {
+  pointer-events: none;
+}
+.o-none {
+  margin: 34px 0 0;
+  color: var(--mute);
+  font-size: 16px;
+}
+
+/* To look for someone */
+.sorts {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 34px;
+  color: var(--mute);
+  font-size: 14.5px;
+  pointer-events: auto;
+}
+.sorts[data-on] {
+  left: 2px;
+}
+.sorts > div {
+  display: flex;
+}
+.sorts > div + div {
+  margin-left: 7px;
+  padding-left: 10px;
+  border-left: 1px solid var(--edge);
+}
+.sorts > div > button {
+  display: flex;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-weight: 600;
+  line-height: 30px;
   white-space: nowrap;
-  transform: translateX(-50%);
+}
+.sorts i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.sorts > div > button:hover {
+  color: var(--on-desk);
+}
+.sorts > div > button[aria-pressed='true'] {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.sorts-find {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 116px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0 7px 0 10px;
+  border-radius: 9px;
+  cursor: text;
+}
+.sorts-find:hover {
+  background: var(--slot);
+}
+.sorts-find[data-on] {
+  width: 300px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--on-desk);
+}
+.sorts-find:focus-within {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.sorts-find input {
+  flex: 1 1 40px;
+  width: 0;
+  min-width: 36px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 500 14.5px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.sorts-find input::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+.sorts-find button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.o-under .empty {
+  position: static;
+  width: 760px;
+  margin-top: 18px;
 }

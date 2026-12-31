@@ -3,32 +3,31 @@ import { minutesNow } from '../data/dates'
 import type { Lead, Todo, Touch } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module, Views } from '../desk/module'
-import { useDays, useToday } from '../health/useDays'
+import { useToday } from '../health/useDays'
 import { step, useUndo } from '../health/useUndo'
-import { byEnd, dayWords, dueOf, finds, FOLLOW, happen, isOpen, ordered, perDay, plannedText, statusOf, todoFor, todoOf, type Happened, type Way } from './leads'
-import { apply, isRead, read, stepFrom, type Read } from './read'
+import { clamp } from '../motion'
+import { byEnd, dayWords, dueOf, finds, FOLLOW, followed, groupsOf, happen, isOpen, laterOf, ordered, plannedText, statusOf, todoFor, todoOf, answersOf, inOrder, type Happened, type Way } from './leads'
+import { apply, dayFor, isRead, read, stepFrom, type Read, type Unread } from './read'
 import { kindOf, kinds, stageOf, stages } from './stages'
 
 /** The one small box, and what it is about. */
 export type Box =
   /** What is planned, to change it, or something to plan. */
   | { what: 'next'; id: string }
-  /** The step is done: what was it? */
-  | { what: 'happened'; id: string }
-  /** A letter went out: write again when? */
-  | { what: 'after'; id: string }
   /** An answer names a day: is that the next step? */
   | { what: 'plan'; id: string; next: NonNullable<Lead['next']> }
   | { what: 'fact'; id: string; fact: Fact }
   /** The day of something that was said. */
   | { what: 'day'; id: string; i: number }
-export type Fact = 'stage' | 'kind' | 'role' | 'person' | 'pay' | 'link'
+export type Fact = 'name' | 'stage' | 'kind' | 'role' | 'person' | 'pay' | 'link'
 /** Someone who is only being typed. */
 export const TRYOUT = 'tryout'
 export type View = 'open' | 'closed'
 const views: Views['all'] = [{ id: 'open', name: 'Open' }, { id: 'closed', name: 'Closed' }]
 const stamp = () => new Date().toISOString()
 const dayText = (date: string, today: string) => dayWords(date, today).replace(/^on /, '')
+/** A letter that does something at once is given back to the word when more letters follow this soon: "l" and "lantern replied". */
+const QUICK = 450
 /** What was saved, in a few words. */
 function shortly(r: Read, today: string): string {
   const { who, touch, next, change } = r
@@ -45,7 +44,6 @@ export function useOutreach() {
   const store = useStore()
   const { leads, todos } = store
   const today = useToday()
-  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
   const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('outreach')
   const [view, setView] = useState<View>('open')
   /** Only these, when you clicked one of the words above the threads, or typed after "/". */
@@ -53,6 +51,14 @@ export function useOutreach() {
   const [stage, setStage] = useState<string | null>(null)
   const [find, setFind] = useState('')
   const [opened, setOpened] = useState<string | null>(null)
+  /** Whom you chose to stand in front. Otherwise it is who is next. */
+  const [picked, setPicked] = useState<string | null>(null)
+  /** You look for someone, or want to see only some of them. */
+  const [looking, setLooking] = useState(false)
+  /** What was done last, and the day that came out of it. It can still be moved there. */
+  const [just, setJust] = useState<{ id: string; date: string | null; back: string } | null>(null)
+  /** What you write to someone in front, before you say what it was. */
+  const [say, setSay] = useState('')
   /** What you point at: a thread, and the knot on it that is nearest. */
   const [near, point] = useState<{ id: string; i: number | null } | null>(null)
   const setNear = useCallback((id: string | null, i: number | null = null) => point((was) => (id === null ? null : was?.id === id && was.i === i ? was : { id, i })), [])
@@ -60,32 +66,43 @@ export function useOutreach() {
   /** You pressed Enter on something that can't be read, so it says so louder. */
   const [tried, setTried] = useState(false)
   const [box, setBox] = useState<Box | null>(null)
-  /** A letter was just written down in the words on the left: write again when? */
-  const [offer, setOffer] = useState<string | null>(null)
   /** The thread something was just done with. A wave runs through it. */
-  const [burst, setBurst] = useState<{ key: number; id: string; date: string } | null>(null)
+  const [burst, setBurst] = useState<{ key: number; id: string } | null>(null)
 
   /** What was half written about someone stays, also when you look at another. */
   const half = useRef(new Map<string, string>()).current
-  const latest = useRef({ leads, todos, pinned, opened })
-  latest.current = { leads, todos, pinned, opened }
+  const latest = useRef({ leads, todos, opened })
+  latest.current = { leads, todos, opened }
   const stored = (id: string) => latest.current.leads.find((l) => l.id === id) ?? null
 
   const write = useCallback((text: string) => {
     setText(text)
     setTried(false)
   }, [])
-  // What it says about a day or an hour goes with the clock, so it is read anew with every letter.
-  const reading = useMemo(() => read(text, leads, today, minutesNow(), pinned ?? today), [text, leads, today, pinned])
+  const groups = useMemo(() => groupsOf(leads, today), [leads, today])
+  /** Who stands in front when nothing is typed: whom you opened or chose, or who is next. null: nobody waits for you. */
+  const ahead = useMemo(() => {
+    const chosen = leads.find((l) => l.id === (opened ?? picked)) ?? null
+    return chosen ?? (view === 'closed' ? byEnd(leads.filter((l) => !isOpen(l)))[0] ?? null : groups.today[0] ?? null)
+  }, [leads, opened, picked, view, groups])
+  /** What it says about a day or an hour goes with the clock, so it is read anew with every letter. Only a day is about what you just did, or who stands in front. */
+  const understand = useCallback((text: string): Read | Unread | null => {
+    const r = read(text, leads, today, minutesNow())
+    const about = leads.find((l) => l.id === just?.id && !picked) ?? ahead
+    return (!isRead(r) || !r.lead) && about ? dayFor(text, about, today, minutesNow()) ?? r : r
+  }, [leads, today, just, picked, ahead])
+  const reading = useMemo(() => understand(text), [text, understand])
 
   /** How it would look, drawn as a trial on its thread before anything is saved. */
   const tryout = useMemo(() => (isRead(reading) && !reading.open ? apply(reading, today, new Date().toISOString(), TRYOUT) : null), [reading, today])
 
   /** Saves someone changed, and says it. */
   const keep = useCallback((was: Lead | null, is: Lead, words: string, undone?: string) => {
-    act([step('leads', was, { ...is, changed: stamp() })], words, undone ?? (was ? `${was.name} is as it was.` : `${is.name} taken back.`))
-    setBurst({ key: Date.now(), id: is.id, date: is.touches.length > (was?.touches.length ?? 0) ? is.touches.at(-1)!.date : '' })
-  }, [act])
+    const back = undone ?? (was ? `${was.name} is as it was.` : `${is.name} taken back.`)
+    act([step('leads', was, { ...is, changed: stamp() })], words, back)
+    setBurst({ key: Date.now(), id: is.id })
+    setJust({ id: is.id, back, date: is.next && is.next.date > today && (is.next.date !== was?.next?.date || is.next.what !== was.next.what) ? is.next.date : null })
+  }, [act, today])
   const set = useCallback((id: string, by: Partial<Lead>, words: string) => {
     const was = stored(id)
     if (!was) return
@@ -95,25 +112,24 @@ export function useOutreach() {
     keep(was, stageOf(is.stage).closed ? { ...is, next: null } : is, words)
   }, [keep])
 
-  /** Something happened. `at` is where a follow-up is offered, if it was a letter. */
-  const log = useCallback((id: string, way: Way, more: Partial<Omit<Happened, 'way'>> & { at?: 'box' | 'words' } = {}) => {
+  /** Something happened. A letter sets the day to follow up by itself. With someone open, an answer that names a day asks whether that is the next step. */
+  const log = useCallback((id: string, way: Way, more: Partial<Omit<Happened, 'way'>> & { next?: Lead['next'] } = {}) => {
     const was = stored(id)
     if (!was) return
-    const date = more.date ?? latest.current.pinned ?? today
-    const { is, off } = happen(was, { way, date, text: more.text, done: more.done }, today)
+    const date = more.date ?? today
+    const { is: then, off } = happen(was, { way, date, text: more.text, done: more.done }, today)
+    const is = more.next ? { ...then, next: more.next } : followed(then, { way, date }, today)
     const day = date === today ? '' : ` ${dayWords(date, today)}`
     const did = way === 'sent' ? `You wrote to ${was.name}${day}.` : way === 'reply' ? `${was.name} answered${day}.` : way === 'met' ? `You talked with ${was.name}${day}.` : `Noted for ${was.name}.`
-    keep(was, is, `${did}${off ? ` ${off.what === FOLLOW ? 'The follow-up' : off.what} for ${dayText(off.date, today)} is off.` : ''}`)
-    const ask = way === 'sent' && !is.next && isOpen(is) && date === today
-    setOffer(ask && more.at !== 'box' ? id : null)
-    const step = way === 'reply' && more.text && date === today && isOpen(is) ? stepFrom(more.text, today, minutesNow()) : null
-    setBox(ask && more.at === 'box' ? { what: 'after', id } : step && (step.date !== is.next?.date || step.what !== is.next.what) ? { what: 'plan', id, next: step } : null)
+    const next = is.next && is.next !== was.next ? ` Next: ${is.next.what}, ${dayText(is.next.date, today)}.` : ''
+    keep(was, is, `${did}${next || (off ? ` ${off.what === FOLLOW ? 'The follow-up' : off.what} for ${dayText(off.date, today)} is off.` : '')}`)
+    const step = !more.next && way === 'reply' && more.text && date === today && isOpen(is) ? stepFrom(more.text, today, minutesNow()) : null
+    setBox(step && (step.date !== is.next?.date || step.what !== is.next.what) ? { what: 'plan', id, next: step } : null)
   }, [keep, today])
   const plan = useCallback((id: string, next: Lead['next']) => {
     const was = stored(id)
     if (!was || (was.next?.date === next?.date && was.next?.what === next?.what)) return
     keep(was, { ...was, next }, next ? `${was.name}: ${next.what}, ${dayText(next.date, today)}.` : `${was.name}: nothing planned.`)
-    setOffer(null)
   }, [keep, today])
   /** It didn't have to be done after all. */
   const skip = useCallback((id: string) => {
@@ -143,7 +159,6 @@ export function useOutreach() {
     act([step('leads', was, null)], `${was.name} is gone.`, `${was.name} is back.`)
     setOpened(null)
     setBox(null)
-    setOffer(null)
   }, [act])
   /** A to-do for the next step, only when you ask for it. If it stands there on another day, it moves. */
   const toCalendar = useCallback((id: string) => {
@@ -160,9 +175,42 @@ export function useOutreach() {
     setBox(null)
     setNear(null)
     setOpened(id)
-    const l = id && stored(id)
-    if (l) setView(isOpen(l) ? 'open' : 'closed')
+    // Closed again, they still stand in front.
+    const l = stored(id ?? latest.current.opened ?? '')
+    if (l) {
+      setPicked(l.id)
+      setView(isOpen(l) ? 'open' : 'closed')
+    }
   }, [setNear])
+  /** Puts someone in front. null: whoever is next. */
+  const pick = useCallback((id: string | null) => {
+    setBox(null)
+    setNear(null)
+    setSay('')
+    setPicked(id)
+    if (id && latest.current.opened) setOpened(id)
+  }, [setNear])
+  /** One of the answers beside the step in front. With what you wrote, if anything; then the next one is there. */
+  const answer = useCallback((lead: Lead, way: 'sent' | 'reply' | 'met') => {
+    const next = way === 'reply' && say.trim() ? stepFrom(say, today, minutesNow()) : null
+    log(lead.id, way, { text: say, done: !!dueOf(lead, today), next })
+    if (!latest.current.opened) pick(null)
+    setSay('')
+    setBox(null)
+  }, [say, log, pick, today])
+  /** Not now: the same step a few days on, or on the day you typed. */
+  const later = useCallback((lead: Lead) => {
+    const on = say.trim() ? dayFor(say, lead, today, minutesNow())?.next : null
+    const next = on ?? laterOf(lead, today)
+    if (!next) return
+    plan(lead.id, next)
+    if (!latest.current.opened) pick(null)
+    setSay('')
+  }, [say, plan, pick, today])
+  const drop = useCallback((lead: Lead) => {
+    skip(lead.id)
+    if (!latest.current.opened) pick(null)
+  }, [skip, pick])
   /** Saves what was read, also from outside this page, and gives it back with what was said about it. */
   const take = useCallback((r: Read) => {
     const at = stamp()
@@ -172,26 +220,30 @@ export function useOutreach() {
     return { is, words }
   }, [today, keep])
   const enter = useCallback(() => {
-    const r = read(text, latest.current.leads, today, minutesNow(), latest.current.pinned ?? today)
+    const r = understand(text)
     if (!isRead(r)) return setTried(true)
     setText('')
     setTried(false)
-    if (r.open) return open(r.lead!.id)
+    if (r.open) return pick(r.lead!.id)
     const { is } = take(r)
     setBox(null)
-    setOffer(r.touch?.way === 'sent' && r.touch.date === today && !is.next && isOpen(is) ? is.id : null)
-    // Someone who was put away and is talked with again stands with the open ones.
-    if (!latest.current.opened) setView(isOpen(is) ? 'open' : 'closed')
-  }, [text, today, take, open])
+    // Whoever it was about stands in front, so that you see what became of it. A day moves only what you just did.
+    if (latest.current.opened || !(r.lead && r.next && !r.touch && r.lead.id !== ahead?.id)) pick(is.id)
+    setView(isOpen(is) ? 'open' : 'closed')
+  }, [text, understand, take, pick, ahead])
 
   const inView = useMemo(() => leads.filter((l) => isOpen(l) === (view === 'open')), [leads, view])
   const fits = useCallback((l: Lead, but?: 'kind' | 'stage') => (but === 'kind' || !kind || l.kind === kind) && (but === 'stage' || !stage || l.stage === stage) && (!find.trim() || finds(l, find)), [kind, stage, find])
-  /** Those you see, in the one order there is. The one you opened stays, whatever becomes of it. */
-  const list = useMemo(() => {
-    const shown = [...inView.filter((l) => fits(l) || l.id === opened), ...leads.filter((l) => l.id === opened && !inView.includes(l))]
-    if (view === 'closed') return byEnd(shown)
-    return ordered(tryout?.id === TRYOUT && !opened ? [...shown, tryout] : shown, today)
-  }, [inView, leads, fits, opened, view, today, tryout])
+  /** Everyone in the order they stand on the page, whoever is in front among them. */
+  const order = useMemo(() => (view === 'closed' ? byEnd(inView) : [...groups.today, ...groups.next, ...groups.rest]).filter((l) => fits(l)), [view, inView, groups, fits])
+  /** Whom you see in front, also while you type about them. */
+  const front = isRead(reading) ? tryout ?? reading.lead : ahead
+  /** From one to the next, as they stand. */
+  const walk = useCallback((by: 1 | -1) => {
+    const at = order.findIndex((l) => l.id === ahead?.id)
+    const to = order[at < 0 ? (by > 0 ? 0 : order.length - 1) : at + by]
+    if (to) pick(to.id)
+  }, [order, ahead, pick])
   /** The words above the threads, with how many there are of each. */
   const sorts = useMemo(() => {
     const count = (of: 'kind' | 'stage') => {
@@ -206,7 +258,6 @@ export function useOutreach() {
     const step = dueOf(lead, today)
     return step ? [{ lead, what: step.what, when: step.date ? plannedText(step.date, today) : lead.role ?? '' }] : []
   }), [leads, today])
-  const done = useMemo(() => perDay(leads), [leads])
   const openCount = leads.filter(isOpen).length
   const letters = useMemo(() => ({ all: openCount, due: due.length }), [openCount, due.length])
 
@@ -215,51 +266,52 @@ export function useOutreach() {
     const gone = (id: string | null | undefined) => !!id && !leads.some((l) => l.id === id)
     if (gone(opened)) setOpened(null)
     if (gone(box?.id)) setBox(null)
-    if (gone(offer)) setOffer(null)
-  }, [leads, opened, box, offer])
+    if (gone(picked)) setPicked(null)
+    if (gone(just?.id)) setJust(null)
+  }, [leads, opened, box, picked, just])
 
   const show = useCallback((id: string) => {
     setOpened(null)
     setBox(null)
+    setPicked(null)
     setKind(null)
     setStage(null)
     setView(id === 'closed' ? 'closed' : 'open')
   }, [])
-  const choose = useCallback((date: string) => {
-    if (date > today) return
-    setPinned((was) => (was === date || date === today ? null : date))
-    setHovered(null)
-    setSaid(null)
-    setOffer(null)
-  }, [today, setPinned, setHovered, setSaid])
   const undo = useCallback(() => {
     setBox(null)
-    setOffer(null)
     takeBack()
   }, [takeBack])
+  // Taken back, from here or with Ctrl+Z, whoever it was about is in front again.
+  useEffect(() => {
+    if (!just || said !== just.back) return
+    if (stored(just.id)) setPicked(just.id)
+    setJust(null)
+  }, [said, just])
   const forget = useCallback(() => {
     forgetSteps()
     setBox(null)
-    setOffer(null)
     setOpened(null)
   }, [forgetSteps])
   const leave = useCallback(() => {
     setBox(null)
-    setOffer(null)
     setOpened(null)
     setNear(null)
-    setPinned(null)
-    setHovered(null)
-    setBack(0)
+    setPicked(null)
+    setJust(null)
+    setSay('')
+    setLooking(false)
     setFind('')
     setKind(null)
     setStage(null)
     setSaid(null)
     setTried(false)
-  }, [setNear, setPinned, setHovered, setBack, setSaid])
+  }, [setNear, setSaid])
   /** From another page to one of them. */
   const look = useCallback((id: string) => open(id), [open])
 
+  /** The letter that was pressed last, when it did something. */
+  const pressed = useRef<{ key: string; when: number } | null>(null)
   const key = useCallback((e: KeyboardEvent): boolean => {
     const target = e.target as HTMLElement
     const typing = target.tagName === 'INPUT'
@@ -274,48 +326,78 @@ export function useOutreach() {
       if (box) setBox(null)
       else if (typing && target.matches('[data-find]')) {
         if (find) setFind('')
-        else target.blur()
-      } else if (text) {
+        else {
+          setLooking(false)
+          target.blur()
+        }
+      } else if (typing && target.matches('[data-say]') && say) setSay('')
+      else if (text) {
         write('')
         if (typing) target.blur()
       } else if (typing) target.blur()
-      else if (offer) setOffer(null)
-      else if (opened) {
-        open(null)
-        setTimeout(() => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(opened)}"] .lead-name`)?.focus({ preventScroll: true }))
-      } else if (find) setFind('')
-      else if (kind || stage) {
+      else if (opened) open(null)
+      else if (find || kind || stage || looking) {
+        setFind('')
         setKind(null)
         setStage(null)
-      } else if (pinned) setPinned(null)
+        setLooking(false)
+      } else if (picked) pick(null)
       else return false
       return true
     }
-    if (typing || target.closest('.bubble')) return typing && e.key !== 'Enter'
+    const idle = typing && target.matches('[data-line]') && !text
+    if ((typing && !(idle && /^Arrow(?:Up|Down)$/.test(e.key))) || target.closest('.bubble')) return typing && e.key !== 'Enter'
     if (e.key === '/') {
       document.querySelector<HTMLElement>('[data-find]')?.focus()
       return true
     }
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !target.closest('[data-arrows]')) {
-      document.querySelector<HTMLElement>('.lead-name')?.focus()
+    if (target.closest('[data-arrows]') && e.key.startsWith('Arrow')) return true
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      walk(e.key === 'ArrowDown' ? 1 : -1)
       return true
     }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && ahead) {
+      // Along the cord, from one thing said to the next.
+      const told = inOrder(ahead.touches)
+      const at = near?.id === ahead.id && near.i !== null ? told.findIndex((t) => t.i === near.i) : told.length
+      const to = told[clamp(at + (e.key === 'ArrowRight' ? 1 : -1), 0, told.length - 1)]
+      if (to) setNear(ahead.id, to.i)
+      return true
+    }
+    const button = target.closest('button, a, [role="slider"]')
+    if (e.key === 'Enter' && !button && ahead && !opened) {
+      open(ahead.id)
+      return true
+    }
+    const low = e.key.toLowerCase()
+    const word = pressed.current && e.timeStamp - pressed.current.when < QUICK && pressed.current.key !== low && /^[a-z]$/.test(low) ? pressed.current.key : null
+    pressed.current = null
+    if (word) {
+      undo()
+      write(word)
+    } else if (ahead && !text && !opened && isOpen(ahead)) {
+      const by = answersOf(ahead, today).find((a) => a.key === low)
+      const does = by ? () => answer(ahead, by.way) : low === 'l' && laterOf(ahead, today) ? () => later(ahead) : low === 'n' && ahead.next && ahead.next.date <= today ? () => drop(ahead) : null
+      if (does) {
+        if (!e.repeat) {
+          does()
+          if (!by) pressed.current = { key: low, when: e.timeStamp }
+        }
+        return true
+      }
+    }
     // Whatever you start typing is about one of them. With one open it is about that one.
-    if (e.key.length === 1 && e.key !== ' ') document.querySelector<HTMLElement>(opened ? '[data-say]' : '[data-line]')?.focus()
-    return !!target.closest('[data-arrows]') && e.key.startsWith('Arrow')
-  }, [box, find, text, offer, opened, kind, stage, pinned, undo, write, open, setPinned])
+    if (e.key.length === 1 && e.key !== ' ') document.querySelector<HTMLElement>(opened ? '[data-told-say]' : '[data-line]')?.focus()
+    return false
+  }, [box, find, text, say, opened, picked, looking, kind, stage, near, ahead, today, undo, write, open, pick, walk, answer, later, drop, setNear])
 
   const status = statusOf(leads, today)
   const header = useMemo<Views | null>(() => (leads.length ? { label: 'In Outreach', at: view, all: views, go: show } : null), [leads.length > 0, view, show])
-  return useMemo(
-    () => ({
-      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, views: header,
-      setHovered, setBack, setKind, setStage, setFind, setNear, setBox, setOffer, setView, write, take, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
-    }),
-    [
-      store, leads, today, day, pinned, hovered, back, said, turn, undoable, view, kind, stage, find, opened, near, text, tried, reading, tryout, box, offer, burst, list, inView, sorts, due, done, letters, status, half, header,
-      setHovered, setBack, setNear, write, take, enter, open, look, show, choose, log, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
-    ],
-  ) satisfies Module
+  const values = {
+    store, leads, today, said, turn, undoable, view, kind, stage, find, looking, opened, picked, near, text, tried, reading, tryout, say, box, burst, just, front, ahead, order, groups, inView, sorts, due, letters, status, half, views: header,
+    setKind, setStage, setFind, setLooking, setNear, setBox, setSay, setView, write, take, enter, open, pick, walk, look, show, log, answer, later, drop, plan, skip, set, amend, strike, remove, toCalendar, undo, forget, leave, key,
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => values, Object.values(values)) satisfies Module
 }
 export type Outreach = ReturnType<typeof useOutreach>

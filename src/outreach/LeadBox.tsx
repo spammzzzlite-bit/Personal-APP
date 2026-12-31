@@ -7,8 +7,7 @@ import type { Lead } from '../data/format'
 import { Cross } from '../desk/kit'
 import type { Stage } from '../layout'
 import { byTab } from '../health/useDays'
-import { dayName, dayWords, dueOf, FOLLOW, plannedText, readLink, todoOf, wayOf, WRITE, type Way } from './leads'
-import { After } from './OutreachPanel'
+import { dayName, dayWords, dueOf, FOLLOW, plannedText, readLink, todoOf, wayOf, WRITE } from './leads'
 import { kinds, stageOf, stages } from './stages'
 import type { Box, Outreach } from './useOutreach'
 
@@ -18,8 +17,7 @@ export function LeadBox({ stage, it, box, onDay }: { stage: Stage; it: Outreach;
   const root = useRef<HTMLDivElement>(null)
   const { setBox } = it
   const subject = JSON.stringify(box)
-  const id = CSS.escape(box.id)
-  const selector = box.what === 'fact' ? `.story-known [data-fact="${box.fact}"]` : box.what === 'day' ? `[data-told="${box.i}"] .told-day` : it.opened === box.id && box.what === 'next' ? '.story-known [data-fact="next"]' : `[data-row="${id}"] .knob`
+  const selector = box.what === 'fact' ? `.story-known [data-fact="${box.fact}"]` : box.what === 'day' ? `[data-told="${box.i}"] .told-day` : it.opened === box.id ? '.story-known [data-fact="next"]' : '.o-cord .knob, .o-answers'
   // With the keyboard you go on inside it, and come back to where you were.
   const [from] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
@@ -36,15 +34,13 @@ export function LeadBox({ stage, it, box, onDay }: { stage: Stage; it: Outreach;
   if (!lead) return null
   return (
     <Bubble
-      stage={stage} subject={subject} selector={selector} otherwise={`[data-row="${id}"] .cord-end`} label={lead.name}
+      stage={stage} subject={subject} selector={selector} otherwise=".o-known" label={lead.name}
       // The word that opened it closes it too, by its own click.
       onAway={(at) => { if (!at.closest?.('[data-fact], .knob')) close() }}
     >
       <div ref={root} className="box lead-box" data-what={box.what} data-arrows>
         {box.what === 'next' ? <Next it={it} lead={lead} onDay={onDay} close={close} />
-          : box.what === 'happened' ? <Happened it={it} lead={lead} close={close} />
-            : box.what === 'after' ? <><Head name={`You wrote to ${lead.name}`} close={close} /><After it={it} lead={lead} onDone={close} /></>
-              : box.what === 'plan' ? (
+          : box.what === 'plan' ? (
                 <>
                   <Head name={`${box.next.what}, ${dayName(box.next.date, it.today)}?`} close={close} />
                   <p>{lead.name} named a day. {lead.next ? `Now it is “${lead.next.what}”, ${lead.next.date <= it.today ? plannedText(lead.next.date, it.today) : dayWords(lead.next.date, it.today)}.` : 'Nothing is planned yet.'}</p>
@@ -106,7 +102,7 @@ function Next({ it, lead, onDay, close }: { it: Outreach; lead: Lead; onDay: (da
       <div className="acts">
         {fresh ? <button type="button" className="solid" onClick={plan}>Plan it</button> : (
           <>
-            <button type="button" className="solid" onClick={() => it.setBox({ what: 'happened', id: lead.id })}>Done</button>
+            <button type="button" className="solid" onClick={() => { it.log(lead.id, wayOf(planned!.what), { done: true }); close() }}>Done</button>
             {lead.next && (there ? <button type="button" className="act" onClick={() => onDay(todo!.date)}>See it in the Calendar</button> : <button type="button" className="act" onClick={() => it.toCalendar(lead.id)}>{todo ? 'Move it in the Calendar' : 'Put it in the Calendar'}</button>)}
             {lead.next && <button type="button" className="act" onClick={() => it.skip(lead.id)}>Take it off</button>}
           </>
@@ -116,24 +112,7 @@ function Next({ it, lead, onDay, close }: { it: Outreach; lead: Lead; onDay: (da
   )
 }
 
-const did: { way: Way; name: string }[] = [{ way: 'sent', name: 'Sent' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
-/** The step went over today: what was it? What it was planned as stands out. */
-function Happened({ it, lead, close }: { it: Outreach; lead: Lead; close: () => void }) {
-  const what = lead.next?.what ?? WRITE
-  const likely = wayOf(what)
-  return (
-    <>
-      <Head name={what === WRITE ? `Write to ${lead.name}` : what} close={close} />
-      <p>{what === WRITE ? 'What happened?' : `With ${lead.name}. What happened?`}</p>
-      <div className="acts">
-        {did.map((d) => <button key={d.way} type="button" className={d.way === likely ? 'solid' : 'act'} data-first={d.way === likely || undefined} onClick={() => it.log(lead.id, d.way, { done: true, date: it.today, at: 'box' })}>{d.name}</button>)}
-        {lead.next && <button type="button" className="act" onClick={() => it.skip(lead.id)}>Not needed</button>}
-      </div>
-    </>
-  )
-}
-
-const labels = { role: ['What it is about', 'Growth intern'], person: ['Who you write to', 'Mira'], pay: ['What it pays, in your words', '15k a month'], link: ['Its web address', 'https://…'] } as const
+const labels = { name: ['The company, or the person', 'Kite Labs'], role: ['What it is about', 'Growth intern'], person: ['Who you write to', 'Mira'], pay: ['What it pays, in your words', '15k a month'], link: ['Its web address', 'https://…'] } as const
 /** One thing about somebody, with the other answers or a field. */
 function About({ it, lead, fact, close }: { it: Outreach; lead: Lead; fact: Extract<Box, { what: 'fact' }>['fact']; close: () => void }) {
   const [typed, setTyped] = useState(fact === 'stage' || fact === 'kind' ? '' : lead[fact] ?? '')
@@ -157,10 +136,10 @@ function About({ it, lead, fact, close }: { it: Outreach; lead: Lead; fact: Extr
   const [label, hint] = labels[fact]
   const save = () => {
     const value = typed.trim()
-    if (value === (lead[fact] ?? '')) return close()
+    if (value === (lead[fact] ?? '') || (fact === 'name' && !value)) return close()
     const read = fact === 'link' && value ? readLink(value) : value
     if (read === null) return setPuzzled(true)
-    it.set(lead.id, { [fact]: read }, value ? `Changed with ${lead.name}.` : `Taken away from ${lead.name}.`)
+    it.set(lead.id, { [fact]: read }, fact === 'name' ? `${lead.name} is called ${value} now.` : value ? `Changed with ${lead.name}.` : `Taken away from ${lead.name}.`)
     close()
   }
   return (
@@ -168,7 +147,7 @@ function About({ it, lead, fact, close }: { it: Outreach; lead: Lead; fact: Extr
       <form className="lead-field" onSubmit={(e) => { e.preventDefault(); save() }}>
         <input ref={el} className="room-field" aria-label={label} placeholder={hint} value={typed} maxLength={fact === 'link' ? 2000 : fact === 'role' ? 200 : 120} autoComplete="off" spellCheck={false} onChange={(e) => { setTyped(e.target.value); setPuzzled(false) }} />
         <button type="submit" className="act">Keep</button>
-        {lead[fact] && <button type="button" className="act" onClick={() => { it.set(lead.id, { [fact]: '' }, `Taken away from ${lead.name}.`); close() }}>Take away</button>}
+        {lead[fact] && fact !== 'name' && <button type="button" className="act" onClick={() => { it.set(lead.id, { [fact]: '' }, `Taken away from ${lead.name}.`); close() }}>Take away</button>}
       </form>
       <p>{puzzled ? 'That isn’t a web address. It begins with http or https.' : label}{puzzled ? '' : '.'}</p>
     </>

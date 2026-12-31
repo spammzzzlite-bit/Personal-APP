@@ -1,33 +1,84 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
-import { MonthGrid } from '../calendar/MonthGrid'
-import { Choice, still } from '../calendar/Answers'
-import { addDays, dayText } from '../data/dates'
+import { useEffect, useMemo, useState } from 'react'
+import { still } from '../calendar/Answers'
+import { addDays, dayText, daysBetween, minutesNow } from '../data/dates'
 import type { Lead } from '../data/format'
-import { Line } from '../desk/kit'
+import { hold, Line } from '../desk/kit'
 import type { PanelProps } from '../desk/module'
-import { Drop } from '../health/Drop'
-import { deskPlaces } from '../health/places'
-import { Said, Unreadable } from '../health/Said'
+import { Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
-import { countText, dayName, factLine, FOLLOW, headline, onDay, saidWay, wayOf, WRITE, type Way } from './leads'
-import { isRead } from './read'
-import type { Outreach } from './useOutreach'
+import { bandOf, cordAt, TOP } from './lay'
+import { LeadBox } from './LeadBox'
+import { answersOf, dayName, dayWords, dueOf, factLine, followed, happen, isOpen, laterOf, siteOf, stepWords } from './leads'
+import { dayFor, isRead, stepFrom } from './read'
+import { Telling } from './Telling'
+import { TRYOUT, type Outreach } from './useOutreach'
 
-/** What one of them in the list takes. */
-const ROW = 56
+export const TRIES = ['Kite Labs growth intern', 'wrote to Kite Labs', 'Kite Labs replied, wants a call friday 4pm', 'follow up Kite Labs in 5 days']
 
-/** The left of Outreach: who waits for you, a line to write in, and what there is to do today. Or what happened on the day you point at. */
-export function OutreachPanel({ stage, title, onBackups, it }: PanelProps & { it: Outreach }) {
-  useSomewhere('.outreach-column h1')
+/** The upper part of Outreach: one of them, with the step that comes next, their cord across the window, and the answers. */
+export function OutreachPanel({ stage, title, onBackups, links, it }: PanelProps & { it: Outreach }) {
+  useSomewhere('.o-answers button', '.outreach h1')
+  const [over, setOver] = useState<Wish | null>(null)
   if (it.store.problem) return <Unreadable store={it.store} title={title} onBackups={onBackups} />
-  const height = deskPlaces(stage).free.bottom - 82
-  const steady = !it.hovered || it.hovered === (it.pinned ?? it.today)
+  const open = !!it.opened
+  const { front, today, leads } = it
+  const { shown, offer } = calmOf(it)
+  const lead = front ?? shown
+  const cord = cordAt(stage, open)
+  const wish = wishOf(it, over)
   return (
-    <div className="desk-column outreach-column" style={{ height }}>
-      <div className="desk-head"><About it={it} title={title} steady={steady} /></div>
-      <OneLine it={it} />
-      {it.day !== it.today ? <ThatDay it={it} /> : <Today it={it} room={Math.floor((height - 168 - 56 - (it.text ? 60 : 0) - 34) / ROW)} />}
-    </div>
+    <>
+      {!leads.length && !front ? <><h1 ref={title} tabIndex={-1}>Who do you want to write to?</h1><p>Write a name, and what it is about.</p></>
+        : front ? <><h1 ref={title} tabIndex={-1} title={front.name}>{front.name}</h1><Step it={it} lead={front} /></>
+          : <><h1 ref={title} tabIndex={-1}>No one is waiting for you</h1><p className="o-step">{shown?.next ? <><b>Next is {shown.name}</b><span>{shown.next.what}, {dayWords(shown.next.date, today)}</span></> : <b>Nothing is planned</b>}</p></>}
+      <div className="o-front" style={{ width: stage.w, height: bandOf(stage, open) - TOP }} data-open={open || undefined}>
+        <div className="o-side">
+          <OneLine it={it} />
+          {!(isRead(it.reading) || (it.reading && it.text)) && <Lately it={it} />}
+        </div>
+        <div className="o-cord" style={{ top: cord.y - TOP - cord.room / 2 }}>
+          {lead ? <Telling key={lead.id} it={it} lead={lead.id === TRYOUT ? { ...lead, touches: [] } : leads.find((l) => l.id === lead.id) ?? lead} as={it.tryout ?? (front && wish)} k={stage.k} width={stage.w} height={cord.room} plain={open} /> : <Sample today={today} k={stage.k} width={stage.w} height={cord.room} />}
+        </div>
+        {!open && !it.text && <Answers it={it} offer={offer} onOver={setOver} />}
+      </div>
+      {it.box && <div className="o-box" style={{ height: stage.h }}><LeadBox key={`${it.box.what} ${it.box.id}`} stage={stage} it={it} box={it.box} onDay={links.day} /></div>}
+    </>
+  )
+}
+
+/** With nobody waiting: whom the cord shows, and the one who could be written to. */
+export function calmOf(it: Outreach): { shown: Lead | null; offer: Lead | null } {
+  const { front, groups } = it
+  return front ? { shown: null, offer: null } : { shown: groups.next[0] ?? groups.rest.find((l) => l.touches.length) ?? null, offer: groups.rest.find((l) => l.stage === 'write') ?? null }
+}
+
+/** What you point at among the answers, so that its cord shows it before you say so. */
+export type Wish = 'sent' | 'reply' | 'met' | 'later' | 'drop'
+export function wishOf(it: Outreach, over: Wish | null): Lead | null {
+  const { ahead: lead, say, today, text, opened } = it
+  if (!lead || opened || text || (!over && !say.trim())) return null
+  const day = say.trim() ? dayFor(say, lead, today, minutesNow()) : null
+  const wish = over ?? (day ? 'later' : answersOf(lead, today).find((a) => a.main)?.way ?? 'sent')
+  if (wish === 'later') return { ...lead, next: day?.next ?? laterOf(lead, today) }
+  if (wish === 'drop') return { ...lead, next: null }
+  const { is } = happen(lead, { way: wish, date: today, text: say, done: !!dueOf(lead, today) }, today)
+  return followed(wish === 'reply' && say.trim() ? { ...is, next: stepFrom(say, today, minutesNow()) ?? is.next } : is, { way: wish, date: today }, today)
+}
+
+/** The step in words, and what is known about them. */
+export function Step({ it, lead }: { it: Outreach; lead: Lead }) {
+  const { what, more } = stepWords(lead, it.today)
+  const known = [lead.role, lead.pay, lead.person && `with ${lead.person}`].filter(Boolean).join(', ')
+  const fresh = lead.id === TRYOUT || !!it.text
+  return (
+    <>
+      <p className="o-step"><b>{what}</b>{more && <span>{more}</span>}</p>
+      <p className="o-known">
+        <span title={known}>{known}</span>
+        {lead.link && <a className="quiet" href={lead.link} target="_blank" rel="noreferrer">{siteOf(lead.link)}</a>}
+        {!fresh && <button type="button" className="quiet" aria-expanded={!!it.opened} {...still} onClick={() => it.open(it.opened ? null : lead.id)}>{it.opened ? 'Back to everyone' : 'All of it'}<kbd className="keycap">{it.opened ? 'Esc' : 'Enter'}</kbd></button>}
+      </p>
+    </>
   )
 }
 
@@ -36,131 +87,107 @@ export function OneLine({ it }: { it: Outreach }) {
   const { reading } = it
   return (
     <Line
-      value={it.text} onChange={it.write} onEnter={it.enter} label="Who, and what happened" hint={it.leads.length ? 'wrote to…, or a new name' : 'Kite Labs growth intern'} button={isRead(reading) && reading.open ? 'Open' : 'Log'}
+      value={it.text} onChange={it.write} onEnter={it.enter} label="Who, and what happened" hint={it.leads.length ? 'wrote to…, or a new name' : 'Kite Labs growth intern'} button={isRead(reading) && reading.open ? 'Show' : 'Log'}
       reads={isRead(reading) ? <p className="lead-reads"><b>{reading.who}:</b> {reading.says}</p> : reading && !it.tried ? <p className="lead-reads" data-unsure>{reading.why}</p> : undefined}
       puzzled={it.tried && reading && !isRead(reading) ? reading.why : it.tried && !reading ? 'Write a name, or what happened with someone.' : null}
     />
   )
 }
 
-function About({ it, title, steady }: { it: Outreach; title: Ref<HTMLHeadingElement>; steady: boolean }) {
-  const { leads, today, day, pinned, done } = it
-  const count = done.get(day)
-  const offered = it.offer ? leads.find((l) => l.id === it.offer) : null
+/** The last four weeks in a sentence, and under it what was just done, with its day to pull and the way back. */
+function Lately({ it }: { it: Outreach }) {
+  const { store, said, undoable, undo, leads, today } = it
+  const text = store.waiting ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.' : store.refused ?? said
   return (
     <>
-      <h1 ref={title} tabIndex={-1}>{day !== today ? dayText(day, today) : leads.length ? headline(leads, today) : 'Who do you want to write to?'}</h1>
-      <p>
-        {day !== today
-          ? count ? `${countText(count)}.` : pinned === day ? 'Nothing written down. What you write now goes on this day.' : 'Nothing written down.'
-          : leads.length ? factLine(leads, today) : 'Write a name, and what it is about.'}
-      </p>
-      {steady && <Said store={it.store} said={it.said} undoable={it.undoable} undo={it.undo} />}
-      {steady && offered && <After it={it} lead={offered} />}
+      {leads.length > 0 && <p className="o-facts">{factLine(leads, today)}</p>}
+      <p className="o-said" role="status">{text && <><Done it={it} text={text} />{!store.waiting && !store.refused && undoable > 0 && <button type="button" className="quiet" onClick={undo}>Undo</button>}</>}</p>
     </>
   )
 }
-/** After a letter: write again when? Nothing is planned unless you click. */
-export function After({ it, lead, onDone }: { it: Outreach; lead: Lead; onDone?: () => void }) {
-  const at = (days: number) => () => {
-    it.plan(lead.id, { date: addDays(it.today, days), what: FOLLOW })
-    onDone?.()
+/** What was done. If a day came out of it, that day can be pulled on right there. */
+export function Done({ it, text }: { it: Outreach; text: string }) {
+  const { just, today } = it
+  const lead = just?.date ? it.leads.find((l) => l.id === just.id) : null
+  const day = lead?.next && dayWords(lead.next.date, today).replace(/^on /, '')
+  if (!day || !text.endsWith(`${day}.`)) return <span key={text}>{text}</span>
+  return <span key={text}>{text.slice(0, -day.length - 1)}<Day key={lead.next!.date} it={it} lead={lead} /></span>
+}
+/** How far the hand goes for a day. */
+const DAY = 16
+function Day({ it, lead }: { it: Outreach; lead: Lead }) {
+  const { today } = it
+  const next = lead.next!
+  const [at, setAt] = useState<string | null>(null)
+  const to = (date: string) => it.plan(lead.id, { ...next, date })
+  const by = (dx: number) => { const d = addDays(next.date, Math.round(dx / DAY)); return d < today ? today : d }
+  return (
+    <button
+      type="button" className="o-day" role="slider" data-arrows data-held={!!at || undefined} aria-label={`${next.what}, ${lead.name}. Pull it, or left and right`} aria-valuenow={daysBetween(today, next.date)} aria-valuetext={dayName(next.date, today)} title="Pull it to another day"
+      onPointerDown={(e) => hold(e, 1, { cursor: 'ew', move: ({ dx }) => setAt(by(dx)), end: ({ dx }) => { setAt(null); to(by(dx)) }, cancel: () => setAt(null) })}
+      onClick={() => it.pick(lead.id)}
+      onKeyDown={(e) => {
+        const n = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
+        if (!n) return
+        e.preventDefault()
+        const date = addDays(next.date, n)
+        if (date >= today) to(date)
+        setTimeout(() => document.querySelector<HTMLElement>('.o-day')?.focus())
+      }}
+    >{at ? dayText(at, today) : dayName(next.date, today)}</button>
+  )
+}
+
+const Key = ({ children }: { children: string }) => <kbd aria-hidden="true">{children}</kbd>
+/** What you can say about the step. A second click of a double one is never meant for the next one. */
+export function Answers({ it, offer, onOver, large }: { it: Outreach; offer: Lead | null; onOver: (w: Wish | null) => void; large?: boolean }) {
+  const { ahead: lead, today, say } = it
+  // Someone else is there, or a line is being typed: what you pointed at is over.
+  useEffect(() => () => onOver(null), [lead?.id, onOver])
+  const once = (does: () => void) => (e: React.MouseEvent) => { if (e.detail < 2) { onOver(null); does() } }
+  const over = (w: Wish) => ({ onPointerEnter: (e: React.PointerEvent) => e.pointerType !== 'touch' && onOver(w), onPointerLeave: () => onOver(null) })
+  const day = lead && say.trim() ? dayFor(say, lead, today, minutesNow())?.next ?? null : null
+  if (!lead) {
+    return offer && !it.front ? (
+      <div className="o-answers" role="group" aria-label={offer.name}>
+        <span className="o-offer"><b>{offer.name}</b> {offer.touches.length ? 'waits for a letter' : 'hasn’t been written to yet'}</span>
+        <button type="button" className="act" {...still} onClick={once(() => it.log(offer.id, 'sent'))}>I wrote</button>
+        <button type="button" className="act" {...still} onClick={once(() => it.pick(offer.id))}>Show them</button>
+      </div>
+    ) : null
+  }
+  if (!isOpen(lead)) {
+    const back = lead.touches.some((t) => t.way === 'reply' || t.way === 'met') ? 'talking' : lead.touches.some((t) => t.way === 'sent') ? 'written' : 'write'
+    return <div className="o-answers"><button type="button" className="act" {...still} onClick={once(() => { it.set(lead.id, { stage: back }, `${lead.name} is open again.`); it.setView('open'); it.pick(lead.id) })}>Open again</button></div>
+  }
+  const next = day ?? laterOf(lead, today)
+  const enter = () => {
+    if (day) return it.later(lead)
+    const all = answersOf(lead, today)
+    if (say.trim()) it.answer(lead, (all.find((a) => a.main) ?? all[0]).way)
   }
   return (
-    <div className="lead-after" role="group" aria-label={`If ${lead.name} doesn’t answer, follow up`}>
-      <span>Follow up?</span>
-      <button type="button" className="choice" data-first {...still} onClick={at(4)}>In 4 days</button>
-      <button type="button" className="choice" {...still} onClick={at(7)}>In a week</button>
-      <button type="button" className="choice" {...still} onClick={() => { it.setOffer(null); onDone?.() }}>None</button>
+    <div className="o-answers" role="group" aria-label={`What happened with ${lead.name}`}>
+      {answersOf(lead, today).map((a) => <button key={a.way} type="button" className={a.main && !day ? 'solid' : 'act'} {...still} {...over(a.way)} onClick={once(() => it.answer(lead, a.way))}><Key>{a.key}</Key>{a.name}</button>)}
+      {next && <button type="button" className={day ? 'solid' : 'act'} data-on={lead.next && lead.next.date <= today ? '' : undefined} {...still} {...over('later')} onClick={once(() => it.later(lead))}><Key>L</Key>{dueOf(lead, today) ? 'Later' : 'Follow up'}, {dayWords(next.date, today).replace(/^on (\w{3}), .*$/, '$1').replace(/^on /, '')}</button>}
+      {lead.next && lead.next.date <= today && <button type="button" className="act" data-on="" {...still} {...over('drop')} onClick={once(() => it.drop(lead))}><Key>N</Key>No longer needed</button>}
+      <input
+        data-say className="o-say" value={say} maxLength={2000} autoComplete="off" spellCheck={false} aria-label={`What was said with ${lead.name}, if you like. Or a day, to put it off`} placeholder={large ? 'What was said, or a day' : 'What did you write? Or a day, like friday'}
+        onChange={(e) => it.setSay(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) { enter(); e.currentTarget.blur() } } }}
+      />
     </div>
   )
 }
 
-/** What waits for you. While you are in the list everything keeps its place, so that a second click never hits the next one. */
-export function useKept(it: Outreach) {
-  const [kept, setKept] = useState<Outreach['due'] | null>(null)
-  const list = useRef<HTMLElement>(null)
-  useEffect(() => {
-    if (!kept) return
-    const away = (e: Event) => { if (!list.current?.contains(e.target as Node)) setKept(null) }
-    window.addEventListener('pointermove', away)
-    window.addEventListener('focusin', away)
-    return () => {
-      window.removeEventListener('pointermove', away)
-      window.removeEventListener('focusin', away)
-    }
-  }, [kept])
-  return { due: kept ?? it.due, list, keep: () => setKept((was) => was ?? it.due) }
-}
-
-/** What waits for you, each with the button that says it is done. Under it what comes next, if there is room. */
-function Today({ it, room }: { it: Outreach; room: number }) {
-  const { leads, today } = it
-  const { due, list, keep } = useKept(it)
-  const shown = due.length > room ? due.slice(0, Math.max(1, room - 1)) : due
-  const left = room - shown.length - (due.length ? 0.6 : 0)
-  const coming = useMemo(() => leads.filter((l) => l.next && l.next.date > today).sort((a, b) => a.next!.date.localeCompare(b.next!.date) || a.name.localeCompare(b.name)), [leads, today])
-  if (!leads.length) return null
-  return (
-    <>
-      {due.length > 0 && (
-        <section ref={list} className="lead-list" aria-label="Today" onClickCapture={keep}>
-          <h2>Today</h2>
-          <ul>{shown.map((d) => <Due key={d.lead.id} it={it} lead={leads.find((l) => l.id === d.lead.id) ?? d.lead} what={d.what} when={d.when} done={!it.due.some((x) => x.lead.id === d.lead.id)} />)}</ul>
-          {shown.length < due.length && <p className="lead-rest">And {due.length - shown.length} more, on top of the threads.</p>}
-        </section>
-      )}
-      {left >= 1.5 && coming.length > 0 && (
-        <section className="lead-list" aria-label="Next">
-          <h2>Next</h2>
-          <ul>
-            {coming.slice(0, Math.min(4, Math.floor((left * ROW - 30) / 34))).map((l) => (
-              <li key={l.id} className="lead-next" data-near={it.near?.id === l.id || undefined}>
-                <button type="button" onPointerEnter={() => it.setNear(l.id)} onPointerLeave={() => it.setNear(null)} onClick={() => it.open(l.id)}><b>{l.next!.what}</b><span>{l.name}</span><i>{dayName(l.next!.date, today)}</i></button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
-  )
-}
-
-export const answers: { way: Way; name: string }[] = [{ way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
-function Due({ it, lead, what, when, done }: { it: Outreach; lead: Lead; what: string; when: string; done: boolean }) {
-  const [open, setOpen] = useState<'other' | 'day' | null>(null)
-  const way = wayOf(what)
-  const close = () => setOpen(null)
-  return (
-    <li className="lead-due" data-near={it.near?.id === lead.id || undefined} data-open={!!open || undefined} onPointerEnter={() => it.setNear(lead.id)} onPointerLeave={() => it.setNear(null)}>
-      <button type="button" className="lead-what" onClick={() => it.open(lead.id)} aria-label={`${what === WRITE ? 'Write to' : `${what},`} ${lead.name}. Open it`}><b>{lead.name}</b><span>{[what === WRITE && !lead.next ? 'To write' : what, when].filter(Boolean).join(', ')}</span></button>
-      {done ? <span className="lead-was">{lead.next ? dayName(lead.next.date, it.today) : 'Done'}</span> : <span className="answer lead-acts">
-        <button type="button" className="act" onClick={() => it.log(lead.id, way, { done: true, at: 'words' })}>{way === 'met' ? 'We talked' : 'I wrote'}</button>
-        <button type="button" className="act fact lead-other" aria-label={`Something else with ${lead.name}`} aria-expanded={!!open} {...still} onClick={() => setOpen(open ? null : 'other')}><svg width={10} height={7} viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.2L5 5.4L9 1.2" /></svg></button>
-        {open && (
-          <Drop label="What happened" onClose={close}>
-            {open === 'day' ? <MonthGrid value={lead.next && lead.next.date > it.today ? lead.next.date : null} today={it.today} min={it.today} focus onPick={(date) => { close(); it.plan(lead.id, { date, what }) }} /> : (
-              <div className="choices">
-                {answers.filter((a) => a.way !== way).map((a) => <Choice key={a.way} on={false} onClick={() => { close(); it.log(lead.id, a.way, { done: true, at: 'words' }) }}>{a.name}</Choice>)}
-                {lead.next && <Choice on={false} onClick={() => { close(); it.skip(lead.id) }}>Not needed</Choice>}
-                <Choice on={false} onClick={() => setOpen('day')}>Another day</Choice>
-              </div>
-            )}
-          </Drop>
-        )}
-      </span>}
-    </li>
-  )
-}
-
-/** Another day: what went back and forth on it. */
-export function ThatDay({ it }: { it: Outreach }) {
-  const list = useMemo(() => onDay(it.leads, it.day), [it.leads, it.day])
-  return (
-    <ul className="lead-list lead-day" data-scroll>
-      {list.map(({ lead, touch }) => (
-        <li key={`${lead.id} ${touch.i}`}><button type="button" onClick={() => it.open(lead.id)}><b>{lead.name}</b><i>{saidWay[touch.way]}</i>{touch.text && <span>{touch.text}</span>}</button></li>
-      ))}
-    </ul>
-  )
+/** Nobody: a cord that only shows what hangs on one. */
+const sampleOf = (today: string): Lead => ({
+  id: 'sample', name: '', kind: 'other', stage: 'talking', next: { date: addDays(today, 5), what: 'What comes next' }, created: `${addDays(today, -22)}T12:00:00`, changed: '',
+  touches: ([[22, 'sent', 'what you sent'], [12, 'reply', 'what came back'], [10, 'sent', undefined], [6, 'met', undefined]] as const).map(([ago, way, text]) => ({ date: addDays(today, -ago), way, ...(text ? { text } : {}) })),
+})
+const NOTHING = () => {}
+/** Before there is anyone: the cord names its parts and is nobody's. */
+export function Sample({ today, k, width, height, past }: { today: string; k: number; width: number; height: number; past?: number }) {
+  const lead = useMemo(() => sampleOf(today), [today])
+  const it = { today, near: null, setNear: NOTHING, burst: null } as unknown as Outreach
+  return <div className="o-sample" inert><Telling it={it} lead={lead} as={null} k={k} width={width} height={height} past={past} /></div>
 }
