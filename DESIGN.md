@@ -21,7 +21,7 @@ Personal app. Laptop only, runs and stores data locally. Single user.
 
 Home is a dial: pale metal by day, dark at night, fine lines, and one strong colour, the needle's. Every page is of the same material: the header and the words stand on its ground, and the page's one drawing lies on a plate a shade lighter.
 
-**The ground** (`METAL` in `src/day/theme.ts`, `foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on it, on a small window the head of the page (`Crest`), edge to edge. The Calendar, Patterns and the weeks of Daily read across, so theirs is a band. Whatever stands on it is inside
+**The ground** (`METAL` in `src/day/theme.ts`, `foldOf` in `src/desk/fold.ts`): the header and the words on the left stand on it, on a small window the head of the page (`Crest`), edge to edge. The Calendar, Patterns, Outreach and the weeks of Daily read across, so theirs is a band. Whatever stands on it is inside
 `.on-field`, which gives every name of a colour (`--desk`, `--panel`, `--mute` and so on) the value it has there. Never write a colour into a component.
 
 **The plate.** `--desk` for the page, `--panel` for what lies on it, `--slot` for what is sunk into it, `--rule` and `--edge` for hairlines, `--on-desk` for ink and `--mute` for what is said more quietly. Each plate has a breath of its page's hue. They come from
@@ -38,7 +38,7 @@ The colour of the needle (`--now`) is on a page only where now is: the line of t
 Numbers that change or stand under each other are `tabular-nums`. Sentence case everywhere.
 
 **Where things stand** (`deskPlaces` in `src/health/places.ts`): the words on the left, 400 wide, always in the same order: what it is about, one line under it, one line to write in, then what you can pick. The drawing
-that is the page fills the rest. Food reads across: its ground is one band with the line in it, and the table has the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere. What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
+that is the page fills the rest. Food reads across: its ground is one band with the line in it, and the table has the whole width under that. 28 days, one bar each, along the bottom, with the same gestures everywhere (not in Outreach, whose cords are the days). What you switch between is at the top right in the header. What was just done, with its Undo, comes up as a strip at the foot of the ground for nine seconds
 (`JustDone`), so no page keeps room free for it.
 
 **Hands.** Each page has one thing you can only do there, and it is done by hand: pull, run along, lift out, throw. What moves says its number beside the hand. Everything answers at once, everything can be undone, a click never
@@ -70,6 +70,10 @@ The days are one enormous dial that turns under a fixed needle, a day to a turn.
 
 ## Later
 A file drawer seen from the front, never a list and never cards in a grid. The newest slip stands in front, the older ones closer and closer behind it, so three hundred take the room of thirty. The two sides are Maybe and Must learn. Leaf through it with the pointer, the wheel or the arrows and one comes up; click and it is out, with its parts, its note and Open; pull it aside and it is on the other side. Nothing in it has a day, a number or a reproach.
+
+## Outreach
+One at a time. Who is next stands in front as the headline, with the step in words, and their cord runs across the whole window: what came above it, what you sent below, each with its day and its words at its knot, so it reads like the conversation it was. Where both write it winds, where nothing happens it runs thin. Today is always at the same spot. What you point at among the answers is drawn on it before you say so. The open knot is the next step and is pulled to its day; the days ahead show their names only then.
+Everyone else lies below on the plate, each once, in at most three columns: today, next, nothing planned. A row is the name, the step and a small cord, and no button. When nobody waits it says so, shows who comes next, and offers one person. No funnel, no rate, no bars.
 
 ## The Calendar
 Its head is ink and its paper bone. The ground is flat, lines are hair-thin, and colour belongs only to

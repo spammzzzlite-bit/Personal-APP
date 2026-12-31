@@ -16,6 +16,8 @@ export interface CordProps {
   k: number
   height: number
   slim?: boolean
+  /** The one in front, with its words around it. */
+  large?: boolean
   due: boolean
   /** The day its next step stands on, which is today once its day has come. null: nothing hangs there. */
   next: string | null
@@ -23,8 +25,6 @@ export interface CordProps {
   lit: number | null
   /** Knots your words were found in, when you look for something. */
   found?: Set<number> | null
-  /** A day you point at below. What came later stands back. */
-  day: string | null
   /** What is only being typed: this knot, and the next step. */
   trial?: { i: number | null; next: boolean } | null
   /** Goes up when something was just done with it. */
@@ -39,17 +39,18 @@ export interface CordProps {
  * One thread through time. What was sent hangs below it and what came stands above it; where both write it is a cord of
  * three strands, and where nothing happens it runs thin. It swings when you run over it, and sleeps while nothing moves.
  */
-export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, trial, wave, onPoint, onClick, knob }: CordProps) {
+export function Cord({ lead, axis, k, height, slim, large, due, next, lit, found, trial, wave, onPoint, onClick, knob }: CordProps) {
   const svg = useRef<SVGSVGElement>(null)
-  const knots = useMemo(() => knotsOf(lead, axis, !!slim), [lead, axis, slim])
+  const knots = useMemo(() => knotsOf(lead, axis, !!slim, large), [lead, axis, slim, large])
   const live = useMemo(() => lively(lead, axis), [lead, axis])
   const [from, until] = useMemo(() => reach(lead, axis), [lead, axis])
   const open = isOpen(lead)
   const last = lastTouch(lead)
   const to = clamp(open ? until : last ? xOf(axis, last.date) + 7 : from, 0, axis.width)
-  const drop = slim ? 6 : DROP
+  // Large, a step whose day has come sits on the cord itself.
+  const drop = slim ? 6 : large ? (due ? 0 : 20) : DROP
   // Something that happened today already hangs there, so the open one makes room.
-  const beside = next && knots.some((n) => n.way === 'sent' && Math.abs(n.x - xOf(axis, next)) < 3) ? 11 : 0
+  const beside = next && knots.some((n) => n.way === 'sent' && Math.abs(n.x - xOf(axis, next)) < 3) ? (large ? 30 : 11) : 0
   const rest = next && { x: xOf(axis, next) + beside, y: drop }
   const seen = rest && rest.x >= -2 && rest.x <= axis.width + 2 ? rest : null
 
@@ -72,7 +73,7 @@ export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, 
       const run = m.wave < 1 ? -9 * Math.exp(-(((x - (from + (to - from + 80) * m.wave - 40)) / 34) ** 2)) : 0
       return ends * (swing + run)
     }
-    const lines = strands(from, to, live, slim ? 2.6 : 6.4, bend)
+    const lines = strands(from, to, live, slim ? 2.6 : large ? 15 : 6.4, bend, large ? 62 : undefined)
     el.querySelectorAll<SVGPathElement>('.strand').forEach((p, i) => p.setAttribute('d', lines[i] ?? ''))
     el.querySelectorAll<SVGGElement>('.knot').forEach((g, i) => {
       const n: Knot | undefined = knots[i]
@@ -157,7 +158,7 @@ export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, 
       cursor: 'grab',
       move: ({ dx, dy, x, y }) => {
         knot.held = true
-        const px = clamp(rest.x + dx, Math.max(0, axis.now - 9 * axis.step), axis.width)
+        const px = clamp(rest.x + dx, Math.max(0, axis.now - (large ? 3 : 9) * axis.step), axis.width)
         Object.assign(knot, { x: px, y: clamp(rest.y + dy, -height * 0.8, height * 1.1), vx: 0, vy: 0 })
         const days = Math.round((px - axis.now) / axis.step)
         at = { x: px, date: addDays(axis.today, days), done: days < 0 }
@@ -173,18 +174,18 @@ export function Cord({ lead, axis, k, height, slim, due, next, lit, found, day, 
   }
 
   return (
-    <div className="cord" data-slim={slim || undefined} data-due={due || undefined} data-shut={!open || undefined} data-lit={lit !== null || undefined} style={{ width: axis.width, height }}>
+    <div className="cord" data-slim={slim || undefined} data-large={large || undefined} data-due={due || undefined} data-shut={!open || undefined} data-lit={lit !== null || undefined} style={{ width: axis.width, height }}>
       <svg ref={svg} width={axis.width} height={height} viewBox={`0 ${-height / 2} ${axis.width} ${height}`} aria-hidden="true">
         {seen && <path className="to-come" />}
         {Array.from({ length: STRANDS }, (_, i) => <path key={i} className="strand" data-nth={i} />)}
-        {from > 0 && <circle className="begins" cx={from} r={slim ? 1.6 : 2.4} />}
+        {from > 0 && <circle className="begins" cx={from} r={slim ? 1.6 : large ? 3.4 : 2.4} />}
         {!open && last && <path className="ends" d={`M${to} -6V6`} />}
         {knots.map((n) => (
-          <g key={n.i} className="knot" data-way={n.way} data-lit={lit === n.i || undefined} data-back={(!!found && !found.has(n.i)) || (!!day && n.date > day) || undefined} data-day={day === n.date || undefined} data-trial={trial?.i === n.i || undefined}>
-            {n.way === 'met' ? <circle r={slim ? 3 : 5.6} /> : n.way === 'note' ? <circle r={slim ? 1.4 : 2.6} /> : <><path d={`M0 0V${n.y}`} /><circle cy={n.y} r={slim ? 2.2 : 4.6} /></>}
+          <g key={n.i} className="knot" data-way={n.way} data-lit={lit === n.i || undefined} data-back={(!!found && !found.has(n.i)) || undefined} data-trial={trial?.i === n.i || undefined}>
+            {n.way === 'met' ? <circle r={slim ? 3 : large ? 8 : 5.6} /> : n.way === 'note' ? <circle r={slim ? 1.4 : large ? 4 : 2.6} /> : <><path d={`M0 0V${n.y}`} /><circle cy={n.y} r={slim ? 2.2 : large ? 6.5 : 4.6} /></>}
           </g>
         ))}
-        {seen && <g className="open-knot" data-trial={trial?.next || undefined}><circle r={slim ? 3 : 7} /></g>}
+        {seen && <g className="open-knot" data-trial={trial?.next || undefined}><circle r={slim ? 3 : large ? 10.5 : 7} /></g>}
       </svg>
       <div className="cord-touch" data-still={!onClick || undefined} onPointerMove={slim ? undefined : over} onPointerLeave={slim ? undefined : () => { was.current = null; onPoint?.(null) }} onClick={onClick} />
       {knob && rest && seen && (

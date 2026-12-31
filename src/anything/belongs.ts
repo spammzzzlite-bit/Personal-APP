@@ -28,7 +28,7 @@ export function lineOn(here: Undoer, { todos, daily, food, money, college, outre
     case 'food': return food.draft ? null : { by: here, text: food.words, day: food.pinned, clear: () => food.setWords('') }
     case 'money': return money.query !== null ? null : { by: here, text: money.words, day: money.pinned, clear: () => money.write('') }
     case 'college': return college.open ? null : { by: here, text: college.text, day: null, clear: () => college.write('') }
-    case 'outreach': return outreach.opened ? null : { by: here, text: outreach.text, day: outreach.pinned, clear: () => outreach.write('') }
+    case 'outreach': return outreach.opened ? null : { by: here, text: outreach.text, day: null, clear: () => outreach.write('') }
     case 'gym': return gym.draft ? null : { by: here, text: gym.line, day: gym.pinned, clear: () => gym.write('') }
     case 'patterns': return { by: here, text: patterns.live.state.text, day: null, clear: () => patterns.write('') }
     // What is typed there only looks through the drawer.

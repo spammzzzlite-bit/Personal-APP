@@ -9,7 +9,7 @@ import type { Fact, Outreach } from './useOutreach'
 
 const ways: { way: Way; name: string }[] = [{ way: 'note', name: 'Note' }, { way: 'sent', name: 'I wrote' }, { way: 'reply', name: 'They answered' }, { way: 'met', name: 'We talked' }]
 
-/** One of them, open: what is known on the left, what was said on the right, the newest first. Its thread runs above it. `room` is how high it can be. In a narrow window the small box stands in it, as `box`. */
+/** One of them, open: what is known on the left, what was said on the right, the newest first. Their cord runs above it. `room` is how high it can be. In a narrow window the small box stands in it, as `box`. */
 export function Story({ it, lead, room, onDay, box }: { it: Outreach; lead: Lead; room: number; onDay: (date: string) => void; box?: ReactNode }) {
   const { today, near } = it
   const told = useMemo(() => inOrder(lead.touches).reverse(), [lead.touches])
@@ -48,7 +48,7 @@ function Known({ it, lead, onDay }: { it: Outreach; lead: Lead; onDay: (date: st
   const todo = lead.next && todoOf(store.todos, lead)
   const there = !!todo && todo.date === lead.next!.date
   const rows: [string, string, string | undefined][] = [
-    ['stage', shut ? 'Closed' : 'It is', stageOf(lead.stage).name], ['kind', 'For', kindOf(lead.kind).name], ['role', 'About', lead.role], ['person', 'With', lead.person], ['pay', 'Pays', lead.pay], ['link', 'Link', lead.link && siteOf(lead.link)],
+    ['name', 'Name', lead.name], ['stage', shut ? 'Closed' : 'It is', stageOf(lead.stage).name], ['kind', 'For', kindOf(lead.kind).name], ['role', 'About', lead.role], ['person', 'With', lead.person], ['pay', 'Pays', lead.pay], ['link', 'Link', lead.link && siteOf(lead.link)],
   ]
   return (
     <div className="story-known">
@@ -90,17 +90,16 @@ function Say({ it, lead }: { it: Outreach; lead: Lead }) {
   const [way, setWay] = useState<Way>('note')
   const el = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => fit(el.current), [text])
-  const day = it.pinned ?? it.today
   const done = (as: Way) => {
     if (as === 'note' && !text.trim()) return el.current?.focus()
-    it.log(lead.id, as, { text, at: 'box' })
+    it.log(lead.id, as, { text })
     setText('')
     setWay('note')
   }
   return (
     <div className="story-say" data-arrows>
       <textarea
-        ref={el} data-say rows={1} value={text} maxLength={2000} spellCheck={false} aria-label={`What was said with ${lead.name}`} placeholder="What was said, or a note for yourself"
+        ref={el} data-told-say rows={1} value={text} maxLength={2000} spellCheck={false} aria-label={`What was said with ${lead.name}`} placeholder="What was said, or a note for yourself"
         onChange={(e) => { setText(e.target.value); if (!e.target.value) setWay('note') }}
         onPaste={(e) => { const pasted = e.clipboardData.getData('text'); if (!text && (pasted.length > 60 || pasted.includes('\n'))) setWay('reply') }}
         onKeyDown={(e) => {
@@ -119,7 +118,6 @@ function Say({ it, lead }: { it: Outreach; lead: Lead }) {
         }}
       />
       <div className="story-ways">
-        {day !== it.today && <span className="story-when">{dayName(day, it.today)}</span>}
         {ways.map((w) => <button key={w.way} type="button" className={way === w.way && text.trim() ? 'solid' : 'act'} disabled={w.way === 'note' && !text.trim()} {...still} onClick={() => done(w.way)}>{w.name}</button>)}
       </div>
     </div>

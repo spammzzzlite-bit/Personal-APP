@@ -18,7 +18,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 
 - **Every page stands on the metal of the dial**: header and words on its ground, the drawing on a plate a shade lighter with a breath of the page's hue, one accent a page. All colours come from `pageAt` (`src/day/theme.ts`), in small windows too. What stands on the ground is inside `.on-field`.
 - Tried and dropped: a mosaic of colour fields as Home and pages headed in its pigments. He wants it professional.
-- What was just done is said in a strip at the foot of the ground (`JustDone`), nine seconds, never in room kept free. `useSaid` is the same for both layouts.
+- What was just done is said in a strip at the foot of the ground (`JustDone`), nine seconds, never in room kept free (Outreach says its own beside the line). `useSaid` is the same for both layouts.
 - Headlines size themselves (`src/desk/headline.ts`). A new page needs an entry in `PAGES`, `foldOf` and `HEADS`.
 
 ## The day, and the person's nights
@@ -255,6 +255,9 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
   `theme.ts`: `--desk`, `--panel`, `--slot`, `--rule`, `--on-desk`, `--mute`, `--accent`, and `tint`, `line`, `full` per area). Light by day, dark from 8 PM to 6 AM. No drawings, no confetti,
   no gradients, no green floor here. The rest of the app keeps its own look. Internships and freelancing have their own page, Outreach: the user asked for it on 28 December 2026. Its next steps come into the Calendar only when asked.
   There, "follow up in 5 days" behind a letter is the next step, a sentence never makes somebody new (the nearest name is offered, "new …" gets round it), "no reply" is a note and closes nothing, and a step can be moved in words.
+- **Outreach shows one at a time** (`src/outreach/`, 31 December 2026): in front who is next, the step, the cord across the window with its words (`lay.ts` says where, `Telling.tsx` draws), and the answers `1` `2` `3` `L` `N`. After each the next one is there. Everyone else stands below once: today, next, nothing planned. No second list, no bars, no count of the due.
+  A letter sets "Follow up" in 4 days by itself (`followed`), said before it is saved; "no follow up" leaves it out. Later is 3 days and asks nothing; its day can be pulled where it is said. A bare day in the line moves the step. A first letter without a day isn't due here: it is offered once nobody waits.
+  Behind the name of someone new, role, pay, person and link are known from then on (`aboutNew`), the rest is what was said. A new kind of line needs a row in `tests/outreach.test.ts`. What was done is said under the line, not in the strip.
 - **The whole day is always there**, 6 AM to 6 AM, left to right, in the day and in the week (`calendarStage` in `shapes.ts`). No start or end of the day to set: `day-starts` and `day-ends`
   in old settings are kept in the file and not read. **Never write how many hours are free.**
 - **The hours above, what is open below** (31 December, he called the to-do of the Calendar bad). The hours (`DayRow.tsx`, `dayPlaces`) are only as tall as what lies in them. Classes are strips on top, each name whole on a step under it (`onSteps` in `names.ts`); in the week two steps, and a name

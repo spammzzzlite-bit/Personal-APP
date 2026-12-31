@@ -250,7 +250,7 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
         </div>
       )}
       {!there && !store.problem && <TodaySheets world={world} />}
-      {said.shown && there && <div className="s-said"><Said store={store} said={said.words} undoable={said.undoable} undo={() => said.undo?.()} /></div>}
+      {said.shown && there && (on !== 'outreach' || store.waiting) && <div className="s-said"><Said store={store} said={said.words} undoable={said.undoable} undo={() => said.undo?.()} /></div>}
       <nav ref={tabs} className="s-tabs" aria-label="Pages">
         <Thumb at={page} />
         {TABS.map((id) => <button key={id} type="button" className="s-tab" aria-current={page === id ? 'page' : undefined} onClick={() => tab(id)}><AreaSign id={id} /><span>{nameOf(id)}</span></button>)}

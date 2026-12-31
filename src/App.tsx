@@ -461,7 +461,7 @@ export function App() {
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
-  const fold = on && foldOf(on, stage, daily.weeks)
+  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : daily.weeks)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said beside the mark. */
   const putElsewhere = (by: Undoer[], said: string, many: boolean) => {
@@ -565,7 +565,7 @@ export function App() {
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </div>
-      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} />}
+      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} own={on === 'outreach' ? outreach.said : undefined} />}
       {belongs}
       {catching}
       {line}

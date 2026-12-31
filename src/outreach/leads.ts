@@ -2,7 +2,7 @@ import { addDays, dayText, daysBetween, fromKey, todayKey } from '../data/dates'
 import type { Lead, Todo, Touch } from '../data/format'
 import { minutesOf } from '../health/workouts'
 import { guessRole, readTodo } from '../todos/words'
-import { stageOf } from './stages'
+import { kindOf, stageOf } from './stages'
 
 /* What is worked out from who you are in touch with. Nothing here is saved, except what `happen` gives back. */
 
@@ -70,32 +70,7 @@ export function plannedText(date: string, today: string): string {
   if (ago <= 0) return ago ? dayName(date, today) : 'for today'
   return `planned for ${ago === 1 ? 'yesterday' : ago < 7 ? WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()] : dayText(date, today)}`
 }
-/** The day of a step, short, beside its words. A first letter nobody gave a day has none. */
-export const whenText = (date: string | null, today: string) => (date === null ? '' : date <= today ? plannedText(date, today) : daysBetween(today, date) < 2 ? 'tomorrow' : shortDay(date))
-
 export const saidWay: Record<Way, string> = { sent: 'You wrote', reply: 'They answered', met: 'You talked', note: 'Note' }
-/** "2 letters, 1 answer", for a day of the bars. */
-export function countText({ sent, reply, met }: Record<'sent' | 'reply' | 'met', number>): string {
-  const n = (count: number, one: string) => (count ? `${count} ${one}${count === 1 ? '' : 's'}` : '')
-  return [n(sent, 'letter') && `${n(sent, 'letter')} sent`, n(reply, 'answer'), n(met, 'talk')].filter(Boolean).join(', ')
-}
-export type Counts = Record<'sent' | 'reply' | 'met', number>
-/** What happened on each day, over all of them, closed ones too. */
-export function perDay(leads: Lead[]): Map<string, Counts> {
-  const out = new Map<string, Counts>()
-  for (const { touches } of leads) {
-    for (const t of touches) {
-      if (t.way === 'note') continue
-      const day = out.get(t.date) ?? { sent: 0, reply: 0, met: 0 }
-      day[t.way]++
-      out.set(t.date, day)
-    }
-  }
-  return out
-}
-/** Everything that happened on one day, and with whom. */
-export const onDay = (leads: Lead[], date: string) => leads.flatMap((lead) => inOrder(lead.touches).filter((t) => t.date === date).map((touch) => ({ lead, touch })))
-
 export interface Happened {
   way: Way
   date: string
@@ -120,6 +95,14 @@ export function happen(l: Lead, { way, date, text, done }: Happened, today: stri
   return { is: { ...l, stage, touches: [...l.touches, touch], next: over ? null : next }, off: over && !done && !met && !wrote ? next : null }
 }
 
+/** Days until you ask again, when nobody has answered. */
+export const AGAIN = 4
+/** What a letter sets by itself: to follow up. Not when something is planned already, nor for one from long ago. */
+export function followed(l: Lead, { way, date }: Pick<Touch, 'way' | 'date'>, today: string): Lead {
+  const on = addDays(date, AGAIN)
+  return way !== 'sent' || l.next || !isOpen(l) || on <= today ? l : { ...l, next: { date: on, what: FOLLOW } }
+}
+
 /** Leaves only those your words fit, by name, person, role and what was said. All of them have to be in it somewhere. */
 export function finds(l: Lead, words: string): boolean {
   const all = [l.name, l.person, l.role, l.pay, l.next?.what, ...l.touches.map((t) => t.text)].filter(Boolean).join('\n').toLowerCase()
@@ -131,19 +114,64 @@ export const foundIn = (l: Lead, words: string) => {
   return new Set(l.touches.flatMap((t, i) => (list.length && list.some((w) => t.text?.toLowerCase().includes(w)) ? [i] : [])))
 }
 
-/** What the page says first. */
-export function headline(leads: Lead[], today: string): string {
-  const due = leads.map((l) => dueOf(l, today)).filter((d) => !!d)
-  if (!due.length) return 'No one waits for you'
-  const writes = due.every((d) => wayOf(d.what) === 'sent')
-  return writes ? `${due.length} to write to today` : due.length === 1 ? 'One to talk to today' : `${due.length} things to do today`
-}
+/** What the page says at the top: letters and answers of the last four weeks, for each kind apart when there are several. */
 export function factLine(leads: Lead[], today: string): string {
-  const open = leads.filter(isOpen).length
   const since = addDays(today, -27)
-  const replies = leads.reduce((sum, l) => sum + l.touches.filter((t) => t.way === 'reply' && t.date >= since && t.date <= today).length, 0)
-  return `${open} open, ${replies === 1 ? '1 answer' : `${replies || 'no'} answers`} in 4 weeks.`
+  const all = [...new Set(['internship', 'client', ...leads.map((l) => l.kind)])].flatMap((kind) => {
+    const n = (way: Way) => leads.filter((l) => l.kind === kind).reduce((sum, l) => sum + l.touches.filter((t) => t.way === way && t.date >= since && t.date <= today).length, 0)
+    const [sent, reply] = [n('sent'), n('reply')]
+    return sent || reply ? [{ kind, sent, reply }] : []
+  })
+  const words = (sent: number, reply: number) => `${sent === 1 ? '1 letter' : `${sent || 'no'} letters`}, ${reply === 1 ? '1 answer' : reply ? `${reply} answers` : 'no answer yet'}`
+  if (!all.length) return leads.length ? 'No letter in the last 4 weeks.' : ''
+  if (all.length === 1) return `In 4 weeks: ${words(all[0].sent, all[0].reply)}.`
+  return `In 4 weeks. ${all.map((x) => `${kindOf(x.kind).all}: ${words(x.sent, x.reply)}.`).join(' ')}`
 }
+
+/** Whose word was the last. */
+const theirs = (l: Lead) => { const t = inOrder(l.touches).filter((t) => t.way !== 'note').at(-1); return t?.way === 'reply' }
+/**
+ * Everyone, each once: whose day has come, who waits for a day, and those with nothing planned. Among these stand first
+ * who answered last, then whom you haven't written to yet, then who hasn't answered.
+ */
+export function groupsOf(leads: Lead[], today: string): { today: Lead[]; next: Lead[]; rest: Lead[] } {
+  const all = ordered(leads.filter(isOpen), today)
+  const rank = (l: Lead) => (theirs(l) ? 0 : l.stage === 'write' ? 1 : 2)
+  return {
+    today: all.filter((l) => l.next && l.next.date <= today), next: all.filter((l) => l.next && l.next.date > today),
+    rest: all.filter((l) => !l.next).sort((a, b) => rank(a) - rank(b)),
+  }
+}
+
+/** The step in words, and what it is about: "Follow up", "they haven’t answered since Dec 8". */
+export function stepWords(l: Lead, today: string): { what: string; more: string } {
+  const last = inOrder(l.touches).filter((t) => t.way !== 'note').at(-1)
+  const on = (date: string) => dayWords(date, today).replace(/^on (\w{3}), /, 'on ')
+  if (!isOpen(l)) return { what: stageOf(l.stage).name, more: last ? `${saidWay[last.way].replace(/^./, (c) => c.toLowerCase())} last ${on(last.date)}` : '' }
+  if (l.next && l.next.date > today) return { what: l.next.what, more: dayWords(l.next.date, today) }
+  const silent = last?.way === 'sent' ? `they haven’t answered since ${on(last.date).replace(/^on /, '')}` : ''
+  if (l.next) return { what: l.next.what, more: l.next.what === FOLLOW ? silent : '' }
+  if (l.stage === 'write') return { what: WRITE, more: '' }
+  return last ? { what: last.way === 'sent' ? 'They haven’t answered' : saidWay[last.way], more: last.way === 'sent' ? `you wrote ${on(last.date)}` : on(last.date) } : { what: 'Nothing planned', more: '' }
+}
+/** The answers beside a step. The one it was planned as comes first to hand. */
+export interface Answer { way: 'sent' | 'reply' | 'met'; key: string; name: string; main: boolean }
+export function answersOf(l: Lead, today: string): Answer[] {
+  const due = dueOf(l, today)
+  const what = due?.what ?? l.next?.what ?? ''
+  const main = due ? wayOf(what) : null
+  const answer = /\b(?:answer|reply)\b/i.test(what) || (!what && theirs(l))
+  const wrote = answer ? 'I answered' : /\b(?:hand|submit|send|finish|prepare)\b/i.test(what) ? 'I sent it' : 'I wrote'
+  const all: Answer[] = [{ way: 'sent', key: '1', name: wrote, main: main === 'sent' }, { way: 'reply', key: '2', name: 'They answered', main: false }, { way: 'met', key: '3', name: 'We talked', main: main === 'met' }]
+  return l.stage === 'write' && !l.touches.length ? all.slice(0, 1) : all
+}
+/** Put off for a few days, without a question. */
+export const LATER = 3
+/** What "Later" does: the same step a few days on. For someone with nothing planned it is to follow up. */
+export function laterOf(l: Lead, today: string, date = addDays(today, LATER)): NonNullable<Lead['next']> | null {
+  return !isOpen(l) || (l.next && l.next.date > today) ? null : { date, what: l.next?.what ?? (l.stage === 'write' ? WRITE : FOLLOW) }
+}
+
 /** For the main page. */
 export function statusOf(leads: Lead[], today: string): string {
   if (!leads.length) return 'No one yet'
