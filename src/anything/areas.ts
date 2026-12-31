@@ -193,9 +193,11 @@ const namesIt = (text: string, l: Lead) => { const [all, name] = [` ${words(text
 export const outreach: Reader = {
   id: 'outreach', area: 'outreach', by: 'outreach',
   read(text, world) {
-    const { outreach, today, money } = world
+    const { outreach, today, money, links } = world
     if (!/\s/.test(text.trim())) return []
     const r = readLead(text, outreach.leads, today, minutesNow(), world.on)
+    // Two in one line are written down on their own page, where both are shown first.
+    if (r && !isRead(r) && r.each) return [{ key: 'to-outreach', area: 'outreach', sure: WROTE.test(text) || r.each.some((x) => x.lead) ? 0.9 : 0.6, verb: 'Open', title: 'Go on in Outreach', detail: r.why.replace(/\.$/, ''), look: { is: 'words', title: r.each.map((x) => x.who).join(' and '), note: r.why }, does: () => { links.go('outreach'); outreach.write(text); return '' } }]
     if (!isRead(r) || r.open) return []
     const { lead } = r
     let sure: number
@@ -235,5 +237,5 @@ export function lacking(text: string, world: World): string | null {
     if (p?.is === 'puzzle' && !more && (SIGNED.test(text) || /^\s*-\s*\d/.test(text) || p.why.startsWith('Did ') || p.why.startsWith('Two of') || /\bpaid\b|\bsplit\b/i.test(text) || /^\s*(?:i\s+)?(?:spent|paid|lent|owe|borrowed)\b|\bback\b|\bowes\b/i.test(text) || p.why.startsWith('Which way'))) return p.why
   }
   const r = /\s/.test(text.trim()) ? readLead(text, world.outreach.leads, world.today, minutesNow()) : null
-  return r && 'why' in r && (/^Which one|^To whom/.test(r.why) || (r.why.startsWith('When?') && /^\s*(?:follow|nudge|ping|remind)/i.test(text))) ? r.why : null
+  return r && 'why' in r && (/^Which one|^To whom|^Who were they|^One or two|^Nobody here is called .*(?:yes|no)$/.test(r.why) || (r.why.startsWith('When?') && /^\s*(?:follow|nudge|ping|remind)/i.test(text))) ? r.why : null
 }

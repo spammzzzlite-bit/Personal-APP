@@ -34,7 +34,7 @@ export interface Read {
   says: string
 }
 /** What is missing, or which two it could be. */
-export interface Unread { why: string; /** "followed up with everyone": whoever is due, each of them by name. */ all?: { leads: Lead[]; touch: Touch } }
+export interface Unread { why: string; /** "followed up with everyone": whoever is due, each of them by name. */ all?: { leads: Lead[]; touch: Touch }; /** "mailed llama labs and quill": two letters in one line. */ each?: Read[] }
 export const isRead = (x: Read | Unread | null): x is Read => !!x && 'who' in x
 
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '')
@@ -283,6 +283,14 @@ function turnedRound(text: string): string | null {
   // "1st mail to Morph", "2 emails to kite": a letter that is counted has gone out.
   const nth = text.match(/^((?:my\s+)?(?:\d{1,2}(?:st|nd|rd|th)?|first|second|third|another|one\s+more|two|three)\s+(?:cold\s+)?(?:e-?mails?|mails?|letters?|messages?|dms?|follow\s?-?ups?))\s+to\s+(.+)$/i)
   if (nth && !ahead(nth[2], '2000-01-02', 0).date?.startsWith('2000-01-0')) return `sent ${nth[1]} to ${nth[2]}`
+  // "got a yes from nova studio" is an answer of theirs, and so are the call and the interview they ask for.
+  const got = text.match(/^(?:i\s+)?(?:(?:finally|just)\s+)?(?:(?:have\s+)?(?:got|received|had)\s+)?(?:an?\s+|the\s+|my\s+)?(yes|no|trial|(?:test\s+)?task|interview|call(?:\s*back)?|meeting)(?:\s+(?:invite|invitation|offer|request))?\s+from\s+([^,:]+)(.*)$/i)
+  if (got) {
+    const { rest, date } = before(got[2], '2000-01-02')
+    const what = got[1].toLowerCase().replace(/^test\s+/, '')
+    const said = `${date ? ` ${got[2].slice(rest.length).trim()}` : ''}${got[3]}`
+    return /^(?:yes|no|trial|task)$/.test(what) ? `${rest} ${what}${said.replace(/^ /, ', ')}` : `${rest} replied${date ? said.replace(got[3], '') : ''}: ${what}${got[3]}`
+  }
   const wrote = text.match(/^(.+?)\s+ko\s+(?:(?:e-?)?mail|message|msg|dm|follow\s?up)\s+(?:kiya|kia|kar\s*diya|bheja|bhej\s*diya)\b(.*)$/i)
   if (wrote) return `wrote to ${wrote[1]}${wrote[2]}`
   const came = text.match(/^(.+?)\s+(?:ne\s+reply\s+(?:kiya|kia|diya)|ka\s+reply\s+(?:aaya|aya|aa\s*gaya))\b(.*)$/i)
@@ -292,6 +300,7 @@ function turnedRound(text: string): string | null {
 export function read(typed: string, leads: Lead[], today: string, now: number, on = today): Read | Unread | null {
   const alone = typed.replace(NOT_AGAIN, '')
   const r = readLine(alone, leads, today, now, on)
+  if (r && !isRead(r) && r.each && alone !== typed) return { ...r, each: r.each.map((x) => ({ ...x, alone: true })) }
   if (!isRead(r) || r.touch?.way !== 'sent' || r.next) return r
   if (alone !== typed) return { ...r, alone: true }
   // A letter sets the next step by itself, and says so before it is saved.
@@ -323,6 +332,31 @@ function everyone(text: string, leads: Lead[], today: string): Unread | null {
   }
   return null
 }
+const SOME = '(?:\\d{1,3}|an?other|a\\s+few|a\\s+couple(?:\\s+of)?|a\\s+lot(?:\\s+of)?|a\\s+bunch(?:\\s+of)?|some|several|many|more|two|three|four|five|six|seven|eight|nine|ten|a\\s+dozen)'
+const WHOM = '(?:e-?mails?|mails?|letters?|messages?|dms?|texts?|pitch(?:es)?|applications?|follow\\s?-?ups?|repl(?:y|ies)|answers?|responses?|people|persons?|founders?|compan(?:y|ies)|start-?ups?|leads?|prospects?|clients?|agenc(?:y|ies)|firms?|places?|ones?|internships?|jobs?|roles?|recruiters?|hrs?|ceos?)'
+const COUNTED = new RegExp(`^(?:to|with|at|for|from)?\\s*${SOME}(?:\\s+(?:more|new|other|cold|different|small|big))*(?:\\s+${WHOM})?(?:\\s+(?:to|with|at)\\s+${SOME}(?:\\s+(?:more|new|other|different))*(?:\\s+${WHOM})?)?(?:\\s+(?:more|this\\s+(?:morning|week|month|evening)|last\\s+week|so\\s+far|already))*[\\s.!]*$`, 'i')
+const BARE = new RegExp(`^${SOME}(?:\\s+(?:more|new|other|cold|different))*\\s+${WHOM}\\b`, 'i')
+/** "mailed 5 founders", "2 more emails": how many, and nobody's name. */
+function onlyCounted(text: string, leads: Lead[], today: string): Unread | null {
+  const did = text.match(SENT) ?? text.match(MET) ?? text.match(/^(?:i\s+)?(?:got|received|had)(?=\s)/i)
+  const { rest } = before(did ? text.slice(did[0].length) : text, today)
+  if (!COUNTED.test(rest) || (!did && !BARE.test(rest))) return null
+  // Somebody may be called that.
+  const name = tokens(rest.replace(/^(?:to|with|at)\s+/i, '')).join(' ')
+  return leads.some((l) => tokens(l.name).join(' ') === name) ? null : { why: 'Who were they? Write their names, like “mailed Kite Labs”.' }
+}
+/** What goes on behind an "and" and is nobody's name. */
+const ON = /^(?:i|we|he|she|they|it|you|am|is|are|was|will|would|the|an?|my|our|their|his|her|its|got|get|had|have|has|asked|asking|told|telling|said|saying|sent|sending|shared|sharing|offered|offering|attached|mentioned|gave|got|did|made|let|waiting|wants?|asks|then|now|also|again|no|not|for|about|to|call|follow|ping|try|write|wrote|replied|applied|met|talked)$/i
+/** "llama labs and quill" are two, unless the "and" may be in the name of somebody who is there. */
+function together(name: string, leads: Lead[]): string[] | Unread | null {
+  const whole = tokens(name)
+  const parts = name.split(/\s+and\s+/i).map(tidy)
+  if (parts.length < 2 || parts.some((p) => !p || p.split(/\s+/).length > 4) || parts.slice(1).some((p) => ON.test(p.split(/\s+/)[0]) || isRole(p))) return null
+  if (leads.some((l) => [l.name, l.person ?? ''].some((n) => tokens(n).length > 0 && tokens(n).join(' ') === whole.join(' ')))) return null
+  // "Kite & Sons" is there, and this could be them.
+  const maybe = leads.find((l) => { const own = tokens(l.name); return own.includes('and') && (own.join('').startsWith(whole.join('')) || parts.some((p) => own.join(' ').startsWith(`${tokens(p).join(' ')} and`))) })
+  return maybe ? { why: `One or two? ${quoted(maybe.name)} is here. Write each of them in a line of their own.` } : parts
+}
 const NOT_AGAIN = /[\s,;.]+(?:and\s+)?(?:no|without(?:\s+an?)?)\s+follow(?:\s+|-)?up\s*$/i
 function readLine(typed: string, leads: Lead[], today: string, now: number, on: string): Read | Unread | null {
   const text = typed.replace(/\s+/g, ' ').trim()
@@ -331,9 +365,18 @@ function readLine(typed: string, leads: Lead[], today: string, now: number, on: 
   const all = everyone(text, leads, today)
   if (all) return all
   const said = turnedRound(text)
-  if (said) return readLine(said, leads, today, now, on)
+  if (said) {
+    // How it went with somebody is about one who is there, and never a new name.
+    const turn = said.match(/^(.+?) (?:yes|no|trial|task)(?=$|,)/i)
+    const name = turn && !/ reply$/i.test(said) ? turn[1] : null
+    if (name && !whoever(tokens(name), leads).used) return nobody(name)
+    return readLine(said, leads, today, now, on)
+  }
   const forced = text.match(/^(?:new|add)\s+(.+)$/i)
   if (forced) return start(forced[1], leads, today, now)
+
+  const many = onlyCounted(text, leads, today)
+  if (many) return many
 
   // "wrote to kite, follow up in 5 days": what comes after it is the next step.
   const then = tail(text, today, now)
@@ -550,10 +593,22 @@ export function dayFor(typed: string, lead: Lead, today: string, now: number): R
 }
 const HOURED = /^(.*?)( (?:at|around) \d{1,2}(?::\d\d)? [AP]M| in the (?:morning|afternoon|evening)|(?: late)? at night)?$/
 
+const andList = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
 /** A letter or a talk, with someone who is there or someone new. */
 function happened(words: string, way: 'sent' | 'met', date: string, object: string, leads: Lead[], today: string): Read | Unread | null {
   if (/^(?:to|with|at)?$/i.test(words.trim())) return { why: way === 'sent' ? 'To whom?' : 'With whom?' }
   const [name, ...rest] = words.split(/\s+(?=(?:about|regarding|that|saying|asking|again)\s)|\s*[,:;]\s*/i)
+  const pair = together(name, leads)
+  if (pair && 'why' in pair) return pair
+  if (pair) {
+    const each = pair.map((n) => happened([n, ...rest].join(', '), way, date, object, leads, today))
+    const open = each.find((x) => !isRead(x))
+    if (open !== undefined) return open
+    const all = each.filter(isRead)
+    if (new Set(all.map((r) => r.lead?.id ?? r.who.toLowerCase())).size < all.length) return { why: 'That is the same one twice.' }
+    const news = all.filter((r) => !r.lead).map((r) => r.who)
+    return { why: `${andList(all.map((r) => r.who))}: ${saidWay[way].toLowerCase()} ${dayWords(date, today)}, to each of them.${news.length ? ` New: ${andList(news)}.` : ''}`.replace('talked', 'you talked').replace(', to each', way === 'met' ? ', with each' : ', to each'), each: all }
+  }
   const cut = whoever(tokens(name), leads)
   const who = cut.used ? cut : whoIn(tokens(words), leads, false)
   if (who.many.length) return which(who.many)

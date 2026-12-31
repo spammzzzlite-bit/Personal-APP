@@ -233,6 +233,14 @@ export function useOutreach() {
       setJust(null)
       return write('')
     }
+    if (r && !isRead(r) && r.each) {
+      const all = r.each.map((x) => ({ was: x.lead && stored(x.lead.id), is: apply(x, today, stamp(), crypto.randomUUID()) }))
+      const listed = all.map((x) => x.is.name).join(' and ')
+      act(all.map((x) => step('leads', x.was, x.is)), `You ${r.each[0].touch!.way === 'met' ? 'talked with' : 'wrote to'} ${listed}${r.each[0].touch!.date === today ? '' : ` ${dayWords(r.each[0].touch!.date, today)}`}.`, `${listed} as before.`)
+      setJust(null)
+      setView('open')
+      return write('')
+    }
     if (!isRead(r)) return setTried(true)
     setText('')
     setTried(false)

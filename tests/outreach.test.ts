@@ -42,6 +42,30 @@ describe('someone new', () => {
   it('begins with a letter that was sent', () => expect(saved('wrote to orbit about the pilot')).toMatchObject({ name: 'Orbit', stage: 'written', touches: [{ date: today, way: 'sent', text: 'The pilot' }] }))
 })
 
+describe('how many, two at once, and an answer that begins with "got"', () => {
+  const some = [...leads, lead('quill', 'Quill'), lead('moss', 'Moss & Tide')]
+  it.each<[string, RegExp]>([
+    ['mailed 3 today', /^Who were they/], ['mailed 5 founders', /^Who were they/], ['sent 4 mails', /^Who were they/], ['2 more emails', /^Who were they/], ['mailed two more', /^Who were they/], ['wrote to 3 people yesterday', /^Who were they/],
+    ['sent 3 emails to 3 founders', /^Who were they/], ['applied to 6 places this week', /^Who were they/], ['got 2 replies', /^Who were they/], ['a few cold emails', /^Who were they/], ['got a yes from zorp', /called “Zorp”/],
+    ['mailed kite and sons', /^$/], ['mailed kite and quill', /^One or two\? “Kite & Sons”/], ['wrote to moss and quill', /^One or two\? “Moss & Tide”/], ['mailed quill and quill', /same one twice/],
+  ])('%s', (t, words) => (words.source === '^$' ? expect(got(t, some).lead?.id).toBe('old') : expect(why(t, some)).toMatch(words)))
+  it.each<[string, string, object]>([
+    ['got a yes from nova studio', 'nova', { change: { stage: 'yes' } }],
+    ['a yes from nova!', 'nova', { change: { stage: 'yes' } }],
+    ['got a no from northwind', 'north', { change: { stage: 'no' } }],
+    ['got a trial from quill', 'quill', { change: { stage: 'trial' } }],
+    ['got an interview from kite labs', 'kite', { touch: { way: 'reply', date: today, text: 'Interview' } }],
+    ['got a call from nova yesterday', 'nova', { touch: { way: 'reply', date: '2026-12-16', text: 'Call' } }],
+    ['mailed moss and tide', 'moss', { touch: { way: 'sent' } }],
+    ['wrote to quill and asked about the pilot', 'quill', { touch: { way: 'sent' } }],
+  ])('%s', (t, id, is) => { expect(got(t, some)).toMatchObject(is); expect(got(t, some).lead?.id).toBe(id) })
+  it.each<[string, string[]]>([['mailed llama labs and quill', ['Llama Labs', 'Quill']], ['mailed kite labs and nova studio yesterday', ['Kite Labs', 'Nova Studio']], ['wrote to orbit and fern works about the pilot', ['Orbit', 'Fern Works']], ['met nova and quill', ['Nova Studio', 'Quill']]])('%s', (t, who) => {
+    const r = read(t, some, today, now)
+    expect(r && !isRead(r) ? r.each?.map((x) => x.who) : null).toEqual(who)
+    for (const x of (r as { each: Parameters<typeof apply>[0][] }).each) expect(problemWith.leads(apply(x, today, stamp, 'made'))).toBeNull()
+  })
+})
+
 describe('someone who is there', () => {
   it.each([['kit', 'kite'], ['mira', 'kite'], ['north', 'north'], ['nova studio', 'nova'], ['kitelabs', 'kite']])('%s opens %s', (t, id) => expect(got(t)).toMatchObject({ lead: { id }, open: true }))
   it('asks when two fit', () => {
