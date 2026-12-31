@@ -2176,6 +2176,8 @@
 .s-list {
   flex: 1;
   overflow-y: auto;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 0;
   padding: 0 var(--gap) 20px;
 }
@@ -2206,6 +2208,7 @@
   letter-spacing: -0.02em;
 }
 .s-nextup h2 button {
+  width: 100%;
   font: inherit;
   letter-spacing: inherit;
   text-align: left;
@@ -2221,10 +2224,28 @@
   color: var(--mute);
   font-size: 15.5px;
 }
-.small-app .headline .s-nextup p.s-step b {
-  color: var(--on-desk);
-  font-size: 19px;
+.s-whole {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--mute);
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+}
+.s-nextup .step-line,
+.s-nextup .step-line[data-asks] input {
+  width: 100%;
+}
+.s-nextup .step-line[data-asks] input {
+  height: 46px;
+}
+.s-nextup .opens,
+.s-row .opens {
+  padding: 10px 0;
+}
+.s-row .opens {
+  margin-left: 12px;
 }
 .s-nextup .step-ask {
   min-height: 36px;
@@ -2234,6 +2255,7 @@
 }
 .s-answers {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
 }
@@ -2325,6 +2347,26 @@
 }
 .small-app .headline .s-none-yet p {
   margin: 0;
+}
+.s-list-foot .queue-more {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--on-desk);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.s-list-foot .old-ones {
+  flex-wrap: wrap;
+  gap: 0 18px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 44px;
+}
+.s-list-foot .old-ones button {
+  color: var(--on-desk);
+}
+.s-none-yet .learn .acts :is(.act, .solid) {
+  height: 46px;
 }
 .s-none-yet .act {
   height: auto;

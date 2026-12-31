@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Slip } from '../data/format'
 import { Switch } from '../desk/kit'
+import { inDay } from './day'
 import type { Side } from './live'
 import { aboutOf, nameOf, nextPart, partName } from './say'
 import { siteOf } from './sites'
@@ -30,6 +31,11 @@ export function Peek({ it, slip, room }: { it: LaterState; slip: Slip; room: num
 /** How high a lifted one wants to come up. */
 export const wants = (s: Slip) => 76 + (s.parts?.length ? Math.min(5, s.parts.length) * 23 + 6 : s.note ? 30 : 0)
 
+/** It becomes something to do today, and says so once it is. */
+function Today({ it, slip, part, small = false }: { it: LaterState; slip: Slip; part?: number; small?: boolean }) {
+  if (inDay(it.store.todos, { slip, ...(part === undefined ? {} : { part }) }, it.today)) return <span className="lt-in">In your day</span>
+  return <button type="button" className={part === undefined ? 'act' : 'quiet lt-today'} aria-label={part === undefined ? undefined : `${partName(slip.parts![part])} into today`} onClick={() => it.intoToday(slip, part)}>Into today{part === undefined && !small && <kbd>T</kbd>}</button>
+}
 /** One that is out: everything on it can be used. */
 export function Whole({ it, slip, small = false }: { it: LaterState; slip: Slip; small?: boolean }) {
   const [name, setName] = useState(nameOf(slip))
@@ -60,9 +66,10 @@ export function Whole({ it, slip, small = false }: { it: LaterState; slip: Slip;
       {parts.length > 0 && (
         <ol className="lt-parts" data-scroll>
           {parts.map((p, i) => (
-            <li key={i} data-done={!!p.done || undefined}>
+            <li key={i} data-part={i} data-done={!!p.done || undefined}>
               <button type="button" className="lt-tick" aria-pressed={!!p.done} aria-label={`Through with ${partName(p)}`} onClick={() => it.tick(slip, i)}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.200 8.300L7 11L12 5.200" /></svg></button>
               {p.link ? <a href={p.link} {...away} title={p.link}><span>{partName(p)}</span><Out /><em>{siteOf(p.link).name}</em></a> : <span className="lt-words">{partName(p)}</span>}
+              {!p.done && !slip.done && <Today it={it} slip={slip} part={i} />}
             </li>
           ))}
         </ol>
@@ -71,6 +78,7 @@ export function Whole({ it, slip, small = false }: { it: LaterState; slip: Slip;
       <div className="lt-acts">
         {slip.link ? <a className="solid lt-open" href={slip.link} title={slip.link} {...away}>Open</a> : next && <a className="solid lt-open" href={next.link} title={next.link} {...away}>Open {parts.length > 1 ? 'the next part' : ''}</a>}
         {pulled && it.open.length > 1 && <button type="button" className="act" onClick={() => it.pull()}>Another{!small && <kbd>P</kbd>}</button>}
+        {!slip.done && <Today it={it} slip={slip} small={small} />}
         <button type="button" className="act" onClick={() => it.finish(slip)}>{slip.done ? 'Back in the drawer' : 'Done with it'}</button>
         <button type="button" className="quiet" onClick={() => it.letGo(slip)}>Let go</button>
       </div>

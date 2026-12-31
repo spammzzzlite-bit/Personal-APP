@@ -461,7 +461,7 @@ export function App() {
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
-  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : daily.weeks)
+  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : daily.weeks, !!gym.store.problem)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said beside the mark. */
   const putElsewhere = (by: Undoer[], said: string, many: boolean) => {
@@ -546,7 +546,7 @@ export function App() {
       {!problem && page === 'calendar' && <Boxes stage={stage} cal={calendar} onGym={(id) => { const w = workouts.find((x) => x.id === id); if (w) { go('health', 'gym'); gym.look(w.date) } }} />}
       {!problem && page === 'home' && todos.picked && <ItemBox stage={stage} cal={calendar} home={onPlan} />}
       {page !== 'home' && <div className="top on-desk words-top">
-        <Words className={page === 'health' ? `headline ${place} desk-words on-field` : isDesk(page) ? `headline ${page} desk-words of-${page} on-field` : page === 'calendar' ? 'headline on-field' : 'headline'} key={page === 'health' ? place : page}>
+        <Words className={page === 'health' ? `headline ${place} desk-words on-field` : isDesk(page) ? `headline ${page} desk-words of-${page} on-field` : page === 'calendar' ? (problem ? 'headline desk-words on-field' : 'headline on-field') : 'headline'} key={page === 'health' ? place : page}>
           {page === 'calendar' ? (
             problem ? <Unreadable store={gym.store} title={title} onBackups={() => setBackups(true)} /> : (
               <CalendarPanel stage={stage} cal={calendar} hour={day.hour} title={title} fresh={!!logged?.fresh} />

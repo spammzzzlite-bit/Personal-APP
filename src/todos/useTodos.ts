@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Routine, Todo, TodoStep } from '../data/format'
-import { addDays, fromKey, minutesNow } from '../data/dates'
+import { addDays, fromKey, minutesNow, todayKey } from '../data/dates'
 import { useStore } from '../data/store'
 import { tenseOf, whyNot } from '../words/tense'
 import { useToday } from '../health/useDays'
@@ -9,8 +9,9 @@ import { clockText, timeOf } from '../health/workouts'
 import { makeDays } from '../calendar/days'
 import { settle } from '../calendar/lay'
 import { daysText, join } from '../calendar/say'
+import { follow } from '../later/day'
 import { movedTo } from './order'
-import { dayIn, draftOf, happened, idOn, planned, routinesOn, whenText, type Draft } from './when'
+import { dayIn, draftOf, happened, idOn, planned, routinesOn, sinceOn, whenText, type Draft } from './when'
 import { areaOf, atNight, endOf, kindOf, readTodo, roleOf, type Aim, type Read } from './words'
 
 export { whenText }
@@ -127,6 +128,8 @@ export function useTodos() {
   }, [])
 
   const stored = (id: string) => latest.current.store.todos.find((x) => x.id === id) ?? null
+  /** What was kept for later is done there as well. */
+  const inLater = (t: Todo) => follow(latest.current.store.slips, t, todayKey(), stamp())
   const inList = (id: string) => latest.current.store.routines.find((x) => x.id === id) ?? null
 
   /** Saves what is being typed, or `given`, which was read somewhere else and leaves this alone. */
@@ -184,21 +187,23 @@ export function useTodos() {
       const open: Todo = { ...omit(base, 'did'), done: null, changed: stamp() }
       const r = base.routine ? inList(base.routine) : null
       const plain = r && r.text === base.text && r.time === base.time && r.minutes === base.minutes && !base.steps && base.order === undefined
-      return act([step('todos', was, plain ? null : open)], `${t.text} is open again.`, `${t.text}, done.`)
+      return act([step('todos', was, plain ? null : open), ...inLater(open)], `${t.text} is open again.`, `${t.text}, done.`)
     }
     const real = happened(base, today, now)
     // One day of something regular belongs to its day, also when you tick it the day after.
-    act([step('todos', was, { ...base, ...(real ? { did: real } : {}), done: { date: base.routine ? base.date : today, time: timeOf(now) }, changed: stamp() })], `${t.text}, done.`, `${t.text} is open again.`)
+    const is: Todo = { ...base, ...(real ? { did: real } : {}), done: { date: base.routine ? base.date : today, time: timeOf(now) }, changed: stamp() }
+    act([step('todos', was, is), ...inLater(is)], `${t.text}, done.`, `${t.text} is open again.`)
     setBurst({ key: Date.now(), id: t.id })
   }, [act, today])
   /** Gives it another day, another time, or another length. What is done keeps its plan, and moves what happened. */
   const move = useCallback((t: Todo, to: { date: string; time: string | null; minutes?: number; rough?: boolean }) => {
     const was = stored(t.id)
     // An exact time makes a rough one exact.
-    const base = omit(was ?? t, 'rough')
+    const base = omit(was ?? t, 'rough', 'since')
+    const since = sinceOn(was ?? t, to.date, today)
     if (base.time === to.time && t.date === to.date && (to.minutes ?? base.minutes) === base.minutes && !base.did && !!to.rough === !!(was ?? t).rough) return
     const minutes = to.minutes ?? base.minutes
-    let next: Todo = { ...base, date: to.date, time: to.time, ...(minutes ? { minutes } : {}), ...(to.rough && to.time ? { rough: true } : {}), changed: stamp() }
+    let next: Todo = { ...base, ...since, date: to.date, time: to.time, ...(minutes ? { minutes } : {}), ...(to.rough && to.time ? { rough: true } : {}), changed: stamp() }
     if (base.done) {
       const lasted = to.minutes ?? base.did?.minutes ?? base.minutes ?? 30
       // Written down after it was done, there is no plan to keep.
@@ -214,7 +219,8 @@ export function useTodos() {
   const setSteps = useCallback((t: Todo, steps: TodoStep[], words: string, undone: string) => {
     const was = stored(t.id)
     const base = omit(was ?? t, 'steps')
-    act([step('todos', was, { ...base, ...(steps.length ? { steps } : {}), changed: stamp() })], words, undone)
+    const is: Todo = { ...base, ...(steps.length ? { steps } : {}), changed: stamp() }
+    act([step('todos', was, is), ...inLater(is)], words, undone)
   }, [act])
   /** One step done, or open again. */
   const tickStep = useCallback((t: Todo, at: number) => {

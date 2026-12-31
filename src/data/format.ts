@@ -228,12 +228,19 @@ export interface Todo {
   order?: number
   /** What it is made of, one after the other, when it is too big to begin. */
   steps?: TodoStep[]
+  /** Since when it has been with you, when its day says something else: put off for a few days it keeps the first one, and "Keep" begins anew. */
+  since?: string
+  /** What opens with it. Only http and https. */
+  link?: string
+  /** What of Later it is: a slip, or one part of it. Done here, it is done there too. */
+  from?: { slip: string; part?: number }
   created: string
   changed: string
 }
 export interface TodoStep {
   text: string
   done: boolean
+  link?: string
 }
 /** As many steps as one to-do can have. */
 export const MOST_STEPS = 20
@@ -707,7 +714,10 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [x.for === undefined || x.for === '' || isId(x.for), 'what it is for is not valid'],
     [x.routine === undefined || isId(x.routine), 'its daily task is not valid'],
     [x.order === undefined || isNumber(x.order, -1e17, 1e17), 'its place is not valid'],
-    [x.steps === undefined || (Array.isArray(x.steps) && x.steps.length <= MOST_STEPS && x.steps.every((s) => isObject(s) && isText(s.text, 1, 200) && typeof s.done === 'boolean')), 'one of its steps is not valid'],
+    [x.steps === undefined || (Array.isArray(x.steps) && x.steps.length <= MOST_STEPS && x.steps.every((s) => isObject(s) && isText(s.text, 1, 200) && typeof s.done === 'boolean' && (s.link === undefined || isLink(s.link)))), 'one of its steps is not valid'],
+    [x.since === undefined || isDate(x.since), 'since when it is there is not valid'],
+    [x.link === undefined || isLink(x.link), 'its link is not valid'],
+    [x.from === undefined || (isObject(x.from) && isId(x.from.slip) && (x.from.part === undefined || (Number.isInteger(x.from.part) && isNumber(x.from.part, 0, MOST_PARTS)))), 'where it is from is not valid'],
   ]),
   routines: rules('a daily task', (x) => [
     [isText(x.text, 1, 200), 'it has no words'],

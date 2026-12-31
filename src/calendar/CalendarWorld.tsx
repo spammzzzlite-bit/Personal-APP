@@ -17,7 +17,7 @@ import { dayText, examNote, long as longText, monthDay, nameOf, range } from './
 import { calendarStage, dayPlaces, LEFT, LINE_Y, RULER_Y, weekPlaces, wide } from './shapes'
 import { SkyIcon, skyOf } from './skies'
 import { sumsOf, type Sum } from './Sum'
-import { Marks, Queue, type QueueSpots } from './Queue'
+import { Learn, Marks, Queue, type QueueSpots } from './Queue'
 import { WriteLine } from './WriteLine'
 import { TimetableWorld } from './TimetableWorld'
 import type { Piece } from './pieces'
@@ -554,7 +554,7 @@ function Nothing({ cal, day }: { cal: Calendar; day: Day }) {
   if (planning) return <><h2>Tomorrow is planned</h2><p>Write what else comes to mind, or click an hour above.</p></>
   if (day.off > 0) return <><h2>Nothing without an hour</h2><p>What you write for this day stands here.</p></>
   const did = day.tasks.some((t) => t.done) || day.blocks.some((b) => b.did)
-  return <><h2>{did ? 'That was everything' : 'Nothing is open'}</h2><p>{mode === 'did' ? 'Write down what else you did, or plan tomorrow.' : 'Write what comes to mind. It stands here until it is done.'}</p></>
+  return <Learn cal={cal}><h2>{did ? 'That was everything' : 'Nothing is open'}</h2><p>{mode === 'did' ? 'Write down what else you did, or plan tomorrow.' : 'Write what comes to mind. It stands here until it is done.'}</p></Learn>
 }
 
 /** Beside a day of the week: what has no hour on the left, and what was logged in Health on the right. */

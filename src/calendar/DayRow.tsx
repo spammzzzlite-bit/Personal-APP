@@ -97,7 +97,12 @@ export function placeDay(stage: Stage, day: Day, big: boolean, offers: Offer[] |
   const { x0 } = axis(stage)
   const most = big ? NAMES.day.most - (stage.h < 820 ? 1 : 0) : NAMES.week.most
   const size = (t: string) => wide(t, big ? 14 : 12.5, 600) + 6
-  const names = new Map(onSteps(day.slots.filter((s) => big || !s.off).map((s) => ({ key: s.lesson.id, name: s.lesson.name, x: hourX(stage, s.from) })), size, most, stage.w - 20).map((n) => [n.key, n]))
+  const classes = day.slots.filter((s) => big || !s.off).map((s) => ({ key: s.lesson.id, name: s.lesson.name, x: hourX(stage, s.from) }))
+  const lay = (most: number) => onSteps(classes, size, most, stage.w - 20)
+  let steps = lay(most)
+  // Before a word is cut in two, the day gets a step or two more.
+  for (let more = 1; big && more < 3 && steps.some((n) => n.w < size(n.text)); more++) steps = lay(most + more)
+  const names = new Map(steps.map((n) => [n.key, n]))
   const top = classesTall(names.size ? Math.max(...[...names.values()].map((n) => n.row)) + 1 : 0, big)
   const least = big ? 14 : 12
   const bars: Bar[] = [

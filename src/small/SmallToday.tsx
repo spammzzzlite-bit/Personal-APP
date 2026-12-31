@@ -11,7 +11,8 @@ import { headline } from '../data/copy'
 import { homeLine } from '../calendar/say'
 import { clock, derive } from '../data/derive'
 import { addDays, dayText, LAST } from '../data/dates'
-import { useFacts } from '../front/facts'
+import { useFacts, wordsNow } from '../front/facts'
+import { stepOf } from '../todos/steps'
 import { Plus, Switch } from '../desk/kit'
 import { kcalText } from '../food/meals'
 import { slots, spotsIn } from '../food/slots'
@@ -31,9 +32,10 @@ export function SmallToday({ world }: { world: World }) {
   const data = useMemo(() => derive(hour, { workouts, meals, weights: store.weights, doses: store.doses, todos: todos.list }, today), [hour, workouts, meals, store.weights, store.doses, todos.list, today])
   const it = useFacts(world, data)
   // The class you are in comes before what is planned, as on Home.
-  const words = it.lesson ? { title: it.doing, note: headline('home', data).note } : headline('home', data)
+  const words = it.lesson ? { title: it.doing, whole: '', note: headline('home', data).note } : wordsNow(data)
   const { focus } = data
   const tick = !it.lesson && focus?.todo && focus.state !== 'done' ? focus.todo : null
+  const step = tick && stepOf(tick)
   const evening = hour >= EVENING
   // Something half said about the day belongs to this page only.
   const { setNoting } = cal
@@ -45,9 +47,9 @@ export function SmallToday({ world }: { world: World }) {
       <Crest className="s-now">
         <div>
           <h1 tabIndex={-1}>{tick ? <button type="button" onClick={() => todos.pick(tick)}>{words.title}</button> : words.title}</h1>
-          <p>{homeLine(words.note, cal.days.on(today), cal.days.on(addDays(today, 1)), hour, focus?.id ?? null)}</p>
+          <p>{words.whole && `${words.whole} `}{homeLine(words.note, cal.days.on(today), cal.days.on(addDays(today, 1)), hour, focus?.id ?? null)}</p>
         </div>
-        {tick && <button type="button" className="s-tick big" style={inkOf(tick.kind)} aria-label={`${tick.text} is done`} onClick={() => cal.tick(tick)}><Check on={false} size={32} /></button>}
+        {tick && <button type="button" className="s-tick big" style={inkOf(tick.kind)} aria-label={`${step ? step.step.text : tick.text} is done`} onClick={() => (step ? todos.tickStep(tick, step.at) : cal.tick(tick))}><Check on={false} size={32} /></button>}
       </Crest>
       {evening ? [night, day] : [day, night]}
       <Dock><AddBar world={world} /></Dock>

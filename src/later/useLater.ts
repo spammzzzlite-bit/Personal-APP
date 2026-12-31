@@ -7,6 +7,7 @@ import type { Module } from '../desk/module'
 import { hush, step, useUndo } from '../health/useUndo'
 import { timeOf } from '../health/workouts'
 import { clamp } from '../motion'
+import { bitName, inDay, toDay } from './day'
 import { chance } from './lay'
 import { Live, type Side } from './live'
 import { hasLink, isRefused, readPaste, type Draft } from './read'
@@ -87,6 +88,14 @@ export function useLater() {
     live.set({ out: null, at: null, pulled: false })
     change(s, { done: s.done ? null : todayKey() }, s.done ? `${nameOf(s)} is back in the drawer.` : `Done with ${nameOf(s)}.`, s.done ? 'You are done with it.' : 'Back in the drawer.')
   }, [change, live])
+  /** A to-do of it for today, any time. It stays in the drawer until it is done. */
+  const intoToday = useCallback((slip: Slip, part?: number) => {
+    const b = { slip, ...(part === undefined ? {} : { part }) }
+    if (inDay(store.todos, b, todayKey())) return false
+    const made = toDay(b, todayKey(), new Date().toISOString())
+    act([step('todos', null, made)], `${bitName(b)} is in today. It stays here until it is done.`, 'It is only here again.')
+    return true
+  }, [act, store.todos])
   const letGo = useCallback((s: Slip) => {
     live.set({ out: null, at: null, pulled: false })
     act([step('slips', s, null)], `Let go of ${nameOf(s)}.`, 'Back in the drawer.')
@@ -220,13 +229,16 @@ export function useLater() {
     if (!/^[\p{L}\p{N}"“#@/]$/u.test(e.key)) return false
     const when = performance.now()
     const low = e.key.toLowerCase()
-    // P and M do it at once. When more letters follow they were the beginning of a word, like "pm".
-    if (!s.text && !e.repeat && ((low === 'p' && now.current.open.length) || (low === 'm' && it))) {
+    // T only with the keys really on it, or on one of its parts.
+    const day = low === 't' && it && !it.done && el.closest('.lt-hold, .lt-card')
+    // P, M and T do it at once. When more letters follow they were the beginning of a word, like "pm".
+    if (!s.text && !e.repeat && ((low === 'p' && now.current.open.length) || (low === 'm' && it) || day)) {
       const was = { at: s.at, out: s.out, pulled: s.pulled, side: s.side }
       if (pressed.current && when - pressed.current.when < QUICK && pressed.current.key !== low) { /* a word: below */ } else {
         if (low === 'p') pull()
-        else move(it!, it!.must ? 'maybe' : 'must')
-        pressed.current = { key: low, when, back: () => { if (low === 'm') undo(); live.set(was) } }
+        else if (low === 'm') move(it!, it!.must ? 'maybe' : 'must')
+        else { const part = el.closest<HTMLElement>('[data-part]')?.dataset.part; if (!intoToday(it!, part === undefined ? undefined : Number(part))) return true }
+        pressed.current = { key: low, when, back: () => { if (low !== 'p') undo(); live.set(was) } }
         return true
       }
     }
@@ -239,16 +251,16 @@ export function useLater() {
     field?.focus({ preventScroll: true })
     field?.setSelectionRange(field.value.length, field.value.length)
     return true
-  }, [live, set, enter, leaf, across, find, letGo, pull, move, undo])
+  }, [live, set, enter, leaf, across, find, letGo, pull, move, undo, intoToday])
 
   const [newest] = open
   const status = newest ? `Kept last: ${nameOf(newest)}` : 'Links and things to come back to'
   return useMemo(() => ({
     store, today, said, turn, undoable, undo, forget, leave, key, views: null, status, live, all, open, newest: newest as Slip | undefined, sites, lengths, find, standing,
-    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, look, pull, set, enter,
+    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, intoToday, look, pull, set, enter,
   } satisfies Module & Record<string, unknown>), [
     store, today, said, turn, undoable, undo, forget, leave, key, status, live, all, open, newest, sites, lengths, find, standing,
-    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, look, pull, set, enter,
+    keep, keepText, turnKept, unkeep, keepApart, rename, write, move, tick, finish, letGo, intoToday, look, pull, set, enter,
   ])
 }
 export type LaterState = ReturnType<typeof useLater>

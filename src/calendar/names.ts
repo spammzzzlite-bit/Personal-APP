@@ -16,36 +16,36 @@ function shorter(text: string): string {
 }
 /**
  * Names under what they belong to, each on a step so low that no line to a later one runs through it: the first of several in a row
- * stands lowest. With more steps than there is room for, the longest lose a word at the end, but never their first one.
+ * stands lowest. With more steps than there is room for they begin again at the lowest one, and whoever is in the way of the next
+ * there loses words at the end, but never the first. Of the ways to do that the one that keeps the most of the names.
  */
 export function onSteps(all: { key: string; name: string; x: number }[], size: (text: string) => number, most: number, hi: number): Named[] {
   const sorted = [...all].sort((a, b) => a.x - b.x)
-  const names = sorted.map((a) => a.name)
-  const lay = () => {
-    const out: Named[] = []
-    for (let i = sorted.length - 1; i >= 0; i--) {
-      const w = size(names[i])
-      const x = Math.min(sorted[i].x, hi - w)
-      const under = out.filter((o) => o.x < x + w + 6)
-      out.push({ key: sorted[i].key, text: names[i], x, w, row: under.length ? Math.max(...under.map((o) => o.row)) + 1 : 0 })
-    }
-    return out.reverse()
+  const whole: Named[] = []
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const { key, name } = sorted[i]
+    const w = size(name)
+    const x = Math.min(sorted[i].x, hi - w)
+    const under = whole.filter((o) => o.x < x + w + 6)
+    whole.push({ key, text: name, x, w, row: under.length ? Math.max(...under.map((o) => o.row)) + 1 : 0 })
   }
-  for (;;) {
-    const out = lay()
-    if (out.every((o) => o.row < most)) return out
-    // Only what stands on the steps down to the lowest one, and not the last of them, whose end nothing waits for.
-    const chain: number[] = []
-    for (let i = out.findIndex((o) => o.row >= most); i >= 0 && out[i].row > 0;) {
-      chain.push(i)
-      const { x, w, row } = out[i]
-      i = out.findIndex((o, j) => j > i && o.row === row - 1 && o.x < x + w + 6)
-    }
-    const long = chain.map((i) => ({ i, w: out[i].w })).filter(({ i }) => /\s/.test(names[i])).sort((a, b) => b.w - a.w)[0]
-    if (!long) {
-      // Only single words are left: they take turns, and end where the next one on their step begins.
-      return out.map((o, i) => { const row = most - 1 - (i % most); const next = out[i + most]; return { ...o, row, w: next ? Math.min(o.w, next.x - o.x - 6) : o.w } })
-    }
-    names[long.i] = shorter(names[long.i])
+  if (whole.every((o) => o.row < most)) return whole.reverse()
+  let best = { kept: -Infinity, out: whole }
+  for (let first = 0; first < most; first++) {
+    let kept = 0
+    const row = (i: number) => most - 1 - ((i + first) % most)
+    const out = sorted.map(({ key, name, x }, i): Named => {
+      // Down to its step nothing but the next line that comes as far stands in its way.
+      const next = sorted.findIndex((_, j) => j > i && row(j) >= row(i))
+      const room = Math.min(hi, next < 0 ? hi : sorted[next].x - 6) - x
+      let text = name
+      while (size(text) > room && /\s/.test(text)) text = shorter(text)
+      const w = Math.max(0, Math.min(size(text), room))
+      // Half a word says less than nothing.
+      kept += w < size(text) ? w / size(text) - 3 : text.length / name.length
+      return { key, text, x, w, row: row(i) }
+    })
+    if (kept > best.kept + 0.001) best = { kept, out }
   }
+  return best.out
 }

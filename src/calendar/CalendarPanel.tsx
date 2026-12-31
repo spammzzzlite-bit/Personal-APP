@@ -92,7 +92,7 @@ export function CalendarPanel({ stage, cal, hour, title, fresh }: Props) {
     }
     /** Nothing was ever put here. */
     const blank = !store.todos.length && !store.routines.length && !store.classes.length
-    const note = blank && !(date === today && mode === 'did') && day.off >= 0 && view === 'day' ? 'Nothing is planned yet. Begin with your classes: typed once, they come back every week.' : view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day) : dayLine(day, days.on(addDays(date, 1)), hour)
+    const note = blank && !(date === today && mode === 'did') && day.off >= 0 && view === 'day' ? 'Nothing is planned yet. Begin with your classes: typed once, they come back every week.' : view === 'week' ? weekLine(week.map((d) => days.on(d)), exams, today) : date === today && mode === 'did' ? didLine(day, hour) : dayLine(day, days.on(addDays(date, 1)), hour)
     return (
       <>
         {heading}

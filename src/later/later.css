@@ -403,6 +403,28 @@
   font-size: 13.5px;
   font-style: normal;
 }
+/* Quiet, until the hand or the keys are on its part. */
+.lt-parts .lt-today,
+.lt-in {
+  flex: none;
+  margin-left: 14px;
+  padding: 4px 0;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lt-parts li:is(:hover, :focus-within) .lt-today {
+  color: var(--on-desk);
+}
+.lt-parts .lt-today:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lt-acts .lt-in {
+  margin: 0 6px;
+  font-size: 15px;
+}
 .lt-out {
   flex: none;
   fill: none;

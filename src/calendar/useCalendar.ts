@@ -6,13 +6,14 @@ import { step } from '../health/useUndo'
 import { latestStart, minutesOf, musclesOf, nameFor, timeOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { whenText, type TodoState } from '../todos/useTodos'
-import { standing } from '../todos/when'
+import { sinceOn, standing } from '../todos/when'
 import { roleOf, type Aim } from '../todos/words'
 import { takenOn, examsOf, fit, lastWeek, makeDays, sessionName, usualMinutes, weekOf, type Offer } from './days'
 import { freeIn, partOf, parts, possible, roughly, type Limits, type PartId } from '../day/parts'
 import { musclesIn, pieceOf, pieces, usualPart, type Mode, type PieceId, type What } from './pieces'
 import { skyOf } from './skies'
 import { onDay } from './say'
+import { useBegin } from './useBegin'
 import { useTimetable } from './useTimetable'
 import { saidOf, stepsOf } from './laid'
 import { layDay } from './lay'
@@ -580,7 +581,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       const old = x.todo && store.todos.find((t) => t.id === x.todo!.id)
       if (x.todo && !x.again) {
         const { did: _, rough: _rough, time: _time, ...rest } = x.todo
-        return step('todos', old ?? null, { ...rest, date: tomorrow, time: own === undefined ? null : timeOf(Math.round(own * 60)), changed: now })
+        return step('todos', old ?? null, { ...rest, ...sinceOn(x.todo, tomorrow, today), date: tomorrow, time: own === undefined ? null : timeOf(Math.round(own * 60)), changed: now })
       }
       const kind = x.kind
       const minutes = x.offer?.minutes ?? x.todo?.minutes ?? usualMinutes(store, kind)
@@ -600,13 +601,16 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   /* ---------- What has no hour, one after the other ---------- */
 
   const seen = planning ? tomorrow : date
+  const begin = useBegin(todos, days, planning)
+  const { looking, lookAt } = begin
   const queue = useMemo((): Queued[] => {
+    if (looking) return looking
     const day = days.on(seen)
     const it = given && todos.list.find((t) => t.id === given.id && t.date === seen && t.time)
     const from = it ? minutesOf(it.time!) / 60 : 0
     const list = queueOf(day, hour, it ? { todo: it, at: given.at, why: [clock(from, true), behind(day, from, it.id)].filter(Boolean).join(', ') } : null)
     return planning ? [...ideas.map((x): Queued => ({ id: x.id, title: x.title, kind: x.kind, idea: x.id, ...(x.todo ? { todo: x.todo } : {}), why: x.note })), ...list] : list
-  }, [days, seen, hour, given, todos.list, planning, ideas])
+  }, [days, seen, hour, given, todos.list, planning, ideas, looking])
   const setOn = useCallback((to: On | null) => {
     setOnly((was) => (was?.id === to?.id && was?.by === to?.by ? was : to))
     // You went on, so what just got its hour goes to its place.
@@ -626,20 +630,22 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
   const finish = useCallback((x: Queued) => {
     if (given?.id === x.id) return goOn(x)
     if (x.idea) { goOn(x); return bring(ideas.filter((i) => i.id === x.idea)) }
+    if (x.old) { goOn(x); return todos.move(x.todo!, { date: tomorrow, time: null }) }
     if (!x.todo || x.exam || seen > today) return
     const next = stepOf(x.todo)
     if (next) return todos.tickStep(x.todo, next.at)
     goOn(x)
     tick(x.todo)
-  }, [bring, given, goOn, ideas, seen, tick, today, todos])
+  }, [bring, given, goOn, ideas, seen, tick, today, todos, tomorrow])
   /** Tomorrow, or from a day to come back to today. What tomorrow could have is left where it is. */
   const defer = useCallback((x: Queued) => {
     if (x.exam) return
     goOn(x)
     if (x.idea) return setPassed((was) => new Set(was).add(x.idea!))
     const t = x.todo!
+    if (x.old) return todos.move(t, { date: tomorrow, time: null })
     todos.move({ ...t, date: seen }, { date: seen > today ? today : addDays(today, 1), time: t.time, ...(t.rough ? { rough: true } : {}) })
-  }, [goOn, seen, today, todos])
+  }, [goOn, seen, today, todos, tomorrow])
   /** The hour it would get: the next free one, and the one after that when it has one. */
   const hourFor = useCallback((x: Queued): { from: number; long: number } | null => {
     if (x.exam) return null
@@ -755,6 +761,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       if (picked) return drop(), true
       if (noting) return setNoting(null), true
       if (offering) return setOffering(false), true
+      if (looking) return lookAt(false), true
       if (planning) return setPlanning(false), true
       if (at) return setAt(null), true
       return false
@@ -767,14 +774,14 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     if (e.key === 'Home') return setAt(null), true
     return false
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [todos, timetable, view, text, picked, hold, drop, offering, noting, planning, at, by, putUp, laid, on, queue, first, orderly, finish, defer, giveHour, hourFor, another, reorder, goOn, setOn])
+  }, [todos, timetable, view, text, picked, hold, drop, offering, noting, planning, looking, lookAt, at, by, putUp, laid, on, queue, first, orderly, finish, defer, giveHour, hourFor, another, reorder, goOn, setOn])
 
   return useMemo(
     () => ({
-      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly,
+      todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly, begin, goOn,
       setOn, finish, defer, giveHour, hourFor, another, reorder, addSteps, point: setPointed, look, show, by, plan, offer: setOffering, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, setNoting, setHold, key,
     }),
-    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly, setOn, finish, defer, giveHour, hourFor, another, reorder, addSteps, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, key],
+    [todos, timetable, today, tomorrow, view, date, base, days, exams, everyExam, finding, planning, left, offering, offers, picked, pointed, lasts, mode, both, taken, part, muscles, ticking, noting, hold, facing, laid, slide, beside, asks, queue, on, given, first, orderly, begin, goOn, setOn, finish, defer, giveHour, hourFor, another, reorder, addSteps, look, show, by, plan, drop, landing, click, put, moveWorkout, session, pickUp, cancelClass, keep, ideas, bring, busyOn, putUp, start, refine, turn, change, tick, limits, setMode, setSky, setLine, clearSky, key],
   )
 }
 export type Calendar = ReturnType<typeof useCalendar>
