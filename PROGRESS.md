@@ -2,17 +2,26 @@
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
-## Next (30 December, evening): start here
+## Next (31 December, evening): start here
 
-Everything below is on `main`: the Dial as Home, Patterns as one grid of days with the days once more on their scale beside it, Later for links, and the third and fourth review's fixes.
+Everything is on `main`. This round gave Calendar, Food, Outreach, Money and College a new layout, Daily a headline that asks one thing at a time, and one rule for keys and lines on every page.
 
-Reviews of the whole app (design, originality, polish, function): 7, 8, 6, 6, then 8, 9, 7, 7, then 8.5, 9, 7, 7. A short fourth one, without Patterns, gave 8.5, 9, 7, 7 again and found lines read wrongly ("didn't study today" was saved as done). Those are fixed and have about 145 lines in `tests/said.test.ts`, but nobody has scored the app since.
+| Review (design, originality, polish, function) | Whole app |
+| --- | --- |
+| Start of the round | 8, 8.5, 7, 7 |
+| After Calendar, Food, Outreach, Daily | 8.5, 8.5, 7, 7 |
+| After Money, College and the keys | 8.5, 9, 7.5, 7.5 |
 
-1. Look at everything in a real browser: motion, touch, speed, the box of a day at the right edge of Patterns. In the drawings the bars of Food are missing on large windows. They are in the page with their heights, so it is most likely the drawing.
-2. The second backup folder on Windows itself: drive letters, a slow stick. Copies made by hand are all kept there, each with its pictures.
-3. Known gaps: "met priya at 5, paid 60" stays one to-do. Sets alone in the Gym ask which day it was. Daily's line can't keep a meal without numbers yet, Food and Home can. A key held back longer than 1.2 s keeps what it did, and the word goes on without its first letter: that is said beside the line, with Undo. "sleep by 12" is read as noon.
-4. `tests/anything.test.ts` has a speed limit (16 ms a letter) that fails when all files run side by side on a slow machine. Run that file alone.
-5. Set aside until the user has a plan: joining Outreach with other tools.
+The last review's 15 findings are fixed since, and nobody has scored the app after that.
+
+What was borrowed, and what for: Sunsama's keys on one task and its next free gap (Calendar: T, H), Structured's one at a time (old things in Plan tomorrow), Superhuman and Linear's triage (Outreach: answer, and the next is there), MacroFactor's count of actions for a known food (Food: keys 1 to 6). Emil Kowalski: what a key does is never animated.
+
+1. Look at everything in a real browser: motion, touch, speed, focus after a click, pulling along the cord, the stairs and the queue.
+2. Gym, Wall, Later and Patterns were only checked, not redone. The Gym stays on the day a line names after Enter; Daily goes back.
+3. In a very full day at 1280x620 the Calendar shows only two open things, because the classes take the room.
+4. The second backup folder on Windows itself: drive letters, a slow stick.
+5. "met priya at 5, paid 60" stays one to-do. A letter pressed on something chosen acts at once; a word begun more than 1.2 s later misses that letter, and the line says what the key did.
+6. Set aside until the user has a plan: joining Outreach with other tools.
 
 ## Bugs put right (saved outputs that changed on purpose)
 
