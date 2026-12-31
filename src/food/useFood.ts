@@ -11,8 +11,9 @@ import { MOST_FOODS } from './ask'
 import { estimate } from './estimate'
 import { kindOf } from './kinds'
 import { eaten, isOpen, itemsOf, mealsOn, type Item, type Ready } from './meals'
+import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
-import { offersFor, slotOf, slots, type SlotId } from './slots'
+import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
 /** What you are writing down, or looking into, and is not saved like this yet. */
 export interface Draft {
@@ -72,17 +73,21 @@ function usualTime(meals: Meal[], r: Pick<Ready, 'name' | 'usual'>): string | nu
   return times[Math.floor(times.length / 2)] ?? null
 }
 /**
- * When a meal was, if you don't say. During the day that is now. At night and for another day it is the hour you usually
- * have it at, or else the first time of the day that has nothing yet.
+ * When a meal was, if you don't say. During the day that is now. At night and for another day it is the hour you usually have it
+ * at. Something new at night is roughly the meal of that hour, or simply now once that was had, and so is the same thing again.
+ * On another day it is the first time of the day that has nothing yet.
  */
 export function timeFor(meals: Meal[], date: string, today: string, { slot, r, at }: { slot?: SlotId | null; r?: Pick<Ready, 'name' | 'usual'>; at?: string } = {}): { time: string; rough: boolean } {
-  const live = date === today && minutesNow() < NIGHT * 60
-  if (live && (!slot || slotOf(nowTime()) === slot)) return { time: nowTime(), rough: false }
+  const here = slotOf(nowTime())
+  if (date === today && minutesNow() < NIGHT * 60 && (!slot || here === slot)) return { time: nowTime(), rough: false }
   const latest = latestStart(date)
   const had = mealsOn(meals, date)
-  const free = slots.find((s) => !had.some((m) => slotOf(m.time) === s.id) && s.from * 60 < latest) ?? slots.filter((s) => s.from * 60 < latest).at(-1) ?? slots[0]
-  const usual = at ?? (slot || !r ? null : usualTime(meals, r))
-  const time = usual ? minutesOf(usual) : (slots.find((s) => s.id === slot) ?? free).at * 60
+  const empty = (id: SlotId) => !had.some((m) => slotOf(m.time) === id)
+  const again = !!r && had.some((m) => sameMeal(m, r))
+  const usual = at ?? (slot || !r || again ? null : usualTime(meals, r))
+  const free = slots.find((s) => empty(s.id) && s.from * 60 < latest) ?? slots.filter((s) => s.from * 60 < latest).at(-1) ?? slots[0]
+  const part = slot ?? (date !== today ? free.id : !again && empty(here) ? here : null)
+  const time = usual ? minutesOf(usual) : part ? slots.find((s) => s.id === part)!.at * 60 : minutesOf(nowTime())
   return { time: timeOf(Math.min(time, latest)), rough: true }
 }
 
@@ -106,7 +111,7 @@ export function useFood() {
   /** The meal or food you are pointing at. */
   const [near, setNear] = useState<string | null>(null)
   /** A usual meal you point at, tried out among the others. */
-  const [tryout, setTryout] = useState<(Ready & { time: string }) | null>(null)
+  const [tryout, setTryout] = useState<(Ready & { time: string; slot?: SlotId }) | null>(null)
   const [lens, setLens] = useState<Lens>('calories')
   /** A meal that is being pulled for more or less of it. */
   const [pulling, setPulling] = useState<{ id: string; times: number } | null>(null)
@@ -427,17 +432,20 @@ export function useFood() {
     setTrouble(null)
   }, [asking, usuals, did, land, clear])
 
-  /** One click: a meal you had before. What you are writing stays as it is. */
-  const logAgain = useCallback(
-    (r: Ready, when: { date?: string; slot?: SlotId; at?: string } = {}) => {
+  /** One click, or one Enter: meals you had before, each as much of it as you said. What you are writing stays as it is. */
+  const logKnown = useCallback(
+    (all: Known[], when: { date?: string; slot?: SlotId; at?: string } = {}) => {
       const at = new Date().toISOString()
       const date = when.date ?? pinned ?? today
-      const { time, rough } = timeFor(meals, date, today, { slot: when.slot, r, at: when.at })
-      const meal: Meal = { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: r.name, foods: r.foods, ...(r.usual ? { usual: r.usual } : {}), created: at, changed: at }
+      const made = all.map(({ ready: r, times }): Meal => {
+        const { time, rough } = timeFor(meals, date, today, { slot: when.slot, r, at: when.at })
+        return { id: crypto.randomUUID(), date, time, ...(rough ? { rough } : {}), name: r.name, foods: portionOf(r.foods, times), ...(r.usual ? { usual: r.usual } : {}), created: at, changed: at }
+      })
       setTrouble(null)
       setTryout(null)
-      saveMeal(meal)
-      did(`${short(r.name)} logged.`, `${short(r.name)} taken back.`, () => removeMeal(meal.id))
+      made.forEach(saveMeal)
+      const names = made.map((m) => short(m.name)).join(' and ')
+      did(`${names} logged.`, `${names} taken back.`, () => made.forEach((m) => removeMeal(m.id)))
       if (!now.current) {
         setWords('')
         setSlot(null)
@@ -446,6 +454,11 @@ export function useFood() {
     },
     [meals, pinned, today, did, land],
   )
+  const logAgain = useCallback((r: Ready, when?: { date?: string; slot?: SlotId; at?: string }) => logKnown([{ ready: r, times: 1 }], when), [logKnown])
+  /** What the keys 1 to 6 log while the line is empty: what is offered in the open row, as it stands there. */
+  const quick = useRef<{ offer: Offer; slot: SlotId }[]>([])
+  /** What was just logged with them, in case the number was the beginning of "2 rotis". */
+  const pressed = useRef({ keys: '', at: 0, many: 0 })
   const remove = useCallback(
     (m: Meal) => {
       removeMeal(m.id)
@@ -463,13 +476,13 @@ export function useFood() {
   )
 
   /** Pulling a meal of the day for more or less of it. It is saved when you let go. */
-  const stretch = useCallback((m: Meal, times: number) => setPulling({ id: m.id, times: quarters(times) }), [])
+  const stretch = useCallback((m: Meal, times: number, exact = false) => setPulling({ id: m.id, times: exact ? times : quarters(times) }), [])
   const release = useCallback(
-    (m: Meal, times: number | null) => {
+    (m: Meal, times: number | null, exact = false) => {
       setPulling(null)
-      const by = times === null ? 1 : quarters(times)
+      const by = times === null ? 1 : exact ? times : quarters(times)
       if (by === 1) return
-      saveMeal({ ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: by })), changed: new Date().toISOString() })
+      saveMeal({ ...m, foods: portionOf(m.foods, by), changed: new Date().toISOString() })
       did(`${by > 1 ? 'More' : 'Less'} ${short(m.name)}.`, 'Changed back.', () => saveMeal(m))
       setBurst({ key: Date.now(), date: m.date })
     },
@@ -477,7 +490,7 @@ export function useFood() {
   )
   /** The meals of the day you look at, as they are while one of them is pulled. */
   const shown = useMemo(
-    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: m.foods.map((food) => eaten({ key: '', food, times: pulling.times })) } : filled.has(m.id) && isOpen(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
+    () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: portionOf(m.foods, pulling.times) } : filled.has(m.id) && isOpen(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
     [meals, day, pulling, filled],
   )
   const offers = useMemo(() => offersFor(usuals, meals, today), [usuals, meals, today])
@@ -598,6 +611,30 @@ export function useFood() {
         else return false
         return true
       }
+      // The numbers of the open row log what stands there, at once. "2 rotis" begins with one too: what goes on after it takes that back.
+      const box = target.matches('[data-box]')
+      if (!draft && !words && !camera && (!typing || box) && !target.closest('[role="dialog"]')) {
+        const one = quick.current[Number(e.key) - 1]
+        // Whatever was done in between counts as meant.
+        const was = pressed.current.many === meals.length ? pressed.current : { keys: '', at: 0 }
+        if (/^[1-6]$/.test(e.key) && one) {
+          if (e.repeat) return true
+          e.preventDefault()
+          logKnown([{ ready: one.offer, times: 1 }], { date: day, slot: one.slot, at: one.offer.time })
+          pressed.current = { keys: was.keys + e.key, at: performance.now(), many: meals.length + 1 }
+          return true
+        }
+        if (was.keys && (/^[\s.,/\d]$/.test(e.key) || (/^\p{L}$/u.test(e.key) && performance.now() - was.at < 450))) {
+          e.preventDefault()
+          for (const _ of was.keys) takeBack()
+          setSaid(null)
+          setWords(was.keys + e.key)
+          pressed.current = { keys: '', at: 0, many: 0 }
+          document.querySelector<HTMLElement>('[data-box]')?.focus()
+          return true
+        }
+        if (e.key.length === 1 || e.key === 'Escape') pressed.current = { keys: '', at: 0, many: 0 }
+      }
       // Enter logs, unless you walked to a button with Tab and mean that one.
       if (e.key === 'Enter' && draft && !asking && (typing || !byTab() || target.tagName !== 'BUTTON')) {
         // Leaving the field also takes the number that was typed.
@@ -611,19 +648,19 @@ export function useFood() {
       if (e.key.length === 1 && e.key !== ' ' && !camera && !target.closest('[role="dialog"]')) document.querySelector<HTMLElement>(draft ? '[data-tell]' : '[data-box]')?.focus()
       return !!target.closest('[data-arrows]')
     },
-    [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned, filled, filling, keepFilled, leaveOpen],
+    [draft, camera, words, slot, trouble, lens, pinned, asking, undo, cancel, setPinned, filled, filling, keepFilled, leaveOpen, logKnown, takeBack, setSaid, day, meals],
   )
 
   return useMemo(
     () => ({
       store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
       setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, setLens, setSlot, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
-      add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
+      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     }),
     [
       store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
       setHovered, setBack, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
-      add, throwOff, save, logAgain, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
+      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     ],
   )
 }

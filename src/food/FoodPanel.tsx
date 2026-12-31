@@ -5,19 +5,20 @@ import { Choice, Exact, Fact, still } from '../calendar/Answers'
 import { MonthGrid } from '../calendar/MonthGrid'
 import { mealParts } from '../day/parts'
 import { Drop } from '../health/Drop'
-import { deskPlaces } from '../health/places'
 import { click } from '../health/GymPanel'
 import { Said, Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
 import { clockText, latestStart, minutesOf, timeOf } from '../health/workouts'
-import type { Stage } from '../layout'
+import { MARGIN, type Stage } from '../layout'
 import { Roll } from '../Roll'
 import { MOST_FOODS } from './ask'
-import { caloriesOf, splitOf } from './energy'
+import { caloriesOf } from './energy'
 import { amountOf } from './foodBars'
-import { amountBeside, eaten, fitting, gramsOf, gramText, guessText, isBlank, isGuess, isRough, kcalOf, kcalText, macros, withoutText, type Item, type Ready } from './meals'
+import { amountBeside, eaten, gramsOf, gramText, guessText, isBlank, isGuess, isRough, kcalOf, kcalText, macros, partText, withoutText, type Item } from './meals'
+import { Aim, Lenses } from './FoodWorld'
 import { readPhoto } from './photo'
-import { slots, spotsIn, type Spot } from './slots'
+import { knownIn, nearTo, portionOf, portionText, type Known } from './portions'
+import { slots } from './slots'
 import { changed, type FoodState } from './useFood'
 
 interface Props {
@@ -27,23 +28,28 @@ interface Props {
   onBackups: () => void
 }
 
-/** The left of Food: what the day comes to, a line to write in, and what you usually have. Or the meal that is open, with its numbers. */
+/** The ground of Food: what the day comes to, and the line to write in, right across. Or the meal that is open. */
 export function FoodPanel({ stage, food, title, onBackups }: Props) {
-  const { store, draft, asking } = food
-  useSomewhere('.food-column h1')
+  const { store, draft, asking, lens } = food
+  useSomewhere('.food-band h1')
   if (store.problem) return <Unreadable store={store} title={title} onBackups={onBackups} />
   const checking = draft && (draft.items.length > 0 || asking !== 'new')
   return (
-    <div className="desk-column food-column" data-day={!draft || undefined} style={{ height: deskPlaces(stage).free.bottom - 82 }}>
+    <div className="food-band" data-open={!!draft || undefined} style={{ width: stage.w - 2 * MARGIN }}>
       <div className="desk-head">{checking ? <Composer food={food} title={title} /> : draft ? <Waiting food={food} title={title} /> : <About food={food} title={title} />}</div>
-      {checking ? <Table food={food} /> : !draft && <><Box food={food} /><Slots food={food} /></>}
+      {!draft && (
+        <div className="food-write">
+          <Box food={food} />
+          <div className="food-look"><Lenses food={food} /><Later food={food} />{(lens === 'calories' || lens === 'protein') && <Aim key={lens} food={food} lens={lens} />}</div>
+        </div>
+      )}
     </div>
   )
 }
 
 const rolled = (guess: boolean, unit: string) => (n: number) => `${guess && n > 0 ? '~' : ''}${Math.round(n).toLocaleString()} ${unit}`
 
-export function About({ food, title }: { food: FoodState; title: Ref<HTMLHeadingElement> }) {
+export function About({ food, title, later }: { food: FoodState; title: Ref<HTMLHeadingElement>; later?: boolean }) {
   const { shown, day, today, pinned, hovered, store, lens, aimOn } = food
   const steady = !hovered || hovered === (pinned ?? today)
   const foods = shown.flatMap((m) => m.foods)
@@ -62,7 +68,7 @@ export function About({ food, title }: { food: FoodState; title: Ref<HTMLHeading
           ? `${name}, ${count}${target ? `. Your target is ${target.toLocaleString()} ${calories ? 'kcal' : 'g'}` : calories ? `, ${amountOf(foods, 'protein')}` : `, ${kcalText(foods)}`}${without && `, ${without}`}.`
           : day === today ? food.usuals.length || food.meals.length ? `Write it down, or ${click().toLowerCase()} what you usually have.` : `Write it down, or ${click() === 'Tap' ? 'take' : 'paste'} a photo of it.` : pinned === day ? 'Nothing logged yet. What you add now goes here.' : 'Nothing logged.'}
       </p>
-      {steady && <Later food={food} />}
+      {steady && later && <Later food={food} />}
       {steady && <Said store={store} said={food.said} undoable={food.undoable} undo={food.undo} />}
     </>
   )
@@ -85,28 +91,52 @@ function Later({ food }: { food: FoodState }) {
   return trouble ? null : <div className="acts open-meals"><button type="button" className="act" {...still} title={open.map((m) => m.name).join(', ')} onClick={() => void food.fill(open.slice(0, 12))}>Ask Claude for {open.length > 1 ? `the ${Math.min(12, open.length)} without numbers` : days && open[0].date !== food.day ? `the numbers of ${open[0].name.slice(0, 18)}` : 'its numbers'}</button></div>
 }
 
-/** The words, the photo and the camera. Your own meals appear as you type. */
+/** One thing Enter can do with the words. */
+interface Way {
+  key: string
+  name: string
+  note: string
+  quiet?: boolean
+  does: () => void
+  /** The meals it would log, tried out in the table. */
+  known?: Known[]
+}
+/** The words, the photo and the camera. A meal you name is logged with the first Enter; what is only near it offers itself, and Claude is asked for the rest. */
 export function Box({ food }: { food: FoodState }) {
   const { words, usuals, meals, trouble, camera, slot } = food
   const chooser = useRef<HTMLInputElement>(null)
   const [at, setAt] = useState(0)
   const [open, setOpen] = useState(false)
-  const own = useMemo(() => fitting(words, usuals, meals), [words, usuals, meals])
+  const { named: said, near } = useMemo(() => ({ named: knownIn(words, usuals, meals), near: nearTo(words, usuals, meals) }), [words, usuals, meals])
   useEffect(() => setAt(0), [words])
   const { setTryout } = food
   const shown = open && !!words.trim() && !trouble
-  const tried = (shown && at > 0 && own[at - 1]) || null
-  useEffect(() => {
-    setTryout(tried && { ...tried, time: '29:59' })
-    return () => setTryout(null)
-  }, [tried, setTryout])
 
-  const go = (i: number) => {
-    const one: Ready | undefined = own[i - 1]
-    if (i > own.length) food.keepWords()
-    else if (one) food.logAgain(one, slot ? { slot } : {})
-    else food.ask(words, null)
+  const when = slot ? { slot } : {}
+  const again = (known: Known[]): Way => {
+    const foods = known.flatMap((k) => portionOf(k.ready.foods, k.times))
+    const much = known.length === 1 ? portionText(known[0].ready.name, foods) : ''
+    return { key: known.map((k) => k.ready.key).join(), name: known.map((k) => `${k.times === 1 ? '' : `${partText(k.times)} × `}${k.ready.name}`).join(', '), note: [much, kcalText(foods)].filter(Boolean).join(', '), known, does: () => food.logKnown(known, when) }
   }
+  const others = near.filter((n) => said?.length !== 1 || said[0].ready.name !== n.ready.name)
+  // One that only has the word somewhere in it is never what Enter means: "roti" isn't "paneer and roti".
+  const loose = others.filter((n) => !n.begins).map((n) => again([n]))
+  const claude: Way = { key: 'claude', name: 'Ask Claude', note: 'for an estimate', does: () => food.ask(words, null) }
+  const ways: Way[] = [
+    ...(said ? [again(said)] : []),
+    ...others.filter((n) => n.begins).map((n) => again([n])),
+    ...(said || others.some((n) => n.begins) ? [...loose, claude] : [claude, ...loose]),
+    { key: 'keep', name: 'Keep it, numbers later', note: 'or never', does: food.keepWords },
+    { key: 'hand', name: 'Enter the numbers yourself', note: '', quiet: true, does: food.byHand },
+  ]
+  const now = Math.min(at, ways.length - 1)
+  const tried = shown ? ways[now].known : undefined
+  const trying = tried?.map((k) => `${k.ready.key} ${k.times}`).join()
+  useEffect(() => {
+    setTryout(tried ? { key: 'typed', name: '', foods: tried.flatMap((k) => portionOf(k.ready.foods, k.times)), time: '29:59' } : null)
+    return () => setTryout(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trying, setTryout])
   const choose = async (file?: File) => {
     if (!file) return
     try {
@@ -122,7 +152,7 @@ export function Box({ food }: { food: FoodState }) {
         {named && <button type="button" className="write-for" aria-label={`For ${named}. Click for any time`} {...still} onClick={() => food.setSlot(null)}>{named}</button>}
         <input
           data-box value={words} maxLength={500} placeholder={named ? 'dal, 2 rotis' : '2 rotis, dal and a lassi'} aria-label="What you ate" autoComplete="off" spellCheck={false}
-          role="combobox" aria-expanded={shown} aria-controls="own-meals" aria-activedescendant={shown ? `own-${at}` : undefined}
+          role="combobox" aria-expanded={shown} aria-controls="own-meals" aria-activedescendant={shown ? `own-${now}` : undefined}
           onChange={(e) => {
             food.setWords(e.target.value)
             if (trouble) food.setTrouble(null)
@@ -131,14 +161,14 @@ export function Box({ food }: { food: FoodState }) {
             const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]
             if (by && shown) {
               e.preventDefault()
-              setAt((at + by + own.length + 2) % (own.length + 2))
+              setAt((now + by + ways.length) % ways.length)
             }
             if (e.key === 'Backspace' && !words && slot) food.setSlot(null)
             if (e.key !== 'Enter' || !words.trim() || e.repeat) return
             e.preventDefault()
             e.stopPropagation()
             e.currentTarget.blur()
-            go(at)
+            ways[now].does()
           }}
         />
         <button type="button" className="tool" aria-label="Choose a photo" title="Choose a photo" onClick={() => chooser.current?.click()}>
@@ -151,12 +181,7 @@ export function Box({ food }: { food: FoodState }) {
       </div>
       {shown && (
         <ul id="own-meals" className="under-line own-meals" role="listbox" onPointerDown={(e) => e.preventDefault()}>
-          <li id="own-0" role="option" aria-selected={at === 0} onPointerEnter={() => setAt(0)} onClick={() => go(0)}><b>Ask Claude</b><span>for an estimate</span></li>
-          {own.map((r, i) => (
-            <li key={r.key} id={`own-${i + 1}`} role="option" aria-selected={at === i + 1} onPointerEnter={() => setAt(i + 1)} onClick={() => go(i + 1)}><b>{r.name}</b><span>log again, {kcalText(r.foods)}</span></li>
-          ))}
-          <li id={`own-${own.length + 1}`} role="option" aria-selected={at === own.length + 1} onPointerEnter={() => setAt(own.length + 1)} onClick={() => go(own.length + 1)}><b>Keep it, numbers later</b><span>or never</span></li>
-          <li role="option" aria-selected={false} className="by-hand" onClick={food.byHand}><b>Enter the numbers yourself</b></li>
+          {ways.map((w, i) => <li key={w.key} id={`own-${i}`} role="option" aria-selected={now === i} className={w.quiet ? 'by-hand' : undefined} onPointerEnter={() => setAt(i)} onClick={w.does}><b>{w.name}</b>{w.note && <span>{w.note}</span>}{now === i && <kbd aria-hidden="true">Enter</kbd>}</li>)}
         </ul>
       )}
       {trouble && (
@@ -171,60 +196,6 @@ export function Box({ food }: { food: FoodState }) {
         </div>
       )}
     </div>
-  )
-}
-
-/** How many meals stand beside each other. */
-const ROOM = 3
-/** Breakfast, lunch, snacks and dinner: what you had, and with one click what you usually have. */
-export function Slots({ food }: { food: FoodState }) {
-  const { offers, meals, day, today, hovered, pinned } = food
-  // Running along the bars shows other days, but what you can click stays what it is for the day you are on.
-  const steady = !hovered || hovered === (pinned ?? today)
-  const over = latestStart(day)
-  return (
-    <div className="slots" data-away={!steady || undefined}>
-      {slots.map((s) => {
-        const spots = spotsIn(s.id, offers[s.id], meals, day, ROOM)
-        const ahead = s.from * 60 > over
-        return (
-          <section key={s.id} aria-label={s.name} data-ahead={ahead || undefined}>
-            <h2>{s.name}</h2>
-            <div className="slot">
-              {spots.map((spot) => <Chip key={spot.key} spot={spot} food={food} off={ahead && !spot.meal} onLog={() => food.logAgain(spot.offer!, { date: day, slot: s.id, at: spot.offer!.time })} />)}
-              <button type="button" className="slot-more" data-wide={spots.length < ROOM || undefined} disabled={ahead} aria-label={`Something else for ${s.name.toLowerCase()}`} title="Something else" {...still} onClick={() => food.writeFor(s.id)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2V12M2 7H12" /></svg></button>
-            </div>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-/** One meal in a row. Filled is what you had: a click opens it. The others are logged with a click. */
-function Chip({ spot, food, off, onLog }: { spot: Spot; food: FoodState; off: boolean; onLog: () => void }) {
-  const { meal, offer } = spot
-  const what = meal ?? offer!
-  const split = useMemo(() => splitOf(what.foods), [what.foods])
-  const all = Object.values(split).reduce((a, b) => a + b, 0) || 1
-  const show = (on: boolean) => {
-    if (meal) food.setNear(on ? meal.id : null)
-    else food.setTryout(on && !off ? offer! : null)
-  }
-  return (
-    <span className="chip-spot">
-      <button
-        type="button" className="chip" data-had={!!meal || undefined} data-near={(meal && food.near === meal.id) || undefined} disabled={off} aria-label={meal ? `${what.name}, logged. Open it` : `Log ${what.name}`} title={what.name.length > 26 ? what.name : undefined}
-        {...still} onPointerEnter={() => show(true)} onPointerLeave={() => show(false)} onFocus={() => show(true)} onBlur={() => show(false)}
-        onClick={() => (meal ? food.edit(meal) : onLog())}
-      >
-        <b>{what.name}</b>
-        <span>{isBlank(what.foods) ? 'no numbers' : kcalText(what.foods)}</span>
-        <i className="split" aria-hidden="true">{(['protein', 'carbs', 'fat', 'other'] as const).map((id) => <i key={id} className={id} style={{ flexGrow: split[id] / all }} />)}</i>
-      </button>
-      {!meal && !off && (
-        <button type="button" className="chip-open" aria-label={`Change ${what.name} before logging it`} title="Change it first" {...still} onClick={() => food.prepare(offer!, offer!.time)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>
-      )}
-    </span>
   )
 }
 

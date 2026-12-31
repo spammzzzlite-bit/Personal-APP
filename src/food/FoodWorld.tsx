@@ -1,38 +1,39 @@
 import './food.css'
 import { useEffect, useState } from 'react'
 import { Drop } from '../health/Drop'
-import { deskPlaces } from '../health/places'
-import type { Stage } from '../layout'
+import { MARGIN, type Stage } from '../layout'
 import { Thumb } from '../Thumb'
 import { still } from '../calendar/Answers'
-import { Flow } from './Flow'
-import { flowPlaces } from './bundles'
+import { DayTable } from './DayTable'
 import { readPhoto } from './photo'
+import { FOOD_BAND, FOOD_FOOT } from './table'
 import type { FoodState, Lens } from './useFood'
 import { Viewfinder } from './Viewfinder'
 
 export const lenses: { id: Lens; name: string }[] = [{ id: 'calories', name: 'Calories' }, { id: 'protein', name: 'Protein' }, { id: 'carbs', name: 'Carbs' }, { id: 'fat', name: 'Fat' }]
 
-/** Food: the threads of the day, what they and the bars show, and the camera. */
+/** Food: the table of the day with its threads, a photo of a meal, and the camera. */
 export function FoodWorld({ stage, food, hour, active, here }: { stage: Stage; food: FoodState; hour: number; active: boolean; here: () => number }) {
   const dropping = usePhotos(food, active)
-  const { free } = deskPlaces(stage)
-  const flow = flowPlaces(stage)
-  const { lens, photo, draft } = food
+  const { photo, draft } = food
   if (food.store.problem) return null
   return (
     <div className="fill on-desk">
-      <Flow stage={stage} food={food} hour={hour} here={here} />
-      <div className="look food-look" style={{ right: stage.w - free.right, top: free.top - 4 }}>
-        <div className="switch" role="group" aria-label="What the page shows">
-          <Thumb at={lens} />
-          {lenses.map((l) => <button key={l.id} type="button" aria-pressed={lens === l.id} {...still} onClick={() => food.setLens(l.id)}>{l.name}</button>)}
-        </div>
-        {(lens === 'calories' || lens === 'protein') && <Aim key={lens} food={food} lens={lens} />}
-      </div>
-      {photo && draft && !food.camera && <img className="meal-photo" src={photo.url} alt="Your photo of the meal" style={{ left: flow.left + 8, top: free.top - 4, aspectRatio: photo.shape }} data-big={!draft.items.length || undefined} />}
+      <DayTable stage={stage} food={food} hour={hour} here={here} />
+      {photo && draft && !food.camera && <img className="meal-photo" src={photo.url} alt="Your photo of the meal" style={{ right: MARGIN, top: FOOD_BAND - 108, aspectRatio: photo.shape }} data-big={!draft.items.length || undefined} />}
       {food.camera && <Viewfinder stage={stage} food={food} />}
-      {dropping && <div className="drop-here" style={{ left: flow.left, top: free.top, width: flow.width, height: free.bottom - free.top }}>Drop your photo</div>}
+      {dropping && <div className="drop-here" style={{ left: MARGIN, top: FOOD_BAND + 16, width: stage.w - 2 * MARGIN, height: stage.h - FOOD_BAND - FOOD_FOOT - 32 }}>Drop your photo</div>}
+    </div>
+  )
+}
+
+/** What the page shows: calories, or one of the three alone. */
+export function Lenses({ food }: { food: FoodState }) {
+  const { lens } = food
+  return (
+    <div className="switch" role="group" aria-label="What the page shows">
+      <Thumb at={lens} />
+      {lenses.map((l) => <button key={l.id} type="button" aria-pressed={lens === l.id} {...still} onClick={() => food.setLens(l.id)}>{l.name}</button>)}
     </div>
   )
 }

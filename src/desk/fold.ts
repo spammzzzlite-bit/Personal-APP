@@ -4,6 +4,7 @@ import { HEAD } from '../layout'
 import { lerp } from '../motion'
 import { deskPlaces } from '../health/places'
 import { BAND } from '../patterns/places'
+import { FOOD_BAND } from '../food/table'
 
 /*
  * Going in, the ground fills the window and folds up: it draws back from the lower right until it holds only the header and the
@@ -15,8 +16,9 @@ export const WORDS = 460
 
 export function foldOf(id: PageId, s: Stage, laid = false): Fold {
   const { free } = deskPlaces(s)
-  // The Calendar reads across, and so do the year of Patterns and the weeks of Daily.
+  // The Calendar reads across, and so do the day's table of Food, the year of Patterns and the weeks of Daily.
   if (id === 'calendar') return { band: 164, wide: 0, tall: 0 }
+  if (id === 'food') return { band: FOOD_BAND, wide: 0, tall: 0 }
   if (id === 'patterns') return { band: BAND, wide: 0, tall: 0 }
   if (id === 'daily' && laid) return { band: 138, wide: 0, tall: 0 }
   // The drawer stands on the foot of the window.

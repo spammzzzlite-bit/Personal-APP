@@ -14,7 +14,7 @@
 /* The day you are on is as strong as its threads. The others stand back. */
 .bar-solid.three {
   opacity: 0.58;
-  background: linear-gradient(to top, var(--flow-fat) calc(var(--one) * 100%), var(--flow-carbs) 0 calc(var(--two) * 100%), var(--flow-protein) 0);
+  background: linear-gradient(to top, var(--flow-fat) 0%, var(--flow-fat) calc(var(--one) * 100%), var(--flow-carbs) calc(var(--one) * 100%), var(--flow-carbs) calc(var(--two) * 100%), var(--flow-protein) calc(var(--two) * 100%), var(--flow-protein) 100%);
   transition:
     height 0.32s var(--ease),
     opacity 0.2s,
@@ -26,102 +26,483 @@
   opacity: 1;
 }
 
-/* The threads */
-.flow {
-  position: absolute;
-  top: 0;
+/* The slim row of days: it grows over the foot of the table while you are at it. */
+.fill:has(> .bars[data-grown]) {
+  z-index: 5;
 }
-.flow canvas {
+.bars-ground {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
+  inset: -28px 0 0;
+  border-top: 1px solid var(--rule);
+  background: var(--desk);
 }
-.flow-touch {
-  position: absolute;
+.bars[data-slim]:not([data-grown]) .bar-solid {
+  border-radius: 2px;
+}
+.bars[data-slim]:not([data-grown]) .bar-open {
+  border-width: 1px 1px 0;
+}
+.bars[data-slim]:not([data-grown]) .bar-day::before {
+  inset: -8px 1.5px 0;
+}
+.bars[data-slim] .bar-day[data-monday]::after {
+  bottom: 20px;
+}
+
+/* The ground: what the day comes to, and the line */
+.food-band {
+  position: relative;
+  height: 118px;
+}
+.food-band > .desk-head {
+  width: 400px;
+  min-height: 0;
+  margin: 0;
+}
+.food-band > *,
+.food-write > * {
   pointer-events: auto;
 }
-.flow-touch[data-on] {
-  cursor: pointer;
+.food-write {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  left: 452px;
 }
-.flow-line,
+.food-write .lift-line {
+  height: 56px;
+  padding: 0 10px 0 20px;
+  border-radius: 14px;
+}
+.food-write .lift-line input {
+  font-size: 21px;
+}
+.food-write .tool {
+  width: 42px;
+  height: 42px;
+}
+.food-write .under-line {
+  top: 66px;
+}
+.food-look {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  height: 32px;
+  margin-top: 10px;
+}
+.food-look .open-meals {
+  gap: 10px;
+  margin: 0;
+}
+.food-look .open-meals .act,
+.food-look .open-meals .solid {
+  height: 32px;
+  padding: 0 13px;
+  font-size: 14.5px;
+  line-height: 32px;
+}
+.food-look .open-meals p {
+  font-size: 14.5px;
+}
+.food-band[data-open] > .desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  align-items: center;
+  width: 100%;
+}
+.food-band[data-open] h1 {
+  flex: 0 0 100%;
+}
+.food-band[data-open] .facts,
+.food-band[data-open] .acts,
+.food-band[data-open] p {
+  margin-top: 13px;
+}
+.top .food-band .name,
+.top .food-band .name input {
+  height: 54px;
+}
+.top .food-band .name input {
+  font-size: 44px;
+  font-weight: 700;
+}
+.top .food-band .name input[data-size='long'] {
+  font-size: 36px;
+}
+.top .food-band .name input[data-size='small'] {
+  font-size: 27px;
+}
+
+/* The table of the day */
+.day-table > .row > *,
+.meal,
+.again-spot,
+.flow-edge,
 .flow-end {
   position: absolute;
   top: 0;
+}
+.day-table .row > *,
+.flow-edge {
   transition:
-    transform 0.42s var(--ease),
-    opacity 0.18s;
+    transform 0.36s var(--ease),
+    height 0.36s var(--ease),
+    opacity 0.16s;
 }
-.flow-line {
-  left: 0;
-  animation: fade 0.3s;
+.day-table[data-held] .row > *,
+.day-table[data-held] .flow-edge {
+  transition: opacity 0.16s;
 }
-.flow-line[data-held],
-.flow-line[data-held] ~ .flow-end {
-  transition: opacity 0.18s;
+.row-ground {
+  border-top: 1px solid var(--rule);
+  pointer-events: none;
 }
-.flow-line[data-back],
-.flow-end[data-back] {
-  opacity: 0.38;
+.row:first-child .row-ground,
+.loom + .loom-touch + .row .row-ground {
+  border-top-color: transparent;
 }
-.flow-name {
+.row-ground i {
   position: absolute;
-  right: auto;
-  left: 0;
+  inset: 0 auto 0 0;
+  border-radius: 12px;
+  pointer-events: auto;
+  cursor: text;
+}
+.row[data-ahead] .row-ground i {
+  cursor: default;
+}
+.row-name {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  width: 118px;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  text-align: left;
+  pointer-events: auto;
+}
+.row-name b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.row[data-open] .row-name b {
+  color: var(--on-desk);
+  font-weight: 700;
+}
+.row-name span {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+.row[data-open] .row-name span,
+.row:hover .row-name span,
+.row-name:focus-visible span {
+  opacity: 1;
+}
+.row-name:not(:disabled):hover span {
+  color: var(--on-desk);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.row-name:disabled {
+  opacity: 0.75;
+}
+
+/* A meal: its name, how much of it, and what it comes to */
+.meal {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+.meal[data-back] {
+  opacity: 0.36;
+}
+.meal-open {
+  position: absolute;
+  inset: 0 -12px;
+  border-radius: 12px;
+}
+.meal[data-near] .meal-open {
+  background: color-mix(in oklab, var(--slot) 60%, transparent);
+}
+.meal-words,
+.meal-sum {
+  position: relative;
+  pointer-events: none;
+}
+.meal-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.meal-words > b,
+.meal-sum > b {
+  font: 650 25px/28px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.012em;
+}
+.meal-words > b {
+  display: -webkit-box;
+  overflow: hidden;
+  max-height: 56px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.meal-sum {
+  flex: none;
   color: var(--mute);
   font-size: 13.5px;
   line-height: 18px;
   text-align: right;
   white-space: nowrap;
-  transform: translateY(-50%);
-  pointer-events: auto;
 }
-.flow-name b {
+.meal-sum > b {
+  display: block;
+  color: var(--on-desk);
+  font-variant-numeric: tabular-nums;
+}
+.meal-sum > span {
+  display: block;
+  margin-top: 2px;
+}
+.meal[data-blank] .meal-words > b {
+  color: var(--mute);
+}
+.meal[data-blank] .meal-sum > b {
+  color: var(--mute);
+  font: 500 14.5px/22px 'Instrument Sans Variable', sans-serif;
+  letter-spacing: 0;
+}
+.amount {
+  display: block;
   max-width: 100%;
-  margin: 0 -6px;
+  margin: 1px -6px 0;
   padding: 0 6px;
   overflow: hidden;
   border-radius: 6px;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  pointer-events: auto;
+}
+.amount:hover {
+  background: var(--slot);
   color: var(--on-desk);
-  font-size: 16px;
-  font-weight: 600;
+}
+.amount-field {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 1px -6px 0;
+  color: var(--mute);
+  pointer-events: auto;
+}
+.amount-field input {
+  flex: none;
+  width: 104px;
+  height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--on-desk);
+  color: var(--on-desk);
+  font: 600 14px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+}
+.amount-field small {
+  overflow: hidden;
+  font-size: 13.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meal-drop {
+  position: absolute;
+  top: calc(50% - 13px);
+  left: -36px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--mute);
+  opacity: 0;
+}
+.meal:hover .meal-drop,
+.meal-drop:focus-visible {
+  opacity: 1;
+}
+.meal-drop:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.meal-drop path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.day-table[data-level='1'] :is(.meal-words, .meal-sum) > b {
+  display: block;
+  overflow: hidden;
+  font-size: 18.5px;
   line-height: 22px;
   text-overflow: ellipsis;
-  transition: background 0.14s;
+  white-space: nowrap;
 }
-.flow-line[data-near] .flow-name b {
+.day-table[data-level='1'] .amount,
+.day-table[data-level='1'] .meal-sum > span {
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 17px;
+}
+.day-table[data-level='2'] :is(.meal-words, .meal-sum) > b {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What you usually have then: dashed until it is yours */
+.again-spot {
+  pointer-events: auto;
+}
+.again {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  height: 54px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 12px;
+  text-align: left;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+.again > span {
+  flex: 1;
+  min-width: 0;
+}
+.again b {
+  display: -webkit-box;
+  max-height: 36px;
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.again small {
+  display: flex;
+  gap: 10px;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 16px;
+}
+.again small i {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.again small u {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+.again:not(:disabled):hover,
+.again:focus-visible {
+  border-color: var(--on-desk);
+  background: var(--panel);
+}
+.again:not(:disabled):active {
+  border-style: solid;
+}
+.again:disabled {
+  padding: 0 14px 0 0;
+  border-color: transparent;
+  color: var(--mute);
+}
+.again kbd,
+.own-meals kbd {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
   background: var(--slot);
+  color: var(--mute);
+  font: 600 12.5px/20px 'Instrument Sans Variable', sans-serif;
+  text-align: center;
 }
-.flow-line[data-ghost] {
+.own-meals kbd {
+  margin-left: 12px;
+  background: var(--panel);
+}
+.again-change {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--slot);
+  color: var(--on-desk);
+  opacity: 0;
+}
+.again-spot:hover .again-change,
+.again-change:focus-visible {
+  opacity: 1;
+}
+.again-change:hover {
+  background: var(--on-desk);
+  color: var(--desk);
+}
+.again-change path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The threads */
+.loom {
+  position: absolute;
   pointer-events: none;
 }
-.flow-line[data-ghost] b {
-  font-weight: 500;
-}
-.flow[data-blank] canvas {
+.loom[data-blank] {
   filter: grayscale(0.8);
   opacity: 0.42;
 }
-.flow-soon {
+.loom-touch {
   position: absolute;
-  color: var(--mute);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
-  text-align: right;
+  pointer-events: auto;
 }
-.flow-first {
-  position: absolute;
-}
-.flow-first .empty {
-  position: static;
-  width: 560px;
+.loom-touch[data-on] {
+  cursor: pointer;
 }
 /* The lower edge of a bundle, to pull at */
 .flow-edge {
-  position: absolute;
   width: 24px;
   cursor: ns-resize;
   touch-action: none;
@@ -141,7 +522,7 @@
     opacity 0.15s,
     transform 0.2s var(--ease);
 }
-.flow-line[data-near] .flow-edge i,
+.flow-edge[data-near] i,
 .flow-edge:focus-visible i {
   opacity: 1;
   transform: none;
@@ -150,7 +531,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: 152px;
+  width: 160px;
   height: 0;
   color: var(--mute);
   font-size: 13.5px;
@@ -158,24 +539,28 @@
   text-align: left;
   white-space: nowrap;
   pointer-events: auto;
+  transition:
+    transform 0.42s var(--ease),
+    opacity 0.18s;
 }
 .flow-end:disabled {
   opacity: 1;
 }
+.flow-end[data-back],
 .flow-end[data-back]:disabled {
   opacity: 0.38;
 }
 .flow-end > * {
   flex: none;
   position: relative;
-  top: -33px;
+  top: -39px;
 }
 .flow-end > span:first-child {
   margin: 0 -7px;
   padding: 1px 7px;
   border-radius: 6px;
   color: var(--on-desk);
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
   transition:
     background 0.14s,
@@ -190,35 +575,69 @@
 }
 .flow-end b {
   color: var(--on-desk);
-  font-size: 27px;
-  font-weight: 650;
+  font: 650 38px/42px 'Bricolage Grotesque Variable', sans-serif;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-  line-height: 32px;
+  letter-spacing: -0.02em;
 }
-.flow[data-empty] .flow-end b {
-  color: var(--mute);
-  opacity: 0.6;
+.flow-end[data-none] b {
+  color: color-mix(in oklab, var(--mute) 60%, var(--desk));
 }
-.flow-empty {
+.day-first {
   position: absolute;
-  margin: 0;
+  width: 430px;
+  padding: 18px 22px;
+  border-radius: 14px;
+  background: var(--desk);
+}
+.day-first .empty {
+  position: static;
+  width: auto;
+}
+
+/* The foods of an open meal, each where its threads begin */
+.day-list {
+  position: absolute;
+  pointer-events: auto;
+}
+.day-list .table-head {
+  height: var(--head);
+  align-items: end;
+}
+.day-list .table li {
+  height: var(--line);
+}
+.day-list .table-head,
+.day-list .table li {
+  grid-template-columns: minmax(0, 1fr) 72px 64px 64px 60px 26px;
+}
+.day-list .food-name input {
+  height: 25px;
+  font: 650 19px/25px 'Bricolage Grotesque Variable', sans-serif;
+}
+.day-list .count {
+  font-size: 16.5px;
+}
+.rest-line {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  height: 26px;
   color: var(--mute);
   font-size: 15px;
-  text-align: center;
-  animation: fade 0.4s;
+  line-height: 26px;
+  pointer-events: auto;
+}
+.rest-line b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* What the page shows, and a target if you set one */
-.food-look {
-  z-index: 6;
-}
 .aim {
   display: block;
   font-size: 14px;
-  pointer-events: auto;
-}
-.food-look > * {
   pointer-events: auto;
 }
 .aim > .quiet {
@@ -229,8 +648,6 @@
   color: var(--on-desk);
 }
 .aim .drop {
-  right: 0;
-  left: auto;
   width: auto;
   white-space: nowrap;
 }
@@ -373,188 +790,6 @@
   font-weight: 550;
 }
 
-/* Breakfast, lunch, snacks, dinner */
-.food-column[data-day] .desk-head {
-  min-height: 104px;
-  margin-bottom: 14px;
-}
-.slots {
-  display: flex;
-  flex: 1 1 auto !important;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 0;
-  max-height: 420px;
-  margin-top: 15px;
-  transition: opacity 0.15s;
-}
-.slots[data-away] {
-  opacity: 0.45;
-}
-.slots h2 {
-  margin: 0 0 5px;
-  color: var(--mute);
-  font: 600 13.5px/18px 'Instrument Sans Variable', sans-serif;
-}
-/* Later today: only the outline of it, in quieter words */
-.slots [data-ahead] {
-  color: var(--mute);
-}
-.slots [data-ahead] .chip {
-  background: none;
-  color: inherit;
-}
-.slots [data-ahead] .split {
-  opacity: 0;
-}
-.slot {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 30px;
-  gap: 7px;
-}
-.chip-spot {
-  position: relative;
-  min-width: 0;
-}
-.chip {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  height: 62px;
-  overflow: hidden;
-  padding: 7px 10px 0;
-  border-radius: 10px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  text-align: left;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    box-shadow 0.15s,
-    transform 0.2s var(--ease, ease-out);
-}
-.chip b {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 16px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.chip > span {
-  position: absolute;
-  bottom: 6px;
-  left: 10px;
-  color: var(--mute);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 15px;
-}
-.chip:not(:disabled):hover,
-.chip[data-near] {
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-}
-.chip:not(:disabled):active {
-  transform: scale(0.97);
-}
-.chip[data-had] {
-  background: var(--on-desk);
-  box-shadow: none;
-  color: var(--desk);
-}
-.chip[data-had] > span {
-  color: color-mix(in oklab, var(--desk) 80%, var(--on-desk));
-}
-.chip[data-had][data-near],
-.chip[data-had]:hover {
-  background: color-mix(in oklab, var(--on-desk) 88%, var(--desk));
-}
-.chip:focus-visible {
-  outline-offset: 1px;
-}
-/* Where its calories come from */
-.split {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  height: 3px;
-  opacity: 0.55;
-  transition:
-    height 0.18s var(--ease, ease-out),
-    opacity 0.18s;
-}
-.chip:hover .split,
-.chip[data-had] .split {
-  height: 4px;
-  opacity: 1;
-}
-.split i {
-  flex: 0 1 0;
-  transition: flex-grow 0.3s;
-}
-.split .protein {
-  background: var(--flow-protein);
-}
-.split .carbs {
-  background: var(--flow-carbs);
-}
-.split .fat {
-  background: var(--flow-fat);
-}
-.split .other {
-  background: var(--flow-other);
-}
-.chip-open {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--slot);
-  color: var(--on-desk);
-  opacity: 0;
-  transition: opacity 0.12s;
-}
-.chip-spot:hover .chip-open,
-.chip-open:focus-visible {
-  opacity: 1;
-}
-.chip-open:hover {
-  background: var(--on-desk);
-  color: var(--desk);
-}
-.chip-open path,
-.slot-more path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.slot-more {
-  display: grid;
-  place-items: center;
-  height: 62px;
-  border-radius: 10px;
-  color: var(--mute);
-}
-/* Where a usual meal would stand */
-.slot-more[data-wide] {
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.slot-more:not(:disabled):hover {
-  background: var(--slot);
-  color: var(--on-desk);
-}
-
 /* A meal that is open */
 .desk-words h1.name {
   height: 40px;
@@ -620,6 +855,7 @@
     opacity: 1;
   }
 }
+.day-list > .table,
 .desk-column > .table {
   display: flex;
   flex: 0 1 auto;
@@ -828,7 +1064,7 @@
   border-radius: 9px;
   object-fit: cover;
   box-shadow: 0 0 0 1px var(--edge);
-  transform-origin: 0 0;
+  transform-origin: 100% 0;
   transition:
     transform 0.4s var(--ease),
     box-shadow 0.2s;
@@ -895,9 +1131,6 @@
 }
 
 /* A meal by its words alone: it stands there in grey, and nothing counts it as none. */
-.flow-line[data-open] .flow-name b {
-  color: var(--mute);
-}
 .desk-words .open-meals {
   align-items: center;
 }

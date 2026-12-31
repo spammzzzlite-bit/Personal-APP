@@ -27,7 +27,7 @@ export function useFoodBars(stage: Stage, food: FoodState): BarsProps {
   const whole = once && draft.items.map(eaten)
   const unit = once ? amount(once, lens) : 0
   return {
-    stage, today, back, day, pinned, burst, floor: LEAST[lens], label: 'What you ate in the last 28 days',
+    stage, today, back, day, pinned, burst, floor: LEAST[lens], slim: true, label: 'What you ate in the last 28 days',
     bar: (date) => {
       const foods = (pulling && date === day ? shown.flatMap((m) => m.foods) : byDate.get(date)) ?? []
       const split = splitOf(foods)

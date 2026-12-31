@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Stage } from '../layout'
 import { shrink } from './photo'
-import { flowPlaces } from './bundles'
+import { tablePlaces } from './table'
 import type { FoodState } from './useFood'
 
 /** What the camera sees. It is on only while this is. */
 export function Viewfinder({ stage, food }: { stage: Stage; food: FoodState }) {
-  const flow = flowPlaces(stage)
+  const { left, right, top, bottom } = tablePlaces(stage)
   const video = useRef<HTMLVideoElement>(null)
   const [ready, setReady] = useState(false)
   const { setCamera, setTrouble, use } = food
@@ -48,10 +48,10 @@ export function Viewfinder({ stage, food }: { stage: Stage; food: FoodState }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [take])
 
-  const h = Math.min(flow.bottom - flow.top, 460)
+  const h = Math.min(bottom - top - 30, 480)
   const w = (h * 4) / 3
   return (
-    <div className="lens" style={{ left: flow.left + (flow.width - w) / 2, top: (flow.top + flow.bottom - h) / 2, width: w, height: h }}>
+    <div className="lens" style={{ left: (left + right - w) / 2, top: (top + bottom - h) / 2, width: w, height: h }}>
       <video ref={video} autoPlay muted playsInline onLoadedData={() => setReady(true)} />
       <button type="button" className="shutter" disabled={!ready} aria-label="Take the photo" onClick={take}><i /></button>
     </div>

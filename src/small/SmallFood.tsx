@@ -2,14 +2,18 @@ import { useMemo, useRef, useState } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import { splitOf } from '../food/energy'
-import { About, Box, Composer, Slots, Table, Waiting } from '../food/FoodPanel'
+import { About, Box, Composer, Table, Waiting } from '../food/FoodPanel'
 import { Aim, lenses, usePhotos } from '../food/FoodWorld'
 import { amountOf, useFoodBars } from '../food/foodBars'
 import { gramsOf, isBlank, isGuess, kcalOf, kcalText, partText, sumGrams } from '../food/meals'
+import { Amount, howMuch } from '../food/DayTable'
+import { portionText } from '../food/portions'
+import { dayRows, openRow, type SlotRow } from '../food/table'
 import { PORTION, type FoodState, type Lens } from '../food/useFood'
 import { Viewfinder } from '../food/Viewfinder'
 import type { Food, Meal } from '../data/format'
-import { aboutTime } from '../health/workouts'
+import { minutesNow } from '../data/dates'
+import { aboutTime, latestStart, timeOf } from '../health/workouts'
 import { clamp } from '../motion'
 import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
@@ -22,9 +26,9 @@ const FROM = ['protein', 'carbs', 'fat', 'other'] as const
 const LEAST: Record<Lens, number> = { calories: 2000, protein: 100, carbs: 250, fat: 80 }
 const amount = (foods: Food[], lens: Lens) => (lens === 'calories' ? kcalOf(foods) : gramsOf(foods)[lens])
 
-/** Food in a narrow window: what the day comes to as one measured line, what you usually have, and how the meals add up to that line. */
+/** Food in a narrow window: what the day comes to as one measured line, and the rows of the day under it, where every meal goes on where the one before ended. */
 export function SmallFood({ world: { food } }: { world: World }) {
-  const { draft, asking, photo, camera, lens, shown } = food
+  const { draft, asking, photo, camera, lens } = food
   const title = useRef<HTMLHeadingElement>(null)
   const bars = useFoodBars(plainStage(), food)
   const dropping = usePhotos(food, true)
@@ -41,13 +45,12 @@ export function SmallFood({ world: { food } }: { world: World }) {
   }
   return (
     <div className="s-page headline desk-words s-food">
-      <Crest><About food={food} title={title} /></Crest>
+      <Crest><About food={food} title={title} later /></Crest>
       <Measured food={food} />
       <Box food={food} />
       {camera && <Viewfinder stage={plainStage()} food={food} />}
       {dropping && <p className="s-none">Let go, and it is looked at.</p>}
-      <Slots food={food} />
-      {shown.length > 0 && <Adding food={food} />}
+      <TheRows food={food} />
       {(lens === 'calories' || lens === 'protein') && <Aim key={lens} food={food} lens={lens} />}
       <Dock><Strip bars={bars} /></Dock>
     </div>
@@ -94,18 +97,33 @@ function Measured({ food }: { food: FoodState }) {
   )
 }
 
-/** Every meal begins where the one before ended, so you see the line above being made. Pull its end for more or less of it. */
-function Adding({ food }: { food: FoodState }) {
-  const { shown, lens } = food
+/** How many offers a row has: the open one, and the others while they are empty. */
+const [MANY, FEW] = [4, 1]
+/** Breakfast to Dinner. Every meal's line begins where the one before ended, so you see the line above being made. Pull its end for more or less of it. */
+function TheRows({ food }: { food: FoodState }) {
+  const { shown, lens, day, today, slot, meals, offers, hovered, pinned } = food
   const { most } = reachOf(food)
   // The scale stands still while one is being pulled, or it would run away from your hand.
   const [held, setHeld] = useState<number | null>(null)
-  const rows = addUp(shown, (m) => amount(m.foods, lens))
+  const steady = !hovered || hovered === (pinned ?? today)
+  const rows = dayRows(shown, offers, steady ? openRow(meals, day, today, timeOf(minutesNow()), slot) : null, latestStart(day), steady)
+  const lines = new Map(addUp(shown, (m) => amount(m.foods, lens)).map((x) => [x.of.id, x]))
+  const offered = (r: SlotRow) => r.offers.slice(0, r.open ? MANY : r.meals.length ? 0 : FEW)
   return (
-    <section className="s-adding" aria-label="How it adds up">
-      <h2 className="s-h2">How it adds up</h2>
-      <ol>{rows.map(({ of, from, to }) => <OneMeal key={of.id} food={food} meal={of} from={from} to={to} most={held ?? most} onHold={(on) => setHeld(on ? most : null)} />)}</ol>
-    </section>
+    <div className="s-day">
+      {rows.map((r) => (
+        <section key={r.id} aria-label={r.name} data-open={r.open || undefined} data-ahead={r.ahead || undefined}>
+          <button type="button" className="s-row-name" disabled={r.ahead || !steady} aria-label={`Something else for ${r.name.toLowerCase()}`} {...still} onClick={() => food.writeFor(r.id)}><b>{r.name}</b>{!r.ahead && steady && <span>something else</span>}</button>
+          {r.meals.length > 0 && <ol>{r.meals.map((m) => <OneMeal key={m.id} food={food} meal={m} from={lines.get(m.id)!.from} to={lines.get(m.id)!.to} most={held ?? most} onHold={(on) => setHeld(on ? most : null)} />)}</ol>}
+          {offered(r).map((o) => (
+            <span key={o.key} className="s-again">
+              <button type="button" className="again" disabled={r.ahead} aria-label={`Log ${o.name}, ${kcalText(o.foods)}`} {...still} onClick={() => food.logAgain(o, { date: day, slot: r.id, at: o.time })}><span><b>{o.name}</b><small><i>{portionText(o.name, o.foods)}</i><u>{howMuch(o.foods, lens)}</u></small></span></button>
+              {!r.ahead && <button type="button" className="again-change" aria-label={`Change ${o.name} before logging it`} {...still} onClick={() => food.prepare(o, o.time)}><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>}
+            </span>
+          ))}
+        </section>
+      ))}
+    </div>
   )
 }
 function OneMeal({ food, meal, from, to, most, onHold }: { food: FoodState; meal: Meal; from: number; to: number; most: number; onHold: (on: boolean) => void }) {
@@ -125,13 +143,13 @@ function OneMeal({ food, meal, from, to, most, onHold }: { food: FoodState; meal
       end: (_, moved, off) => { onHold(false); food.release(real, moved && !off ? now : null) },
     })
   }
-  const g = gramsOf(meal.foods)
   return (
     <li>
-      <button type="button" className="s-meal-line" aria-label={`${meal.name}, ${kcalText(meal.foods)}. Open it`} onClick={() => food.edit(real)}>
-        <b>{meal.name}</b><span>{amountOf(meal.foods, lens).replace(/ (protein|carbs|fat)$/, '')}</span>
-        <small>{aboutTime(meal.time, meal.rough)}{!isBlank(meal.foods) && ', '}{!isBlank(meal.foods) && (['protein', 'carbs', 'fat'] as const).map((id) => `${isGuess(meal.foods, id) ? '~' : ''}${sumGrams(g[id])} g ${id}`).join(', ')}</small>
-      </button>
+      <div className="s-meal-line">
+        <button type="button" aria-label={`${meal.name}, ${kcalText(meal.foods)}. Open it`} onClick={() => food.edit(real)}><b>{meal.name}</b><span>{howMuch(meal.foods, lens)}</span></button>
+        {!isBlank(meal.foods) && <Amount key={real.changed} meal={real} foods={meal.foods} food={food} />}
+        <small>{aboutTime(meal.time, meal.rough)}</small>
+      </div>
       <div className="s-run" data-own>
         <div className="s-part" style={{ marginLeft: `${(from / most) * 100}%`, width: `${((to - from) / most) * 100}%` }}><Colours foods={meal.foods} lens={lens} /></div>
         {live && (
