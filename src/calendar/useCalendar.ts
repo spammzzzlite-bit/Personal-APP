@@ -670,6 +670,8 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
 
   /** The letters of the queue that did something just now, and may have been the beginning of a word. */
   const letters = useRef(new Letters()).current
+  /** The one whose day D asks for. */
+  const byD = useRef<string | null>(null)
   /** Enter, Space, T, D, H, Delete and the arrows for the one of the queue that is meant. */
   const queueKey = (e: KeyboardEvent, el: HTMLElement): boolean => {
     if (view !== 'day' || picked || noting || offering || el.closest('[data-answer]')) return false
@@ -711,7 +713,7 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
     else if (e.key === 'Delete') { if (it.todo && !it.idea) { goOn(it); todos.remove(it.todo) } }
     else if (low === 't') letter(() => defer(it), () => (it.idea ? setPassed((was) => new Set([...was].filter((id) => id !== it.idea))) : todos.undo()))
     else if (low === 'h') { if (hourFor(it)) letter(() => giveHour(it), () => { todos.undo(); setGiven(null) }); else giveHour(it) }
-    else if (it.todo && !it.idea) letter(() => another(it.todo!), drop)
+    else if (it.todo && !it.idea) letter(() => { byD.current = it.todo!.id; another(it.todo!) }, drop)
     return true
   }
 
@@ -724,6 +726,14 @@ export function useCalendar(todos: TodoState, hour: number, here: boolean) {
       e.preventDefault()
       setOn(null)
       flushSync(() => todos.begin(word))
+      return true
+    }
+    // Later than that too: D only opened a box, so nothing is lost with the word.
+    if (byD.current && todos.picked?.id === byD.current && isChar(e) && /[\p{L}\p{N}]/u.test(e.key) && el.tagName !== 'INPUT') {
+      byD.current = null
+      drop()
+      setOn(null)
+      flushSync(() => todos.begin(`d${e.key}`))
       return true
     }
     if (el.closest('[role="dialog"]')) return false

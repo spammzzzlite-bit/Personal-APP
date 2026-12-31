@@ -40,6 +40,12 @@ export class Letters {
   free(key: string, now: number, more?: RegExp) {
     return !this.keys || now - this.at > WORD || this.again(key, now) || (!!more && more.test(key) && more.test(this.keys))
   }
+  /** What a character is here: a key that acts now, if it `can`, or text for the line, with what stood before it. */
+  press(key: string, now: number, can: boolean, more?: RegExp): { acts: true } | { acts: false; text: string; word: boolean } {
+    if (can && this.free(key, now, more)) return { acts: true }
+    const word = this.word(key, now)
+    return { acts: false, text: word ?? key, word: word !== null }
+  }
   /** It did something, and `back` takes that away again. */
   did(key: string, now: number, back: () => void) {
     if (now - this.at > WORD) this.end()

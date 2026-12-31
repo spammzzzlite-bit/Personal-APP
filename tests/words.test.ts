@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { alike, makeDays } from '../src/calendar/days'
 import { layDay } from '../src/calendar/lay'
+import { layLine } from '../src/calendar/line'
 import { emptyLists, readSaved } from '../src/data/format'
 import { draftOf } from '../src/todos/when'
 import { readLesson, readTodo } from '../src/todos/words'
@@ -78,4 +79,62 @@ describe('a line lies along the day', () => {
   })
   it('an exam stays an exam, beside what lies on this day', () => expect(layDay('physics exam 14 jan 9am, study 2h', { today, now: night, date: today, done: true, start: null }, none, makeDays(none, today, 22.5))).toMatchObject({ strokes: [{ text: 'Study', date: today }], kept: [{ text: 'Physics exam', date: '2027-01-14', time: '09:00', role: 'exam' }] }))
   it.each(['buy milk, eggs, bread', 'call mom, dad 5pm', 'study 1 h', 'raj, study 2h', 'eggs, milk 5pm'])('one thing: %s', (t) => expect(lay(t)).toBeNull())
+})
+
+describe('a day belongs to its own part of a line', () => {
+  const none = emptyLists() as never
+  const lay = (t: string, now: number) => {
+    const l = layLine(t, { today, now, evening: now >= 1200 }, none, makeDays(none, today, now / 60))
+    const on = (d: string) => (d === today ? '' : ` ${d.slice(5)}`)
+    return l && [...l.strokes.map((s) => `${s.text}${on(s.date)} ${s.rough ? '~' : ''}${s.time}${s.past ? ' done' : ''}`), ...l.loose.map((s) => `${s.text}${on(s.date)}${s.past ? ' done' : ''}`), ...l.kept.map((s) => `${s.text}${on(s.date)}${s.time ? ` ${s.time}` : ''}`)].join(' | ')
+  }
+  // Said first, or as "both" or "all", it is for all of them. null is one thing.
+  it.each<[string, string | null]>([
+    ['pay rent, call mom 8pm, physics report friday', 'Call mom 20:00 | Pay rent | Physics report 12-18'],
+    ['laundry, dentist saturday 11am', 'Dentist 12-19 11:00 | Laundry'],
+    ['call mom 8pm, dentist sat', 'Call mom 20:00 | Dentist 12-19'],
+    ['friday: laundry, dentist 11am', 'Dentist 12-18 11:00 | Laundry 12-18'],
+    ['tomorrow gym 6pm, call mom', 'Gym 12-18 18:00 | Call mom 12-18'],
+    ['friday laundry, call mom 8pm', 'Call mom 12-18 20:00 | Laundry 12-18'],
+    ['laundry, groceries, both friday', 'Laundry 12-18 | Groceries 12-18'],
+    ['pay rent, laundry, all friday', 'Pay rent 12-18 | Laundry 12-18'],
+    ['call mom, pay rent, all of it tomorrow', 'Call mom 12-18 | Pay rent 12-18'],
+    ['gym 6pm, laundry, dentist, all on saturday', 'Gym 12-19 18:00 | Laundry 12-19 | Dentist 12-19'],
+    ['gym tomorrow 6pm, call mom', 'Gym 12-18 18:00 | Call mom'],
+    ['gym 6pm tomorrow, call mom 8pm', 'Gym 12-18 18:00 | Call mom 20:00'],
+    ['pay rent, gym 7pm, study dbms tomorrow 2h', 'Gym 19:00 | Study dbms 12-18 ~18:00 | Pay rent'],
+    ['buy milk, eggs saturday', null],
+    ['call mom, dad 5pm', null],
+    ['call mom, dad saturday', null],
+    ['dentist sat 11am, haircut sun', 'Dentist 12-19 11:00 | Haircut 12-20'],
+    ['recharge phone, exam form monday, gym 6pm', 'Gym 18:00 | Recharge phone | Exam form 12-21'],
+    ['submit report friday, call raj 5pm', 'Call raj 17:00 | Submit report 12-18'],
+    ['physics exam 14 jan, study 2h', 'Study ~18:00 | Physics exam 01-14'],
+    ['laundry tomorrow, gym 7pm', 'Gym 19:00 | Laundry 12-18'],
+    ['laundry tomorrow, gym', 'Laundry 12-18 | Gym'],
+    ['report due monday, pay rent, call mom 9pm', 'Call mom 21:00 | Pay rent | Report 12-21'],
+    ['send mail to prof, meeting 4pm friday', 'Meeting 12-18 16:00 | Send mail to prof'],
+    ['lunch with raj 1pm sunday, laundry', 'Lunch with raj 12-20 13:00 | Laundry'],
+    ['sat 11am dentist, haircut', 'Dentist 12-19 11:00 | Haircut 12-19'],
+    ['20 dec: trip packing, call papa 6pm', 'Call papa 12-20 18:00 | Trip packing 12-20'],
+    ['day after tomorrow bank, pay fees', 'Bank 12-19 | Pay fees 12-19'],
+    ['print lab manual, lab 2 to 5 friday', 'Lab 12-18 14:00 | Print lab manual'],
+    ['movie sat 9pm, dinner before', 'Movie 12-19 21:00 | Dinner before'],
+    ['study 2h evening, reply to shobhit monday', 'Study ~18:00 | Reply to shobhit 12-21'],
+    ['order charger, return library book by friday', 'Order charger | Return library book 12-18'],
+    ['tonight laundry, call mom 9pm', 'Laundry ~21:30 | Call mom 21:00'],
+    ['next monday quiz, revise 2h', 'Revise ~18:00 | Quiz 12-21'],
+    ['gym 7am friday, breakfast with raj', 'Gym 12-18 07:00 | Breakfast with raj'],
+    ['clean room sunday, groceries, laundry', 'Clean room 12-20 | Groceries | Laundry'],
+    ['gym today 6pm, dentist tomorrow 10am, call mom', 'Gym 18:00 | Dentist 12-18 10:00 | Call mom'],
+    ['call mom, dentist sat', 'Call mom | Dentist 12-19'],
+    ['book cab for sunday, pack bags 8pm', 'Pack bags 20:00 | Book cab 12-20'],
+    ['dentist tomorrow, all good', null],
+  ])('%s', (t, is) => expect(lay(t, 14 * 60 + 5)).toBe(is))
+  it.each<[string, string | null]>([
+    ['gym 6pm tomorrow, call mom 8pm', 'Gym 12-18 18:00 | Call mom 12-18 20:00'],
+    ['laundry tomorrow, studied 2h', 'Studied ~18:00 done | Laundry 12-18'],
+    ['groceries, dentist sat 11am', 'Dentist 12-19 11:00 | Groceries'],
+    ['played cricket 5 to 7, laundry tomorrow', 'Played cricket 17:00 done | Laundry 12-18'],
+  ])('at 22:35: %s', (t, is) => expect(lay(t, 22 * 60 + 35)).toBe(is))
 })

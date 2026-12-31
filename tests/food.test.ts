@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Food, Meal, Usual } from '../src/data/format'
 import { stageFor } from '../src/layout'
 import { dayRows, layDay, layList, openRow, tablePlaces } from '../src/food/table'
-import { knownIn, nearTo, portionText, timesOf } from '../src/food/portions'
+import { problemWith } from '../src/data/format'
+import { gapsText, givenIn, withRest } from '../src/food/given'
+import { isGuess, isRough } from '../src/food/meals'
+import { knownIn, nearTo, partlyIn, portionText, timesOf } from '../src/food/portions'
 
 const nowhere = { addEventListener: () => undefined, removeEventListener: () => undefined }
 vi.stubGlobal('window', { ...nowhere, setTimeout: () => 0, clearTimeout: () => undefined, matchMedia: () => ({ matches: false, ...nowhere }), innerWidth: 1536, innerHeight: 864 })
@@ -134,5 +137,28 @@ describe('when it was', () => {
   it('on another day it is the first time that has nothing yet', () => {
     clock('14:05')
     expect(timeFor([meal('Oats', dalRice, '2026-12-16', '09:00')], '2026-12-16', today)).toEqual({ time: '13:00', rough: true })
+  })
+})
+
+describe('numbers you say with the meal', () => {
+  const said = (t: string, bare = true) => { const f = givenIn(t, bare); return f && `${[f.amount, f.name].filter(Boolean).join(' ')}: ${f.calories ?? '?'} kcal, ${f.protein} ${f.carbs} ${f.fat}${gapsText([f]) && `, ${gapsText([f])}`}` }
+  it.each<[string, string | null]>([
+    ['frankie 450 kcal', 'Frankie: 450 kcal, 0 0 0, protein, carbs and fat not known'], ['frankie 450', 'Frankie: 450 kcal, 0 0 0, protein, carbs and fat not known'], ['kfc 1,200 kcal', 'Kfc: 1200 kcal, 0 0 0, protein, carbs and fat not known'],
+    ['paneer roll 20g protein 400 kcal', 'Paneer roll: 400 kcal, 20 0 0, carbs and fat not known'], ['paneer roll, 20g protein, 400 kcal', 'Paneer roll: 400 kcal, 20 0 0, carbs and fat not known'], ['shake protein 30', 'Shake: ? kcal, 30 0 0, calories, carbs and fat not known'],
+    ['whey 24 g protein 3 carbs 2 fat', 'Whey: ? kcal, 24 3 2'], ['protein bar 20g protein', 'Protein bar: ? kcal, 20 0 0, calories, carbs and fat not known'], ['2 frankie 450 kcal', '2 Frankie: 450 kcal, 0 0 0, protein, carbs and fat not known'],
+    // No numbers of a meal, or nobody knows of which.
+    ['eggs 2', null], ['2 rotis', null], ['rice 100 g', null], ['maggi 2 packets', null], ['chai 20', null], ['450 kcal', null], ['protein 20g', null], ['dal rice, frankie 450 kcal', null],
+  ])('%s', (t, is) => expect(said(t)).toBe(is))
+  it('a bare number is only one where the line is about food', () => expect(said('frankie 450', false)).toBeNull())
+  it('is logged with one Enter, and is a guess where it isn’t known', () => {
+    const [k] = knownIn('frankie 450 kcal', usuals, meals)!
+    expect([k.ready.name, isRough(k.ready.foods), isGuess(k.ready.foods, 'protein')]).toEqual(['Frankie', false, true])
+    expect(problemWith.meals({ id: 'm', date: '2026-12-17', time: '14:00', name: 'Frankie', foods: k.ready.foods, created: at, changed: at })).toBeNull()
+    expect(problemWith.meals({ id: 'm', date: '2026-12-17', time: '14:00', name: 'Frankie', foods: [{ ...k.ready.foods[0], gaps: ['salt'] }], created: at, changed: at })).not.toBeNull()
+  })
+  it('the rest comes from the estimate, and yours stays', () => expect(withRest(givenIn('paneer roll 20g protein 400 kcal')!, [food('Paneer', '', { protein: 14, carbs: 5, fat: 12 }), food('Roll', '', { protein: 4, carbs: 40, fat: 3 })])).toMatchObject({ protein: 20, carbs: 45, fat: 15, calories: 400, estimated: ['carbs', 'fat'] }))
+  it('what is known doesn’t wait for the rest', () => {
+    expect(partlyIn('dal rice, frankie', usuals, meals)).toMatchObject({ rest: 'frankie', known: [{ ready: { name: 'Dal rice' } }] })
+    expect([partlyIn('dal rice, chai', usuals, meals), partlyIn('frankie, momos', usuals, meals)]).toEqual([null, null])
   })
 })

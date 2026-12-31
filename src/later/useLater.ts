@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { minutesNow, todayKey } from '../data/dates'
 import type { Slip } from '../data/format'
-import { setChoice, useStore } from '../data/store'
+import { remove, setChoice, useStore } from '../data/store'
 import type { Module } from '../desk/module'
 import { hush, step, useUndo } from '../health/useUndo'
 import { timeOf } from '../health/workouts'
@@ -223,21 +223,21 @@ export function useLater() {
     const low = e.key.toLowerCase()
     // P and M do it at once. When more letters follow they were the beginning of a word, like "pm". M is for the one you went to, never for one under the pointer.
     const mine = it && s.keyed ? it : null
-    if (!s.text && ((low === 'p' && now.current.open.length) || (low === 'm' && mine)) && letters.free(low, when)) {
+    const pressed = letters.press(e.key, when, !s.text && ((low === 'p' && now.current.open.length > 0) || (low === 'm' && !!mine)))
+    if (pressed.acts) {
       if (e.repeat) return true
       const was = { at: s.at, out: s.out, pulled: s.pulled, side: s.side, keyed: s.keyed }
-      const shown = now.current.settings.find((x) => x.id === PULLED)?.value ?? ''
+      const shown = now.current.settings.find((x) => x.id === PULLED)?.value
       if (low === 'p') { pull(); live.set({ keyed: true }) }
       else {
         move(mine!, mine!.must ? 'maybe' : 'must')
         keyDid(`${nameOf(mine!)}: ${mine!.must ? 'maybe' : 'must learn'}.`, () => { undo(); lineDone() })
       }
-      letters.did(e.key, when, () => { if (low === 'm') undo(); else setChoice(PULLED, shown); live.set(was); lineDone() })
+      letters.did(e.key, when, () => { if (low === 'm') undo(); else if (shown === undefined) remove('settings', PULLED); else setChoice(PULLED, shown); live.set(was); lineDone() })
       return true
     }
-    const word = !s.text && letters.word(e.key, when)
     // At once, or the next key is still lost.
-    flushSync(() => set(word || s.text + e.key))
+    flushSync(() => set(s.text + pressed.text))
     const field = document.querySelector<HTMLInputElement>('input[data-line]')
     field?.focus({ preventScroll: true })
     field?.setSelectionRange(field.value.length, field.value.length)

@@ -1,3 +1,4 @@
+import type { Supplement } from '../data/format'
 import type { Dose, Meal, Sleep, Steps, Water, Weight, Workout } from '../data/format'
 import { addDays, fromKey, minutesNow } from '../data/dates'
 import { aboutLesson, breakDates, daysText, join } from '../calendar/say'

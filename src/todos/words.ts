@@ -113,7 +113,10 @@ const hindi = (t: string, was: boolean) => {
  * Reads "Pay rent 8pm", "Dentist tomorrow at 10", "Physics exam 14 jan 9am", "Gym mon wed fri 6-7pm" or
  * "Stretch every day". The rest of the words are what it is.
  */
+/** "friday: laundry" says the day of what stands behind it. */
+const SAID_FIRST = /^(\s*(?:(?:on|next|this)\s+)?(?:today|tonight|tomorrow|tmrw?|yesterday|kal|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?))\s*:\s+/i
 export function readTodo(typed: string, today: string, now: number, aim: Aim = { date: today }): Read | null {
+  typed = typed.replace(SAID_FIRST, '$1 ')
   const tense = tenseOf(typed)
   // What is only wanted has not happened, wherever it is written.
   if (tense === 'ahead' && aim.done) aim = { ...aim, done: false }

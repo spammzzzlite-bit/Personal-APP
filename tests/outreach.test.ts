@@ -300,3 +300,16 @@ describe('the words around the cord', () => {
     expect(bandOf({ h: 778 }, false)).toBeLessThan(520)
   })
 })
+
+describe('several at once', () => {
+  const due = [{ ...leads[0], next: { date: today, what: 'Follow up' } }, { ...leads[1], next: { date: '2026-12-15', what: 'Follow up' } }, leads[2]]
+  const all = (t: string, of = due) => { const r = read(t, of, today, now); return r && !isRead(r) ? r.all?.leads.map((l) => l.name) ?? r.why : `new: ${isRead(r) ? r.who : ''}` }
+  it.each(['followed up with everyone', 'wrote to all', 'wrote to them', 'mailed both', 'followed up with everybody', 'wrote to all of them yesterday', 'sent to both of them'].map((t) => [t]))('%s is whoever is due, by name', (t) => expect(all(t)).toEqual(['Nova Studio', 'Kite Labs']))
+  it('and never somebody new', () => {
+    expect(all('wrote to all three')).toBe('Which ones? Due are Nova Studio and Kite Labs.')
+    expect(all('followed up with everyone', leads)).toBe('Nobody is due today. Whose name is it?')
+    expect(all('everyone replied')).toBe('Who? Write them one at a time.')
+  })
+  it('is said before it is saved', () => expect(why('followed up with everyone', due)).toBe('You wrote today, to each who is due: Nova Studio and Kite Labs.'))
+  it.each([['1st mail to Morph', 'Morph', '1st mail'], ['2 emails to kite', 'Kite Labs', '2 emails'], ['second follow up to nova', 'Nova Studio', 'Second follow up']])('%s has gone out', (t, who, text) => expect(got(t)).toMatchObject({ who, touch: { way: 'sent', text } }))
+})

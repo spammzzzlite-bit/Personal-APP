@@ -235,16 +235,16 @@ export function usePatterns() {
     const after = isChar(e) && letters.live(at)
     if (after || /^[\p{L}\p{N}<>]$/u.test(e.key)) {
       // S sorts at once. When more letters follow it was the beginning of a word, like "slept".
-      if (!s.text && e.key.toLowerCase() === 's' && now.current.table.written && letters.free(e.key, at)) {
+      const pressed = letters.press(e.key, at, !s.text && e.key.toLowerCase() === 's' && now.current.table.written > 0)
+      if (pressed.acts) {
         if (e.repeat) return true
         const { sorted, hovered, pinned } = s
         letters.did(e.key, at, () => live.set({ sorted, hovered, pinned }))
         sort()
         return true
       }
-      const word = !s.text && letters.word(e.key, at)
       // At once, or the next key is still lost.
-      flushSync(() => write(word || s.text + e.key))
+      flushSync(() => write(s.text + pressed.text))
       const field = document.querySelector<HTMLInputElement>('.headline input[data-line], input[data-line]')
       field?.focus({ preventScroll: true })
       field?.setSelectionRange(field.value.length, field.value.length)

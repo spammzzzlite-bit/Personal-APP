@@ -184,7 +184,7 @@ export function layDay(line: string, where: Where, store: Store, days: Days, sli
   // "call mom, dad 5pm" is one call. "call mom, study 2h" are two things, and so is what follows something with its hour, and anything beside two that have theirs.
   const apart = (x: One, i: number) => x.is.kind !== 'plain' || !!x.tense || !!x.is.minutes || strict(x) || DOES.test(x.w) || CHORE.test(x.w) || (placed(x) && i < all.length - 1)
   const many = all.filter(placed).length
-  if (all.length > 1 && !all.every((x) => x.tense === 'did') && (!many || (many < 2 && !all.every(lies) && !all.every(apart)))) return null
+  if (all.length > 1 && !all.every((x) => x.tense === 'did') && !shared && (!many || (many < 2 && !all.every(lies) && !all.every(apart)))) return null
 
   const taken = new Map<string, Span[]>()
   const seen = new Map<string, number>()

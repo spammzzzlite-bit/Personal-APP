@@ -622,7 +622,8 @@ export function useFood() {
       if (!draft && !words && !camera && (!typing || box) && !target.closest('[role="dialog"]')) {
         const one = quick.current.find((q) => q.n === Number(e.key))
         const now = performance.now()
-        if (/^[1-6]$/.test(e.key) && one && letters.free(e.key, now, /^\d+$/)) {
+        const pressed = isChar(e) ? letters.press(e.key, now, /^[1-6]$/.test(e.key) && !!one, /^\d+$/) : (letters.end(), null)
+        if (one && pressed?.acts) {
           if (e.repeat) return true
           e.preventDefault()
           logKnown([{ ready: one.offer, times: 1 }], { date: day, slot: one.slot, at: one.offer.time })
@@ -630,8 +631,8 @@ export function useFood() {
           keyDid(sayingOn('food'), () => { takeBack(); lineDone() })
           return true
         }
-        const word = isChar(e) ? letters.word(e.key, now) : (letters.end(), null)
-        if (word) {
+        if (pressed && !pressed.acts && pressed.word) {
+          const word = pressed.text
           e.preventDefault()
           setSaid(null)
           flushSync(() => setWords(word))

@@ -399,7 +399,8 @@ export function useOutreach() {
     const by = keyed && ahead && !text && !opened && isOpen(ahead) ? answersOf(ahead, today).find((a) => a.key === low) : null
     const does = !keyed || !ahead || text || opened || !isOpen(ahead) ? null
       : by ? () => answer(ahead, by.way) : low === 'l' && laterOf(ahead, today) ? () => later(ahead) : low === 'n' && ahead.next && ahead.next.date <= today ? () => drop(ahead) : null
-    if (does && taps.free(low, now)) {
+    const pressed = taps.press(e.key, now, !!does)
+    if (does && pressed.acts) {
       if (e.repeat) return true
       const { id } = ahead!
       const back = () => { undo(); pick(id); lineDone() }
@@ -408,8 +409,8 @@ export function useOutreach() {
       keyDid(sayingOn('outreach'), () => { undo(); lineDone() })
       return true
     }
-    const word = taps.word(e.key, now)
-    if (word) {
+    if (!pressed.acts && pressed.word) {
+      const word = pressed.text
       e.preventDefault()
       // At once, or the next key is still lost.
       flushSync(() => write(word))

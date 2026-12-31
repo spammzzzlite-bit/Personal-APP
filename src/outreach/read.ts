@@ -280,6 +280,9 @@ function turnedRound(text: string): string | null {
   if (silent) return `${silent[1]} no reply`
   const no = text.match(/^(?:i\s+)?(?:(?:got|was)\s+)?(?:rejected|turned\s+down|(?:a\s+)?rejection)\s+(?:by|from)\s+([^,:]+)(.*)$/i)
   if (no) return `${no[1]} no${no[2]}`
+  // "1st mail to Morph", "2 emails to kite": a letter that is counted has gone out.
+  const nth = text.match(/^((?:my\s+)?(?:\d{1,2}(?:st|nd|rd|th)?|first|second|third|another|one\s+more|two|three)\s+(?:cold\s+)?(?:e-?mails?|mails?|letters?|messages?|dms?|follow\s?-?ups?))\s+to\s+(.+)$/i)
+  if (nth && !ahead(nth[2], '2000-01-02', 0).date?.startsWith('2000-01-0')) return `sent ${nth[1]} to ${nth[2]}`
   const wrote = text.match(/^(.+?)\s+ko\s+(?:(?:e-?)?mail|message|msg|dm|follow\s?up)\s+(?:kiya|kia|kar\s*diya|bheja|bhej\s*diya)\b(.*)$/i)
   if (wrote) return `wrote to ${wrote[1]}${wrote[2]}`
   const came = text.match(/^(.+?)\s+(?:ne\s+reply\s+(?:kiya|kia|diya)|ka\s+reply\s+(?:aaya|aya|aa\s*gaya))\b(.*)$/i)
@@ -305,7 +308,8 @@ function everyone(text: string, leads: Lead[], today: string): Unread | null {
     const did = text.match(verb)
     const m = did && text.slice(did[0].length).trim().match(TO_ALL)
     if (!m) continue
-    const { rest, date } = before(` ${m[2]}`, today)
+    const { rest, date: on } = before(` ${m[2]}`, today)
+    const date = on ?? today
     const due = ordered(leads, today).filter((l) => dueOf(l, today))
     const names = due.map((l) => l.name)
     const listed = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
