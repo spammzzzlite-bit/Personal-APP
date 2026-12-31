@@ -179,122 +179,177 @@
   color: var(--on-area);
 }
 
-/* The lists: as long as they are, with rows for a finger */
-.s-kinds,
-.s-money .money-part {
-  margin-top: 22px;
+/* The day under the stairs, and the lists: as long as they are, with rows for a finger */
+.s-money .day-things {
+  margin-top: 12px;
+  padding: 0;
 }
-.s-money .money-part h2 {
-  margin: 0 0 2px;
-  color: var(--on-desk);
-  font: 650 17px/24px 'Bricolage Grotesque Variable', sans-serif;
+.s-money .day-top {
+  height: 44px;
 }
-.s-money .money-list,
-.s-money .money-list[data-scroll] {
-  max-height: none;
-  margin: 0;
+.s-money .day-top .round-button {
+  width: 44px;
+  height: 44px;
+}
+.s-money .day-things > ul {
   overflow: visible;
   mask-image: none;
   animation: none;
 }
-.s-money .money-row {
-  border-radius: 0;
+.s-money .thing-line,
+.s-money .thing-name {
+  min-height: 54px;
+}
+.s-money .thing-name {
   touch-action: pan-y;
 }
-.s-money .money-row + .money-row {
-  border-top: 1px solid var(--rule);
-}
-.s-money .money-row:hover {
-  background: none;
-}
-.s-money .row-main {
-  height: auto;
-  min-height: 48px;
-  padding: 6px 0;
+.s-money .thing-name b {
   font-size: 16px;
 }
-.s-money .row-main b {
-  max-width: none;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-/* A name with what there is to say under it, and the amount beside both */
-.s-money .money-row:not([data-lined]) .row-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
-  align-items: center;
-  gap: 0 12px;
-  min-height: 56px;
-}
-.s-money .money-row:not([data-lined]) .row-main > span {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-}
-.s-money .money-row:not([data-lined]) .row-main > :is(b, small) {
-  grid-column: 1;
-  line-height: 20px;
+.s-money .thing-name small {
   white-space: normal;
 }
-.s-money .money-row[data-lined] .row-main b {
-  flex: none;
-  width: 116px;
-  overflow-wrap: normal;
-}
-.s-money .measure {
-  height: 10px;
-  margin-right: 4px;
-}
-.s-money .measure i {
-  border-radius: 3px;
-}
-.s-money .row-main > span {
-  min-width: 62px;
-  padding: 0;
-}
-.s-money .row-lift {
-  position: static;
-  flex: none;
-  width: 44px;
-  height: 48px;
-  margin-right: -12px;
-  opacity: 1;
-}
-.s-money .row-lift:disabled {
-  opacity: 0.3;
-}
-.s-money .back-to {
-  height: 44px;
-  margin: 0 0 0 -8px;
-  padding: 0 12px 0 8px;
-  font-size: 15px;
-}
-.s-money .coming .num {
+.s-money .thing-line .num {
   height: 40px;
-  margin-left: 8px;
   padding: 0 11px;
   border-radius: 10px;
   font-size: 16px;
 }
-.s-money .paid {
+.s-money .day-things .lift-drop {
+  width: 40px;
+  height: 44px;
+  margin-right: -10px;
+}
+.s-money .spend-facts > .quiet {
+  display: block;
+  height: 44px;
+  margin: 0;
+}
+.s-money .usuals button {
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 11px;
+  font-size: 15.5px;
+}
+.s-money .write-line {
+  padding-left: 46px;
+}
+.s-money .money-write[data-long] .write-line {
+  padding-left: 66px;
+}
+.s-money .money-write[data-day] .write-line {
+  padding-left: 168px;
+}
+.s-money .money-write .write-for {
+  top: 8px;
+  left: 42px;
+  width: 116px;
+  height: 32px;
+}
+.s-money .money-write[data-day][data-long] .write-line {
+  padding-left: 188px;
+}
+.s-money .money-write[data-day][data-long] .write-for {
+  left: 62px;
+}
+.s-money .reads-sum {
+  margin-top: 8px;
+}
+.s-money .found {
+  position: static;
+  max-height: none;
+  margin-top: 10px;
+  overflow: visible;
+  mask-image: none;
+  animation: none;
+}
+.s-money .found button {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 10px;
+  height: auto;
+  min-height: 50px;
+  padding: 6px 10px;
+  line-height: 20px;
+}
+.s-where {
+  margin-top: 20px;
+}
+.s-where .where {
+  display: block;
+}
+.s-where .where-back {
+  height: 44px;
+  margin: 0;
+}
+.s-where .where ul,
+.s-where .where li {
+  height: 58px;
+}
+.s-where .went {
+  touch-action: pan-y;
+}
+.s-where .went span {
+  display: grid;
+  line-height: 18px;
+}
+.s-where .went i {
+  height: 12px;
+}
+.s-where .went-out {
+  display: none;
+}
+.s-open {
+  margin-top: 22px;
+}
+.s-open .open-one {
+  display: flex;
+  height: auto;
+  min-height: 54px;
+  border-top: 1px solid var(--rule);
+  font-size: 16px;
+}
+.s-open .s-h2 + .open-one {
+  border-top: 0;
+}
+.s-open .open-name {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.s-open .num {
+  height: 40px;
+  padding: 0 11px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.s-open .open-do {
   position: relative;
   height: 40px;
-  margin: 0 0 0 8px;
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: 10px;
   font-size: 15px;
 }
-.s-money .paid::after,
-.s-money .coming .num::after {
+.s-open .open-do::after {
   content: '';
   position: absolute;
   inset: -4px 0;
 }
-.small-app .headline.s-money .s-kinds .s-note {
-  margin-top: 8px;
+.s-money .s-came {
+  margin-top: 18px;
 }
-.small-app .headline.s-money .money-none {
-  margin-top: 10px;
+.s-money .s-came .owes-of {
+  max-height: none;
+  margin: 0;
+}
+.s-money .s-came .owes-of li > button:first-child {
+  height: 48px;
+  padding: 0;
+  font-size: 16px;
 }
 
 /* A year */
@@ -345,11 +400,6 @@
   fill: var(--m0);
 }
 
-/* The bars along the bottom, when only a part of a day is meant */
-.of-money .s-bar .bar-solid.three {
-  background: linear-gradient(to top, var(--m0) calc(var(--one) * 100%), var(--m3) 0);
-}
-
 /* The first look */
 .s-money .empty {
   position: static;
@@ -396,16 +446,8 @@
   font-size: 16px;
 }
 
-@media (min-width: 430px) {
-  .s-money .money-row[data-lined] .row-main b {
-    width: 134px;
-  }
-}
 @media (max-width: 350px) {
   .small-app .headline.s-money .desk-head p {
     min-height: 63px;
-  }
-  .s-money .money-row[data-lined] .row-main b {
-    width: 90px;
   }
 }

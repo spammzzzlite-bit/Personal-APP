@@ -1,46 +1,65 @@
 import './money.css'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { still } from '../calendar/Answers'
+import { Bubble } from '../calendar/Bubble'
 import { Cross, Empty, Way } from '../desk/kit'
 import type { Links } from '../desk/module'
-import { Bars } from '../health/Bars'
 import { Drop } from '../health/Drop'
 import type { Stage } from '../layout'
 import { reducedMotion } from '../motion'
-import { BillBox, PersonBox, SpendBox } from './Boxes'
-import { plotOf } from './flight'
+import { BillBox, PersonBox } from './Boxes'
+import { EDGE, footOf, MONEY_BAND, plotOf, type Plot } from './flight'
+import { Between, friendsOf, laterOf, Where } from './Foot'
 import { useHand } from './hand'
 import { Month } from './Month'
-import { useMoneyBars } from './moneyBars'
 import { readAmount } from './Num'
-import { addMonths, monthName, plainText } from './sums'
+import { dayName } from './say'
+import { addMonths, cents, monthName, plainText } from './sums'
 import type { Money } from './useMoney'
 import { Year } from './Year'
 
-/** Money: the month as stairs, what is lifted out of it, and the days along the bottom. */
+/** Money: the month as stairs across the whole window, what is lifted out of it, and under it where it went and what is open. */
 export function MoneyWorld({ stage, it }: { stage: Stage; it: Money; hour: number; links: Links }) {
-  const bars = useMoneyBars(stage, it)
+  const between = friendsOf(it).length + laterOf(it).length > 0
+  const plot = useMemo(() => plotOf(stage, between), [stage, between])
   if (it.store.problem) return null
-  const plot = plotOf(stage)
+  const foot = footOf(stage, between)
   const empty = !it.spends.length && !it.parts.length
+  const wide = stage.w - 2 * EDGE
   return (
     <div className="fill money-world">
-      {empty ? <First stage={stage} it={it} /> : it.view === 'year' ? <Year stage={stage} it={it} /> : <Month stage={stage} it={it} />}
-      {!empty && <Taken stage={stage} it={it} />}
+      {empty ? <First stage={stage} plot={plot} it={it} /> : it.view === 'year' ? <Year stage={stage} it={it} plot={plot} /> : <Month stage={stage} it={it} plot={plot} />}
       {!empty && (
-        <div className="look money-look" style={{ right: stage.w - plot.right - 70, top: plot.top - 80 }}>
+        <div className="money-row" style={{ left: EDGE, top: MONEY_BAND + 11, width: wide }}>
           <Going it={it} />
+          <Taken stage={stage} it={it} room={wide - 440} />
           {it.view === 'month' && it.month === it.current && <LimitPick it={it} />}
         </div>
       )}
-      <Bars {...bars} />
+      <div className="money-foot" style={{ left: EDGE, top: foot.strip }}>{it.total > 0 && <Where it={it} stage={stage} width={wide} />}</div>
+      {between && <div className="money-foot" style={{ left: EDGE, top: foot.owes, width: wide }}><Between it={it} room={wide} /></div>}
       <InHand stage={stage} it={it} />
-      {it.open?.is === 'spend' && <SpendBox key={it.open.id} stage={stage} it={it} spend={it.spends.find((s) => s.id === it.open!.id)} />}
+      {it.at?.by === 'in' && <CameBox stage={stage} it={it} />}
       {it.open?.is === 'bill' && <BillBox key={it.open.id} stage={stage} it={it} bill={it.store.bills.find((b) => b.id === it.open!.id)} />}
       {it.open?.is === 'person' && <PersonBox key={it.open.id} stage={stage} it={it} balance={it.balances.get(it.open.id)} />}
     </div>
   )
 }
+/** What came in, beside its mark on the scale. */
+function CameBox({ stage, it }: { stage: Stage; it: Money }) {
+  return (
+    <Bubble stage={stage} subject="in" label="What came in" selector={it.view === 'month' ? '.scale-in' : '.money-row .going'} onAway={() => it.pick(null)}>
+      <div className="box money-box"><Came it={it} /></div>
+    </Bubble>
+  )
+}
+export const Came = ({ it }: { it: Money }) => (
+  <>
+    <div className="box-name"><h2>{it.income ? `${it.text(it.income)} came in` : 'Nothing came in'}</h2><button type="button" className="bubble-close" aria-label="Close" onClick={() => it.pick(null)}><Cross /></button></div>
+    {!it.came.length && <p>Write it like “got 5000 from papa”.</p>}
+    <ul className="owes-of" data-scroll>{it.came.map((s) => <li key={s.id}><button type="button" onClick={() => it.see(s.id)}><b>{s.what}</b><small>{dayName(s.date, it.today)}</small><span>{it.text(cents(s.amount))}</span></button></li>)}</ul>
+  </>
+)
 
 /** To the month or the year before, and back. */
 export function Going({ it }: { it: Money }) {
@@ -88,8 +107,7 @@ export function LimitPick({ it }: { it: Money }) {
 }
 
 /** What is lifted out floats in a row above the stairs. A click lets it fall back into its place. */
-function Taken({ stage, it }: { stage: Stage; it: Money }) {
-  const plot = plotOf(stage)
+function Taken({ stage, it, room: wide }: { stage: Stage; it: Money; room: number }) {
   const hand = useHand()
   /** Where the hand let go last: from there it flies into the row. */
   const from = useRef<{ x: number; y: number } | null>(null)
@@ -110,12 +128,12 @@ function Taken({ stage, it }: { stage: Stage; it: Money }) {
     const r = el.getBoundingClientRect()
     el.animate(at ? [{ transform: `translate(${at.x - (r.x + r.width / 2) / stage.k}px, ${at.y - (r.y + r.height / 2) / stage.k}px)` }, { transform: 'none' }] : [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(0.25, 1.15, 0.35, 1)' })
   }, [n, stage.k])
-  if (!n) return it.total > 0 && !knows && it.view === 'month' ? <p className="taken-how" style={{ left: plot.left, top: plot.top - 76 }}>Pull anything out of the stairs, or a line on the left, to see the month without it.</p> : null
+  if (!n) return it.total > 0 && !knows && it.view === 'month' ? <p className="taken-how">Pull anything out to see the month without it.</p> : null
   // As many as there is room for beside the month.
-  let room = plot.width - 330
+  let room = wide
   const fits = it.taken.filter((t) => (room -= it.liftName(t.lift).length * 8 + it.text(t.sum).length * 8.5 + 52) > 0)
   return (
-    <div ref={root} className="taken" style={{ left: plot.left, top: plot.top - 80 }} role="group" aria-label="Taken out of the month">
+    <div ref={root} className="taken" role="group" aria-label="Taken out of the month">
       {fits.map(({ lift, sum }) => (
         <button key={`${lift.by} ${lift.id}`} type="button" className="taken-one" aria-label={`${it.liftName(lift)}, ${it.text(sum)}. Put it back`} title="Put it back" {...still} onClick={() => it.putBack(lift)}><b>{it.liftName(lift)}</b><span>{it.text(sum)}</span><Cross /></button>
       ))}
@@ -143,8 +161,7 @@ function InHand({ stage, it }: { stage: Stage; it: Money }) {
 export const tries = ['chai 20', 'auto 80, lunch 120', 'dinner 900 with raj', 'got 5000 from papa', 'rent 6000 every month on the 5th']
 export const steps = [0.05, 0.05, 0.12, 0.16, 0.16, 0.3, 0.34, 0.38, 0.38, 0.45, 0.62, 0.66, 0.7, 0.7, 0.78]
 /** Before anything is written down: what will stand here, as an outline, and lines to begin with. */
-function First({ stage, it }: { stage: Stage; it: Money }) {
-  const plot = plotOf(stage)
+function First({ stage, it, plot }: { stage: Stage; it: Money; plot: Plot }) {
   const col = plot.width / steps.length
   const high = (plot.base - plot.top) * 0.86
   return (
@@ -153,7 +170,7 @@ function First({ stage, it }: { stage: Stage; it: Money }) {
         <path className="first-steps" d={`M${plot.left} ${plot.base}${steps.map((s, i) => `V${(plot.base - s * high).toFixed(1)}H${(plot.left + (i + 1) * col).toFixed(1)}`).join('')}`} />
         <path className="scale-base" d={`M${plot.left} ${plot.base}H${plot.right}`} />
       </svg>
-      <div className="first-words" style={{ left: plot.left, top: plot.top - 20 }}>
+      <div className="first-words" style={{ left: plot.left, top: plot.top - 24 }}>
         <Empty title="Your month, as stairs" tries={tries} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.money [data-line]')?.focus() }}>
           Every day becomes a step, as high as what you spent. Then you can lift things out and see what the month would be without them. It also keeps who owes whom, and what is still due.
         </Empty>

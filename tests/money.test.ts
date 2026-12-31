@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { problemWith, type Bill, type Settle, type Spend } from '../src/data/format'
 import { guessKind, kindFrom } from '../src/money/kinds'
 import { namesFor } from '../src/money/flight'
+import { aheadOf, dueSpots, evenOf, fitting, forDays, leftOf, stripOf, usualsOf } from '../src/money/now'
 import { readAmount } from '../src/money/Num'
 import { blank, readMoney, type Known, type Part } from '../src/money/read'
 import { billOf, everyText, incomeOf, sayAll, settleOf, spendOf } from '../src/money/say'
-import { addMonths, balancesOf, byDay, cents, climb, comingUp, cutAt, daysIn, duesOf, evenPart, groupsOf, limitIn, marksTo, moneyText, nth, ownOf, placeKeys, takes, thingsOf, yearMonths } from '../src/money/sums'
+import { addMonths, balancesOf, byDay, cents, climb, comingUp, daysIn, duesOf, evenPart, groupsOf, limitIn, marksTo, moneyText, nth, ownOf, placeKeys, takes, thingsOf, yearMonths } from '../src/money/sums'
 import { seed } from './seed'
 
 const today = '2026-12-17'
@@ -179,10 +180,8 @@ describe('sums', () => {
     expect(takes([{ by: 'name', id: 'swiggy' }, { by: 'kind', id: 'food' }, { by: 'day', id: today }], things, place).map((t) => t.sum)).toEqual([50000, 0, 8000])
     expect(groupsOf(things, (t) => place(t.what), (t) => t.what)[0]).toMatchObject({ name: 'Swiggy', times: 2, sum: 50000 })
   })
-  it('the scale, and where a bar is cut', () => {
+  it('the scale', () => {
     expect(marksTo(1234000, 5)).toEqual([500000, 1000000])
-    expect(cutAt([100, 120, 90, 110, 3000])).toBeLessThan(3000)
-    expect(cutAt([100, 120, 90, 110, 200])).toBeNull()
     expect(cents(0.1 + 0.2)).toBe(30)
   })
 })
@@ -259,4 +258,94 @@ it('a year with a few months in it is drawn with those', () => {
   expect(yearMonths(of('2026-09-03', '2026-11-01'), '2026', today)).toEqual(['2026-09', '2026-10', '2026-11', '2026-12'])
   expect(yearMonths(of('2025-03-03'), '2025', today)).toEqual(['2025-03'])
   expect([yearMonths(of('2026-03-03'), '2026', today).length, yearMonths(of(), '2026', today).length]).toEqual([12, 12])
+})
+
+describe('what it says first', () => {
+  it('what is left of the limit, or of what came in, for the days after today', () => {
+    expect(leftOf('2026-12', today, 1132900, 1500000, 1200000)).toEqual({ of: 'limit', pot: 1500000, sum: 367100, days: 14 })
+    expect(leftOf('2026-12', today, 1132900, null, 1200000)).toEqual({ of: 'in', pot: 1200000, sum: 67100, days: 14 })
+    // Nothing to measure by, or a month that is over.
+    expect(leftOf('2026-12', today, 1132900, null, 0)).toBeNull()
+    expect(leftOf('2026-11', today, 1132900, 1500000, 0)).toBeNull()
+    expect([14, 1, 0].map(forDays)).toEqual(['left for 14 days', 'left for 1 day', 'left for today'])
+  })
+  it('evenly until the end, after the bills that are known. Only with a limit', () => {
+    expect(evenOf(1500000, 1132900, 45000, 14)).toBeCloseTo(23007.14, 1)
+    expect([evenOf(null, 100, 0, 14), evenOf(100, 100, 0, 14), evenOf(100, 0, 0, 0)]).toEqual([null, null, null])
+  })
+  it('the way there ends exactly on the limit, and is level without one', () => {
+    const dues = [{ day: 21, amount: 45000 }]
+    const { from, start, end } = aheadOf(dues, 1132900, 16, 31, evenOf(1500000, 1132900, 45000, 14))
+    expect(end).toBeCloseTo(1500000)
+    expect(start).toBe(1132900)
+    expect(from[0]).toBeCloseTo(1132900 + 4 * 23007.14, 0)
+    expect(aheadOf(dues, 1000, 16, 31, null)).toEqual({ from: [1000], start: 1000, end: 46000 })
+    // What is due already stands on today, and the way begins above it.
+    expect(aheadOf([{ day: 16, amount: 500 }, { day: 20, amount: 100 }], 1000, 16, 31, null)).toEqual({ from: [1000, 1500], start: 1500, end: 1600 })
+  })
+  it('bills stand under their step, and in a row above when the month is nearly over', () => {
+    const plot = { right: 1400, base: 700, top: 270 }
+    const [a, b] = dueSpots([{ x: 900, under: 400, over: 380, wide: 180 }, { x: 940, under: 390, over: 370, wide: 180 }], plot, 760)
+    expect(a).toEqual({ x: 900, y: 407 })
+    expect(b.y).toBeGreaterThanOrEqual(a.y + 30)
+    const row = dueSpots([{ x: 1300, under: 400, over: 380, wide: 180 }, { x: 1300, under: 380, over: 370, wide: 150 }], plot, 1350)
+    expect(row[0].y).toBe(row[1].y)
+    expect(row[1].x + 150).toBeLessThan(row[0].x)
+  })
+})
+
+describe('what you buy at this hour', () => {
+  /** Written down on the day itself, at an hour of this laptop. */
+  const bought = (date: string, what: string, amount: number, hour: number, by: Partial<Spend> = {}) => {
+    const at = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8)), hour).toISOString()
+    return spend({ id: `${date}${what}${hour}`, date, what, amount, created: at, changed: at, ...by })
+  }
+  const days = ['2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16']
+  const all = days.flatMap((d) => [bought(d, 'Chai', 20, 15), bought(d, 'Breakfast', 60, 8), bought(d, 'Auto', d.endsWith('16') ? 90 : 80, 16)])
+  const said = (list: Spend[], at: number | null, day = today) => usualsOf(list, day, at).map((u) => `${u.what} ${u.amount / 100}`)
+  it('of this hour, for the amount it mostly is', () => {
+    expect(said(all, 15 * 60)).toEqual(['Chai 20', 'Auto 80'])
+    expect(said(all, 8 * 60)).toEqual(['Breakfast 60'])
+    // On a day that is over no hour counts.
+    expect(said(all, null, '2026-12-13')).toEqual([])
+    expect(said(all, null).sort()).toEqual(['Auto 80', 'Breakfast 60', 'Chai 20'])
+  })
+  it('only from what is there: three days, not long ago, the same amount, nothing shared and no bill', () => {
+    expect(said(all.filter((s) => s.date > '2026-12-14'), 900)).toEqual([])
+    expect(usualsOf(all, '2027-01-10', 900)).toEqual([])
+    expect(said(days.map((d, i) => bought(d, 'Lunch', 90 + i, 15)), 900)).toEqual([])
+    expect(said(days.map((d) => bought(d, 'Dinner', 900, 15, { split: [{ who: 'Raj', part: 450 }] })), 900)).toEqual([])
+    expect(said(days.map((d) => bought(d, 'Wi-Fi', 450, 15, { bill: 'b', due: d })), 900)).toEqual([])
+  })
+  it('what is there today as often as usual isn’t offered again', () => expect(said([...all, bought(today, 'chai', 20, 14)], 900)).toEqual(['Auto 80']))
+})
+
+describe('the strip', () => {
+  const g = (key: string, sum: number) => ({ key, name: key, sum, times: 1 })
+  const text = (c: number) => `₹${c}`
+  const list = [g('Home', 4500), g('Food', 3035), g('Shopping', 1850), g('Travel', 1030), g('Phone', 299), g('Fun', 280), g('Health', 185), g('Study', 150)]
+  it('is as wide as it is much, and the small ones stand together', () => {
+    const { all, small } = stripOf(list, 1400, text)
+    expect(all.map((s) => s.group?.name ?? '*')).toEqual(['Home', 'Food', 'Shopping', 'Travel', '*'])
+    expect(all.reduce((sum, s) => sum + s.wide, 0)).toBeCloseTo(1400)
+    expect(all.at(-1)!.sum).toBe(914)
+    // Opened, they have the whole strip.
+    expect(stripOf(list, 1400, text, small).all.map((s) => s.group?.name)).toEqual(['Phone', 'Fun', 'Health', 'Study'])
+  })
+  it('never opens into itself, and one alone stands with its name', () => {
+    const many = Array.from({ length: 60 }, (_, i) => g(`Something ${i}`, 100))
+    let [from, rounds] = [0, 0]
+    for (; rounds < 70; rounds++) {
+      const { all, small } = stripOf(many, 358, text, from, true)
+      if (all.every((s) => s.group)) break
+      expect(small).toBeGreaterThan(from)
+      from = small
+    }
+    expect(rounds).toBeLessThan(60)
+    expect(stripOf([g('Home', 9000), g('Study', 1)], 1400, text).all.map((s) => s.group?.name)).toEqual(['Home', 'Study'])
+    expect(stripOf([], 1400, text)).toEqual({ all: [], small: 0 })
+  })
+  it('a row holds as many as fit, with room for the way to the others', () => {
+    expect([fitting([200, 200], 440, 34), fitting([200, 200, 200], 620, 34), fitting([200, 200, 200], 500, 34), fitting([900], 500, 34)]).toEqual([2, 2, 1, 0])
+  })
 })

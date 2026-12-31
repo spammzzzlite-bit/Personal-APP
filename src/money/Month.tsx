@@ -1,24 +1,25 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { dayText } from '../data/dates'
 import { hold } from '../desk/kit'
 import type { Stage } from '../layout'
 import { clamp, reducedMotion } from '../motion'
-import { plotOf, type Plot } from './flight'
-import { takeHold, theHand } from './hand'
+import { MONEY_BAND, type Plot } from './flight'
+import { Day } from './Day'
+import { Bill } from './Foot'
+import { closing, takeHold, theHand } from './hand'
 import { grownFrom, useStairs } from './stairs'
 import { nameText, dayIn, marksTo, monthName, monthOf, sumOf, type Thing } from './sums'
 import type { Money } from './useMoney'
 
-/** A click that only closed the box does nothing else. */
-export const closing = { now: false }
+/** How wide an open day is. */
+const DAY = 384
 /** The limit is pulled in round steps, each a few units of the screen. */
 const stepOf = (most: number) => marksTo(most, 90)[0] ?? 100
 
 /** The month as stairs: every day a step, standing on all the days before it. */
-export function Month({ stage, it }: { stage: Stage; it: Money }) {
+export function Month({ stage, it, plot }: { stage: Stage; it: Money; plot: Plot }) {
   const { month, today, text, gone, near, hovered, pinned, limit, income } = it
-  const plot = useMemo(() => plotOf(stage), [stage])
-  const { root, holding, lit, n, col, here, until, now, things, blocks, ghosts, all, last, most, high, y, names, marks, cameAt, planned, lastText, limitText, say } = useStairs(it, plot)
+  const { root, holding, lit, n, col, here, until, things, blocks, ghosts, all, last, most, high, y, names, marks, cameAt, planned, way, evenText, evenAt, lastText, limitText, say } = useStairs(it, plot, 84, 104)
   // From the year: the small flight you clicked grows into this one.
   useLayoutEffect(() => {
     const from = grownFrom.at
@@ -61,13 +62,15 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
 
   const onKey = (e: React.KeyboardEvent) => {
     const i = day ?? until
-    const by = { ArrowLeft: -1, ArrowRight: 1, Home: -99, End: 99 }[e.key]
-    if (by) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      return it.walk(e.key === 'ArrowLeft' ? -1 : 1)
+    }
+    if (e.key === 'Home' || e.key === 'End') {
       e.preventDefault()
       it.setNear(null)
-      // Out of the first or the last day it goes on in the next month.
-      if (day !== null && Math.abs(by) === 1 && (i + by < 0 || i + by > until)) return by > 0 && here ? undefined : it.show(by < 0 ? it.before : nextOf(month))
-      return it.setHovered(dayIn(month, clamp(day === null ? i : i + by, 0, until)))
+      const to = dayIn(month, e.key === 'Home' ? 0 : until)
+      return pinned ? it.look(to) : it.setHovered(to)
     }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
@@ -84,7 +87,7 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
     if (e.key === 'Enter') {
       e.preventDefault()
       e.stopPropagation()
-      if (nearThing) it.setOpen({ is: 'spend', id: nearThing.id })
+      if (nearThing) it.see(nearThing.id)
       else it.choose(dayIn(month, i))
     }
   }
@@ -99,11 +102,13 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
     s.held = true
     it.show(s.sum > 0 ? nextOf(month) : it.before)
   }
-  /** Where the thing that is open stands. */
-  const opened = it.open?.is === 'spend' ? blocks.find((b) => b.id === it.open!.id && !gone.has(b.id)) : undefined
-  const under = opened ? (opened.day ? it.climb[opened.day - 1] : 0) + sumOf(things[opened.day].slice(0, things[opened.day].findIndex((t) => t.id === opened.id)).filter((t) => !gone.has(t.id))) : 0
   const topOf = (i: number) => y(it.climb[i])
   const noteX = day === null ? 0 : plot.left + (day + 0.5) * col
+  /** The open day hangs beside its step, to the left of it, where the steps before are lower. On the first days it is on the right. */
+  const dayX = fixed === null ? 0 : plot.left + fixed * col
+  const beside = dayX - DAY - 14 >= plot.left - 24 ? dayX - DAY - 14 : dayX + col + 14
+  /** What there is to say at the hand: the largest things, and the rest as one. */
+  const few = [...list].sort((a, b) => b.own - a.own).slice(0, list.length > 5 ? 4 : 5)
 
   return (
     <div ref={root} className="fill month-stairs" data-lit={!!lit || undefined} data-out={gone.size > 0 || undefined}>
@@ -119,10 +124,10 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
           {ghosts.map((b) => <rect key={b.id} className="block new" data-block={b.id} x={plot.left + b.day * col + 1.25} width={Math.max(2, col - 2.5)} rx={1.5} />)}
           <path className="steps-edge" />
           <path className="steps-were" data-on={gone.size > 0 || undefined} />
-          {planned.length > 0 && (
+          {(way || planned.length > 0) && (
             <g className="steps-ahead">
-              <path d={`M${plot.left + (until + 1) * col} ${y(now)}${planned.map((p) => `H${plot.left + p.day * col}V${p.top}H${p.x1}`).join('')}`} />
-              {planned.map((p) => <rect key={`${p.d.bill.id} ${p.d.date}`} data-bill={p.d.bill.id} x={plot.left + p.day * col + 1.25} width={col - 2.5} y={p.top} height={Math.max(1.5, y(p.from) - p.top)} rx={1.5} />)}
+              <path d={way} />
+              {planned.map((p) => <rect key={`${p.d.bill.id} ${p.d.date}`} x={p.x + 1.25} width={col - 2.5} y={p.top} height={Math.max(1.5, p.under - p.top)} rx={1.5} />)}
             </g>
           )}
         </g>
@@ -138,13 +143,13 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
         const block = all.find((x) => x.id === b.id)!
         return <span key={b.id} className="step-name" data-name={b.id} data-x={b.x} data-off={b.off} data-side={b.side} data-pale={(lit && !lit.has(b.id)) || undefined} data-near={near === b.id || undefined}><b>{b.what}</b> {block.amount}</span>
       })}
-      {planned.map((p) => p.named && <span key={`${p.d.bill.id} ${p.d.date}`} className="step-name" data-x={p.x1} data-due={p.top - 11}><b>{p.what}</b> {text(p.amount)}</span>)}
+      {evenAt && <span className="step-name even" data-due style={{ left: evenAt.x, top: evenAt.y }}>{evenText}</span>}
       {last > 0 && <span className="line-name" style={{ right: stage.w - plot.right, top: y(last) - 19 }}>{lastText}</span>}
 
       <div
-        className="month-touch" role="slider" tabIndex={0} data-arrows aria-label={`The days of ${monthName(month, today)}. Up and down go through the things of a day, Enter opens, Space lifts out`}
+        className="month-touch" role="slider" tabIndex={0} data-arrows data-days aria-label={`The days of ${monthName(month, today)}. Up and down go through the things of a day, Enter opens, Space lifts out`}
         aria-valuemin={1} aria-valuemax={until + 1} aria-valuenow={(day ?? until) + 1} aria-valuetext={nearThing ? `${nameText(nearThing.what)} ${text(nearThing.own)}` : say(day ?? until)}
-        style={{ left: plot.left, top: plot.top - 8, width: plot.width, height: plot.base - plot.top + 34 }} data-on={!!nearThing || undefined}
+        style={{ left: plot.left, top: plot.top - 8, width: plot.width, height: plot.base - plot.top + 34 }} data-on={!!nearThing || undefined} data-day={day !== null || undefined}
         onPointerMove={(e) => { if (!e.buttons && (e.movementX || e.movementY)) point(e.clientX / stage.k, e.clientY / stage.k) }}
         onPointerLeave={() => { if (!theHand()) { it.setHovered(null); it.setNear(null) } }}
         onPointerDown={(e) => {
@@ -155,21 +160,23 @@ export function Month({ stage, it }: { stage: Stage; it: Money }) {
         onClick={() => {
           const at = press.current
           press.current = null
-          if (at?.thing) return it.setOpen({ is: 'spend', id: at.thing.id })
           if (closing.now || !at) return
+          if (at.thing) return it.see(at.thing.id)
           it.choose(dayIn(month, at.day))
         }}
         onWheel={onWheel} onKeyDown={onKey} onBlur={() => { it.setHovered(null); it.setNear(null) }}
       />
-      {planned.map((p) => <button key={`${p.d.bill.id} ${p.d.date}`} type="button" className="ahead-touch" data-bill={p.d.bill.id} aria-label={`${p.what}, ${text(p.amount)}, due ${dayText(p.d.date, today)}. Open it`} title={`${p.what}, ${text(p.amount)}, due ${dayText(p.d.date, today)}`} style={{ left: plot.left + p.day * col, width: col, top: p.top - 6, height: Math.max(18, y(p.from) - p.top + 10) }} onClick={() => it.setOpen({ is: 'bill', id: p.d.bill.id })} />)}
+      {/* What is still to come, each at its step, with the one button it needs. */}
+      {planned.map((p) => <div key={`${p.d.bill.id} ${p.d.date} ${p.d.bill.amount}`} className="due" data-due style={{ left: p.spot.x, top: p.spot.y }}><Bill it={it} due={p.d} day={p.day <= until && p.d.date < today} /></div>)}
 
-      {opened && <i className="box-anchor" style={{ left: clamp(plot.left + opened.day * col, plot.left + 210 - col / 2, plot.right - 150), width: col, top: y(under + opened.own), height: Math.max(2, y(under) - y(under + opened.own)) }} />}
-      {shown !== null && !holding && !it.open && (
-        <div className="step-note" data-end={noteX > plot.right - 110 ? 'right' : noteX < plot.left + 90 ? 'left' : undefined} style={{ left: noteX, top: topOf(shown) - 10 }} aria-hidden="true">
-          <b>{nearThing ? nearThing.what : dayText(dayIn(month, shown), today)}</b>
-          <span>{nearThing ? `${text(nearThing.own)}${nearThing.spend.paidBy || nearThing.spend.split?.length ? `, your part of ${text(Math.round(nearThing.spend.amount * 100))}` : ''}` : list.length ? `${text(sumOf(list))}${list.length > 1 ? `, ${list.length} things` : `, ${list[0].what}`}` : gone.size && things[shown].length ? 'nothing without it' : 'nothing'}</span>
+      {shown !== null && shown !== fixed && !holding && (
+        <div className="step-note" data-end={noteX > plot.right - 150 ? 'right' : noteX < plot.left + 150 ? 'left' : undefined} style={{ left: noteX, top: Math.max(topOf(shown) - 10, MONEY_BAND + 34 + few.length * 20) }} aria-hidden="true">
+          <p><b>{dayText(dayIn(month, shown), today)}</b><b>{list.length ? text(sumOf(list)) : gone.size && things[shown].length ? 'nothing without it' : 'nothing'}</b></p>
+          {few.map((t) => <p key={t.id} data-near={near === t.id || undefined}><span>{t.what.length > 26 ? `${t.what.slice(0, 24).trimEnd()}…` : t.what}</span><span>{text(t.own)}</span></p>)}
+          {list.length > few.length && <p><span>and the rest</span><span>{text(sumOf(list) - sumOf(few))}</span></p>}
         </div>
       )}
+      {fixed !== null && !holding && <div className="day-box" style={{ left: beside, top: plot.top - 24, width: DAY, maxHeight: plot.base - plot.top }}><Day it={it} stage={stage} near /></div>}
     </div>
   )
 }

@@ -215,13 +215,3 @@ export function marksTo(most: number, room: number): number[] {
   const by = [1, 2, 5, 10].map((n) => n * ten).find((n) => n >= least) ?? ten * 10
   return Array.from({ length: Math.floor(most / by) }, (_, i) => (i + 1) * by)
 }
-/**
- * The bars at the bottom. One rent would press all other days flat, so a day far above the rest is cut off, and drawn as
- * cut. Gives the height where that happens, or null when nothing has to be.
- */
-export function cutAt(values: number[]): number | null {
-  const all = values.filter((v) => v > 0).sort((a, b) => b - a)
-  if (all.length < 4) return null
-  const rest = all[Math.ceil(all.length * 0.2)]
-  return all[0] > rest * 3.4 ? rest * 2.2 : null
-}

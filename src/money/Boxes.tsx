@@ -9,7 +9,7 @@ import { byTab } from '../health/useDays'
 import { clockText } from '../health/workouts'
 import type { Stage } from '../layout'
 import { incomes, kindName, kinds } from './kinds'
-import { closing } from './Month'
+import { closing } from './hand'
 import { Num } from './Num'
 import { dayName, everyText, shareText } from './say'
 import { cents, duesOf, evenPart, fold, listText, money, moneyText, nameText, oweText, ownOf, type Balance } from './sums'
@@ -27,10 +27,9 @@ function Box({ stage, it, open, label, children }: Props & { open: Open; label: 
     el.current?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true })
     return () => { if (was?.isConnected) was.focus({ preventScroll: true }) }
   }, [])
-  const own = `[data-${open.is}="${CSS.escape(open.id)}"]`
   return (
     <Bubble
-      stage={stage} subject={`${open.is} ${open.id}`} label={label} selector={`.money-world ${open.is === 'spend' ? '.box-anchor' : `button${own}, .money-column ${own}`}`} otherwise={`.money-column ${own}`}
+      stage={stage} subject={`${open.is} ${open.id}`} label={label} selector={`.money-world button[data-${open.is}="${CSS.escape(open.id)}"]`}
       onAway={() => {
         closing.now = true
         window.addEventListener('pointerup', () => setTimeout(() => (closing.now = false)), { once: true })
@@ -43,7 +42,7 @@ function Box({ stage, it, open, label, children }: Props & { open: Open; label: 
 }
 const Close = ({ it }: { it: Money }) => <button type="button" className="bubble-close" aria-label="Close" onClick={() => it.setOpen(null)}><Cross /></button>
 /** Its name, to type over. It counts when you leave it or press Enter. */
-function Name({ value, label, onSet }: { value: string; label: string; onSet: (text: string) => void }) {
+export function Name({ value, label, onSet }: { value: string; label: string; onSet: (text: string) => void }) {
   return (
     <input
       key={value} defaultValue={value} maxLength={120} spellCheck={false} autoComplete="off" aria-label={label}
@@ -59,10 +58,9 @@ function Name({ value, label, onSet }: { value: string; label: string; onSet: (t
   )
 }
 
-/** Something you paid for, or that came in. What you change counts at once. */
-export function SpendBox({ stage, it, spend: s }: Props & { spend?: Spend }) {
+/** What there is to say about something you paid for, or that came in: its day, what it is, with whom. What you change counts at once. */
+export function SpendFacts({ it, spend: s }: { it: Money; spend: Spend }) {
   const [open, setOpen] = useState<string | null>(null)
-  if (!s) return null
   const { sign, today, text } = it
   const own = ownOf(s)
   const out = s.way === 'out'
@@ -72,29 +70,24 @@ export function SpendBox({ stage, it, spend: s }: Props & { spend?: Spend }) {
   const withs = [...(s.paidBy && !s.split?.some((p) => fold(p.who) === fold(s.paidBy!)) ? [s.paidBy] : []), ...(s.split ?? []).map((p) => p.who)]
   const facts = [s.time && `At ${clockText(s.time)}`, share, owed].filter(Boolean)
   return (
-    <Box stage={stage} it={it} open={{ is: 'spend', id: s.id }} label={s.what}>
-      <div className="box-name"><Name value={s.what} label="What it was" onSet={(what) => it.change(s, { what })} /><Close it={it} /></div>
+    <div className="spend-facts">
       <div className="asks">
         <div className="facts">
-          <Num className="fact-num" value={cents(s.amount)} sign={sign} label={out ? 'All that was paid' : 'What came in'} onSet={(c) => it.change(s, resized(s, c))} />
-          <Fact {...f} id="day" label={`Day: ${dayName(s.date, today)}`}>{dayName(s.date, today)}</Fact>
           <Fact {...f} id="kind" label={`What it is: ${kindName(s.kind, s.way)}`}>{kindName(s.kind, s.way)}</Fact>
           {out && <Fact {...f} id="with" label={withs.length ? `Shared with ${listText(withs)}` : 'Not shared'}>{withs.length ? `With ${withs.length > 2 ? `${withs.length} others` : listText(withs)}` : 'Only you'}</Fact>}
+          <Fact {...f} id="day" label={`Day: ${dayName(s.date, today)}`}>{dayName(s.date, today)}</Fact>
         </div>
         {open === 'day' && <MonthGrid value={s.date} today={today} max={today} busy={(d) => it.days.has(d)} onPick={(date) => { setOpen(null); it.change(s, { date }) }} />}
         {open === 'kind' && <div className="choices">{(out ? kinds : incomes).map((k) => <Choice key={k.id} on={s.kind === k.id} onClick={() => { setOpen(null); it.change(s, { kind: k.id }) }}>{k.name}</Choice>)}</div>}
         {open === 'with' && <Sharing it={it} s={s} withs={withs} />}
       </div>
       {facts.length > 0 && <p>{facts.join('. ')}.</p>}
-      <div className="acts">
-        <button type="button" className="act" onClick={() => it.drop(s)}>Delete</button>
-        {out && own > 0 && <button type="button" className="act" onClick={() => { it.setOpen(null); if (it.gone.has(s.id)) it.putBack({ by: 'thing', id: s.id }); else it.lift({ by: 'thing', id: s.id }) }}>{it.gone.has(s.id) ? 'Put back' : 'See the month without it'}</button>}
-      </div>
-    </Box>
+      {out && own > 0 && <button type="button" className="quiet" onClick={() => { if (it.gone.has(s.id)) it.putBack({ by: 'thing', id: s.id }); else it.lift({ by: 'thing', id: s.id }) }}>{it.gone.has(s.id) ? 'Put it back' : 'See the month without it'}</button>}
+    </div>
   )
 }
 /** Another amount for all of it. What was shared evenly stays even. Otherwise the others keep their parts, as far as they fit. */
-function resized(s: Spend, all: number): Partial<Spend> {
+export function resized(s: Spend, all: number): Partial<Spend> {
   const split = s.split
   if (!split?.length) return { amount: money(all) }
   const was = cents(s.amount)
@@ -202,7 +195,7 @@ export function PersonBox({ stage, it, balance: b }: Props & { balance?: Balance
           const spend = it.spends.find((s) => s.id === x.id)
           return (
             <li key={x.id}>
-              <button type="button" disabled={!spend} onClick={() => spend && it.setOpen({ is: 'spend', id: x.id })}><b>{x.what}</b><small>{dayName(x.date, today)}</small><span>{x.by > 0 ? '+' : ''}{moneyText(x.by, sign)}</span></button>
+              <button type="button" disabled={!spend} onClick={() => it.see(x.id)}><b>{x.what}</b><small>{dayName(x.date, today)}</small><span>{x.by > 0 ? '+' : ''}{moneyText(x.by, sign)}</span></button>
               {!spend && <button type="button" className="lift-drop" aria-label={`Take out ${x.what}`} onClick={() => it.dropSettle(x.id)}><Cross /></button>}
             </li>
           )

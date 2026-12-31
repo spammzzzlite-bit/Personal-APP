@@ -4,24 +4,24 @@ import type { World } from '../anything/world'
 import { addDays, dayText } from '../data/dates'
 import { still } from '../calendar/Answers'
 import { Cross, Empty } from '../desk/kit'
-import { BillBox, PersonBox, SpendBox } from '../money/Boxes'
+import { BillBox, PersonBox } from '../money/Boxes'
+import { Day } from '../money/Day'
 import { wide, type Plot } from '../money/flight'
+import { Bill, Friend, friendsOf, Where } from '../money/Foot'
 import { useHand } from '../money/hand'
-import { useMoneyBars } from '../money/moneyBars'
-import { Beside, Came, DayList, Found, Head, Kinds, Places, Reads, Write } from '../money/MoneyPanel'
-import { Going, LimitPick, steps, tries } from '../money/MoneyWorld'
+import { Head, Under, Write } from '../money/MoneyPanel'
+import { Came, Going, LimitPick, steps, tries } from '../money/MoneyWorld'
 import { LimitLine } from '../money/Month'
 import { useStairs } from '../money/stairs'
-import { addMonths, climb, dayIn, daysIn, monthName, monthOf, sumOf } from '../money/sums'
+import { addMonths, climb, dayIn, daysIn, fold, monthName, monthOf, sumOf } from '../money/sums'
 import type { Money } from '../money/useMoney'
 import type { Stage } from '../layout'
 import { clamp } from '../motion'
 import { along } from './along'
 import { Crest } from './Crest'
-import { Dock, plainStage } from './Dock'
+import { plainStage } from './Dock'
 import { daysToSay, shortMoney } from './narrow'
 import { Sheet } from './Sheet'
-import { Strip } from './Strip'
 import { byFinger, pageWidth, useSideways } from './touch'
 
 const SIDES = 32
@@ -31,17 +31,14 @@ const [SCALE, TOP, DAYS] = [32, 24, 22]
 const flat = (): Stage => ({ ...plainStage(), k: 1, w: window.innerWidth, h: window.innerHeight })
 
 /**
- * Money in a narrow window: what the month comes to, one line to write in, the month as stairs to run along with a finger,
- * where it went, who owes whom and what is due. A swipe is the month before or the next one, or the day, once you are on one.
+ * Money in a narrow window: what is left, one line to write in, what you buy at this hour, and the month as stairs to run along with a
+ * finger. Then where it went, who owes whom and what is due. A swipe is the month before or the next one, or the day, once you are on one.
  */
 export function SmallMoney({ world: { money: it } }: { world: World }) {
-  const { view, month, current, pinned, today, query, parts } = it
+  const { view, month, current, pinned, today, query, parts, at } = it
   const root = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const stage = flat()
-  const seen = useMoneyBars(stage, it)
-  // In another month it is about the end of that, not about today.
-  const bars = month === current || pinned || it.hovered ? seen : { ...seen, day: dayIn(month, daysIn(month) - 1) }
   const none = !it.spends.length && !parts.length
   const bare = none && !it.store.bills.length && !it.store.settles.length
   useSideways(root, bare ? null : (by) => {
@@ -59,12 +56,9 @@ export function SmallMoney({ world: { money: it } }: { world: World }) {
     if (main) main.scrollTop = 0
   }, [there])
   return (
-    <div ref={root} className="s-page headline desk-words s-money money money-column" data-day={!!pinned || undefined}>
+    <div ref={root} className="s-page headline desk-words s-money money" data-day={!!pinned || undefined}>
       <div>
-        <Crest><Head it={it} title={title} />
-          <Write it={it} />
-          {parts.length > 0 && <Reads it={it} />}</Crest>
-        {query !== null && query && <Found it={it} />}
+        <Crest><Head it={it} title={title} /><Write it={it} /><Under it={it} /></Crest>
         {none ? <First it={it} /> : (
           <>
             <div className="s-month-top"><Going it={it} />{view === 'month' && month === current && <LimitPick it={it} />}</div>
@@ -72,36 +66,25 @@ export function SmallMoney({ world: { money: it } }: { world: World }) {
             <Out it={it} />
           </>
         )}
-        {!parts.length && !query && <Lists it={it} stage={stage} />}
+        {!parts.length && !query && (pinned ? <div className="s-day" data-own><Day it={it} stage={stage} near={!byFinger()} /></div> : at?.by === 'in' ? <div className="s-came"><Came it={it} /></div> : <Lists it={it} stage={stage} />)}
       </div>
       <InHand />
-      {!none && view === 'month' && <Dock><div className="of-money"><Strip bars={bars} /></div></Dock>}
       <Opened it={it} stage={stage} />
     </div>
   )
 }
 
-/** Where it went and what is open, or all of one day. What can be taken out of the month goes to the side with a finger too. */
+/** Where it went and what is open. What can be taken out of the month goes to the side with a finger too. */
 const nothing = () => {}
 function Lists({ it: all, stage }: { it: Money; stage: Stage }) {
-  // A finger that lands on a row to scroll points at nothing. Only a mouse does.
-  const it = useMemo(() => (byFinger() ? { ...all, setPointed: nothing, setNear: nothing } : all), [all])
-  const { pinned, at } = it
-  const [knows, setKnows] = useState(false)
-  useEffect(() => { if (it.lifts.length) setKnows(true) }, [it.lifts.length])
-  if (pinned) return <div data-own><DayList it={it} stage={stage} /></div>
-  if (at?.by === 'in') return <Came it={it} />
+  // A finger that lands on a stretch to scroll points at nothing. Only a mouse does.
+  const it = useMemo(() => (byFinger() ? { ...all, setPointed: nothing } : all), [all])
+  const friends = friendsOf(it)
   return (
     <>
-      {it.total > 0 && (
-        <section className="s-kinds" aria-label="Where it went" data-own>
-          <h2 className="s-h2">Where it went</h2>
-          <Kinds it={it} stage={stage} />
-          {!knows && <p className="s-note">{byFinger() ? 'Slide' : 'Pull'} one to the side, or take its arrow, to see the {it.view} without it.</p>}
-        </section>
-      )}
-      {at?.by === 'kind' && <div data-own><Places it={it} stage={stage} kind={at.id} /></div>}
-      <Beside it={it} />
+      {it.total > 0 && <div className="s-where" data-own><Where it={it} stage={stage} width={pageWidth() - SIDES} two /></div>}
+      {it.coming.length > 0 && <section className="s-open"><h2 className="s-h2">Still to come</h2>{it.coming.map((d) => <Bill key={`${d.bill.id} ${d.date} ${d.bill.amount}`} it={it} due={d} day />)}</section>}
+      {friends.length > 0 && <section className="s-open"><h2 className="s-h2">Who owes whom</h2>{friends.map((b) => <Friend key={fold(b.who)} it={it} b={b} />)}</section>}
     </>
   )
 }
@@ -113,7 +96,7 @@ function Stairs({ it }: { it: Money }) {
   // In a low window all of it still fits above the bars.
   const tall = Math.round(clamp(width * 0.6, 190, Math.max(190, Math.min(330, window.innerHeight * 0.42))))
   const plot: Plot = { left: 0, right: width - SCALE, top: TOP, base: tall - DAYS, width: width - SCALE }
-  const { root, holding, lit, n, col, here, until, now, things, blocks, ghosts, all, last, most, high, y, names, marks, planned, lastText, limitText, say } = useStairs(it, plot, 38)
+  const { root, holding, lit, n, col, here, until, things, blocks, ghosts, all, last, most, high, y, names, marks, planned, way, lastText, limitText, say } = useStairs(it, plot, 38, 8, 18)
   const on = (date: string | null) => (date && monthOf(date) === month ? Number(date.slice(8)) - 1 : null)
   const [sliding, setSliding] = useState(false)
   const day = on(hovered) ?? on(pinned)
@@ -136,10 +119,10 @@ function Stairs({ it }: { it: Money }) {
           {ghosts.map((b) => <rect key={b.id} className="block new" data-block={b.id} x={b.day * col + 1} width={Math.max(2, col - 2)} rx={1} />)}
           <path className="steps-edge" />
           <path className="steps-were" data-on={gone.size > 0 || undefined} />
-          {planned.length > 0 && (
+          {(way || planned.length > 0) && (
             <g className="steps-ahead">
-              <path d={`M${(until + 1) * col} ${y(now)}${planned.map((p) => `H${p.day * col}V${p.top}H${p.x1}`).join('')}`} />
-              {planned.map((p) => <rect key={`${p.d.bill.id} ${p.d.date}`} x={p.day * col + 1} width={col - 2} y={p.top} height={Math.max(1.5, y(p.from) - p.top)} rx={1} />)}
+              <path d={way} />
+              {planned.map((p) => <rect key={`${p.d.bill.id} ${p.d.date}`} x={p.x + 1} width={col - 2} y={p.top} height={Math.max(1.5, p.under - p.top)} rx={1} />)}
             </g>
           )}
         </g>
@@ -151,10 +134,10 @@ function Stairs({ it }: { it: Money }) {
         const block = all.find((x) => x.id === b.id)!
         return <span key={b.id} className="step-name" data-name={b.id} data-x={b.x} data-off={b.off} data-side={b.side} data-pale={(lit && !lit.has(b.id)) || undefined}><b>{b.what}</b> {block.amount}</span>
       })}
-      {planned.map((p) => p.named && <span key={`${p.d.bill.id} ${p.d.date}`} className="step-name" data-x={p.x1} data-due={p.top - 11}><b>{p.what}</b> {text(p.amount)}</span>)}
+      {planned.map((p) => <span key={`${p.d.bill.id} ${p.d.date}`} className="step-name" data-due style={{ left: p.spot.x, top: p.spot.y }}><b>{p.d.bill.what.slice(0, 24)}</b> {text(p.amount)}</span>)}
       {last > 0 && <span className="line-name" style={{ right: SCALE, top: y(last) - 19 }}>{lastText}</span>}
       <div
-        ref={touch} className="s-stairs-touch" role="slider" tabIndex={0} data-arrows aria-label={`The days of ${monthName(month, today)}. Enter picks one`} aria-valuemin={1} aria-valuemax={until + 1} aria-valuenow={(day ?? until) + 1} aria-valuetext={say(day ?? until)}
+        ref={touch} className="s-stairs-touch" role="slider" tabIndex={0} data-arrows data-days aria-label={`The days of ${monthName(month, today)}. Enter picks one`} aria-valuemin={1} aria-valuemax={until + 1} aria-valuenow={(day ?? until) + 1} aria-valuetext={say(day ?? until)}
         style={{ width: plot.right, height: tall }}
         onPointerDown={(e) => {
           let to: string | null = null
@@ -169,11 +152,15 @@ function Stairs({ it }: { it: Money }) {
         onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !e.buttons) { setSliding(false); it.setHovered(null) } }}
         onClick={(e) => { setSliding(false); it.setHovered(null); go(dayAt(e.clientX)) }}
         onKeyDown={(e) => {
-          const by = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -7, ArrowUp: 7, Home: -99, End: 99 }[e.key]
-          if (by) {
+          const one = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+          const by = { ArrowDown: -7, ArrowUp: 7, Home: -99, End: 99 }[e.key]
+          if (one || by) {
             e.preventDefault()
             e.stopPropagation()
             setSliding(true)
+          }
+          if (one) it.walk(one)
+          else if (by) {
             it.setHovered(dayIn(month, day === null ? until : clamp(day + by, 0, until)))
           } else if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
@@ -247,18 +234,16 @@ function InHand() {
   return <div className="s-in-hand" data-out={hand.t > 0.5 || undefined} role="status" style={{ left: clamp(hand.x, 100, window.innerWidth - 100), top: Math.max(70, hand.y - 66) }}><b>{hand.words}</b><span>{hand.t > 0.5 ? 'Let go to see it without this' : 'A little further'}</span></div>
 }
 
-/** One spend, a bill or a person, from below. */
+/** A bill or a person, from below. */
 function Opened({ it, stage }: { it: Money; stage: Stage }) {
   const { open } = it
   if (!open) return null
-  const spend = open.is === 'spend' ? it.spends.find((s) => s.id === open.id) : undefined
   const bill = open.is === 'bill' ? it.store.bills.find((b) => b.id === open.id) : undefined
   const person = open.is === 'person' ? it.balances.get(open.id) : undefined
-  if (!spend && !bill && !person) return null
+  if (!bill && !person) return null
   return (
-    <Sheet label={spend?.what ?? bill?.what ?? 'Between the two of you'} quiet onClose={() => it.setOpen(null)}>
+    <Sheet label={bill?.what ?? 'Between the two of you'} quiet onClose={() => it.setOpen(null)}>
       <div className="on-desk of-money s-money-sheet">
-        {spend && <SpendBox key={spend.id} stage={stage} it={it} spend={spend} />}
         {bill && <BillBox key={bill.id} stage={stage} it={it} bill={bill} />}
         {person && <PersonBox key={open.id} stage={stage} it={it} balance={person} />}
       </div>

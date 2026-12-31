@@ -10,7 +10,7 @@ export function readAmount(typed: string): number | null {
   return value <= LIMITS.money * 100 ? value : null
 }
 /** An amount you can type over. It counts when you leave the field or press Enter; Escape leaves it as it was. */
-export function Num({ value, sign, label, onSet, none, className = '' }: { value: number; sign: string; label: string; onSet: (value: number) => void; /** Nothing at all is an answer too. */ none?: boolean; className?: string }) {
+export function Num({ value, sign, label, onSet, onEnter, none, className = '' }: { value: number; sign: string; label: string; onSet: (value: number) => void; /** What Enter does with it, where that is more than leaving the field. */ onEnter?: (value: number) => void; /** Nothing at all is an answer too. */ none?: boolean; className?: string }) {
   const [typed, setTyped] = useState<string | null>(null)
   const el = useRef<HTMLInputElement>(null)
   const left = useRef(false)
@@ -34,6 +34,12 @@ export function Num({ value, sign, label, onSet, none, className = '' }: { value
           e.stopPropagation()
           e.nativeEvent.stopImmediatePropagation()
           left.current = e.key === 'Escape'
+          const read = readAmount(text)
+          if (e.key === 'Enter' && onEnter && read) {
+            left.current = true
+            e.currentTarget.blur()
+            return onEnter(read)
+          }
           e.currentTarget.blur()
         }}
       />

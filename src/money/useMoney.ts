@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { daysBetween, minutesNow } from '../data/dates'
+import { addDays, minutesNow } from '../data/dates'
 import type { Bill, Limit, Settle, Spend } from '../data/format'
 import { useStore } from '../data/store'
 import type { Module, Views } from '../desk/module'
-import { byTab, DAYS, useDays, useToday } from '../health/useDays'
+import { byTab, useDays, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { kindFrom, kindName } from './kinds'
+import { evenOf, leftOf, usualsOf, type Usual } from './now'
 import { readMoney, type Known, type Part } from './read'
 import { billOf, dayName, doneText, incomeOf, sayAll, settleOf, spendOf } from './say'
 import {
@@ -27,7 +28,7 @@ export function useMoney() {
   const { workouts, spends, settles, bills, limits, settings } = store
   const today = useToday()
   const { said, setSaid, turn, undoable, act, undo: takeBack, forget: forgetSteps } = useUndo('money')
-  const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, undefined)
+  const { day, pinned, setPinned, hovered, setHovered } = useDays(today, undefined)
   /** null is the month it is, also once that is the next one. */
   const [monthAt, setMonthAt] = useState<string | null>(null)
   const [view, setView] = useState<'month' | 'year'>('month')
@@ -46,7 +47,8 @@ export function useMoney() {
   const [open, setOpen] = useState<Open | null>(null)
   /** The limit while it is pulled, in hundredths. */
   const [aiming, setAiming] = useState<number | null>(null)
-  const [burst, setBurst] = useState<{ key: number; date: string } | null>(null)
+  /** Where the strip begins, once you opened the smaller ones. */
+  const [deep, setDeep] = useState(0)
 
   const current = monthOf(today)
   const month = monthAt ?? current
@@ -148,9 +150,15 @@ export function useMoney() {
   const without = useCallback((t: Thing) => gone.has(t.id), [gone])
   const upTo = useMemo(() => climb(days, month, without), [days, month, without])
 
+  /* What it says first */
+  const left = useMemo(() => leftOf(month, today, total, limit, income), [month, today, total, limit, income])
+  /** What the bills of this month still come to. */
+  const due = useMemo(() => ahead.reduce((sum, d) => sum + Math.round(d.bill.amount * 100), 0), [ahead])
+  const even = left ? evenOf(limit, total - less, due, left.days) : null
+  const usuals = useMemo(() => usualsOf(spends, pinned ?? today, pinned && pinned !== today ? null : minutesNow()), [spends, pinned, today, words]) // eslint-disable-line react-hooks/exhaustive-deps
+
   /* Doing */
   const land = useCallback((date: string) => {
-    setBurst({ key: Date.now(), date })
     setMonthAt(monthOf(date) === monthOf(today) ? null : monthOf(date))
     setView('month')
   }, [today])
@@ -172,6 +180,13 @@ export function useMoney() {
     if (!keep(parts)) return setStuck(true)
     write('')
   }, [parts, query, keep, write])
+  /** What you buy again and again, written down with one click. */
+  const again = useCallback((u: Usual) => {
+    const at = now()
+    const x: Spend = { id: crypto.randomUUID(), date: pinned ?? today, time: null, what: u.what, amount: money(u.amount), way: 'out', kind: u.kind, created: at, changed: at }
+    act([step('spends', null, x)], `${short(u.what)}, ${text(u.amount)}, written down.`, 'Taken back.')
+    land(x.date)
+  }, [act, land, pinned, today, text])
   /** The same from outside this page: what a line would be read as, and writing it down. */
   const readFor = useCallback((line: string, on = today) => {
     // Neither the day nor the month this page stands on counts there, so every part says its own day. `on` is the day the words are about.
@@ -243,7 +258,7 @@ export function useMoney() {
   }, [act, settings, sign])
 
   /* Going places */
-  /** To another month the row of days goes along. A kind or a name that is out stays out, a single thing doesn't. */
+  /** In another month a kind or a name that is out stays out, a single thing doesn't. */
   const show = useCallback((m: string) => {
     if (m > current) return
     goTo(m)
@@ -252,15 +267,14 @@ export function useMoney() {
     setNear(null)
     setOpen(null)
     setLifts((was) => was.filter((l) => l.by === 'kind' || l.by === 'name'))
-    const end = dayIn(m, daysIn(m) - 1)
-    setBack(m === current ? 0 : Math.max(0, daysBetween(end, today)))
-  }, [current, goTo, setPinned, setHovered, setBack, today])
+  }, [current, goTo, setPinned, setHovered])
   const pin = useCallback((date: string | null) => {
     setPinned(date)
+    setHovered(null)
     setSaid(null)
     setOpen(null)
     if (date) goTo(monthOf(date))
-  }, [setPinned, setSaid, goTo])
+  }, [setPinned, setHovered, setSaid, goTo])
   const choose = useCallback((date: string) => {
     if (date > today) return
     setView('month')
@@ -271,18 +285,39 @@ export function useMoney() {
     setAt(null)
     pin(date > today ? today : date)
   }, [pin, today])
+  /** One thing, wherever it was clicked: its day opens, and it stands open in it. */
+  const see = useCallback((id: string) => {
+    const s = spends.find((x) => x.id === id)
+    if (!s) return
+    look(s.date)
+    setNear(null)
+    setOpen({ is: 'spend', id })
+  }, [spends, look])
+  /** Along the days with the arrows. An open day goes along, and beyond the first of a month comes the last one of the month before. */
+  const walk = useCallback((by: number) => {
+    setNear(null)
+    const from = pinned ?? hovered
+    const end = month === current ? today : dayIn(month, daysIn(month) - 1)
+    const to = from ? addDays(from, by) : end
+    if (to > today) return
+    if (pinned) return look(to)
+    if (monthOf(to) !== month) show(monthOf(to))
+    setHovered(to)
+  }, [pinned, hovered, month, current, today, look, show, setHovered])
   const pick = useCallback((f: Focus | null) => {
     setPinned(null)
     setPointed(null)
+    setOpen(null)
+    setDeep(0)
     setAt((was) => (f && was && was.by === f.by && was.id === f.id ? null : f))
   }, [setPinned])
-  const setPart = useCallback((id: string) => { setView(id as 'month' | 'year'); setPinned(null); setHovered(null); setOpen(null) }, [setPinned, setHovered])
+  const setPart = useCallback((id: string) => { setView(id as 'month' | 'year'); setDeep(0); setPinned(null); setHovered(null); setOpen(null) }, [setPinned, setHovered])
 
   const leave = useCallback(() => {
-    setPinned(null); setHovered(null); setPointed(null); setNear(null); setOpen(null); setAt(null); setLifts([]); setMonthAt(null); setView('month'); setBack(0); setSaid(null); setAiming(null)
+    setPinned(null); setHovered(null); setPointed(null); setNear(null); setOpen(null); setAt(null); setLifts([]); setMonthAt(null); setView('month'); setDeep(0); setSaid(null); setAiming(null)
     // What you were looking for is done with. What is half written stays.
     setWords((w) => (w.startsWith('/') ? '' : w))
-  }, [setPinned, setHovered, setBack, setSaid])
+  }, [setPinned, setHovered, setSaid])
   const undo = useCallback(() => { setOpen(null); takeBack() }, [takeBack])
   const forget = useCallback(() => { leave(); forgetSteps() }, [leave, forgetSteps])
 
@@ -307,11 +342,19 @@ export function useMoney() {
       else if (words) {
         write('')
         if (typing) el.blur()
-      } else if (at) setAt(null)
+      } else if (deep) setDeep(0)
+      else if (at) setAt(null)
       else if (pinned) setPinned(null)
+      else if (hovered && el.closest('[data-days]')) { setHovered(null); setNear(null) }
       else if (lifts.length) setLifts([])
       else if (monthAt) show(current)
       else return false
+      return true
+    }
+    // The days are the way through this page, so the arrows run along them from wherever you are.
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && view === 'month' && !(typing && (el as HTMLInputElement).value) && !el.closest('[role="dialog"], [data-arrows]')) {
+      document.querySelector<HTMLElement>('.of-money [data-days], .s-money [data-days]')?.focus({ preventScroll: true })
+      walk(e.key === 'ArrowLeft' ? -1 : 1)
       return true
     }
     if (typing) return false
@@ -332,7 +375,7 @@ export function useMoney() {
     // Whatever you start typing is something to write down.
     if (e.key.length === 1 && e.key !== ' ' && !el.closest('[role="dialog"]')) document.querySelector<HTMLElement>('.money [data-line]')?.focus()
     return e.key.length > 1 && !!el.closest('[data-arrows]') && e.key.startsWith('Arrow')
-  }, [undo, enter, parts, open, words, write, at, pinned, setPinned, lifts, monthAt, show, current, view, month, drop, spends])
+  }, [undo, enter, parts, open, words, write, at, deep, pinned, setPinned, hovered, setHovered, lifts, monthAt, show, walk, current, view, month, drop, spends])
 
   /* For the main page */
   const mainSteps = useMemo(() => {
@@ -344,11 +387,8 @@ export function useMoney() {
   const status = !spends.length ? 'Nothing written down yet' : mainSteps.sum ? `${text(mainSteps.sum)} in ${monthName(current, today)}` : `Nothing yet in ${monthName(current, today)}`
   const views = useMemo<Views | null>(() => (spends.length ? { label: 'In Money', at: view, all: [{ id: 'month', name: 'Month' }, { id: 'year', name: 'Year' }], go: setPart } : null), [spends.length, view, setPart])
 
-  const first = useMemo(() => [...spends].reduce((least, s) => (s.date < least ? s.date : least), today), [spends, today])
-  /** How far back the row of days can go. */
-  const far = Math.max(0, daysBetween(first, today) - DAYS + 1)
-  const list = { store, spends, today, day, pinned, hovered, back, far, said, turn, undoable, month, current, before, view, sign, words, stuck, query, parts, reads, puts, at, pointed, focus, near, lifts, taken, gone, lit, open, aiming, burst, days, all, place, placeName, things, came, income, balances, people,
-    coming, ahead, limit, limitOf, total, less, lastClimb, climb: upTo, stairs, status, views, text, liftName, write, putKind, noOne, enter, readFor, logLine, change, drop, settle, dropSettle, pay, changeBill, skip, stop, setLimit, setSign, show, pin, choose, look, pick, setPointed, setNear, setHovered, setBack, setOpen, setView, lift, putBack, undo, forget, leave, key }
+  const list = { store, spends, today, day, pinned, hovered, said, turn, undoable, month, current, before, view, sign, words, stuck, query, parts, reads, puts, at, pointed, focus, near, lifts, taken, gone, lit, open, aiming, deep, days, all, place, placeName, things, came, left, due, even, usuals, income, balances, people,
+    coming, ahead, limit, limitOf, total, less, lastClimb, climb: upTo, stairs, status, views, text, liftName, write, putKind, noOne, enter, readFor, logLine, change, drop, settle, dropSettle, pay, changeBill, skip, stop, setLimit, setSign, show, pin, choose, look, see, walk, again, pick, setPointed, setNear, setHovered, setDeep, setOpen, setView, lift, putBack, undo, forget, leave, key }
   // One object as long as nothing in it changes, so that what isn't touched isn't drawn again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => list satisfies Module, Object.values(list))

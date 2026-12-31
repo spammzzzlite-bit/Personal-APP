@@ -325,6 +325,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - College: a usual short name (`dbms`, `m3`) or a slip is only offered to click, and nothing is learned from it. A new subject only for what is plainly a name, said as "New subject: …". The compre is the endsem. Absent is 0 and says so. What is due, or has its day still to come, goes to the Calendar.
 - Weight x reps is never money. Without muscles it goes to the workout of that day, or the Gym asks which it was.
 - **Questions in Ctrl K** (`answers.ts`) are answered on the laptop with the pages' own numbers, always with what it is based on. What isn't written down is said, and one it doesn't know gets three it does. Free time is said as from when to when, never as a sum.
+- **Money's page** (`src/money/`): what is said first and where it stands is worked out in `now.ts` (left, the even way, the usual ones, the strip), the drawing in `stairs.ts` for both layouts. The usual ones under the line come only from his own history: the same thing for the same amount on three days, one of them in the last two weeks, at about this hour (the hour given, or the one it was written down). `see(id)` opens the day of something with it open in it; there is no box of its own for a spend. ← and → run along the days from anywhere on the page.
 - Money: "split 3 ways" without names writes down only your part and says so. A minus, or two people who each paid a part, is asked about, never guessed. A date that doesn't exist is said, everywhere.
 
 ## Drawing and motion
