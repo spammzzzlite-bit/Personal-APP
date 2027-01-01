@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { countText, differsText, kindText, shortCount, whenText } from './copies'
-import { countsOf } from './data/format'
-import { backUp, keepAlsoIn, restore, useStore } from './data/store'
+import { countsOf, emptyLists } from './data/format'
+import { freshCounts, keptSubjects } from './data/fresh'
+import { backUp, keepAlsoIn, restore, startFresh, useStore } from './data/store'
 
 /** Where your data is, and every copy of it. Each is one click away. */
 export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
@@ -73,7 +74,7 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
       </div>
       <p className="backups-said" role="status">
         {said?.text}
-        {said?.undo && <button type="button" className="quiet" onClick={() => bring({ name: said.undo! }, 'Restore undone.')}>Undo</button>}
+        {said?.undo && <button type="button" className="quiet" onClick={() => bring({ name: said.undo! }, 'It is all back.')}>Undo</button>}
       </p>
       {store.backups.length ? (
         <ul>
@@ -90,6 +91,14 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
         <p className="backups-none">No copies yet. The app also makes one by itself on each day you use it.</p>
       )}
       {!store.problem && <SecondPlace busy={busy} run={run} />}
+      {!store.problem && !store.waiting && (
+        <StartFresh busy={busy} clear={() => run(async () => {
+          const got = await startFresh()
+          if (got.error !== null) return setSaid({ text: got.error })
+          onRestored()
+          setSaid({ text: 'Started fresh. The copy from just before is below.', undo: got.undo })
+        })} />
+      )}
       <div className="backups-more">
         {!store.problem && <a className="quiet" href="/api/download" download>Download a copy</a>}
         <button type="button" className="quiet" onClick={() => chooser.current?.click()}>Restore from a file</button>
@@ -98,6 +107,29 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
         )}
         <input ref={chooser} type="file" accept=".json,application/json" hidden onChange={(e) => { void fromFile(e.target.files?.[0]); e.target.value = '' }} />
       </div>
+    </div>
+  )
+}
+
+/** Everything logged while trying the app goes, after a copy of it. It asks once, and says exactly what goes and what stays. */
+function StartFresh({ busy, clear }: { busy: boolean; clear: () => Promise<void> }) {
+  const store = useStore()
+  const [open, setOpen] = useState(false)
+  const { goes, stays } = freshCounts(store)
+  const text = (x: typeof goes) => countText({ ...countsOf(emptyLists()), ...x })
+  const n = keptSubjects(store).subjects.length
+  const cleared = store.marks.some((m) => m.got !== null)
+  if (!Object.keys(goes).length && !cleared) return null
+  if (!open) return <div className="backups-second"><button type="button" className="quiet" onClick={() => setOpen(true)}>Start fresh, as on the first day</button></div>
+  return (
+    <div className="backups-second backups-fresh" role="group" aria-label="Start fresh">
+      <p>
+        <b>Start the app fresh?</b>
+        <small><b>Goes:</b> {text(goes)}{goes.settings ? ', and your settings' : ''}.</small>
+        <small><b>Stays:</b> {text(stays)}.{n > 0 && ' Your subjects keep their tests, topics and material, without marks and ticks.'}</small>
+        <small>A copy of everything is made first. Restoring it brings all of it back.</small>
+      </p>
+      <span><button type="button" className="quiet" autoFocus onClick={() => setOpen(false)}>Keep it all</button><button type="button" className="solid" disabled={busy} onClick={() => void clear().then(() => setOpen(false))}>Start fresh</button></span>
     </div>
   )
 }

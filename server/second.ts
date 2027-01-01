@@ -60,7 +60,10 @@ export class SecondPlace {
   private folder: string
   private keep: number
   private today: () => string
-  constructor(folder: string, keep: number, today: () => string) {
+  /** What was dropped into College, as it stands at home: each goes there once, beside the copies, so that no copy has to carry it. */
+  private files: () => Promise<{ name: string; at: string }[]>
+  constructor(folder: string, keep: number, today: () => string, files: () => Promise<{ name: string; at: string }[]> = async () => []) {
+    this.files = files
     this.folder = folder
     this.keep = keep
     this.today = today
@@ -115,6 +118,19 @@ export class SecondPlace {
     this.running = job
     return Promise.race([job, new Promise((done) => setTimeout(done, patience).unref())])
   }
+  private async carry(to: string) {
+    const all = await this.files()
+    if (!all.length) return
+    const folder = path.join(to, 'personal-app-files')
+    await fs.mkdir(folder).catch(() => undefined)
+    const there = new Set(await fs.readdir(folder))
+    for (const { name, at } of all) {
+      if (there.has(name)) continue
+      const temp = path.join(folder, `${name}.tmp`)
+      await fs.copyFile(at, temp)
+      await fs.rename(temp, path.join(folder, name))
+    }
+  }
   private async put(kind: SecondKind, stamp: string, text: () => Promise<string>) {
     const r = await this.record()
     if (!r || (kind === 'daily' && r.day === this.today())) return
@@ -134,6 +150,7 @@ export class SecondPlace {
       await handle.close()
     }
     await fs.rename(temp, at)
+    await this.carry(r.at)
     const wrote = [...r.wrote.filter((n) => n !== name), name]
     const old = kind === 'daily' ? wrote.filter((n) => n.startsWith('personal-app-daily-')).slice(0, -this.keep) : []
     for (const n of old) await fs.rm(path.join(r.at, n), { force: true })

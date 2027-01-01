@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { createReadStream, createWriteStream, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { countsOf, emptySaved, lists, nameOfOne, PICTURE, problemWith, readSaved, type Backup, type List, type Lists, type Saved, type Snapshot } from '../src/data/format.ts'
+import type { Readable } from 'node:stream'
+import { freshFrom } from '../src/data/fresh.ts'
+import { countsOf, emptySaved, FILE, lists, nameOfOne, PICTURE, problemWith, readSaved, type Backup, type List, type Lists, type Saved, type Snapshot } from '../src/data/format.ts'
 import { SecondPlace } from './second.ts'
 
 /**
@@ -15,9 +17,15 @@ const file = path.join(folder, 'data.json')
 const backups = path.join(folder, 'backups')
 /** Every picture is a file of its own, named after what is in it. It is written once and never changed. */
 const pictures = path.join(folder, 'pictures')
+/** What you study from and dropped into College: files of their own in the same way. */
+const files = path.join(folder, 'files')
 const KEEP = { daily: 30, 'before-restore': 10 } as const
 
-const second = new SecondPlace(folder, KEEP.daily, () => day())
+const second = new SecondPlace(folder, KEEP.daily, () => day(), async () => {
+  const { saved } = await current()
+  const named = [...new Set(saved?.health.materials.flatMap((m) => m.file ?? []) ?? [])]
+  return (await Promise.all(named.map(async (name) => ({ name, at: (await openFile(name))?.at })))).flatMap(({ name, at }) => (at ? { name, at } : []))
+})
 
 /** Something to tell the person as it is written. */
 export class Refusal extends Error {}
@@ -142,15 +150,65 @@ export async function readPicture(name: string): Promise<{ bytes: Buffer; type: 
  */
 async function sweep() {
   const there = await fs.readdir(pictures).catch(() => [] as string[])
-  if (!there.length) return
+  const held = await fs.readdir(files).catch(() => [] as string[])
+  if (!there.length && !held.length) return
   const texts = [file, ...(await fs.readdir(backups)).map((n) => path.join(backups, n))]
   const named = new Set<string>()
-  for (const at of texts) for (const [name] of ((await readText(at)) ?? '').matchAll(/[0-9a-f]{32}\.(?:webp|jpg|png)/g)) named.add(name)
+  for (const at of texts) for (const [name] of ((await readText(at)) ?? '').matchAll(/[0-9a-f]{32}\.[a-z0-9]{1,8}/g)) named.add(name)
   for (const name of there) {
     const at = path.join(pictures, name)
     if (!PICTURE.test(name) || named.has(name) || Date.now() - (await fs.stat(at)).mtimeMs < 3 * 86_400_000) continue
     await fs.rm(at, { force: true })
   }
+  for (const name of held) {
+    const at = path.join(files, name)
+    // One that was only half written is no use to anybody.
+    if (!(FILE.test(name) || name.endsWith('.part')) || named.has(name) || Date.now() - (await fs.stat(at)).mtimeMs < 3 * 86_400_000) continue
+    await fs.rm(at, { force: true })
+  }
+}
+
+/** The most one file can have. */
+const MOST_FILE = 200_000_000
+/** Keeps a file as it comes in, without ever holding all of it at once. It is named after what is in it. */
+export async function addFile(from: Readable, called: string): Promise<{ file: string }> {
+  const ending = called.match(/\.([a-z0-9]{1,8})$/i)?.[1].toLowerCase() ?? 'bin'
+  await fs.mkdir(files, { recursive: true })
+  const temp = path.join(files, `${randomUUID()}.part`)
+  const hash = createHash('sha256')
+  const out = createWriteStream(temp)
+  let size = 0
+  try {
+    await new Promise<void>((done, fail) => {
+      out.on('error', fail)
+      from.on('error', fail)
+      from.on('aborted', () => fail(new Refusal('It didn’t come through whole. Try it again.')))
+      from.on('data', (part: Buffer) => {
+        size += part.length
+        if (size > MOST_FILE) { from.pause(); return fail(new Refusal('That file is over 200 MB. Keep it in Drive and put its link here.')) }
+        hash.update(part)
+        if (!out.write(part)) { from.pause(); out.once('drain', () => from.resume()) }
+      })
+      from.on('end', () => out.end(() => done()))
+    })
+    if (!size) throw new Refusal('That file is empty.')
+    const file = `${hash.digest('hex').slice(0, 32)}.${ending}`
+    const at = path.join(files, file)
+    if (await fs.stat(at).catch(() => null)) await fs.utimes(at, new Date(), new Date())
+    else await fs.rename(temp, at)
+    return { file }
+  } finally {
+    out.destroy()
+    await fs.rm(temp, { force: true }).catch(() => undefined)
+  }
+}
+/** Only what a browser shows without running anything in it opens in the page. Everything else is saved by it. */
+const SHOWN: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8' }
+export async function openFile(name: string) {
+  if (!FILE.test(name)) return null
+  const at = path.join(files, name)
+  const is = await fs.stat(at).catch(() => null)
+  return is?.isFile() ? { stream: () => createReadStream(at), size: is.size, type: SHOWN[name.split('.')[1]] ?? null, at } : null
 }
 
 async function snapshot(): Promise<Snapshot> {
@@ -158,7 +216,7 @@ async function snapshot(): Promise<Snapshot> {
   if (now.saved) {
     const { saved } = now
     await daily(saved)
-    if (lists.some((list) => saved.health[list].length)) await second.write('daily', day(), () => wholeOf(saved))
+    if (lists.some((list) => saved.health[list].length)) await second.write('daily', day(), () => wholeOf(saved, false))
   }
   return { saved: now.saved ?? emptySaved(), backups: await listBackups(), file, problem: now.problem, second: await second.told() }
 }
@@ -197,7 +255,7 @@ export const backUp = () =>
     if (!saved) throw new Refusal(problem)
     const name = `manual-${stamp()}.json`
     await copyTo(name, saved)
-    await second.write('manual', stamp(), () => wholeOf(saved))
+    await second.write('manual', stamp(), () => wholeOf(saved, false))
     return { ...(await snapshot()), name }
   })
 /** Names the second place for the copies, or none any more, and puts the first copy there. */
@@ -220,9 +278,10 @@ export const restore = (from: { name?: unknown; file?: unknown; empty?: unknown 
     } else {
       next = parse(() => from.file)
       // A downloaded copy has its pictures inside. They become files again, and leave the data as it was.
-      const { pictures: inside, ...rest } = next as Saved & { pictures?: unknown }
+      const { pictures: inside, files: held, ...rest } = next as Saved & { pictures?: unknown; files?: unknown }
       next = rest
       for (const data of Object.values((inside as Record<string, unknown> | undefined) ?? {})) await writePicture(data)
+      for (const [name, data] of Object.entries((held as Record<string, unknown> | undefined) ?? {})) if (FILE.test(name) && typeof data === 'string') await writeWhole(path.join(files, name), Buffer.from(data, 'base64'))
     }
 
     // What is there now is put aside first, whatever state it is in, so a restore can be undone.
@@ -236,6 +295,25 @@ export const restore = (from: { name?: unknown; file?: unknown; empty?: unknown 
     return { ...(await snapshot()), undo }
   })
 
+/**
+ * Empties the app, but for what was asked to stay. First everything is put aside as a copy made by hand, which is never cleared away,
+ * and read back: only when it is whole anything goes. Bringing that copy back brings back everything.
+ */
+export const startFresh = () =>
+  inTurn(async () => {
+    const { saved, problem } = await current()
+    if (!saved) throw new Refusal(problem)
+    const name = `manual-${stamp()}.json`
+    const text = textOf(saved)
+    await copyTo(name, saved)
+    const back = await readText(path.join(backups, name))
+    if (back !== text || countsText(readSaved(JSON.parse(back))) !== countsText(saved)) throw new Refusal('The copy of your data couldn’t be made, so nothing was cleared.')
+    await second.write('manual', stamp(), () => wholeOf(saved, false))
+    await writeWhole(file, textOf({ ...saved, health: freshFrom(saved.health) }))
+    return { ...(await snapshot()), undo: name }
+  })
+const countsText = (s: Saved) => JSON.stringify(countsOf(s.health))
+
 function parse(get: () => unknown): Saved {
   try {
     return readSaved(get())
@@ -244,14 +322,21 @@ function parse(get: () => unknown): Saved {
   }
 }
 
+/** As much of the files goes into a copy that is one file. */
+const MOST_INSIDE = 150_000_000
 /** One file with everything in it, pictures too, to keep somewhere else. */
-async function wholeOf(saved: Saved): Promise<string> {
+async function wholeOf(saved: Saved, files = true): Promise<string> {
   const inside: Record<string, string> = {}
   for (const { picture } of saved.health.wall) {
     const found = picture ? await readPicture(picture) : null
     if (found) inside[picture!] = found.bytes.toString('base64')
   }
-  return textOf(Object.keys(inside).length ? ({ ...saved, pictures: inside } as Saved) : saved)
+  // Files too, the small ones first, as long as one file can still hold them. What is left out is still in the folder "files".
+  const held: Record<string, string> = {}
+  let room = MOST_INSIDE
+  const all = await Promise.all([...new Set((files ? saved.health.materials : []).flatMap((m) => m.file ?? []))].map(async (name) => ({ name, found: await openFile(name) })))
+  for (const { name, found } of all.sort((a, b) => (a.found?.size ?? 0) - (b.found?.size ?? 0))) if (found && (room -= found.size) >= 0) held[name] = (await fs.readFile(found.at)).toString('base64')
+  return textOf({ ...saved, ...(Object.keys(inside).length ? { pictures: inside } : {}), ...(Object.keys(held).length ? { files: held } : {}) } as Saved)
 }
 export const download = () =>
   inTurn(async () => {

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
 import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
-import { addPicture, backUp, chooseSecond, download, put, read, readPicture, Refusal, remove, restore } from './files.ts'
+import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
 
 const MAX = 50_000_000
 /** A downloaded copy holds every picture. */
@@ -16,7 +16,9 @@ function allowed(req: IncomingMessage) {
   const { origin } = req.headers
   if (origin && origin !== `http://${host}`) return false
   if (req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(String(req.headers['sec-fetch-site']))) return false
-  return req.method === 'GET' || String(req.headers['content-type']).startsWith('application/json')
+  // No form of another website can send either of these.
+  const type = String(req.headers['content-type'])
+  return req.method === 'GET' || type.startsWith('application/json') || (type === 'application/octet-stream' && !!req.url?.startsWith('/files?'))
 }
 
 async function body(req: IncomingMessage, most = MAX): Promise<unknown> {
@@ -51,6 +53,8 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   if (route === 'POST /backups') return backUp()
   if (route === 'POST /second') return chooseSecond(((await body(req)) as { at?: unknown }).at)
   if (route === 'POST /restore') return restore((await body(req, MAX_COPY)) as object)
+  if (route === 'POST /fresh') return startFresh()
+  if (route === 'POST /files' && String(req.headers['content-type']) === 'application/octet-stream') return addFile(req, new URL(req.url!, 'http://localhost').searchParams.get('name') ?? '')
   if (route === 'POST /pictures') return addPicture(((await body(req)) as { data?: unknown }).data)
   return null
 }
@@ -84,6 +88,18 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
       // A name always means the same picture.
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
       return void res.end(found.bytes)
+    }
+    if (req.method === 'GET' && req.url?.startsWith('/files/')) {
+      const at = new URL(req.url, 'http://localhost')
+      const found = await openFile(at.pathname.slice('/files/'.length))
+      if (!found) return send(404, { error: 'That file is no longer there.' })
+      const called = (at.searchParams.get('name') || 'file').replace(/[\r\n"\\/]/g, ' ')
+      res.setHeader('Content-Type', found.type ?? 'application/octet-stream')
+      res.setHeader('Content-Length', found.size)
+      res.setHeader('Content-Disposition', `${found.type ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(called)}`)
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
+      return void found.stream().on('error', () => res.destroy()).pipe(res)
     }
     const value = await answer(req, res)
     if (value === null) send(404, { error: 'There is nothing here.' })

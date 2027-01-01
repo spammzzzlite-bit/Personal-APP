@@ -435,6 +435,15 @@ div.backups-second {
   font: 500 15px 'Instrument Sans Variable', sans-serif;
   user-select: text;
 }
+div.backups-fresh {
+  flex-direction: column;
+  gap: 12px;
+  align-items: stretch;
+}
+.backups-fresh > span {
+  justify-content: flex-end;
+  align-items: center;
+}
 .backups-more {
   display: flex;
   gap: 22px;

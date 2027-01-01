@@ -182,6 +182,34 @@ export async function keepPicture(data: string): Promise<string> {
     throw new Error(tell(e)!)
   }
 }
+/** Keeps a file beside the data, as it is, and gives its name. */
+export async function keepFile(file: File): Promise<string> {
+  try {
+    const res = await fetch(`/api/files?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+    const value = await res.json()
+    if (!res.ok) throw new Refused(value.error)
+    return value.file
+  } catch (e) {
+    throw new Error(tell(e)!)
+  }
+}
+export const fileUrl = (name: string, called: string) => `/api/files/${name}?name=${encodeURIComponent(/\.[a-z0-9]{1,8}$/i.test(called) ? called : `${called}.${name.split('.')[1]}`)}`
+/** Empties the app but for what stays, after a copy of everything. Other windows of it begin anew, so that nothing in them comes back by itself. */
+export async function startFresh(): Promise<{ error: string } | { error: null; undo: string }> {
+  if (waiting.size) return { error: 'Some changes aren’t saved yet. Open start.bat and try again.' }
+  try {
+    const got = await ask<Snapshot & { undo: string }>('POST', '/fresh', {})
+    set({ refused: null })
+    take(got)
+    others?.postMessage('fresh')
+    return { error: null, undo: got.undo }
+  } catch (e) {
+    return { error: tell(e) }
+  }
+}
+const others = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('personal-app')
+others?.addEventListener('message', () => location.reload())
+
 export const pictureUrl = (name: string) => `/api/pictures/${name}`
 
 void load()
