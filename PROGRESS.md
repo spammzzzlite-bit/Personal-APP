@@ -2,7 +2,7 @@
 
 ## College, 1 January 2027: start here
 
-All seven steps of the agreed plan are built, on the branch `claude/project-thread-94d36o`. 2,420 tests, the types and the build are clean. The full plan is in the project's folder (`college-plan/subjects-and-folders.md`).
+All seven steps of the agreed plan are built and on `main`. 2,420 tests, the types and the build are clean. The full plan is in the project's folder (`college-plan/subjects-and-folders.md`).
 
 | Part | State |
 | --- | --- |
