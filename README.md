@@ -78,13 +78,13 @@ Hold the app's icon for its shortcuts. Under Backups you see every device that i
 - Switch between the six places of Health at the top, or with the up and down arrows.
 - **Food**: type what you ate and press `Enter`, or add a photo: paste it, drop it on the page, choose a file or use the
   camera. Check the numbers, then press `Enter` again to log it. `~` means a guess; type over it to correct it, or tell Claude in the line below what is off.
-  - What you usually have stands under Breakfast, Lunch, Snacks and Dinner. One click logs it; the pencil changes it first; `+` is for something else.
+  - What you have often (on 3 days in the last 4 weeks, or pinned by you) stands under Breakfast, Lunch, Snacks and Dinner. One click logs it; the pencil changes it first; the × stops offering it; `+` is for something else.
   - Each meal runs in threads to its protein, carbs and fat. Click a meal to open it, or pull the lower edge of its bar for more or less of it.
   - Calories, Protein, Carbs and Fat at the top right choose what the page is about. "Set a target" puts a line on the bars at the bottom, which you can pull.
   No time for numbers? "Keep it, numbers later" keeps the words as a meal, and one click later asks for all of them.
-- **Daily** has sleep, weight, water, steps and supplements in one line. Type anything about the day at the top left, like `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine`, and press `Enter`.
-  - Or take hold of it: pull the two ends of the night, the point on the weight, the water in the glass, the end of the coil of steps. Or click a number and type it.
-  - Click a supplement, or throw it into the glass. `+` puts something on your list, the pencil changes it. "Took all" does the rest of the list.
+- **Daily** has sleep, weight, water, steps and supplements on one console. Type anything about the day at the top left, like `slept 1 to 9, 72.4 kg, 8200 steps, 2 l water, creatine`, and press `Enter`.
+  - Or take hold of it: turn the moon and the sun on the clock, flick the drum of your weight, pull the water up in the tank, wind the wheel for your steps. Or click a number and type it.
+  - Press a supplement out of its strip; press it again and it is back. `+` puts something on your list, "Edit" changes it. "Took all" does the rest of the list.
   - "Set a target" is there for weight, water and steps, if you want one. Finished walks send a postcard to your wall. While you type a weight you can switch between kg and lb.
   - **Weeks** shows the last four weeks of all of it. Click any day to write in it, `Tab` goes to the next one.
 - **Wall**: drop, paste or choose pictures, or type a line. One piece stands in front: throw it away (or scroll, or `← →`) and the next comes forward. Click it to turn it over and write on its back
@@ -128,7 +128,7 @@ it is one file with your pictures inside.
 | `src/calendar/` | The Calendar: the pieces, the box beside what you click, the day, the week, the timetable, exams, planning tomorrow. |
 | `src/health/` | The gym, the new look (`Desk`, `Bars`, `desk.css`), and what the six places share: the scene, the strip of days, notes, celebrations. |
 | `src/food/` | Food: the threads, calories, your usual meals, checking an estimate. |
-| `src/daily/` | Daily: the one line, the glass, the pills, the weeks, and reading what you type. |
+| `src/daily/` | Daily: the console (`Console.tsx`, drawn by `machine.ts`), the strip, the weeks, and reading what you type. |
 | `src/weight/`, `src/steps/`, `src/supplements/` | The trend of the weight, the long walks and their postcards, and the drawings of supplements. |
 | `src/wall/` | The wall: pictures and lines, one behind the other. |
 | `src/data/copy.ts` | The sentences. |

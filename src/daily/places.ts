@@ -3,22 +3,43 @@ import { deskPlaces } from '../health/places'
 
 export interface Box { left: number; top: number; width: number; height: number }
 /** How tall the name and the number over each part are. */
-export const HEADING = 60
+export const HEADING = 62
 
-/** Daily, beside the words: the night and the weight, and under them the glass and the steps. The line runs through all four. */
-export function dailyPlaces(s: Stage) {
+/** Daily beside the words: the clock of the night on the left, the scale over the tank, the wheel and the strip on its right. */
+export function consolePlaces(s: Stage, pills = 0) {
   const { free } = deskPlaces(s)
-  const gap = 22
-  const height = (free.bottom - free.top - gap) / 2
   const wide = free.right - free.left
-  const low = free.top + height + gap
-  const sleep: Box = { left: free.left + 16, top: free.top, width: wide * 0.46 - 16, height }
-  const from = sleep.left + sleep.width + 58
-  const weight: Box = { left: from, top: free.top, width: free.right - from, height }
-  // Two columns: the glass under the night, the steps under the weight.
-  const glass: Box = { left: free.left + 16, top: low, width: from - 66 - free.left - 16, height }
-  const steps: Box = { left: from, top: low, width: free.right - from, height }
-  return { free, sleep, weight, glass, steps, /** What the night hangs from. */ peg: sleep.top + HEADING + 27, gutter: free.left - 6 }
+  const most = free.bottom - free.top
+  const r = Math.min(most * 0.41, wide * 0.215)
+  const clock = { x: free.left + 8 + r, y: free.top + (most - 26) / 2, r }
+  const left = clock.x + r + 56
+  const width = free.right - left
+  // In a window that is tall for its width it stays one plate, in the middle.
+  const height = Math.min(most, 660)
+  const top = free.top + (most - height) / 2
+  const drum: Box = { left, top: top + HEADING, width, height: 92 }
+  const low = drum.top + drum.height + 52 + HEADING
+  const tall = top + height - 28 - low
+  // More than three of what you take stand in two columns.
+  const [gap, strip] = pills > 3 ? [22, 152] : [28, 92]
+  const each = (width - strip - gap * 2) / 2
+  const tank: Box = { left, top: low, width: each, height: tall }
+  const odo: Box = { left: left + each + gap, top: low, width: each, height: 54 }
+  const turn = Math.min(each / 2, (tall - odo.height - 16) / 2)
+  return { left: free.left, top: free.top, clock, drum, tank, odo, wheel: { x: odo.left + each / 2, y: low + odo.height + 16 + turn, r: turn }, strip: { left: odo.left + each + gap, top: low, width: strip, height: tall } }
+}
+/** The same one under the other, for a small window of this width. */
+export function slimConsole(w: number) {
+  const r = Math.min(168, w / 2 - 6)
+  const clock = { x: w / 2, y: r + 6, r }
+  const drum: Box = { left: 0, top: clock.y + r + 50 + HEADING, width: w, height: 86 }
+  const gap = 20
+  const each = (w - gap) / 2
+  const low = drum.top + drum.height + 50 + HEADING
+  const tall = Math.min(each, 190) + 54 + 16
+  const odo: Box = { left: each + gap, top: low, width: each, height: 54 }
+  const turn = Math.min(each, 190) / 2
+  return { h: low + tall + 46, clock, drum, tank: { left: 0, top: low, width: each, height: tall } as Box, odo, wheel: { x: odo.left + each / 2, y: low + 70 + turn, r: turn } }
 }
 /** In 4 weeks: the rows over the bars, in the same columns. */
 export function weekPlaces(s: Stage) {
@@ -29,7 +50,4 @@ export function weekPlaces(s: Stage) {
 
 /** The first of some round numbers that is enough. */
 export const roomFor = (most: number, sizes: number[]) => sizes.find((s) => s >= most) ?? sizes.at(-1)!
-export const STEPS = [10_000, 15_000, 20_000, 30_000, 50_000, 100_000, 200_000]
 export const LITRES = [3000, 4000, 5000, 6000, 8000, 10_000, 20_000]
-/** Steps in one loop of the coil. */
-export const loopFor = (most: number) => (most <= 15_000 ? 500 : most <= 30_000 ? 1000 : most <= 50_000 ? 2000 : 5000)

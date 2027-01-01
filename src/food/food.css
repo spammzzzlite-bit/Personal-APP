@@ -476,6 +476,9 @@
   color: var(--on-desk);
   opacity: 0;
 }
+.again-hide {
+  right: 40px;
+}
 .again-spot:hover .again-change,
 .again-change:focus-visible {
   opacity: 1;

@@ -1,30 +1,580 @@
 /* Daily: weight, sleep, steps, water and what you take. What it shares with the other places is in health/desk.css and food/food.css. */
-/* The day as one line */
-.one-line {
+/* The console: one faceplate with a control for each thing. What is drawn is in machine.ts. */
+.the-console {
   transition:
     opacity 0.3s,
     transform 0.45s var(--ease);
 }
-.one-line[data-away] {
+.the-console[data-away] {
   opacity: 0;
-  transform: scaleY(0.94);
+  transform: scale(0.97);
 }
-.line-canvas {
+.console {
+  position: relative;
+  pointer-events: none;
+}
+.the-console > .console {
   position: absolute;
   top: 0;
   left: 0;
+}
+.console > section,
+.console > .console-note,
+.console-art,
+.console-arc {
+  position: absolute;
+}
+.console-art,
+.console-arc {
+  top: 0;
+  left: 0;
+  overflow: visible;
   pointer-events: none;
 }
-.line-field {
+.console > section {
+  z-index: 2;
+}
+.console > section:focus-within,
+.console > section:has([aria-expanded='true']) {
+  z-index: 6;
+}
+.console .figure-line > *,
+.console-note > * {
+  pointer-events: auto;
+}
+.console .figure-line > h2 {
+  pointer-events: none;
+}
+.the-console[data-away] .console * {
+  pointer-events: none;
+}
+.c-plate {
+  fill: url(#console-plate);
+  stroke: var(--edge);
+}
+.c-dish {
+  fill: url(#console-dish);
+}
+.c-edge,
+.c-glass {
+  stroke: var(--edge);
+}
+.c-glass {
+  fill: none;
+  stroke-width: 1.5;
+}
+.c-shadow {
+  fill: #000;
+  opacity: calc(var(--lift) * 0.45);
+  filter: blur(9px);
+}
+.c-well {
+  fill: var(--slot);
+}
+.c-shine {
+  fill: #fff;
+  opacity: 0.16;
+}
+.c-knurl {
+  stroke: var(--edge);
+  stroke-width: 1.2;
+  opacity: 0.8;
+}
+.c-track {
+  fill: none;
+  stroke: var(--slot);
+}
+.c-minor {
+  stroke: var(--mute);
+  stroke-width: 1;
+  opacity: 0.45;
+}
+.c-major {
+  stroke: var(--mute);
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+.c-word,
+.c-number {
+  fill: var(--mute);
+  font: 600 14px 'Instrument Sans Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.c-word.c-end {
+  font-size: 12.5px;
+  text-anchor: end;
+}
+.c-number {
+  fill: var(--on-desk);
+  font: 600 21px 'Bricolage Grotesque Variable', sans-serif;
+}
+.c-mid {
+  text-anchor: middle;
+}
+.c-digit {
+  fill: #f4f5f6;
+  font: 600 34px 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.c-night {
+  fill: none;
+  stroke: var(--m0);
+  stroke-linecap: round;
+}
+.c-wait {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 2;
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.c-habit {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.c-needle {
+  stroke: var(--m0);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.c-dot {
+  fill: var(--m0);
+}
+.c-aim {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  opacity: 0.65;
+}
+.c-jet {
+  fill: var(--water);
+}
+.c-skin {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-opacity: 0.55;
+}
+/* What you take hold of */
+.console-arc path {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: butt;
+  cursor: grab;
+  pointer-events: stroke;
+  touch-action: none;
+}
+.console-hand {
+  position: absolute;
+  top: -22px;
+  left: -22px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: grab;
+  pointer-events: none;
+  touch-action: none;
+}
+.console[data-live] .console-hand {
+  pointer-events: auto;
+}
+.console-hand::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 2px 7px rgb(0 0 0 / calc(var(--lift) + 0.08));
+  transition: inset 0.18s var(--ease);
+}
+.console-hand:hover::before,
+.console-hand:active::before {
+  inset: 1px;
+}
+.console-hand[data-waits]::before {
+  box-shadow: none;
+  outline: 1.5px dashed var(--mute);
+  outline-offset: -1px;
+}
+.console-hand svg {
+  position: relative;
+  fill: var(--on-desk);
+  stroke: none;
+}
+.console-hand .rays {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.console-drum,
+.console-tank,
+.console-wheel {
+  position: absolute;
+  outline-offset: 4px;
+}
+.console[data-live] :is(.console-drum, .console-tank, .console-wheel) {
+  pointer-events: auto;
+}
+.console-drum {
+  border-radius: 16px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.console-tank {
+  border-radius: 18px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.console-wheel {
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+.widening,
+.widening * {
+  cursor: ew-resize !important;
+}
+.console-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 18px;
+  margin: 0;
+  color: var(--mute);
+  font-size: 13.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.console-note.mid {
+  justify-content: center;
+  text-align: center;
+}
+.console-note .switch {
+  margin-top: 2px;
+}
+/* The night stands in the middle of its clock */
+.console > .console-sleep {
+  display: grid;
+  align-content: center;
+  height: 92px;
+}
+.console-sleep .figure-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+}
+.console-sleep .figure-line .big {
+  margin: 0;
+  text-align: center;
+}
+.console-sleep .figure-line .figure-aim {
+  display: none;
+}
+.console-sleep .figure-line .typing {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+}
+.console-sleep .figure-line .beside {
+  align-self: center;
+}
+/* What is poured stands at the foot of the tank */
+.console [aria-label='Water'] .pours {
+  position: absolute;
+  top: calc(62px + var(--tank) - 42px);
+  right: 9px;
+  left: 9px;
+}
+.console [aria-label='Water'] .pours .pour {
+  flex: 1;
+  height: 32px;
+  padding: 0;
+  background: color-mix(in oklab, var(--panel) 82%, transparent);
+}
+/* The number of the steps is the counter itself: you click it and type */
+.console-steps .figure-line {
+  display: block;
+  height: 100%;
+}
+.console [aria-label='Water'] .figure-line .figure-aim,
+.console-steps .figure-line .figure-aim {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.console-steps .figure-line .big,
+.console-steps .figure-line .typing {
+  position: absolute;
+  top: 62px;
+  left: 0;
+  width: 100%;
+  height: var(--odo);
+}
+.small-app .console .console-steps .figure-line button.big,
+.console-steps .figure-line button.big {
+  margin: 0;
+  border-radius: 11px;
+  background: none;
+  color: transparent;
+}
+.console-steps .figure-line button.big:not(:disabled):hover {
+  background: none;
+  box-shadow: 0 0 0 2px var(--edge);
+}
+.console-steps .figure-line .typing input.big {
+  position: static;
+  width: 100% !important;
+  max-width: none;
+  height: var(--odo);
+  margin: 0;
+  border-radius: 11px;
+}
+.console-steps .figure-line .typing > .quiet {
+  position: absolute;
+  top: -34px;
+  right: 0;
+}
+.figure-line .beside .console-trend {
+  display: block;
+}
+[aria-label='Steps'].console-steps > .figure-line .beside {
+  position: absolute;
+  top: 32px;
+  left: 0;
+  margin: 0;
+}
+.console-trend {
+  border-radius: 9px;
+  text-align: right;
+}
+.console-trend small {
+  display: block;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+.console-trend path {
+  fill: none;
+  stroke: var(--m0);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.console-trend circle {
+  fill: var(--desk);
+  stroke: var(--on-desk);
+  stroke-width: 2;
+}
+.console .console-trend svg {
+  display: block;
+  margin-left: auto;
+  overflow: visible;
+}
+
+/* What you take, in the strip it is pressed out of */
+.the-console > .strip {
   position: absolute;
   pointer-events: auto;
 }
-.one-line[data-away] .line-field {
-  pointer-events: none;
+.the-console > .strip:not(:has(.row-editor)) {
+  z-index: 1;
 }
-.line-field > section {
+.strip-head {
+  display: grid;
+  align-content: start;
+  height: 62px;
+}
+.strip-head h2 {
+  margin: 0;
+  color: var(--mute);
+  font: 600 14.5px/20px 'Instrument Sans Variable', sans-serif;
+}
+.strip-head b {
+  color: var(--on-desk);
+  font: 650 24px/38px 'Bricolage Grotesque Variable', sans-serif;
+  white-space: nowrap;
+}
+.strip-card {
+  display: grid;
+  grid-auto-rows: minmax(54px, 1fr);
+  overflow: hidden auto;
+  scrollbar-width: none;
+  padding: 4px;
+  border-radius: 16px;
+  background: linear-gradient(115deg, var(--panel), var(--slot) 55%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.strip-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border-radius: 12px;
+}
+.strip-card[data-tight] .blister {
+  width: 46px;
+  height: 32px;
+}
+.strip-card[data-tight] .strip-cell {
+  gap: 0;
+}
+.strip-cell:not(:disabled):hover {
+  background: var(--slot);
+}
+.blister {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 54px;
+  height: 42px;
+  border-radius: 21px;
+  background: radial-gradient(ellipse at 35% 25%, color-mix(in oklab, #fff 42%, var(--panel)), var(--slot) 70%);
+  box-shadow:
+    inset 0 -3px 6px rgb(0 0 0 / calc(var(--lift) * 0.5)),
+    0 2px 5px rgb(0 0 0 / calc(var(--lift) * 0.6));
+  transition: box-shadow 0.2s;
+}
+.blister > svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.42s cubic-bezier(0.2, 0.7, 0.3, 1),
+    opacity 0.3s 0.1s;
+}
+.strip-cell:not(:disabled):active .blister > svg:last-child {
+  transform: translateY(3px) scale(0.94);
+  transition-duration: 0.08s;
+}
+.blister .foil {
+  fill: var(--desk);
+  stroke: var(--edge);
+  stroke-width: 1.2;
+  opacity: 0;
+  transform: scale(0.3);
+}
+.strip-cell[data-taken] .blister {
+  background: var(--slot);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.strip-cell[data-taken] .foil {
+  opacity: 1;
+  transform: none;
+}
+.strip-cell[data-taken] .blister > svg:last-child {
+  opacity: 0;
+  transform: translate(26px, 46px) rotate(150deg);
+}
+.strip-name {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--on-desk);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-cell[data-taken] .strip-name {
+  color: var(--mute);
+}
+.strip[data-changing] .strip-cell:not(:disabled) {
+  outline: 1.5px dashed var(--edge);
+  outline-offset: -3px;
+}
+.strip-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.strip-acts .pour {
+  flex: 1;
+  height: 30px;
+  padding: 0;
+  font-size: 13px;
+}
+.strip-acts [data-took-all] {
+  flex: 1 0 100%;
+}
+.strip-none {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 16px 8px;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1.5px var(--edge);
+  color: var(--on-desk);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  white-space: normal;
+}
+.strip-none i {
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 500;
+}
+.the-console > .strip .row-editor {
   position: absolute;
+  top: 62px;
+  right: calc(100% + 12px);
+  width: 384px;
+  margin: 0;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
 }
+.strip[data-small] {
+  padding: 10px 0 12px;
+}
+.strip[data-small] .strip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+}
+.strip[data-small] .strip-head b {
+  flex: 1;
+  font-size: 19px;
+}
+.strip[data-small] .strip-card {
+  grid-auto-rows: 86px;
+}
+.strip[data-small] .strip-acts .pour {
+  height: 44px;
+  font-size: 14px;
+}
+.strip[data-small] .strip-head .pour {
+  height: 40px;
+}
+.strip[data-small] .strip-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 [aria-label='Sleep'] > .figure-line .big,
 [aria-label='Sleep'] > .figure-line .typing {
   grid-row: 2;
@@ -133,7 +683,7 @@
   grid-template-columns: auto 1fr;
 }
 [aria-label='Sleep'] > .figure-line .beside,
-[aria-label='Steps'] > .figure-line .beside {
+[aria-label='Steps']:not(.console-steps) > .figure-line .beside {
   justify-self: start;
   margin-left: 12px;
 }
@@ -153,113 +703,6 @@
   font-size: 13.5px;
   line-height: 18px;
   white-space: nowrap;
-}
-.hours,
-.miles {
-  position: absolute;
-  right: 0;
-  left: 0;
-  pointer-events: none;
-}
-.hours i,
-.miles i {
-  position: absolute;
-  color: var(--mute);
-  font-size: 12px;
-  font-weight: 600;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  line-height: 14px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-/* Where your nights usually begin and end */
-.hours b {
-  position: absolute;
-  top: 19px;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--on-desk);
-  opacity: 0.1;
-}
-.night-draw {
-  position: absolute;
-  right: 0;
-  left: 0;
-  cursor: crosshair;
-  touch-action: none;
-}
-.night-draw[data-off] {
-  pointer-events: none;
-}
-.night-belly {
-  position: absolute;
-  overflow: visible;
-  pointer-events: none;
-}
-.night-belly path {
-  fill: none;
-  stroke: transparent;
-  stroke-width: 34;
-  cursor: grab;
-  pointer-events: stroke;
-  touch-action: none;
-}
-.grip {
-  position: absolute;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border-radius: 50%;
-  outline-offset: -6px;
-  touch-action: none;
-}
-.grip.across,
-.widening,
-.widening * {
-  cursor: ew-resize !important;
-}
-.grip.up,
-.scale-grip {
-  cursor: ns-resize;
-}
-.grip::before {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--on-desk);
-  opacity: 0;
-  transform: scale(0.5);
-  transition:
-    opacity 0.15s,
-    transform 0.2s var(--ease);
-}
-.grip:hover::before,
-.line-field[data-held] .grip:active::before {
-  opacity: 0.16;
-  transform: none;
-}
-.scale-grip,
-.trend-look,
-.coil-grip,
-.glass {
-  position: absolute;
-  touch-action: none;
-}
-.trend-look {
-  cursor: pointer;
-}
-.coil-grip {
-  cursor: ew-resize;
-}
-.glass {
-  border-radius: 6px 6px 24px 24px;
-  cursor: ns-resize;
-}
-[data-off].coil-grip,
-[data-off].glass {
-  cursor: default;
 }
 .pours {
   display: flex;
@@ -282,34 +725,17 @@
   font-size: 13.5px;
 }
 
-.at-hand {
-  font-style: normal;
-  position: absolute;
-  z-index: 3;
-  padding: 3px 9px;
-  border-radius: 7px;
-  background: var(--on-desk);
-  color: var(--desk);
-  font-size: 14px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  line-height: 20px;
-  white-space: nowrap;
-  transform: translate(-50%, calc(-100% - 20px));
-  pointer-events: none;
-}
-.at-hand[data-side] {
-  transform: translateY(-50%);
-}
 .trip {
-  overflow: hidden;
+  display: flex;
   align-items: center;
+  gap: 12px;
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
 }
 .trip > i {
-  min-width: 0;
-  flex: 0 1 130px;
-  height: 3px;
-  margin-left: -6px;
+  flex: 1;
+  height: 4px;
   overflow: hidden;
   border-radius: 2px;
   background: var(--edge);
@@ -347,120 +773,6 @@
 }
 
 
-/* What you take, as pills beside the glass */
-.pill-list {
-  display: flex;
-  flex: 0 1 auto !important;
-  flex-direction: column;
-  min-height: 0;
-  margin-top: 16px;
-}
-.pill-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-}
-.pill-head h2 {
-  flex: 1;
-  margin: 0;
-  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
-}
-.pill-head h2 span {
-  margin-left: 9px;
-  color: var(--mute);
-  font-weight: 500;
-}
-.pill-head .pour {
-  height: 30px;
-  font-size: 14px;
-}
-.pill-head .add {
-  width: 30px;
-  padding: 0;
-  font-size: 18px;
-  line-height: 28px;
-}
-.pill-list ul {
-  flex: 0 1 auto;
-  min-height: 0;
-  margin: 4px -8px 0;
-  padding: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
-  list-style: none;
-}
-.pill-list li {
-  position: relative;
-}
-.pill-take {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  height: var(--tall, 40px);
-  padding: 0 12px 0 6px;
-  border-radius: 11px;
-  color: var(--on-desk);
-  text-align: left;
-  touch-action: none;
-}
-.pill-take:not(:disabled) {
-  cursor: grab;
-}
-.pill-take:not(:disabled):hover {
-  background: var(--slot);
-}
-.pill-take b {
-  flex: 1;
-  overflow: hidden;
-  font-size: 15.5px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.pill-take > span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--mute);
-  font-size: 14px;
-  white-space: nowrap;
-  transition: transform 0.18s var(--ease);
-}
-.pill-list li:hover .pill-edit ~ *,
-.pill-list li:has(.pill-edit):hover .pill-take > span:last-child {
-  transform: translateX(-26px);
-}
-/* The dent it lies in. It stays when the pill is in the glass. */
-.seat {
-  position: relative;
-  flex: none;
-  width: 42px;
-  height: min(30px, calc(var(--tall, 40px) - 4px));
-  border-radius: 15px;
-  background: var(--slot);
-  box-shadow: inset 0 1px 3px rgb(0 0 0 / var(--lift));
-}
-.pill-take:hover .seat {
-  background: var(--panel);
-}
-.seat svg {
-  position: absolute;
-  top: calc(50% - 15px);
-  left: 2px;
-  transition: transform 0.3s var(--ease);
-}
-.pill-take:not(:disabled):hover .seat svg {
-  transform: rotate(-14deg) translateY(-2px);
-}
-[data-taken] .seat svg,
-[data-held] .seat svg {
-  opacity: 0;
-  transform: scale(0.6);
-  transition: none;
-}
 .pill-tint {
   fill: var(--tint);
   stroke: var(--mute);
@@ -484,51 +796,6 @@
 }
 .pill-shine[data-stroke] {
   stroke: #fff;
-}
-.pill-tick {
-  flex: none;
-  fill: none;
-  stroke: var(--on-desk);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pill-edit {
-  position: absolute;
-  top: calc((var(--tall, 40px) - min(30px, var(--tall, 40px))) / 2);
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: min(30px, var(--tall, 40px));
-  border-radius: 8px;
-  color: var(--mute);
-  opacity: 0;
-}
-.pill-edit svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-li:hover > .pill-edit,
-.pill-edit:focus-visible {
-  opacity: 1;
-}
-.pill-edit:hover {
-  background: var(--panel);
-  color: var(--on-desk);
-}
-.pill-list .line-note {
-  position: static;
-  margin-top: 6px;
-  font-size: 15px;
-}
-.pill-flying {
-  position: absolute;
-  z-index: 9;
-  margin: -15px 0 0 -19px;
-  pointer-events: none;
 }
 .row-editor {
   display: flex;

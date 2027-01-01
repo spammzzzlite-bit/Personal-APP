@@ -1,5 +1,6 @@
-import type { Meal, Usual } from '../data/format'
+import type { Meal, Setting, Usual } from '../data/format'
 import { addDays, daysBetween, LAST } from '../data/dates'
+import { hash } from './hidden'
 import { mealParts } from '../day/parts'
 import { minutesOf, timeOf } from '../health/workouts'
 import { isOpen, mealsOn, type Ready } from './meals'
@@ -13,21 +14,32 @@ export const slotOf = (time: string): SlotId => (slots.find((s) => minutesOf(tim
 export interface Offer extends Ready {
   time: string
 }
-const BACK = 60
+/** A meal is one you have often once it was there on this many different days of the last four weeks. One kept as a usual meal is pinned: it needs no days. */
+export const OFTEN = 3
+const BACK = 28
 const middle = (times: string[]) => times.sort()[Math.floor(times.length / 2)]
 export const sameMeal = (m: Meal, r: Pick<Ready, 'name' | 'usual'>) => (!!r.usual && m.usual === r.usual) || m.name.toLowerCase() === r.name.toLowerCase()
 
-/** What you usually have in each, the most usual first. What is logged today doesn't change the order, so nothing moves under your hand. */
-export function offersFor(usuals: Usual[], meals: Meal[], today: string): Record<string, Offer[]> {
+/** The choice that a meal isn't offered any more, and the meals it was made for. Its name still finds it. */
+export const hideOf = (r: Pick<Ready, 'name'>) => `no-offer-${hash(r.name.toLowerCase())}`
+export const hiddenIn = (settings: Setting[]) => new Set(settings.filter((s) => s.id.startsWith('no-offer-') && s.value).map((s) => s.value.toLowerCase()))
+
+/** What you usually have in each, the most usual first: what you pinned, and what you had on enough different days. What was there once is no habit. What is logged today doesn't change the order, so nothing moves under your hand. */
+export function offersFor(usuals: Usual[], meals: Meal[], today: string, hidden: ReadonlySet<string> = new Set()): Record<string, Offer[]> {
   const from = addDays(today, -BACK)
   const own = new Map(usuals.map((u) => [u.id, u]))
+  // One that was logged before it was pinned is the same meal.
+  const named = new Map(usuals.map((u) => [u.name.toLowerCase(), u]))
   const found: Record<string, Map<string, { offer: Offer; times: string[]; last: string; score: number }>> = Object.fromEntries(slots.map((s) => [s.id, new Map()]))
-  const had = new Set<string>()
+  const last = new Map<string, Meal>()
+  /** The days each was there, whenever it was. */
+  const days = new Map<string, Set<string>>()
   for (const m of meals) {
-    const usual = m.usual ? own.get(m.usual) : undefined
-    if (usual) had.add(usual.id)
+    const usual = (m.usual ? own.get(m.usual) : undefined) ?? named.get(m.name.toLowerCase())
+    if (usual && m.date <= today && (last.get(usual.id)?.date ?? '') <= m.date) last.set(usual.id, m)
     if (m.date <= from || m.date > today || isOpen(m.foods)) continue
     const key = usual ? usual.id : m.name.toLowerCase()
+    days.set(key, (days.get(key) ?? new Set()).add(m.date))
     const list = found[slotOf(m.time)]
     const at = m.date + m.time
     const weight = m.date === today ? 0.001 : 0.97 ** daysBetween(m.date, today)
@@ -44,11 +56,12 @@ export function offersFor(usuals: Usual[], meals: Meal[], today: string): Record
       if (!usual) now.offer = { ...now.offer, name: m.name, foods: m.foods }
     }
   }
-  // One you never logged could be for any of them.
-  const never = usuals.filter((u) => !had.has(u.id))
+  const isOne = (o: Offer) => !hidden.has(o.name.toLowerCase()) && (!!o.usual || days.get(o.key)!.size >= OFTEN)
+  // A pinned one that wasn't there lately keeps its row. One you never logged could be for any of them.
+  const rest = usuals.filter((u) => !days.has(u.id) && !hidden.has(u.name.toLowerCase())).map((u) => ({ u, was: last.get(u.id) }))
   return Object.fromEntries(slots.map((s) => [s.id, [
-    ...[...found[s.id].values()].sort((a, b) => b.score - a.score || b.last.localeCompare(a.last)).map(({ offer, times }) => ({ ...offer, time: middle(times) })),
-    ...never.map((u) => ({ key: u.id, name: u.name, foods: u.foods, usual: u.id, time: timeOf(s.at * 60) })),
+    ...[...found[s.id].values()].filter((f) => isOne(f.offer)).sort((a, b) => b.score - a.score || b.last.localeCompare(a.last)).map(({ offer, times }) => ({ ...offer, time: middle(times) })),
+    ...rest.filter(({ was }) => !was || slotOf(was.time) === s.id).map(({ u, was }) => ({ key: u.id, name: u.name, foods: u.foods, usual: u.id, time: was?.time ?? timeOf(s.at * 60) })),
   ]]))
 }
 

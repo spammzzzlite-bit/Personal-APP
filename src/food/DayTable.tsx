@@ -134,6 +134,7 @@ export function DayTable({ stage, food, hour, here }: { stage: Stage; food: Food
                     <span><b>{offer.name}</b><small><i>{portionText(offer.name, offer.foods)}</i><u>{howMuch(offer.foods, lens)}</u></small></span>
                   </button>
                   {!row.ahead && <button type="button" className="again-change" aria-label={`Change ${offer.name} before logging it`} title="Change it first" {...still} onClick={() => food.prepare(offer, offer.time)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>}
+                  {!row.ahead && <button type="button" className="again-change again-hide" aria-label={`Don’t offer ${offer.name} any more`} title="Don’t offer it any more" {...still} onClick={() => food.hide(offer)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>}
                 </span>
               )
             })}

@@ -1552,7 +1552,7 @@
 }
 .s-usual .again {
   height: 60px;
-  padding-right: 54px;
+  padding-right: 96px;
 }
 .s-usual .again:disabled {
   height: 44px;
@@ -1560,6 +1560,10 @@
 .s-usual .again b {
   font-size: 16.5px;
   line-height: 20px;
+}
+/* Two beside each other: change it, and don't offer it. */
+.s-usual .again-hide.again-hide {
+  right: 48px;
 }
 .s-usual .again-change {
   top: 8px;
@@ -1752,212 +1756,94 @@
   font-size: 15px;
 }
 
-/* Daily: one line down the page */
-.s-thread {
-  margin: 18px calc(var(--gap) * -1) 10px;
+/* Daily: the console, one control under the other */
+.small-app .console {
+  margin: 14px 0 6px;
 }
-.s-part-of {
-  display: flex;
-  margin-bottom: 4px;
+.small-app .console .figure-line {
+  display: grid;
+  gap: 0;
+  align-items: baseline;
+  height: 62px;
+  min-height: 0;
 }
-.s-number {
-  flex: none;
-  box-sizing: border-box;
-  width: var(--words);
-  padding-left: var(--gap);
+.small-app .console .figure-line h2 {
+  width: auto;
+  color: var(--mute);
+  font-size: 14px;
 }
-/* The line comes down between the words and the drawings, out of the one line above, and ends in the coil */
-.s-part-of .s-draw::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: -4px;
-  left: 7.7px;
-  width: 2.6px;
-  background: var(--m0);
-}
-.s-part-of:first-child .s-draw::before {
-  top: -18px;
-}
-.s-part-of:last-child .s-draw::before {
-  display: none;
-}
-.small-app .s-part-of .figure-line {
-  display: block;
-  height: auto;
+.small-app .console .figure-line .beside {
   margin: 0;
 }
-.small-app .s-part-of .figure-line .big {
-  height: 34px;
-  margin-left: -6px;
-  padding: 0 6px;
-  background-color: transparent;
+.small-app .console .figure-line .big {
+  height: 38px;
   min-width: 0;
+  background-color: transparent;
+  font-size: 27px;
+  line-height: 38px;
+}
+.small-app .console .figure-line button.big[data-none] {
+  width: auto;
+  margin: 0 0 0 -8px;
+  line-height: 38px;
   text-align: left;
-  font-size: 23px;
-  line-height: 34px;
 }
-.small-app .s-part-of .figure-line .typing {
-  position: relative;
-  z-index: 3;
-  width: max-content;
+.small-app .console .figure-line .typing .quiet {
+  height: 30px;
 }
-.small-app .s-part-of .times {
-  font-size: 13px;
-  white-space: nowrap;
-}
-.small-app .s-part-of .pours .pour {
-  height: 34px;
-  padding: 0 9px;
-}
-/* What is usual stands under its drawing, and a target beside the name */
-.small-app .headline .s-part-of .s-note {
-  margin: 0;
-  padding-left: 26px;
-  font-size: 13px;
-  line-height: 18px;
-}
-.s-number {
-  position: relative;
-}
-.s-number > .aim {
-  position: absolute;
-  top: -3px;
-  right: 4px;
-}
-.s-number > .aim .quiet {
+.small-app .console .figure-aim .quiet {
   height: 26px;
+  margin: 0;
+  padding: 0;
   font-size: 12.5px;
 }
-.s-maybe.wet {
-  stroke: var(--water);
+.small-app .console .times {
+  font-size: 14px;
 }
-.s-draw {
-  position: relative;
+.small-app .console .console-sleep .figure-line {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  align-items: center;
+  height: auto;
 }
-.s-draw svg {
+.small-app .console .console-sleep .figure-line .big {
+  margin: 0;
+  text-align: center;
+}
+.small-app .console .console-steps .figure-line {
   display: block;
-  overflow: visible;
+  height: 100%;
 }
-.s-draw text {
-  fill: var(--mute);
-  font: 600 12px 'Instrument Sans Variable', sans-serif;
+.small-app .console .console-steps .figure-line :is(.big, .typing) {
+  height: var(--odo);
 }
-.s-red,
-.s-blue,
-.s-faint,
-.s-maybe,
-.s-hair,
-.s-aim,
-.s-hang,
-.s-glass {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.small-app .console [aria-label='Water'] .pours {
+  top: calc(62px + var(--tank) - 52px);
+  gap: 6px;
 }
-.s-red {
-  stroke: var(--m0);
-  stroke-width: 2.6;
+.small-app .console [aria-label='Water'] .pours .pour {
+  height: 44px;
+  padding: 0;
 }
-.s-red[data-none] {
-  opacity: 0.35;
-}
-.s-blue {
-  stroke: var(--water-deep);
-  stroke-width: 2.6;
-}
-.s-pool {
-  fill: var(--water);
-  opacity: 0.75;
-}
-.s-glass {
-  stroke: var(--edge);
-  stroke-width: 1.4;
-}
-.s-faint {
-  stroke: var(--edge);
-  stroke-width: 1;
-  opacity: 0.7;
-}
-.s-maybe {
-  stroke: var(--on-desk);
-  stroke-width: 1.8;
-  stroke-dasharray: 2 6;
-}
-.s-hair {
-  stroke: var(--rule);
-  stroke-width: 1;
-}
-.s-fall {
-  stroke: var(--edge);
-  stroke-width: 1;
-}
-.s-aim {
-  stroke: var(--on-desk);
-  stroke-width: 1.4;
-  stroke-dasharray: 5 5;
-  opacity: 0.6;
-}
-.s-ink {
-  fill: var(--on-desk);
-}
-.s-draw text.on-water {
-  fill: var(--on-desk);
-}
-.s-knob {
-  position: absolute;
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
-  border-radius: 50%;
-  cursor: ns-resize;
-  touch-action: none;
-}
-.s-knob[data-along] {
-  cursor: ew-resize;
-}
-.s-knob i {
-  position: absolute;
-  top: 15px;
-  left: 15px;
-  width: 18px;
-  height: 18px;
-  border: 2.6px solid var(--on-desk);
-  border-radius: 50%;
-  background: var(--desk);
-}
-.s-knob[data-water] i {
-  top: 18px;
-  left: 6px;
-  width: 36px;
-  height: 12px;
-  border-radius: 6px;
-}
-.s-knob:hover i,
-.s-knob:active i {
-  background: var(--on-desk);
-}
-.s-knob .s-hand {
-  bottom: calc(100% - 8px);
-}
-.s-knob:not([data-along]):not([data-water]) .s-hand {
-  right: 100%;
-  bottom: 9px;
-  left: auto;
-  transform: none;
-}
-.s-draw > .s-hand {
-  bottom: auto;
-  transform: translate(-50%, -50%);
-}
-.s-draw-night {
-  position: absolute;
-  top: 0;
+.small-app .console [aria-label='Water'] .aim .drop,
+.small-app .console [aria-label='Weight'] .aim .drop,
+.small-app .console [aria-label='Steps'] .aim .drop {
   right: 0;
-  left: 26px;
-  height: 78px;
-  cursor: crosshair;
-  touch-action: pan-y;
+  left: auto;
+  max-width: calc(100vw - 32px);
+}
+.small-app .console [aria-label='Water'] .aim .drop {
+  right: auto;
+  left: -96px;
+}
+.small-app .console .console-note {
+  flex-wrap: wrap;
+  font-size: 13px;
+  white-space: normal;
+}
+.small-app .console .console-note .act {
+  height: 36px;
 }
 .s-daily .row-editor {
   margin-top: 16px;
@@ -3023,9 +2909,97 @@
   .s-lenses button b {
     font-size: 15.5px;
   }
-  .s-part-of .pours .pour:nth-child(3) {
-    display: none;
-  }
+}
+
+/* The frame: what you pull in a drawing, in College too */
+.s-draw {
+  position: relative;
+}
+.s-draw svg {
+  display: block;
+  overflow: visible;
+}
+.s-draw text {
+  fill: var(--mute);
+  font: 600 12px 'Instrument Sans Variable', sans-serif;
+}
+.s-red,
+.s-blue,
+.s-faint,
+.s-maybe,
+.s-hair,
+.s-aim,
+.s-hang,
+.s-glass {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.s-red {
+  stroke: var(--m0);
+  stroke-width: 2.6;
+}
+.s-red[data-none] {
+  opacity: 0.35;
+}
+.s-faint {
+  stroke: var(--edge);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.s-maybe {
+  stroke: var(--on-desk);
+  stroke-width: 1.8;
+  stroke-dasharray: 2 6;
+}
+.s-hair {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.s-aim {
+  stroke: var(--on-desk);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 5;
+  opacity: 0.6;
+}
+.s-knob {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.s-knob[data-along] {
+  cursor: ew-resize;
+}
+.s-knob i {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  width: 18px;
+  height: 18px;
+  border: 2.6px solid var(--on-desk);
+  border-radius: 50%;
+  background: var(--desk);
+}
+.s-knob:hover i,
+.s-knob:active i {
+  background: var(--on-desk);
+}
+.s-knob .s-hand {
+  bottom: calc(100% - 8px);
+}
+.s-knob:not([data-along]):not([data-water]) .s-hand {
+  right: 100%;
+  bottom: 9px;
+  left: auto;
+  transform: none;
+}
+.s-draw > .s-hand {
+  bottom: auto;
+  transform: translate(-50%, -50%);
 }
 
 /* College has its letters right under its head, and Daily room above its line. */

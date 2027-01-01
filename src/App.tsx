@@ -542,7 +542,7 @@ export function App() {
               of={{
                 gym: <GymWorld stage={stage} gym={gym} />,
                 food: <FoodWorld stage={stage} food={food} hour={day.hour} active={inside === 'food'} here={() => open.health.get() * at.food.get()} />,
-                daily: <DailyWorld stage={stage} habits={daily} hour={day.hour} />,
+                daily: <DailyWorld stage={stage} habits={daily} />,
                 wall: <WallWorld stage={stage} wall={wall} active={inside === 'wall'} />,
               }}
             /></>

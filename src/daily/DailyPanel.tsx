@@ -13,10 +13,10 @@ import { amountText } from '../supplements/kinds'
 import { dayIn } from '../todos/when'
 import { doesText } from './apart'
 import { partName, type Part } from './line'
-import { PillList } from './PillList'
 import { EVENING, inWords, NONE_OF, questionOf } from './asks'
 import { longText, shortAt, spanText } from './sleep'
 import { mlText, placeOf, type Habits } from './useHabits'
+import { kmText } from '../steps/walks'
 import { valueIn, weightText } from '../weight/trend'
 
 interface Props {
@@ -62,7 +62,7 @@ export function DailyPanel({ stage, habits, title, onBackups, onOpen }: Props) {
           </div>
           {open.length > 0 && !asking && !trouble && <p className="parts-note">Only the words of {open.length > 1 ? 'these meals' : 'this meal'} go to Claude. Then you check, and log.</p>}
         </>
-      ) : <>{habits.blank && <First habits={habits} />}<PillList habits={habits} />{!habits.editing && habits.list.length < 7 && <Others habits={habits} onOpen={onOpen} />}</>}
+      ) : <>{habits.blank && <First habits={habits} />}<Others habits={habits} onOpen={onOpen} /><Trip habits={habits} /></>}
       </>}
     </div>
   )
@@ -125,7 +125,7 @@ export function Below({ habits, brief }: { habits: Habits; /** On a small window
   const field = hand === ask
   return (
     <>
-      {!brief && <p>{text ? 'Or everything of today in one line.' : field ? (trying ? 'Enter keeps it.' : 'Type it, or up and down from your usual.') : ask === 'supplements' ? 'Or click the ones you took.' : ask === 'sleep' && !says ? 'Just type the hours.' : ask === 'sleep' ? 'The dots are your usual night. Pull, or write 1 to 9.' : ask === 'weight' ? 'Type it. The ring is only where your line is.' : 'Type it, or pull it. The dashes are only your usual.'}</p>}
+      {!brief && <p>{text ? 'Or everything of today in one line.' : field ? (trying ? 'Enter keeps it.' : 'Type it, or up and down from your usual.') : ask === 'supplements' ? 'Or click the ones you took.' : ask === 'sleep' && !says ? 'Just type the hours.' : ask === 'sleep' ? 'The dashes are your usual night. Turn it, or write 1 to 9.' : ask === 'weight' ? 'Type it, or flick the drum. The dashes are only where your line is.' : 'Type it, or pull it. The dashes are only your usual.'}</p>}
       <div className="acts asked">
         {says && !(field && trying) && <button type="button" className={ask === 'sleep' || ask === 'supplements' ? 'solid' : 'act'} {...still} onClick={habits.keepAsked}>{says}{!text && <kbd>Enter</kbd>}</button>}
         {usual && !field && <button type="button" className="act" {...still} onClick={habits.asUsual}>As usual, {usual}</button>}
@@ -139,7 +139,7 @@ const TRIES = ['slept 1 to 9', '72.4 kg', '6000 steps', '1.5 l water', 'push day
 /** Before anything was written down: lines to begin with. A click writes one, and nothing is saved yet. */
 export const First = ({ habits }: { habits: Habits }) => (
   <div className="daily-first empty-tries">
-    <p>Write one of these, or all of them. The line beside it then hangs, dips and winds like your own day.</p>
+    <p>Write one of these, or all of them. Everything beside it can also be turned, pulled and pressed.</p>
     {TRIES.map((t) => <button key={t} type="button" {...still} onClick={() => { habits.write(habits.text.trim() ? `${habits.text}, ${t}` : t); document.querySelector<HTMLElement>('[data-line]')?.focus({ preventScroll: true }) }}>{t}</button>)}
   </div>
 )
@@ -171,6 +171,16 @@ export function PartRow({ part: p, habits }: { part: Part; habits: Habits }) {
   )
 }
 
+/** Your steps, as a real walk far away. */
+function Trip({ habits: { trip: { now, km, done } } }: { habits: Habits }) {
+  if (!(now && km > 0) && !done.length) return null
+  return (
+    <div className="others">
+      <h2>Your long walk</h2>
+      {now ? <div className="trip"><span>{now.name}</span><i><i style={{ width: `${Math.min(100, (km / now.km) * 100)}%` }} /></i><span>{kmText(km)} of {kmText(now.km)} km</span></div> : <p>Every long walk, end to end.</p>}
+    </div>
+  )
+}
 /** What the day holds in the other places. A click goes there. What isn't there isn't mentioned. */
 function Others({ habits, onOpen }: { habits: Habits; onOpen: Props['onOpen'] }) {
   const { store, day } = habits

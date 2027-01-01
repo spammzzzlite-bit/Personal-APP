@@ -6,7 +6,7 @@ import { Empty } from '../desk/kit'
 import { wide } from '../money/flight'
 import { clamp } from '../motion'
 import { settling, widths } from './narrow'
-import { Knob } from './SmallDaily'
+import { Knob } from './Knob'
 import { pageWidth } from './touch'
 
 const [AXIS, END, TOP, HEIGHT, BELOW] = [20, 36, 34, 236, 24]

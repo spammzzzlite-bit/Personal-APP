@@ -120,6 +120,7 @@ function TheRows({ food }: { food: FoodState }) {
             <span key={o.key} className="s-usual">
               <button type="button" className="again" disabled={r.ahead} aria-label={`Log ${o.name}, ${kcalText(o.foods)}`} {...still} onClick={() => food.logAgain(o, { date: day, slot: r.id, at: o.time })}><span><b>{o.name}</b><small><i>{portionText(o.name, o.foods)}</i><u>{howMuch(o.foods, lens)}</u></small></span></button>
               {!r.ahead && <button type="button" className="again-change" aria-label={`Change ${o.name} before logging it`} {...still} onClick={() => food.prepare(o, o.time)}><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10L2.6 7.6L8.4 1.8L10.2 3.6L4.4 9.4Z" /></svg></button>}
+              {!r.ahead && <button type="button" className="again-change again-hide" aria-label={`Don’t offer ${o.name} any more`} {...still} onClick={() => food.hide(o)}><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2L10 10M10 2L2 10" /></svg></button>}
             </span>
           ))}
         </section>

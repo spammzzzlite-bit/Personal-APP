@@ -29,7 +29,8 @@ it('no sum hides it', () => {
 })
 it('it is never offered again as if its numbers were known', () => {
   expect(fitting('poha', [], [kept])).toEqual([])
-  expect(Object.values(offersFor([], [kept, lunch], '2026-12-18')).flat().map((o) => o.name)).toEqual(['Rice'])
+  const often = (m: Meal) => ['15', '16', '17'].map((d) => ({ ...m, id: `${m.id}-${d}`, date: `2026-12-${d}` }))
+  expect(Object.values(offersFor([], [...often(kept), ...often(lunch)], '2026-12-18')).flat().map((o) => o.name)).toEqual(['Rice'])
   const [p] = readLine('poha and chai', { supplements: [], usuals: [], meals: [kept], workouts: [], unit: 'kg', usual: null, latest: 900, has: { steps: 0, water: 0 } })
   expect(p).toMatchObject({ is: 'meal', ready: null })
 })

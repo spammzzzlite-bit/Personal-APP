@@ -331,8 +331,8 @@ export function Table({ food }: { food: FoodState }) {
       )}
       {food.trouble ? <p className="lift-hint" role="alert">{food.trouble}</p> : !asking && (
         <div className="table-foot">
-          {usual && same ? <button type="button" className="quiet" onClick={() => food.unkeep(usual)}>Not a usual meal any more</button> : (
-            <label className="usual"><input type="checkbox" checked={draft.keep} onChange={(e) => food.adjust({ keep: e.target.checked })} /><i />{usual ? 'Change the usual meal too' : 'Keep as a usual meal'}</label>
+          {usual && same ? <button type="button" className="quiet" onClick={() => food.unkeep(usual)}>Unpin: offer it only when you have it often</button> : (
+            <label className="usual"><input type="checkbox" checked={draft.keep} onChange={(e) => food.adjust({ keep: e.target.checked })} /><i />{usual ? 'Change the pinned one too' : 'Pin it: always offer this meal'}</label>
           )}
         </div>
       )}

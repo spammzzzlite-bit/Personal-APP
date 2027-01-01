@@ -1,5 +1,16 @@
 # Progress
 
+## Daily as a console, 1 January 2027
+
+He asked for a Daily that feels like a niche product you pay for, and picked "Console" from five clickable drafts. On the branch `claude/project-thread-dbmyrz` until he says yes to `main`.
+
+| Part | State |
+| --- | --- |
+| Clock, drum, tank, wheel and strip, laptop and phone, day and night, empty and full | Done. Every control used by script on the real pages, saved and taken back, looked at in pictures |
+| Only meals had on 3 days in 4 weeks, or pinned, are offered; × takes one away | Done, tested |
+
+Not tried: how it moves and feels under a real finger or mouse. Offered and not picked, so not built: a tracker of his own, clicks and buzz, a phone widget, a Sunday picture.
+
 ## The phone, 1 January 2027
 
 On `main` since 1 January 2027, evening. How it works stands in `CLAUDE.md` ("The phone and the online copy").

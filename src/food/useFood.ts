@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import type { Aim, Count, Food, Meal, Target, Usual } from '../data/format'
 import { LIMITS, MOST } from '../data/format'
 import { minutesNow } from '../data/dates'
-import { remove as removeOne, removeMeal, removeUsual, save as saveOne, saveMeal, saveUsual, useStore } from '../data/store'
+import { setChoice, remove as removeOne, removeMeal, removeUsual, save as saveOne, saveMeal, saveUsual, useStore } from '../data/store'
 import { byTab, useDays, useToday } from '../health/useDays'
 import { sayingOn, useUndo } from '../health/useUndo'
 import { latestStart, minutesOf, NIGHT, timeOf } from '../health/workouts'
@@ -20,7 +20,7 @@ import { portionOf, type Known } from './portions'
 import type { Photo } from './photo'
 import { gapsText, withRest } from './given'
 import { isChar, keyDid, Letters, lineDone, intoField } from '../words/letters'
-import { offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
+import { hiddenIn, hideOf, offersFor, sameMeal, slotOf, slots, type Offer, type SlotId } from './slots'
 
 /** What you are writing down, or looking into, and is not saved like this yet. */
 export interface Draft {
@@ -102,6 +102,8 @@ export function timeFor(meals: Meal[], date: string, today: string, { slot, r, a
 export function useFood() {
   const store = useStore()
   const { meals, usuals, targets } = store
+  /** The meals you don't want offered. */
+  const hidden = useMemo(() => hiddenIn(store.settings), [store.settings])
   const today = useToday()
   const [draft, showDraft] = useState<Draft | null>(null)
   const { day, pinned, setPinned, hovered, setHovered, back, setBack } = useDays(today, draft?.date)
@@ -437,14 +439,16 @@ export function useFood() {
     const about = { date, time, ...(rough ? { rough } : {}), name, foods, ...(usual ? { usual } : {}), changed: at }
     const meal: Meal = of ? { ...(rest as Meal), ...about } : { id: crypto.randomUUID(), created: at, ...about }
     if (kept) saveUsual(kept)
+    // Pinned is pinned, also when it was taken from what is offered before.
+    if (kept && hidden.has(kept.name.toLowerCase())) setChoice(hideOf(kept), '')
     saveMeal(meal)
     const unkeep = () => void (kept && (was ? saveUsual(was) : removeUsual(kept.id)))
-    if (of) did(kept && !was ? 'Changed, and kept as a usual meal.' : 'Changed.', 'Changed back.', () => { saveMeal(of); unkeep() })
-    else did(kept && !was ? `${short(name)}, logged and kept as a usual meal.` : logged(short(name), meal.date, today), `${short(name)} taken back.`, () => { removeMeal(meal.id); unkeep() })
+    if (of) did(kept && !was ? 'Changed, and pinned.' : 'Changed.', 'Changed back.', () => { saveMeal(of); unkeep() })
+    else did(kept && !was ? `${short(name)}, logged and pinned.` : logged(short(name), meal.date, today), `${short(name)} taken back.`, () => { removeMeal(meal.id); unkeep() })
     land(date)
     clear()
     setTrouble(null)
-  }, [asking, usuals, did, land, clear])
+  }, [asking, usuals, hidden, did, land, clear])
 
   /** One click, or one Enter: meals you had before, each as much of it as you said. What you are writing stays as it is. */
   const logKnown = useCallback(
@@ -485,7 +489,7 @@ export function useFood() {
   const unkeep = useCallback(
     (u: Usual) => {
       removeUsual(u.id)
-      did(`${short(u.name)} isn’t a usual meal any more.`, `${short(u.name)} is a usual meal again.`, () => saveUsual(u))
+      did(`${short(u.name)} isn’t pinned any more.`, `${short(u.name)} is pinned again.`, () => saveUsual(u))
     },
     [did],
   )
@@ -508,7 +512,13 @@ export function useFood() {
     () => mealsOn(meals, day).map((m) => (pulling?.id === m.id ? { ...m, foods: portionOf(m.foods, pulling.times) } : filled.has(m.id) && hasGaps(m.foods) ? { ...m, foods: filled.get(m.id)! } : m)),
     [meals, day, pulling, filled],
   )
-  const offers = useMemo(() => offersFor(usuals, meals, today), [usuals, meals, today])
+  const offers = useMemo(() => offersFor(usuals, meals, today, hidden), [usuals, meals, today, hidden])
+  /** Takes one from what is offered. Nothing that was logged changes, and its name still finds it. */
+  const hide = useCallback((o: Offer) => {
+    setTryout(null)
+    setChoice(hideOf(o), o.name.slice(0, 200))
+    did(`${short(o.name)} isn’t offered any more. Type its name to log it.`, `${short(o.name)} is offered again.`, () => setChoice(hideOf(o), ''))
+  }, [did])
 
   /** Targets are there only once you set one, for calories and for protein, and count from that day on. */
   const aimOn = useCallback(
@@ -671,12 +681,12 @@ export function useFood() {
     () => ({
       store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
       setWords, setCamera, setTrouble, setNear, setTryout, setHovered, setBack, setLens, setSlot, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
-      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
+      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, hide, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     }),
     [
       store, meals, usuals, today, day, shown, offers, draft, pinned, hovered, back, said, undoable, words, slot, photo, camera, asking, trouble, near, tryout, lens, pulling, burst, open, filled, filling,
       setHovered, setBack, ask, fix, use, cancel, byHand, keepWords, keepNamed, fill, leaveOpen, keepFilled, edit, prepare, writeFor, adjust, portion, helping, type, rename,
-      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
+      add, throwOff, save, logAgain, logKnown, quick, remove, unkeep, hide, stretch, release, aimOn, aim, undo, forget, choose, leave, look, key,
     ],
   )
 }

@@ -600,7 +600,7 @@ export function useHabits() {
   const goOn = useCallback((from: Ask | null, by: 1 | -1, kept: boolean): boolean => {
     const to = kept ? openFor(new Set([...has, from!])).find((a) => PARTS.indexOf(a) > PARTS.indexOf(from!)) ?? null : from ? PARTS[PARTS.indexOf(from) + by] ?? null : asks[0] ?? 'sleep'
     setHand(to === 'supplements' ? null : to)
-    if (to === 'supplements') setTimeout(() => document.querySelector<HTMLElement>('[data-took-all], .pill-take, .s-pill')?.focus({ preventScroll: true }))
+    if (to === 'supplements') setTimeout(() => (document.querySelector<HTMLElement>('[data-took-all]') ?? document.querySelector<HTMLElement>('.pill-take, .s-pill'))?.focus({ preventScroll: true }))
     return !!to
   }, [openFor, has, asks])
   /** There was none of it, when the page asks for it: a bare Enter says that and never a number nobody measured. */
