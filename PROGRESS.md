@@ -2,7 +2,7 @@
 
 ## The phone, 1 January 2027
 
-On the branch `claude/project-thread-i07f8a`, not on `main` yet. How it works stands in `CLAUDE.md` ("The phone and the online copy").
+On `main` since 1 January 2027, evening. How it works stands in `CLAUDE.md` ("The phone and the online copy").
 
 | Part | State |
 | --- | --- |
