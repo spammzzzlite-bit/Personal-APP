@@ -5,6 +5,7 @@ import { Anything } from './anything/Anything'
 import { Elsewhere } from './anything/Elsewhere'
 import type { World } from './anything/world'
 import { CollegePanel } from './college/CollegePanel'
+import { Drops, receiver, takeLink } from './college/Drops'
 import { CollegeWorld } from './college/CollegeWorld'
 import { useCollege } from './college/useCollege'
 import { Arriving } from './desk/Arriving'
@@ -466,7 +467,7 @@ export function App() {
   if (page !== 'home') lastPage.current = page === 'health' ? place : page
   const on = page !== 'home' || turning ? lastPage.current : null
   const colours = useMemo(() => pageStyle(on ?? 'calendar', day.hour), [on, day.hour])
-  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : on === 'college' ? college.view === 'now' && (college.line.front.course ? true : 'words') : daily.weeks, !!gym.store.problem)
+  const fold = on && foldOf(on, stage, on === 'outreach' ? !!outreach.opened : on === 'college' ? college.view === 'now' && (college.edited ? 'edit' : college.line.front.course ? true : 'words') : daily.weeks, !!gym.store.problem)
   if (!ready || !gym.store.ready) return <Arriving />
   /** What was put on another page from here is said here. On Home it is said beside the mark. */
   const putElsewhere = (by: Undoer[], said: string, many: boolean) => {
@@ -476,7 +477,13 @@ export function App() {
     if (page === 'calendar' || page === 'home') onLog('todos')
   }
   const belongs = !asking && !backups && <Elsewhere world={world} here={hereNow} k={small ? 1 : stage.k} onDone={putElsewhere} />
-  const catching = <Catching it={later} off={!!problem} own={page === 'later'} wall={page === 'health' && place === 'wall'} small={small} />
+  const learns = page === 'college' ? receiver(college) : null
+  const catching = (
+    <>
+      <Catching it={later} off={!!problem} own={page === 'later'} wall={page === 'health' && place === 'wall'} small={small} {...(learns ? { first: (text: string) => takeLink(college, text), where: `Let go to put it with ${learns.subject?.short ?? learns.name}` } : {})} />
+      {page === 'college' && <Drops it={college} />}
+    </>
+  )
   const line = asking && <Anything world={world} onClose={() => setAsking(false)} />
   if (small) {
     return (
@@ -570,7 +577,7 @@ export function App() {
         <Still on={rest}><Header page={page} place={place} day={day} onGo={go} views={page === 'calendar' ? { label: 'In the Calendar', at: calendar.view, all: calendarViews, go: (id) => calendar.show(id as never) } : isDesk(page) ? desk[page].views : null} backups={backups} onBackups={toggleBackups} waiting={gym.store.waiting} onAsk={ask} /></Still>
         {backups && <BackupPanel onClose={closeBackups} onRestored={restored} />}
       </div>
-      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall'} own={on === 'outreach' ? outreach.said : undefined} />}
+      {fold && !problem && page !== 'home' && page !== 'calendar' && <JustDone world={world} fold={fold} under={on === 'wall' || (on === 'college' && college.view === 'now' && !college.edited)} own={on === 'outreach' ? outreach.said : undefined} />}
       {belongs}
       {catching}
       {line}

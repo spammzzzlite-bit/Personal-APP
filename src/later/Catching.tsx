@@ -14,13 +14,13 @@ const inField = (e: Event) => e.target instanceof Element && e.target.matches(FI
 
 /**
  * Whatever is pasted or dropped on any page and has an address in it is kept at once. In a field it stays there, and is only
- * remembered as it was. `own` is the page Later itself: there words alone are kept too. `wall`: words belong to the Wall.
+ * remembered as it was. On College it goes to the subject in front (`first`). `own` is the page Later itself: there words alone are kept too. `wall`: words belong to the Wall.
  */
-export function Catching({ it, off, own, wall, small }: { it: LaterState; off: boolean; own: boolean; wall: boolean; small: boolean }) {
+export function Catching({ it, off, own, wall, small, first, where }: { it: LaterState; off: boolean; own: boolean; wall: boolean; small: boolean; /** A page that wants a link for itself: true when it took it. */ first?: (text: string) => boolean; /** And how it says so while something is over it. */ where?: string }) {
   const { live, keep } = it
   const [over, setOver] = useState(false)
-  const latest = useRef({ own, wall, keep, off })
-  latest.current = { own, wall, keep, off }
+  const latest = useRef({ own, wall, keep, off, first })
+  latest.current = { own, wall, keep, off, first }
   useEffect(() => {
     const take = (from: DataTransfer | null, words: boolean): boolean => {
       const text = from?.getData('text/plain') || from?.getData('text/uri-list').split('\n').find((l) => !l.startsWith('#')) || ''
@@ -28,6 +28,7 @@ export function Catching({ it, off, own, wall, small }: { it: LaterState; off: b
       if (!hasLink(text) && !(words && text.trim().length > 1)) return false
       // Nothing goes over a file that can't be read, and it isn't kept in secret either.
       if (latest.current.off) { live.set({ kept: null, says: { text: 'This isn’t kept: your data can’t be read right now. Bring back a copy first, in Backups.', key: performance.now(), long: true } }); return true }
+      if (latest.current.first?.(text)) return true
       const draft = readPaste(text)
       if (!draft) return false
       latest.current.keep(withTitle(draft, from?.getData('text/html') ?? ''))
@@ -74,7 +75,7 @@ export function Catching({ it, off, own, wall, small }: { it: LaterState; off: b
   }, [live])
   return (
     <>
-      {over && <div className="lt-drop on-desk of-later" role="status"><p>Let go to keep it for later</p></div>}
+      {over && <div className="lt-drop on-desk of-later" role="status"><p>{where ?? 'Let go to keep it for later'}</p></div>}
       <Kept it={it} small={small} />
     </>
   )

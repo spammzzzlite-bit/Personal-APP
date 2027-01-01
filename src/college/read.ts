@@ -5,6 +5,7 @@ import type { Mark, MarkGroup, Term } from '../data/format'
 import { Rest, takeDate } from '../todos/words'
 import type { Grade } from './grades'
 import { apart } from '../anything/match'
+import { clockText } from '../health/workouts'
 import { isAsked } from '../words/ask'
 import { readTodo } from '../todos/words'
 import { ADDRESS, folderOf, linkName } from './material'
@@ -18,6 +19,8 @@ export type Read =
   | { is: 'total'; course: Course; total: number }
   /** Something to study from, or the folder of the subject itself. */
   | { is: 'material'; course: Course; link: string; name: string; folder: string | null; words: string; own: boolean }
+  /** When one of its tests is: `part` is its mark or its group. It goes into the Calendar. */
+  | { is: 'day'; course: Course; part: string; name: string; date: string; time: string | null }
   /** Only how much it counts is missing. */
   | { is: 'weigh'; course: Course; name: string; left: number }
   | { is: 'if'; course: Course; id: string; got: number }
@@ -168,6 +171,19 @@ const said = (list: (string | false | null | undefined)[]) => list.filter(Boolea
 
 /** Said where a day is still to come. */
 export const AHEAD = 'What is still to come goes into the Calendar.'
+/** "pde midsem on mar 9": one of its own tests gets its day. Anything else that is still to come is no part of its marks. */
+function dayIn(todo: { text: string; date: string; time: string | null }, { courses, open, today }: Known): Understood | null {
+  const rest = new Rest(` ${todo.text} `)
+  const course = takeCourse(rest, courses) ?? open
+  if (!course || course === 'two') return null
+  const words = rest.text.replace(/^\s*(?:(?:my|the|for|of|in)\s+)+/i, '').trim()
+  const mark = course.marks.filter((m) => canon(m.name) === canon(words))
+  const group = mark.length ? null : groupIn(words, course.subject?.groups)
+  if (!words || (mark.length !== 1 && !group) || (mark[0] && mark[0].got !== null)) return null
+  const number = words.match(/(\d+)\s*$/)?.[1]
+  const name = mark[0]?.name ?? `${group!.one}${number ? ` ${number}` : ''}`
+  return { read: { is: 'day', course, part: mark[0]?.id ?? group!.id, name, date: todo.date, time: todo.time }, lines: [`${course.name}, ${name}: ${dayText(todo.date, today)}${todo.time ? ` at ${clockText(todo.time)}` : ''}. In your Calendar too`] }
+}
 /** Reads one line. What is clear is taken, and what isn't is said, never guessed. */
 export function readLine(typed: string, known: Known): Understood | null {
   const line = typed.replace(/\s+/g, ' ').trim()
@@ -225,7 +241,7 @@ export function readLine(typed: string, known: Known): Understood | null {
   if (!/%|\d\s*(?:\/|out of)\s*\d|\bcounts?\b|\bweight/i.test(line)) {
     const todo = readTodo(line, today, 0, { date: today })
     const ahead = todo?.said.day && (todo.date > today || (todo.date === today && /\b(?:today|tonight)\b/i.test(line)))
-    if (/\b(?:due|deadline|submit|submission)\b/i.test(line) || (ahead && !ABSENT.test(line) && !/\bgot\b|\d\s+(?:today|tonight)\b/i.test(line)) || (todo?.said.time && /\d\s*[ap]\.?m\b|\d:\d\d/i.test(line))) return puzzle(AHEAD)
+    if (/\b(?:due|deadline|submit|submission)\b/i.test(line) || (ahead && !ABSENT.test(line) && !/\bgot\b|\d\s+(?:today|tonight)\b/i.test(line)) || (todo?.said.time && /\d\s*[ap]\.?m\b|\d:\d\d/i.test(line))) return (todo && todo.date >= today && dayIn(todo, known)) || puzzle(AHEAD)
   }
 
   // An address is something to study from, or the folder of the subject.

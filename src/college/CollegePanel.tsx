@@ -3,12 +3,14 @@ import { still } from '../calendar/Answers'
 import { join } from '../calendar/say'
 import type { Calendar } from '../calendar/useCalendar'
 import { Line } from '../desk/kit'
-import type { PanelProps } from '../desk/module'
+import type { Links, PanelProps } from '../desk/module'
+import { dayText } from '../data/dates'
 import { Unreadable } from '../health/Said'
 import { useSomewhere } from '../health/useDays'
 import { Roll } from '../Roll'
 import { Acts, FrontHead } from './Front'
 import { SIDE } from './beam'
+import { aheadName } from './now'
 import { own } from './read'
 import type { Course } from './sums'
 import type { College } from './useCollege'
@@ -24,9 +26,13 @@ export function CollegePanel({ it, cal, stage, title, links, onBackups }: PanelP
   if (view === 'now') {
     return (
       <div className="front-words" style={{ width: stage.w - 2 * SIDE }}>
-        <FrontHead it={it} links={links} title={title} />
-        <Acts it={it} cal={cal} links={links} />
-        <div className="front-line"><Write it={it} /></div>
+        {it.edited ? <EditHead it={it} course={it.edited} title={title} /> : (
+          <>
+            <FrontHead it={it} links={links} title={title} />
+            <Acts it={it} cal={cal} links={links} />
+            <div className="front-line"><Write it={it} />{!text.trim() && <Ahead it={it} links={links} />}</div>
+          </>
+        )}
       </div>
     )
   }
@@ -44,13 +50,37 @@ export function CollegePanel({ it, cal, stage, title, links, onBackups }: PanelP
   )
 }
 
+/** While a subject is changed: its name, and the way back. */
+export function EditHead({ it, course: c, title }: { it: College; course: Course; title: Ref<HTMLHeadingElement> }) {
+  return (
+    <div className="ce-top">
+      <h1 ref={title} tabIndex={-1}>{c.name}</h1>
+      <p>Change anything. It counts at once, and Ctrl+Z takes it back.</p>
+      <button type="button" className="solid" onClick={() => { it.setEditing(null); it.openOne(c.key) }}>Done</button>
+    </div>
+  )
+}
+/** What comes next in all subjects, the nearest first. A click brings its subject to the front. */
+export function Ahead({ it, links }: { it: College; links: Links }) {
+  const { ahead, today, line } = it
+  const loose = line.loose.filter((e) => e.todo.date >= today).map((e) => ({ id: e.todo.id, date: e.todo.date, name: '', what: e.todo.text, when: dayText(e.todo.date, today), go: () => links.day(e.todo.date) }))
+  const all = [...ahead.map((a) => ({ id: a.todo.id, date: a.todo.date, name: a.course.subject?.short ?? a.course.name, ...aheadName(a, today), go: () => { it.openOne(a.course.key); if (a.todo.mark) it.setPart({ key: a.course.key, id: a.todo.mark }) } })), ...loose].sort((a, b) => a.date.localeCompare(b.date))
+  if (!all.length) return null
+  return (
+    <section className="cl-ahead" aria-label="What’s next">
+      <h3>What’s next</h3>
+      <ul data-scroll>{all.map((a) => <li key={a.id}><button type="button" onClick={a.go}><span>{a.name && <b>{a.name}</b>} {a.what}</span><small>{a.when}</small></button></li>)}</ul>
+    </section>
+  )
+}
+
 /** The one line, and what is asked back when a mark doesn't say what it counts. */
 export function Write({ it }: { it: College }) {
   const { view, courses, understood, text, stuck } = it
   const read = understood?.read
   const ask = read?.is === 'weigh' ? read : null
-  const some = it.shown ?? courses.find((c) => c.marks.length < 2) ?? courses[0]
-  const hint = view === 'all' ? `sem ${it.all.before.length + 1} 8.2 22 credits` : some ? `${some.name.split(' ')[0].toLowerCase()} quiz 1 8/10 5%` : 'Physics 4 credits'
+  const some = it.shown ?? it.line.front.course ?? courses[0]
+  const hint = view === 'all' ? `sem ${it.all.before.length + 1} 8.2 22 credits` : some ? hintOf(some, some === it.line.front.course) : 'Physics 4 credits'
   return (
     <>
       <Line
@@ -64,6 +94,14 @@ export function Write({ it }: { it: College }) {
       )}
     </>
   )
+}
+
+/** A line that would be right as it stands: about what isn't known yet in the one in front. */
+function hintOf(c: Course, front: boolean): string {
+  const g = c.subject?.groups?.[0]
+  const open = c.marks.find((m) => m.got === null)
+  const name = front ? '' : `${(c.subject?.short ?? c.name.split(' ')[0]).toLowerCase()} `
+  return g ? `${name}${g.one.toLowerCase()} 1 8/${own(g.most ?? 10)} avg 6, or paste a link` : open ? `${name}${open.name.toLowerCase()} ${own(Math.round(open.most * 0.7))}/${own(open.most)}` : `${name}quiz 1 8/10 5%`
 }
 
 export function Overall({ it, title }: { it: College; title: Ref<HTMLHeadingElement> }) {

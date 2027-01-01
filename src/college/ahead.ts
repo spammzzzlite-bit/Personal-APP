@@ -17,8 +17,8 @@ export function headOf(t: Pick<Todo, 'text'>): string {
   return bare ? bare[0].toUpperCase() + bare.slice(1) : t.text
 }
 /** Beside the name of its subject only the rest of it is said: "Assignment", "Exam". */
-export function shortOf({ todo, role }: Pick<Coming, 'todo' | 'role'>, course: Pick<Course, 'name'>): string {
-  const own = new Set(course.name.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+export function shortOf({ todo, role }: Pick<Coming, 'todo' | 'role'>, course: Pick<Course, 'name'> & { subject?: { short?: string; code?: string } | null }): string {
+  const own = new Set([course.name, course.subject?.short ?? '', course.subject?.code ?? ''].join(' ').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
   const words = headOf(todo).split(/\s+/).filter((w) => !own.has(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')))
   const rest = words.join(' ').replace(/^(?:for|of|in|the)\s+|\s+(?:for|of|in|on|the)$/gi, '')
   return rest ? rest[0].toUpperCase() + rest.slice(1) : role === 'exam' ? 'Exam' : 'Deadline'

@@ -84,9 +84,9 @@ export interface Coming {
   done: number
   next: Todo | null
 }
-/** Every exam and deadline that is about a subject, or that is for college at least. The nearest first. */
-export function eventsFor(store: Store, courses: Course[], today: string, hour: number): Coming[] {
-  return examsOf(store, today, hour).map((e) => ({ ...e, course: courseOf(e.todo, courses) }))
+/** Every exam and deadline that is about a subject, or that is for college at least. The nearest first. What was before the semester began (`from`) was about its own subjects. */
+export function eventsFor(store: Store, courses: Course[], today: string, hour: number, from = ''): Coming[] {
+  return examsOf(store, today, hour).filter((e) => e.todo.date >= from).map((e) => ({ ...e, course: courseOf(e.todo, courses) }))
     .filter((c) => c.course || areaOf(c.todo.kind) === 'college').sort((a, b) => a.days - b.days)
 }
 
@@ -98,9 +98,9 @@ export interface Session {
   minutes: number | null
   course: Course | null
 }
-export function sessionsOf(store: Store, courses: Course[], today: string): Session[] {
+export function sessionsOf(store: Store, courses: Course[], today: string, from = ''): Session[] {
   const exams = new Map(store.todos.map((t) => [t.id, t]))
-  return store.todos.filter((t) => t.kind === 'study' && t.done && !['exam', 'due'].includes(roleOf(t) ?? '')).map((todo) => {
+  return store.todos.filter((t) => t.date >= from && t.kind === 'study' && t.done && !['exam', 'due'].includes(roleOf(t) ?? '')).map((todo) => {
     const exam = todo.for ? exams.get(todo.for) : undefined
     return { todo, date: placeOf(todo, today).date, minutes: todo.did?.minutes ?? todo.minutes ?? null, course: (exam && courseOf(exam, courses)) || courseOf(todo, courses) }
   })

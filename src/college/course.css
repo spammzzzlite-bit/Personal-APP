@@ -1,0 +1,1035 @@
+/* One subject as one line: its stretches, what belongs to the one you look at, the other subjects, and changing one (ce-). */
+.cl-front {
+  position: absolute;
+  top: 0;
+  color: var(--on-desk);
+}
+.cl-sofar {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 20px;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 22px;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.cl-sofar p {
+  margin: 0;
+}
+.cl-sofar p > b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.cl-sofar p > span {
+  margin-left: 18px;
+}
+.cl-outcome {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cl-outcome small,
+.cl-outcome[data-none] {
+  color: var(--mute);
+  font: 500 14.5px 'Instrument Sans Variable', sans-serif;
+}
+.cl-outcome b {
+  color: var(--on-desk);
+  font: 650 18px/22px 'Bricolage Grotesque Variable', sans-serif;
+}
+.cl-outcome b span {
+  display: inline-block;
+  animation: turned 0.3s var(--ease);
+}
+.cl-outcome[data-if] b span {
+  color: var(--area);
+}
+@keyframes turned {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+
+/* The line */
+.cl-line {
+  display: flex;
+  pointer-events: auto;
+  user-select: none;
+}
+.cl-block {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-right: 5px;
+  transition: width 0.45s var(--ease);
+}
+.cl-block:last-child {
+  padding-right: 0;
+}
+.cl-bar {
+  position: relative;
+  height: 42px;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  cursor: pointer;
+  touch-action: pan-y;
+  transition: box-shadow 0.15s;
+}
+.cl-bar[data-pull] {
+  cursor: ew-resize;
+}
+.cl-block:hover .cl-bar {
+  box-shadow: inset 0 0 0 1.5px var(--area-line);
+}
+.cl-block[data-on] .cl-bar {
+  box-shadow: inset 0 0 0 2px var(--area);
+}
+.cl-block[data-rest]:not([data-on]) .cl-bar {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.cl-got,
+.cl-sup {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  max-width: 100%;
+  border-radius: 8px;
+  transition:
+    left 0.5s cubic-bezier(0.25, 1.2, 0.4, 1),
+    width 0.5s cubic-bezier(0.25, 1.2, 0.4, 1);
+}
+.cl-got {
+  background: var(--m0);
+}
+.cl-sup {
+  border: 1.5px dashed var(--area);
+  background: var(--area-tint);
+}
+.cl-block[data-try] .cl-got {
+  border: 1.5px dashed var(--on-desk);
+  background: var(--area-tint);
+}
+.cl-bar[data-hand] > i {
+  transition: none;
+}
+/* A mark that has just been kept lands in its stretch. */
+.cl-block[data-landed] .cl-bar {
+  animation: cl-landed 0.5s cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+@keyframes cl-landed {
+  35% {
+    transform: translateY(5px);
+  }
+}
+.cl-grip {
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  width: 5px;
+  margin-left: 6px;
+  border-radius: 3px;
+  background: var(--area-line);
+  transition:
+    left 0.5s cubic-bezier(0.25, 1.2, 0.4, 1),
+    background 0.15s;
+}
+.cl-grip[data-if] {
+  margin-left: -9px;
+}
+.cl-grip::before {
+  content: '';
+  position: absolute;
+  inset: -11px -8px;
+}
+.cl-bar:hover .cl-grip,
+.cl-grip:focus-visible,
+.cl-grip[data-if] {
+  background: var(--area);
+}
+.cl-hand {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: var(--on-desk);
+  color: var(--desk);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 38px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cl-hand[data-side='left'] {
+  left: 0;
+  transform: none;
+}
+.cl-hand[data-side='right'] {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.cl-hand b {
+  font-size: 18px;
+}
+.cl-hand span {
+  font-weight: 500;
+  opacity: 0.8;
+}
+.cl-name {
+  display: block;
+  width: 100%;
+  height: 46px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  font-size: 15.5px;
+  line-height: 21px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-name b {
+  font-weight: 650;
+}
+.cl-block[data-on] .cl-name b,
+.cl-name:hover b {
+  color: var(--area);
+}
+.cl-name span {
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.cl-name small {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 19px;
+  text-overflow: ellipsis;
+}
+
+/* What belongs to the stretch you look at */
+.cl-under {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 296px 210px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 38px;
+  padding: 12px 0 8px;
+  border-top: 2px solid var(--area);
+  pointer-events: auto;
+  animation: cl-in 0.28s var(--ease);
+}
+@keyframes cl-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.cl-part {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.cl-part h3,
+.ce-part h3,
+.cl-ahead h3 {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--on-desk);
+  font: 650 15px/22px 'Instrument Sans Variable', sans-serif;
+}
+.cl-part h3 span,
+.ce-part h3 span {
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.cl-part ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+  pointer-events: auto;
+}
+.cl-marks > ul {
+  flex: 0 1 auto;
+  min-height: 28px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.cl-mark {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 15.5px;
+  line-height: 22px;
+  text-align: left;
+}
+.cl-mark:hover {
+  background: var(--slot);
+}
+.cl-mark b {
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-mark span {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.cl-mark[data-rest] span {
+  color: var(--mute);
+  font-weight: 500;
+}
+.cl-mark span[data-if] {
+  color: var(--area);
+}
+.cl-mark small {
+  grid-column: span 2;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.cl-mark[data-out] > :not(small) {
+  color: var(--mute);
+  font-weight: 500;
+}
+.cl-says {
+  flex: none;
+  margin: 4px 0 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.cl-says .quiet {
+  color: var(--on-desk);
+  font-size: inherit;
+}
+.cl-says > span {
+  display: block;
+}
+.cl-takes ul {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.cl-takes li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+  font-size: 15px;
+  line-height: 23px;
+  white-space: nowrap;
+}
+.cl-takes li > span {
+  color: var(--mute);
+  font-size: 14px;
+}
+.cl-grade {
+  height: 23px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font: 650 16px/23px 'Bricolage Grotesque Variable', sans-serif;
+  text-align: left;
+}
+.cl-grade small {
+  margin-left: 7px;
+  color: var(--mute);
+  font: 500 13px 'Instrument Sans Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.cl-takes [data-had] .cl-grade {
+  color: var(--area);
+}
+.cl-grade:hover,
+.cl-need:hover {
+  background: var(--slot);
+}
+.cl-need {
+  justify-self: start;
+  height: 23px;
+  margin-left: -7px;
+  padding: 0 7px;
+  border-radius: 6px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  line-height: 23px;
+}
+.cl-need b {
+  color: var(--on-desk);
+  font-weight: 650;
+}
+.cl-need[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--area);
+}
+.cl-topics ul[data-many] {
+  columns: 2;
+  column-gap: 26px;
+}
+
+.cl-topics li {
+  display: block;
+  break-inside: avoid;
+}
+.cl-tick {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: calc(100% + 6px);
+  height: 29px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 29px;
+  text-align: left;
+}
+.cl-tick[data-deep] {
+  padding-left: 22px;
+}
+.cl-tick:hover {
+  background: color-mix(in oklab, var(--slot) 60%, transparent);
+}
+.cl-tick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-tick svg {
+  flex: none;
+}
+.cl-tick rect {
+  fill: none;
+  stroke: var(--area-line);
+  stroke-width: 1.6;
+}
+.cl-tick path {
+  fill: none;
+  stroke: var(--on-area);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cl-tick[data-done] rect {
+  fill: var(--area);
+  stroke: var(--area);
+}
+.cl-tick[data-done] path {
+  stroke-dasharray: 14;
+  animation: cl-drawn 0.25s ease-out;
+}
+@keyframes cl-drawn {
+  from {
+    stroke-dashoffset: 14;
+  }
+}
+.cl-tick[data-done] > span {
+  color: var(--mute);
+}
+.cl-whole {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 15px;
+  line-height: 29px;
+}
+.cl-whole b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-whole span {
+  color: var(--mute);
+  font-size: 13.5px;
+}
+.cl-add {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 6px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: inherit;
+  font: 500 14.5px 'Instrument Sans Variable', sans-serif;
+  outline: none;
+  user-select: text;
+  pointer-events: auto;
+}
+.cl-add:focus {
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.cl-add::placeholder,
+.ce-words::placeholder {
+  color: var(--mute);
+  opacity: 1;
+}
+.cl-adds {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  align-items: center;
+}
+.cl-adds .cl-add {
+  flex: 1;
+  width: 0;
+}
+.cl-adds .quiet {
+  margin-top: 6px;
+  font-size: 14.5px;
+}
+.cl-kinds {
+  columns: 2;
+  column-gap: 26px;
+}
+.cl-kind {
+  break-inside: avoid;
+  padding-bottom: 8px;
+}
+.cl-kind h4 {
+  margin: 0;
+  color: var(--mute);
+  font: 500 13.5px/20px 'Instrument Sans Variable', sans-serif;
+}
+.cl-link {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  height: 27px;
+  color: inherit;
+  font-size: 15px;
+  line-height: 27px;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.cl-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-link:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cl-out {
+  flex: none;
+  overflow: visible;
+}
+.cl-out path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cl-link .cl-out {
+  color: var(--area);
+  transition: transform 0.15s;
+}
+.cl-link:hover .cl-out {
+  transform: translate(2px, -2px);
+}
+.cl-none {
+  margin: 6px 0 0;
+  color: var(--mute);
+  font-size: 14.5px;
+  line-height: 21px;
+  text-wrap: pretty;
+}
+
+/* The others */
+.cl-others {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 20px;
+  align-content: start;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  color: var(--on-desk);
+  pointer-events: auto;
+}
+.cl-other {
+  position: relative;
+  min-width: 0;
+}
+.cl-other .beam-name {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100% - 4px);
+  padding: 5px 10px 0;
+  border-radius: 10px;
+  text-align: left;
+}
+.cl-other .beam-name:hover {
+  background: var(--slot);
+}
+.cl-other .beam-name b {
+  display: block;
+  overflow: hidden;
+  padding-right: 150px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-other .beam-name small {
+  display: block;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cl-other .cl-outcome {
+  position: absolute;
+  top: 5px;
+  right: 76px;
+  pointer-events: none;
+}
+.cl-other .cl-outcome b {
+  font-size: 16px;
+}
+.cl-other > .cl-link {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  font-size: 14px;
+}
+.cl-mini {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  margin: 3px 0;
+}
+.cl-mini > i {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--slot);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.cl-mini > i[data-rest] {
+  background: none;
+}
+.cl-mini > i > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--m0);
+  transition: width 0.4s var(--ease);
+}
+.cl-mini > i > i[data-if] {
+  background: var(--area-line);
+}
+
+/* In the words: the folder, where the split is from, and what is next */
+.desk-words a.cl-drive {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  box-sizing: border-box;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.cl-draft {
+  padding: 0 10px;
+  border: 1px dashed var(--mute);
+  border-radius: 20px;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.cl-ahead {
+  margin-top: 14px;
+}
+.cl-ahead ul {
+  max-height: 112px;
+  margin: 2px -8px 0;
+  padding: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  list-style: none;
+  pointer-events: auto;
+}
+.cl-ahead li button {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--on-desk);
+  font-size: 15px;
+  line-height: 28px;
+  text-align: left;
+  white-space: nowrap;
+}
+.cl-ahead li button:hover {
+  background: var(--slot);
+}
+.cl-ahead li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cl-ahead li b {
+  font-weight: 650;
+}
+.cl-ahead li small {
+  flex: none;
+  color: var(--mute);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Changing a subject */
+.ce-top {
+  position: relative;
+}
+.ce-top .solid {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 10px;
+  background: var(--area);
+  color: var(--on-area);
+  font: 650 15.5px/42px 'Instrument Sans Variable', sans-serif;
+}
+.ce {
+  position: absolute;
+  display: flex;
+  gap: 40px;
+  color: var(--on-desk);
+  pointer-events: auto;
+}
+.ce > * {
+  flex: 0 0 372px;
+}
+.ce > .ce-tests {
+  flex: 1 1 0;
+}
+.ce > .ce-two {
+  flex-basis: 420px;
+}
+.ce-two {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  min-height: 0;
+}
+.ce-two > * {
+  flex: 1 1 0;
+}
+.ce-part {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ce-part h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.ce-part h3 span[data-off] {
+  color: var(--area);
+  font-weight: 650;
+}
+.ce-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 42px;
+  font-size: 15px;
+}
+.ce-row > span {
+  flex: 0 0 96px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.ce-row > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ce-row p {
+  margin: 0;
+}
+.ce-row .quiet {
+  font-size: 14.5px;
+}
+.ce-row h2 {
+  margin: 0;
+  font: 600 15.5px/22px 'Instrument Sans Variable', sans-serif;
+}
+.ce input:not(.dial, .cl-add),
+.ce-for {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: 500 15px 'Instrument Sans Variable', sans-serif;
+  text-overflow: ellipsis;
+  outline: none;
+  user-select: text;
+  pointer-events: auto;
+}
+.ce-row input:not(.dial, .cl-add) {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ce input:not(.dial, .cl-add):hover,
+.ce-for:hover {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.ce input:not(.dial, .cl-add):focus,
+.ce-for:focus-visible {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--on-desk);
+}
+.ce .dial {
+  margin: 0;
+  pointer-events: auto;
+}
+.ce-cuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.ce-cuts label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 650 15px 'Bricolage Grotesque Variable', sans-serif;
+}
+.ce-head,
+.ce-test {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 54px 60px 60px 60px 86px 26px;
+  gap: 0 8px;
+  align-items: center;
+}
+.ce-head {
+  padding-top: 6px;
+  color: var(--mute);
+  font-size: 13px;
+  text-align: center;
+}
+.ce-test {
+  min-height: 40px;
+}
+.ce-test .dial {
+  justify-self: center;
+  text-align: center;
+}
+.ce-test > input:first-child {
+  margin-left: -9px;
+  font-weight: 600;
+}
+.ce-test[data-in] > input:first-child {
+  margin-left: 9px;
+  width: calc(100% - 9px);
+  font-weight: 500;
+}
+.ce-test + .ce-test,
+.ce-group {
+  border-top: 1px solid var(--rule);
+}
+.ce-group + .ce-test {
+  border-top: 1px solid var(--rule);
+}
+.ce-group .ce-test[data-in] {
+  min-height: 36px;
+  border-top: 0;
+}
+.ce-best {
+  display: flex;
+  grid-column: span 2;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.ce-one {
+  margin: 0 0 8px 18px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.ce-day {
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 14px;
+  white-space: nowrap;
+  text-align: center;
+}
+.ce-day[data-none] {
+  color: var(--mute);
+}
+.ce-day:hover,
+.ce-day[aria-expanded='true'] {
+  background: var(--slot);
+}
+.ce-month {
+  grid-column: 1 / -1;
+  justify-self: end;
+  width: 320px;
+  padding: 6px 0 12px;
+}
+.ce-drop,
+.ce-sub,
+.ce-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--mute);
+  pointer-events: auto;
+}
+.ce-drop:hover,
+.ce-sub:hover,
+.ce-sub[aria-pressed='true'],
+.ce-open:hover {
+  background: var(--slot);
+  color: var(--on-desk);
+}
+.ce-more {
+  display: flex;
+  gap: 8px;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--rule);
+}
+.ce-more .act {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 34px;
+  padding: 0 13px;
+  font-size: 14.5px;
+}
+.ce-says {
+  margin: 6px 0;
+  color: var(--mute);
+  font-size: 14.5px;
+}
+.ce-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ce-list li {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 34px;
+}
+.ce-list li > input:first-child {
+  flex: 1;
+  margin-left: -9px;
+}
+.ce-list li[data-deep] > input:first-child {
+  margin-left: 12px;
+}
+.ce-for {
+  flex: none;
+  width: 104px;
+  color: var(--mute);
+  font-size: 13.5px;
+  appearance: none;
+  cursor: pointer;
+}
+.ce-for option {
+  background: var(--panel);
+  color: var(--on-desk);
+}
+.cl-got[data-none] {
+  opacity: 0;
+}
+.cl-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--desk) 86%, transparent);
+  box-shadow: inset 0 0 0 3px var(--area);
+  pointer-events: none;
+}
+.stage > .cl-drop {
+  position: absolute;
+}
+.cl-drop p {
+  margin: 0;
+  color: var(--on-desk);
+  font: 700 42px/50px 'Bricolage Grotesque Variable', sans-serif;
+  letter-spacing: -0.02em;
+}

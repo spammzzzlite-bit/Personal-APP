@@ -86,43 +86,14 @@ export function nudged({ key, shiftKey }: { key: string; shiftKey: boolean }, su
   return next === null || next === undefined ? next : clamp(Math.round(next * 10) / 10, 0, part.most)
 }
 
-/** The beams begin under the headline, and end under the clock. */
+/** College begins under the headline, and ends under the clock. */
 export const SIDE = 36
-/** How far the ground goes down: over one exam and its beam, or only over the words when there is no subject to it. */
-const bigAt = (s: Pick<Stage, 'h'>) => 338 + Math.round(clamp((s.h - 778) * 0.2, 0, 20))
-export const thickOf = (s: Pick<Stage, 'h'>) => Math.round(clamp(84 + (s.h - 778) * 0.17, 84, 104))
-export const bandOf = (s: Pick<Stage, 'h'>, beam: boolean) => (beam ? bigAt(s) + thickOf(s) + 58 : 276)
-/** What stands below the rows. */
+/** What stands below the other subjects. */
 export const FOOT = 46
-export interface Row {
-  y: number
-  h: number
-  /** Where its beam begins below that, and how thick it is. */
-  beam: number
-  thick: number
-}
-export interface Places {
-  x: number
-  width: number
-  band: number
-  front: Row
-  rows: Row[]
-  foot: number
-  /** They don't all fit, so they scroll under the one in front. */
-  long: boolean
-}
-/** One beam in front, all across the window, and the others below it on the same scale, each with its words over it. */
-export function beamPlaces(stage: Stage, rows: number, front: boolean): Places {
-  const band = bandOf(stage, front)
-  const foot = stage.h - FOOT
-  /** With no beam in front the letters of the grades stand over the rows. */
-  const top = band + (front ? 14 : 40)
-  const room = foot - top
-  const pitch = clamp(room / Math.max(1, rows), 46, 82)
-  const beam = pitch < 58 ? 25 : 30
-  const thick = pitch < 58 ? 11 : 15
-  return {
-    x: SIDE, width: stage.w - SIDE * 2, band, foot, front: { y: 0, h: band, beam: bigAt(stage), thick: thickOf(stage) },
-    rows: Array.from({ length: rows }, (_, i) => ({ y: top + i * pitch, h: pitch, beam, thick })), long: pitch * rows > room + 1,
-  }
-}
+/** Where the line of the subject in front begins, and what belongs to the part of it you look at. */
+export const LINE = 278
+export const UNDER = LINE + 101
+/** One of the other subjects: three stand beside each other, and two rows are in sight. */
+export const rowOf = (s: Pick<Stage, 'h'>) => Math.round(clamp(67 + (s.h - 778) * 0.06, 67, 84))
+/** How far the ground goes down: over the whole subject in front, only over the words when there is none, and over its name while you change it. */
+export const bandOf = (s: Pick<Stage, 'h'>, what: 'line' | 'words' | 'edit') => (what === 'line' ? s.h - FOOT - 2 * rowOf(s) - 16 : what === 'edit' ? 198 : 276)

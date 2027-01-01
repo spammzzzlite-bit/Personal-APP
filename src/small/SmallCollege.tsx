@@ -1,40 +1,32 @@
 import './college-small.css'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import { dayText } from '../data/dates'
-import { gripOf, piecesOf, pulledTo, takenAt } from '../college/beam'
-import { gradeWords, HandWords, labelOf } from '../college/Beams'
+import { Outcome } from '../college/outcome'
+import { CourseEdit } from '../college/CourseEdit'
+import { CourseLine, MiniLine, seenBlocks } from '../college/CourseLine'
+import { bareNote, sevenText } from '../college/CollegeWorld'
+import { Out, soFar, Under } from '../college/Under'
 import { CollegeBox } from '../college/CollegeBoxes'
-import { Older, Overall, Write } from '../college/CollegePanel'
+import { Ahead, EditHead, Older, Overall, Write } from '../college/CollegePanel'
 import { Acts, FrontHead } from '../college/Front'
-import { leadOf, needsOf, shortOf, type Dated } from '../college/ahead'
-import { ifText, num, own, within } from '../college/read'
 import { SemesterLine } from '../college/Semester'
 import { inDays } from '../college/study'
-import { valueOf, type Course, type Ifs, type Part, type Sum } from '../college/sums'
-import { Topics, ToLearn } from '../college/Topics'
+import type { Course } from '../college/sums'
 import type { College } from '../college/useCollege'
-import { useNudge } from '../college/useNudge'
-import { Empty, Plus, Way } from '../desk/kit'
-import { clamp } from '../motion'
+import { Empty, Way } from '../desk/kit'
 import { along } from './along'
 import { Crest } from './Crest'
 import { Dock, plainStage } from './Dock'
-import { roomFor } from './narrow'
 import { Sheet } from './Sheet'
 import { SmallSemesters } from './SmallSemesters'
 import { ClassLine } from './SmallTimetable'
-import { byFinger, pageWidth } from './touch'
 
-/** What both sides of the page take away. */
-const SIDES = 32
-/** How near a finger has to be to the end of a part to mean that end. */
-const NEAR = 15
 
 /**
- * College in a narrow window. Every subject is a beam as wide as the page, on the scale that stands above them. What isn't
- * known yet is pulled right there; a tap opens the subject, with its marks one under the other, each to be pulled by itself.
+ * College in a narrow window. The subject in front is its line, one stretch under the other; what isn't known yet is pulled right
+ * there, and a tap opens what belongs to a stretch under it. The others are a row each, and a tap opens one.
  */
 export function SmallCollege({ world }: { world: World }) {
   const { college: it } = world
@@ -64,12 +56,12 @@ export function SmallCollege({ world }: { world: World }) {
   return (
     <div ref={page} className="s-page headline desk-words s-college">
       <Crest>
-        {!all && shown && <button type="button" className="s-back" onClick={() => it.openOne(null)}><Way back />All subjects</button>}
-        <div className="s-top">{all ? <Overall it={it} title={title} /> : <FrontHead it={it} links={world.links} title={title} />}</div>
-        {!all && <Acts it={it} cal={world.calendar} links={world.links} />}
-        <Write it={it} />
+        {!all && shown && !it.edited && <button type="button" className="s-back" onClick={() => it.openOne(null)}><Way back />All subjects</button>}
+        <div className="s-top">{all ? <Overall it={it} title={title} /> : it.edited ? <EditHead it={it} course={it.edited} title={title} /> : <FrontHead it={it} links={world.links} title={title} />}</div>
+        {!all && !it.edited && <Acts it={it} cal={world.calendar} links={world.links} />}
+        {!it.edited && <Write it={it} />}
       </Crest>
-      {all ? <><SmallSemesters it={it} /><Older it={it} /></> : <Every world={world} />}
+      {all ? <><SmallSemesters it={it} /><Older it={it} /></> : it.edited ? <div className="ce"><CourseEdit key={it.edited.key} it={it} course={it.edited} /></div> : <Every world={world} />}
       {(Object.keys(it.ifs).length > 0 || it.wish !== null) && <Dock><Supposing it={it} /></Dock>}
       <Picked it={it} />
     </div>
@@ -99,29 +91,37 @@ function Every({ world }: { world: World }) {
     return (
       <div className="s-first">
         <Outline />
-        <Empty title="Every subject is a beam here" tries={['Physics 4 credits', 'Maths III 3 credits']} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.s-college [data-line]')?.focus() }}>
-          Its marks fill it up, you can pull what you don’t know yet, and it says what a grade takes. The subjects are the names of the classes in your timetable.
+        <Empty title="Every subject is one line here" tries={['Physics 4 credits', 'Maths III 3 credits']} onTry={(line) => { it.write(line); document.querySelector<HTMLElement>('.s-college [data-line]')?.focus() }}>
+          Its marks fill it up, you can pull what you don’t know yet, and it says what a grade takes. {it.seven.length ? 'Your subjects of 3-2 come with their tests and topics from last year, and their Drive folders.' : 'The subjects are the names of the classes in your timetable.'}
         </Empty>
-        <button type="button" className="solid" onClick={links.timetable}>Add your timetable</button>
+        {it.seven.length > 0 && <button type="button" className="solid" onClick={it.addSeven}>{sevenText(it)}</button>}
+        <button type="button" className={it.seven.length ? 'act' : 'solid'} onClick={links.timetable}>Add your timetable</button>
       </div>
     )
   }
   const { line, shown } = it
   const front = courses.find((c) => c.key === line.front.course?.key)
-  /** One scale for all of them. */
-  const most = Math.min(200, Math.max(100, ...courses.map((c) => Math.max(sums.get(c.key)!.weight, sums.get(c.key)!.high))))
+  const names = it.seen.scale.map((g) => g.name)
   return (
     <>
-      {front && <InFront key={front.key} it={it} course={front} most={most} />}
-      {shown && front ? <><Marks it={it} course={front} sum={sums.get(front.key)!} /><Topics it={it} course={shown} /></> : (
+      {front && <InFront key={front.key} it={it} course={front} />}
+      {!shown && (
         <>
+          <Ahead it={it} links={links} />
           <section className="college-world s-courses" aria-label="Your other subjects">
-            {line.rows.map(({ course, event }) => <Subject key={course.key} it={it} course={courses.find((c) => c.key === course.key) ?? course} event={event} most={most} onDay={links.day} />)}
+            {line.rows.flatMap((r) => courses.find((c) => c.key === r.course.key) ?? []).map((c) => (
+              <section key={c.key} className="cl-other" data-course={c.key} aria-label={c.name}>
+                <button type="button" className="beam-name" onClick={() => it.openOne(c.key)}><b>{c.name}</b><MiniLine it={it} course={c} /><small>{it.notes.get(c.key) ?? bareNote(c)}</small></button>
+                <Outcome sum={sums.get(c.key)!} names={names} bare />
+                {c.subject?.link && <a className="cl-link" href={c.subject.link} target="_blank" rel="noopener noreferrer" aria-label={`Open the folder of ${c.name}`}><span>Drive</span><Out /></a>}
+              </section>
+            ))}
             {line.loose.map((e) => <button key={e.todo.id} type="button" className="s-loose" onClick={() => links.day(e.todo.date)}><b>{e.todo.text}</b><span>{dayText(e.todo.date, it.today)}{e.days > 0 && `, ${inDays(e.days)}`}</span></button>)}
           </section>
           <div className="s-courses-foot">
             <SemesterLine it={it} />
             <button type="button" className="act" onClick={() => it.setPicked({ is: 'new' })}>Add a subject</button>
+            {it.seven.length > 0 && <button type="button" className="act" onClick={it.addSeven}>{sevenText(it)}</button>}
           </div>
           <Today world={world} />
         </>
@@ -130,227 +130,17 @@ function Every({ world }: { world: World }) {
   )
 }
 
-/** The one in front: its beam, tall, with the grades above it, what each of them takes, and what is left to learn. */
-function InFront({ it, course: c, most }: { it: College; course: Course; most: number }) {
+/** The one in front: what it is made of, one stretch under the other. What belongs to one opens right under it. */
+function InFront({ it, course: c }: { it: College; course: Course }) {
   const sum = it.seen.sums.get(c.key)!
+  const blocks = seenBlocks(it, c)
+  const asked = it.shown || it.part?.key === c.key
+  const at = blocks.find((b) => b.parts.some((p) => p.id === it.seen.trying)) ?? (asked ? blocks.find((b) => b.id === it.partIn(c)?.id) ?? null : null)
+  const so = soFar(it, c)
   return (
     <section className="college-world s-next-one" aria-label={c.name}>
-      <button type="button" className="beam-name s-course-name" aria-expanded={!!it.shown} onClick={() => it.openOne(it.shown ? null : c.key)}><b>{c.name}</b><Grade it={it} sum={sum} /></button>
-      <div className="s-course-says"><Credits it={it} course={c} /><span>{sum.weight > 100 ? `Its marks count ${own(sum.weight)} of 100 together` : reach(sum)}</span></div>
-      <Cuts it={it} course={c} most={most} />
-      <Beam it={it} course={c} most={most} first={leadOf(sum, it.line.front.event?.part?.id, c.cuts)?.id} onTap={(part) => part && it.setPicked(part.mark ? { is: 'mark', id: part.id } : { is: 'rest', key: c.key })} />
-      <Grasp it={it} course={c} sum={sum} />
-      {!it.shown && <ToLearn it={it} course={it.courses.find((x) => x.key === c.key) ?? c} />}
-    </section>
-  )
-}
-
-function Subject({ it, course: c, event: e, most, onDay }: { it: College; course: Course; event: Dated | null; most: number; onDay: (date: string) => void }) {
-  const sum = it.seen.sums.get(c.key)!
-  return (
-    <section className="s-course" data-course={c.key} aria-label={c.name}>
-      <button type="button" className="beam-name s-course-name" aria-label={`${c.name}: ${outcome(it, sum)}. Open it`} onClick={() => it.openOne(c.key)}><b>{c.name}</b><Grade it={it} sum={sum} /></button>
-      <div className="s-course-says">
-        {e?.waits ? <button type="button" className="s-event" onClick={() => { it.openOne(c.key); it.setDoing('mark', e.todo.id) }}>{shortOf(e, c)} was {dayText(e.todo.date, it.today)}. <b>Put in the mark</b></button>
-          : e ? <button type="button" className="s-event" onClick={() => onDay(e.todo.date)}>{shortOf(e, c)} {dayText(e.todo.date, it.today)}{e.todo.date >= it.today && `, ${inDays(e.days)}`}</button> : c.credits !== null && <Credits it={it} course={c} />}
-        {c.credits === null && <Credits it={it} course={c} />}
-        <span>{sum.weight > 100 ? `Its marks count ${own(sum.weight)} of 100` : reach(sum)}</span>
-      </div>
-      <Beam it={it} course={c} most={most} onTap={() => it.openOne(c.key)} />
-    </section>
-  )
-}
-const outcome = (it: College, sum: Sum) => (sum.settled || sum.weight > 0 || sum.supposed ? gradeWords(sum, it.seen.scale.map((g) => g.name)) : 'no marks yet')
-const reach = (sum: Sum) => (sum.low === sum.high ? `${num(sum.low)} of ${own(Math.max(100, sum.weight))}` : sum.weight > 0 || sum.supposed ? `${num(sum.low)} to ${num(sum.high)}` : '')
-/** "A-", or "C to A" while it is open. */
-function Grade({ it, sum }: { it: College; sum: Sum }) {
-  const { scale } = it.seen
-  if (!sum.settled && !sum.weight && !sum.supposed) return <span className="s-grade" data-none>No marks yet</span>
-  return (
-    <span className="s-grade" data-if={sum.supposed || undefined} data-open={!sum.settled || undefined}>
-      {sum.supposed && <small>if</small>}<b key={`from${sum.from}`}>{scale[sum.from].name}</b>{!sum.settled && <><small>to</small><b key={`to${sum.to}`}>{scale[sum.to].name}</b></>}
-    </span>
-  )
-}
-const Credits = ({ it, course: c }: { it: College; course: Course }) => (
-  <button type="button" className="beam-credits s-credits" data-bare={c.credits === null || undefined} aria-label={`${c.credits === null ? 'Say the credits' : `${own(c.credits)} credits`} of ${c.name}`} onClick={() => it.setPicked({ is: 'subject', key: c.key })}>
-    {c.credits === null ? 'Credits?' : `${own(c.credits)} credit${c.credits === 1 ? '' : 's'}`}{c.own && <small>own cut-offs</small>}
-  </button>
-)
-
-/* ---------- pulling ---------- */
-
-/** Supposing by hand and with the keys, for a part of a beam and for a mark by itself. */
-function useSupposing(it: College) {
-  const [hand, setHand] = useState<{ id: string; fresh: boolean } | null>(null)
-  const { nudge, settle } = useNudge(it)
-  /** `per` is how many pixels one point of it is wide. */
-  const pull = (e: React.PointerEvent, c: Course, part: Part, start: number, per: number, fresh: boolean) => {
-    const was: Ifs = it.seen.ifs
-    let now = was
-    along(e, {
-      move: ({ dx }, shift) => {
-        now = { ...now, [part.id]: pulledTo(part, start + dx / per, shift) }
-        it.setIfs(now)
-        setHand((h) => h ?? { id: part.id, fresh })
-      },
-      end: () => { setHand(null); if (now[part.id] !== was[part.id]) it.supposed(c, was, now) },
-      cancel: () => { setHand(null); it.setIfs(was) },
-    })
-  }
-  const slider = (c: Course, sum: Sum, part: Part) => ({
-    role: 'slider', tabIndex: 0, 'data-arrows': true, 'aria-label': `What if, ${part.name || 'what isn’t said yet'} in ${c.name}`, 'aria-valuemin': 0, 'aria-valuemax': part.most, 'aria-valuenow': part.sup ?? 0,
-    'aria-valuetext': part.sup === null ? 'nothing supposed' : `if ${ifText(part.name, part.sup, part.most)}, ${gradeWords(sum, it.seen.scale.map((g) => g.name))}`,
-    onKeyDown: (e: React.KeyboardEvent) => void nudge(e, c, sum, part), onBlur: settle,
-  })
-  return { hand, pull, slider }
-}
-
-/** One subject as a beam: sure, supposed and open, and where its grades begin. What is open is pulled right here. */
-function Beam({ it, course: c, most, first, onTap }: { it: College; course: Course; most: number; /** What of it the exam in front is. */ first?: string; onTap: (part: Part | null) => void }) {
-  const { ifs, sums, scale, trying } = it.seen
-  const sum = sums.get(c.key)!
-  const { hand, pull, slider } = useSupposing(it)
-  const width = pageWidth() - SIDES
-  const unit = width / most
-  const pieces = piecesOf(sum, ifs, hand?.fresh ? hand.id : null, first)
-  const open = sum.parts.filter((p) => p.got === null)
-  const at = (e: { clientX: number; currentTarget: Element }) => {
-    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-    const near = open.map((part) => ({ part, far: Math.abs((gripOf(pieces, part.id) ?? -99) * unit - x) })).sort((a, b) => a.far - b.far)[0]
-    const on = pieces.find((p) => x / unit >= p.x && x / unit < p.x + p.w)?.part ?? null
-    // On a thing that can be pulled it is that one, also close to the end of another.
-    const grip = near && near.far < (on && on.got === null && on !== near.part ? 6 : NEAR)
-    return { x, part: grip ? near.part : on, grip: !!grip }
-  }
-  const held = hand && sum.parts.find((p) => p.id === hand.id)
-  return (
-    <div
-      className="s-beam" data-own data-hand={!!hand || undefined} data-pull={open.length > 0 || undefined}
-      onPointerDown={(e) => {
-        const { x, part, grip } = at(e)
-        if (part?.got === null) pull(e, c, part, takenAt(pieces, part, x / unit, grip), (part.weight * unit) / part.most, part.sup === null)
-      }}
-      onClick={(e) => onTap(at(e).part)}
-    >
-      {scale.slice(0, -1).map((g, i) => <i key={g.name} className="s-cut" data-has={sum.low >= c.cuts[i] - 1e-6 || undefined} style={{ left: c.cuts[i] * unit }} />)}
-      {pieces.map((p) => (
-        <i key={`${p.part.id}:${p.kind}`} className="stretch" data-kind={p.kind} data-rest={!p.part.mark || undefined} data-try={(p.part.id === trying && p.kind === 'got') || undefined} style={{ left: p.x * unit, width: p.w * unit }}><span data-sign={labelOf(p, p.w * unit).length < 3 || undefined}>{labelOf(p, p.w * unit)}</span></i>
-      ))}
-      {sum.low > 0 && <i className="s-beam-end" style={{ left: sum.low * unit }} />}
-      {open.map((p) => <i key={p.id} className="s-beam-grip" data-if={p.sup !== null || undefined} style={{ left: (gripOf(pieces, p.id) ?? 0) * unit }} {...slider(c, sum, p)} />)}
-      {held && <b className="s-hand" role="status" style={{ left: clamp((gripOf(pieces, held.id) ?? 0) * unit, 120, width - 120) }}><HandWords part={held} sum={sum} names={scale.map((g) => g.name)} guess={it.guess && !c.own} /></b>}
-    </div>
-  )
-}
-
-/** Where the grades begin, above the beams: for all of them, or for the one that is open. Pull a letter, or tap it for its number. */
-function Cuts({ it, course, most }: { it: College; course: Course | null; most: number }) {
-  const { scale, bent } = it
-  const key = course?.key ?? null
-  const cuts = (course ? it.courses.find((c) => c.key === course.key) ?? course : null)?.cuts ?? scale.map((g) => g.from)
-  const letters = scale.slice(0, -1)
-  const unit = (pageWidth() - SIDES) / most
-  const at = letters.map((_, i) => cuts[i] * unit)
-  const named = roomFor(at, (i) => letters[i].name.length * 8.4, 2)
-  const said = roomFor(at, (i) => (own(cuts[i]).length + 1) * 7, 4)
-  const nearest = (e: { clientX: number; currentTarget: Element }) => {
-    const x = e.clientX - e.currentTarget.getBoundingClientRect().left
-    return at.reduce((best, a, i) => (Math.abs(a - x) < Math.abs(at[best] - x) ? i : best), 0)
-  }
-  const all = course ? '' : ' in every subject'
-  const sign = it.guess && !course?.own ? '~' : ''
-  return (
-    <div
-      className="s-cuts" data-own 
-      onPointerDown={(e) => {
-        const i = nearest(e)
-        const from = cuts[i]
-        let to = from
-        along(e, {
-          move: ({ dx }, shift) => it.bend(key, i, (to = shift ? Math.round((from + dx / unit) * 2) / 2 : Math.round(from + dx / unit)), false),
-          end: () => it.bend(key, i, to, true), cancel: () => it.bend(key, i, from, true),
-        })
-      }}
-      onClick={(e) => it.setPicked({ is: 'grade', at: nearest(e), key })}
-    >
-      {letters.map((g, i) => {
-        const held = bent?.key === key && bent.at === i
-        return (
-          <span
-            key={g.name} role="slider" tabIndex={0} data-arrows data-grade={i} data-held={held || undefined} aria-label={`${g.name} begins at ${own(cuts[i])}${all}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={cuts[i]} style={{ left: at[i] }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); return it.setPicked({ is: 'grade', at: i, key }) }
-              const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
-              if (!by) return
-              e.preventDefault()
-              e.stopPropagation()
-              it.bend(key, i, cuts[i] + (e.shiftKey ? by / 2 : by), true)
-            }}
-          >
-            {(named[i] || held) && <b>{g.name}</b>}{(said[i] || held) && <small>{sign}{own(cuts[i])}</small>}
-            {held && <em className="s-hand">{g.name} from {own(cuts[i])}</em>}
-          </span>
-        )
-      })}
-    </div>
-  )
-}
-
-/* ---------- one subject ---------- */
-
-/** What every grade takes in what comes next, as far as it can be had there. A tap supposes it. */
-function Grasp({ it, course: c, sum }: { it: College; course: Course; sum: Sum }) {
-  const { scale } = it.seen
-  const lead = leadOf(sum, it.line.front.event?.part?.id, c.cuts)
-  const list = lead ? needsOf(sum, lead, c.cuts) : []
-  if (!lead || !list.length) return null
-  const guess = it.guess && !c.own
-  return (
-    <section className="s-grasp" aria-label="What a grade takes">
-      <h2 className="s-h2">What it takes {lead.mark ? `in ${within(lead.name)}` : 'of what isn’t said yet'}</h2>
-      <div className="s-slide" data-own>
-        {list.map(({ at, got }) => (
-          <button key={at} type="button" aria-pressed={lead.sup === got} aria-label={`Suppose ${scale[at].name}, ${own(got)} of ${own(lead.most)}`} {...still} onClick={() => { const now = { ...it.ifs, [lead.id]: got }; it.setIfs(now); it.supposed(c, it.ifs, now) }}>
-            <b>{scale[at].name}</b><span>{guess && '~'}{own(got)} of {own(lead.most)}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-/** The marks one under the other. A known one is a thin bar; what isn't known is one to take hold of. */
-function Marks({ it, course: c, sum }: { it: College; course: Course; sum: Sum }) {
-  const { hand, pull, slider } = useSupposing(it)
-  const width = pageWidth() - SIDES
-  const pick = (p: Part) => it.setPicked(p.mark ? { is: 'mark', id: p.id } : { is: 'rest', key: c.key })
-  return (
-    <section className="s-marks" aria-label={`The marks of ${c.name}`}>
-      <h2 className="s-h2">Marks</h2>
-      <ul>
-        {sum.parts.map((p) => {
-          const has = p.got ?? p.sup
-          const full = clamp((has ?? 0) / p.most)
-          return (
-            <li key={p.id} data-kind={p.got !== null ? 'got' : p.sup !== null ? 'if' : 'open'} data-try={p.id === it.seen.trying || undefined} data-hand={hand?.id === p.id || undefined}>
-              <button type="button" className="s-mark-line" onClick={() => pick(p)}>
-                <b>{p.mark ? p.name : <><Plus />Add a mark</>}</b>
-                <span>{has === null ? (p.mark ? `out of ${own(p.most)}` : '') : `${p.sup !== null ? 'if ' : ''}${own(has)} of ${own(p.most)}`}</span>
-                <small>{p.mark ? (has === null ? `counts ${own(p.weight)}, not known yet` : `${num(valueOf(p, has))} of its ${own(p.weight)}`) : `${own(p.weight)} of 100 not said yet`}</small>
-              </button>
-              {p.got !== null ? <i className="s-mark-bar"><i style={{ width: `${full * 100}%` }} /></i> : (
-                <div className="s-mark-slot" data-own data-hand={hand?.id === p.id || undefined} onPointerDown={(e) => pull(e, c, p, p.sup ?? 0, width / p.most, false)}>
-                  <i style={{ width: full * width }} />
-                  <span className="s-mark-grip" style={{ left: full * width }} {...slider(c, sum, p)} />
-                  {hand?.id === p.id && <b className="s-hand" style={{ left: clamp(full * width, 34, width - 34) }}>{own(p.sup ?? 0)} of {own(p.most)}</b>}
-                  {p.sup === null && !hand && <em>{byFinger() ? 'Slide' : 'Pull'} to see what it would come to</em>}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+      <div className="cl-sofar"><p>{so ? <><b>{so.got}</b> of the {so.of}% so far</> : 'Nothing is marked yet'}{sum.weight > 100 && <span>Its marks count {sum.weight}% together</span>}</p><Outcome sum={sum} names={it.seen.scale.map((g) => g.name)} bare /></div>
+      <CourseLine tall it={it} course={c} at={at} under={at && <div className="cl-under"><Under it={it} course={c} block={at} all={blocks} /></div>} grab={(e, does) => along(e, { move: ({ dx }, shift) => does.move(dx, shift), end: does.end, cancel: does.cancel })} />
     </section>
   )
 }
@@ -372,7 +162,7 @@ function Today({ world: { calendar: cal, today, links } }: { world: World }) {
 function Picked({ it }: { it: College }) {
   const { picked, scale } = it
   if (!picked) return null
-  const label = { mark: 'A mark', rest: 'A new mark', subject: 'A subject', grade: 'Where the grades begin', term: 'A semester', new: 'A new subject', topics: 'What there is to learn', semester: 'What the semester is made of' }[picked.is]
+  const label = { mark: 'A mark', rest: 'A new mark', day: 'When it is', grade: 'Where the grades begin', term: 'A semester', new: 'A new subject', semester: 'What the semester is made of' }[picked.is]
   return (
     <Sheet label={label} quiet={picked.is !== 'rest' && picked.is !== 'new'} onClose={() => it.setPicked(null)}>
       <div className="on-desk of-college college-boxes s-college-sheet">

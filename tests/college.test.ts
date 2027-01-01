@@ -3,13 +3,11 @@ import type { Lesson, Mark, Semester, Subject, Term, Todo } from '../src/data/fo
 import { makeDays } from '../src/calendar/days'
 import { datedOf, headOf, leadOf, lineUp, needsOf, partOf, shortOf, spotsFor, usualHour, whenOf } from '../src/college/ahead'
 import type { Coming } from '../src/college/study'
-import { fitting } from '../src/college/Topics'
-import { bandOf, beamPlaces, gripOf, piecesOf, thickOf, type Piece } from '../src/college/beam'
+import { bandOf, FOOT, piecesOf, rowOf, UNDER } from '../src/college/beam'
 import { stageFor } from '../src/layout'
 import { cutsOf, fitsScale, gradeAt, moveCut, readScale, scaleText, USUAL } from '../src/college/grades'
 import { readLine, takesText, type Known } from '../src/college/read'
 import { whose } from '../src/college/study'
-import { labelOf } from '../src/college/Beams'
 import { averageOf, averageText, coursesOf, inOrder, overall, restOf, semesterAt, sumOf, takes, wanted, type Course, type Ifs } from '../src/college/sums'
 
 const at = { created: '2026-12-01T10:00:00.000Z', changed: '2026-12-01T10:00:00.000Z' }
@@ -260,12 +258,8 @@ describe('a beam', () => {
       if (!held) expect(all.filter((p) => p.kind === 'got' || p.kind === 'if').reduce((n, p) => n + p.w, 0)).toBeCloseTo(s.low)
     }
   })
-  it('what you suppose stands in the order you supposed it, and joins the beam when you let go', () => {
+  it('what you suppose stands in the order you supposed it', () => {
     expect(kinds({ [viva]: 5, [end]: 20 }).filter((p) => p[1] === 'if')).toEqual([[viva, 'if', 23, 5], [end, 'if', 28, 20]])
-    // In the hand it fills up where it stood.
-    expect(gripOf(laid({ [viva]: 5 }, viva), viva)).toBeCloseTo(68)
-    expect(gripOf(laid({ [viva]: 5 }), viva)).toBeCloseTo(28)
-    expect(gripOf(laid({ [end]: 0 }), end)).toBeCloseTo(23)
   })
   it('a minus shortens it, and a bonus goes over', () => {
     const d = course('X', [mark('a', 10, 10, 30), mark('b', -5, 20, 20), mark('c', 12, 10, 10)])
@@ -277,27 +271,14 @@ describe('a beam', () => {
     const all = piecesOf(sumOf(c, {}), {}, null, viva).map((p) => [p.part.id, p.kind])
     expect(all.slice(0, 5)).toEqual([[quiz, 'got'], [lab, 'got'], [viva, 'open'], [end, 'open'], [rest, 'open']])
   })
-  it('there is room for all of them in every window, or they scroll', () => {
-    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) for (const n of [0, 4, 5]) for (const front of [true, false]) {
+  it('there is room for what belongs to a part, and for two rows of others, in every window', () => {
+    for (const [w, h] of [[1280, 593], [1366, 641], [1440, 820], [1920, 953], [1024, 768]]) {
       const stage = stageFor(w, h)
-      const p = beamPlaces(stage, n, front)
-      expect(p.long).toBe(false)
-      if (front) expect(p.front.beam + p.front.thick).toBeLessThan(p.band - 40)
-      expect(p.band).toBe(bandOf(stage, front))
-      p.rows.forEach((r, i) => expect(r.y).toBeGreaterThanOrEqual(i ? p.rows[i - 1].y + p.rows[i - 1].h - 1e-6 : p.band))
-      if (n) expect(p.rows.at(-1)!.y + p.rows.at(-1)!.beam + p.rows.at(-1)!.thick).toBeLessThanOrEqual(p.foot)
-      expect(p.front.thick).toBe(thickOf(stage))
+      const band = bandOf(stage, 'line')
+      expect(band - UNDER).toBeGreaterThan(195)
+      expect(band + 8 + 2 * rowOf(stage)).toBeLessThanOrEqual(stage.h - FOOT)
     }
-    expect(beamPlaces(stageFor(1280, 593), 11, true).long).toBe(true)
   })
-})
-
-describe('what stands in a part of a beam', () => {
-  const part = (name: string, kind: Piece['kind'], got: number | null = 8) => ({ kind, x: 0, w: 1, part: { id: 'x', mark: name ? mark(name, got, 10, 15) : null, name, weight: 15, most: name ? 10 : 15, got, sup: kind === 'if' ? 6 : null } }) as Piece
-  it.each([
-    [part('Quiz 1', 'got'), 200, 'Quiz 1 8/10'], [part('Quiz 1', 'got'), 70, 'Quiz 1'], [part('Quiz 1', 'got'), 40, 'Q1'], [part('Quiz', 'got'), 20, 'Q'], [part('Quiz', 'got'), 8, ''], [part('Endsem', 'open', null), 50, ''], [part('Viva', 'open', null), 40, 'V'],
-    [part('', 'open', null), 200, '15 not said yet'], [part('', 'open', null), 80, '15 left'], [part('', 'open', null), 40, ''], [part('Viva', 'if', null), 80, 'if Viva'], [part('Viva', 'if', null), 40, 'if'],
-  ] as const)('never a number without what it is', (p, room, says) => expect(labelOf(p, room)).toBe(says))
 })
 
 describe('what comes next', () => {
@@ -381,10 +362,5 @@ describe('what comes next', () => {
     expect(spots[2].from! + 1.5 <= 19 || spots[2].from! >= 21).toBe(true)
     expect(usualHour([{ time: '18:00' }, { time: '21:00' }, { time: '19:00' }] as Todo[])).toBe(19)
     expect(usualHour([])).toBe(18)
-  })
-  it('shows as many topics as there is room for, and always one', () => {
-    const t = (text: string) => ({ text })
-    expect(fitting([t('Waves'), t('Lasers'), t('A very long one that is cut before its end is reached')], 300)).toHaveLength(2)
-    expect(fitting([t('Waves')], 10)).toHaveLength(1)
   })
 })

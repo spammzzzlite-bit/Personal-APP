@@ -58,6 +58,9 @@ export function topicsFor(topics: Topic[], block: string | null, all: Block[]): 
   const known = new Set(all.map((b) => b.id))
   const on = (t: Topic): boolean => { const top = t.under ? topics.find((x) => x.id === t.under) ?? t : t; return !top.for || !known.has(top.for) || top.for === block }
   const list = topics.filter(on)
+  // A quiz without topics of its own is about those of the exam that comes after it.
+  const big = all.filter((b) => b.mark && /mid|end|compre/.test(canon(b.name)))
+  if (!list.length && all.find((b) => b.id === block)?.group && !big.some((b) => b.id === block)) { const next = big.find((b) => !b.known) ?? big.at(-1); return next ? topics.filter((t) => { const top = t.under ? topics.find((x) => x.id === t.under) ?? t : t; return top.for === next.id }) : list }
   // The last exam is about everything.
   const last = all.filter((b) => b.mark && isEnd(b.name)).at(-1)
   return last && block === last.id ? [...list, ...topics.filter((t) => !on(t))] : list

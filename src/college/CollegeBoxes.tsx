@@ -12,8 +12,9 @@ import { clamp } from '../motion'
 import { fitsScale, MOST_GRADES, USUAL, type Grade } from './grades'
 import { own, subjectIn } from './read'
 import { SemesterWords } from './Semester'
-import { stepOf, type Course } from './sums'
-import { Topics } from './Topics'
+import { besideClass } from './Under'
+import { isRest, stepOf, type Course } from './sums'
+import type { Block } from './blocks'
 import type { College, Picked } from './useCollege'
 
 /** The one small box beside what you clicked: a mark, a subject, a grade, an earlier semester, or a new subject. */
@@ -43,19 +44,16 @@ export function CollegeBox({ stage, it, picked }: { stage: Stage; it: College; p
   if (picked.is === 'mark') {
     const m = store.marks.find((x) => x.id === picked.id)
     const c = m && courses.find((x) => x.marks.includes(m))
-    return m && c ? box(m.id, `.college-world .stretch[data-id="${id(m.id)}"]`, m.name, <MarkBox it={it} mark={m} course={c} />) : null
+    return m && c ? box(m.id, `.college-world [data-mark="${id(m.id)}"], .college-world .cl-block[data-on]`, m.name, <MarkBox it={it} mark={m} course={c} />) : null
   }
   if (picked.is === 'rest') {
     const c = by(picked.key)
-    return c ? box(`rest${c.key}`, `.college-world [data-course="${id(c.key)}"] .stretch[data-rest]`, `A mark in ${c.name}`, <NewMark it={it} course={c} called={picked.name} />) : null
+    return c ? box(`rest${c.key}`, '.college-world .cl-mark[data-rest], .college-world .cl-block[data-on]', `A mark in ${c.name}`, <NewMark it={it} course={c} called={picked.name} part={picked.part} />) : null
   }
-  if (picked.is === 'subject') {
+  if (picked.is === 'day') {
     const c = by(picked.key)
-    return c ? box(`subject${c.key}`, `.college-world [data-course="${id(c.key)}"] .beam-credits`, c.name, <SubjectBox it={it} course={c} />) : null
-  }
-  if (picked.is === 'topics') {
-    const c = by(picked.key)
-    return c ? box(`topics${c.key}`, '.college-world .topic-line-all', `What there is to learn in ${c.name}`, <div className="box"><div className="box-name"><h2>{c.name}</h2><Close it={it} /></div><Topics it={it} course={c} /></div>) : null
+    const b = c && it.blocks.get(c.key)?.find((x) => x.id === picked.part)
+    return c && b ? box(`day${b.id}`, '.college-world [data-day-of]', `When ${b.name} is`, <DayBox it={it} course={c} block={b} />) : null
   }
   if (picked.is === 'semester') return box('semester', '.college-world .semester-say', 'What the semester is made of', <div className="box"><div className="box-name"><h2>{it.over ? 'That semester' : 'This semester'}</h2><Close it={it} /></div><SemesterWords it={it} /></div>)
   if (picked.is === 'grade') return box(`grade${picked.at}${picked.key}`, `.college-world [data-grade="${picked.at}"]`, 'A grade', <GradeBox it={it} at={picked.at} course={by(picked.key) ?? null} />)
@@ -69,7 +67,7 @@ export function CollegeBox({ stage, it, picked }: { stage: Stage; it: College; p
 const Close = ({ it }: { it: College }) => <button type="button" className="bubble-close" aria-label="Close" onClick={() => it.setPicked(null)}><Cross /></button>
 
 /** The name of something. It counts when you leave it or press Enter. */
-function Name({ value, label, fixed, onSet }: { value: string; label: string; fixed?: boolean; onSet: (name: string) => void }) {
+export function Name({ value, label, fixed, onSet }: { value: string; label: string; fixed?: boolean; onSet: (name: string) => void }) {
   const [text, setText] = useState(value)
   const left = useRef(false)
   useEffect(() => setText(value), [value])
@@ -164,22 +162,40 @@ export function Dial({ value, label, least, most, step, onSet, focus, live }: { 
   )
 }
 
+/** The day of a test. It is in the Calendar and on Home too. */
+function DayBox({ it, course: c, block: b }: { it: College; course: Course; block: Block }) {
+  const was = it.dayOf(c, b)
+  const date = was?.date ?? b.mark?.date ?? null
+  return (
+    <div className="box">
+      <div className="box-name"><h2>{b.name}</h2><Close it={it} /></div>
+      <MonthGrid value={date} today={it.today} focus={byTab()} onPick={(d) => { it.putDay(c, b, b.group ? b.group.one : b.name, d); it.setPicked(null) }} />
+      <div className="acts">{date ? <button type="button" className="act" {...still} onClick={() => { it.putDay(c, b, b.name, null); it.setPicked(null) }}>No day</button> : <p>It goes into your Calendar too.</p>}</div>
+    </div>
+  )
+}
+
 function MarkBox({ it, mark: m, course }: { it: College; mark: Mark; course: Course }) {
   const [open, setOpen] = useState<string | null>(null)
   const part = it.sums.get(course.key)!.parts.find((p) => p.id === m.id)!
   const { today } = it
   const f = { open, setOpen }
-  const date = m.date ? dayText(m.date, today) : 'No date'
+  const its = { id: m.id, parts: [part] }
+  const on = it.dayOf(course, its)?.date ?? m.date ?? null
+  const date = on ? dayText(on, today) : 'No day'
+  const beside = m.got !== null ? besideClass(m.got, m.avg) : null
   return (
     <div className="box">
       <div className="box-name"><Name value={m.name} label="Its name" onSet={(name) => it.changeMark(m, { name })} /><Close it={it} /></div>
       <p className="says">
         <span>Got <Dial value={m.got} label="What you got" least={-10_000} most={m.most * 2} step={stepOf(m.most)} focus={m.got === null} onSet={(got) => { it.changeMark(m, { got }); if (got !== null) it.suppose(m.id, null) }} />
         of <Dial value={m.most} label="Out of" least={0.5} most={10_000} step={5} onSet={(most) => most !== null && most > 0 && it.changeMark(m, { most, got: m.got === null ? null : Math.min(m.got, most * 2) })} /></span>
-        <span>Counts <Dial value={m.weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={(weight) => weight !== null && it.changeMark(m, { weight })} /> of 100</span>
+        {!part.group && <span>Counts <Dial value={m.weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={(weight) => weight !== null && it.changeMark(m, { weight })} />%</span>}
+        <span>The class got <Dial value={m.avg ?? null} label="The average of the class" least={0} most={m.most * 2} step={stepOf(m.most)} onSet={(avg) => it.changeMark(m, { avg })} /></span>
       </p>
-      <div className="facts"><Fact {...f} id="day" label={`When it was: ${date}`}>{date}</Fact>{open === 'day' && m.date && <button type="button" className="quiet" onClick={() => { it.changeMark(m, { date: null }); setOpen(null) }}>No date</button>}</div>
-      {open === 'day' && <MonthGrid value={m.date ?? null} today={today} onPick={(d) => { it.changeMark(m, { date: d }); setOpen(null) }} />}
+      {beside && <p>{beside.replace(/^class [\d.]+, you /, 'You are ').replace('are the same', 'are right at the average')}{/above|below/.test(beside) && ' the average'}.</p>}
+      <div className="facts"><Fact {...f} id="day" label={`When it is: ${date}`}>{date}</Fact>{open === 'day' && on && <button type="button" className="quiet" onClick={() => { it.putDay(course, its, m.name, null); setOpen(null) }}>No day</button>}</div>
+      {open === 'day' && <MonthGrid value={on} today={today} onPick={(d) => { it.putDay(course, its, m.name, d); setOpen(null) }} />}
       <div className="acts">
         {part.sup !== null && <button type="button" className="solid" {...still} onClick={() => it.real(part)}>I really got {own(part.sup)}</button>}
         {part.sup !== null && <button type="button" className="act" {...still} onClick={() => { const { [m.id]: _, ...now } = it.ifs; it.setIfs(now); it.supposed(course, it.ifs, now) }}>Suppose nothing</button>}
@@ -189,43 +205,37 @@ function MarkBox({ it, mark: m, course }: { it: College; mark: Mark; course: Cou
   )
 }
 
-/** What isn't said yet becomes a mark. What it counts is what is left, until you say less. */
-function NewMark({ it, course, called = '' }: { it: College; course: Course; called?: string }) {
-  const { unsaid } = it.sums.get(course.key)!
+/** What isn't said yet becomes a mark. What it counts is what is left, until you say less. One of a group counts what all of them do. */
+function NewMark({ it, course, called = '', part }: { it: College; course: Course; called?: string; part?: string }) {
+  const { unsaid, parts } = it.sums.get(course.key)!
+  const slot = parts.find((p) => p.id === part && p.group && !isRest(p)) ?? null
   const [name, setName] = useState(called)
-  const [got, setGot] = useState<number | null>(null)
-  const [most, setMost] = useState<number | null>(null)
+  const [got, setGot] = useState<number | null>(slot?.sup ?? null)
+  const [most, setMost] = useState<number | null>(slot?.most ?? null)
   const [weight, setWeight] = useState<number | null>(unsaid)
+  const [avg, setAvg] = useState<number | null>(null)
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => input.current?.focus({ preventScroll: true }), [])
-  const out = most ?? weight
-  const fine = !!name.trim() && !!weight && !!out && (got === null || got <= out * 2)
+  useEffect(() => { if (!slot) input.current?.focus({ preventScroll: true }) }, [])
+  const out = most ?? (slot ? null : weight)
+  const fine = !!name.trim() && (!!slot || !!weight) && !!out && (got === null || got <= out * 2)
   const twice = course.marks.some((m) => m.name.toLowerCase() === name.trim().toLowerCase())
+  const save = () => {
+    it.setPicked(null)
+    it.putMark(course, { name: name.trim().replace(/^./, (x) => x.toUpperCase()), got, most: out!, weight: slot ? 0 : weight!, ...(slot ? { group: slot.group } : {}), ...(avg === null ? {} : { avg }) }, null)
+    if (slot) it.suppose(slot.id, null)
+  }
   return (
-    <form className="box" onSubmit={(e) => { e.preventDefault(); if (!fine || twice) return; it.setPicked(null); it.putMark(course, { name: name.trim().replace(/^./, (x) => x.toUpperCase()), got, most: out, weight }, null) }}>
+    <form className="box" onSubmit={(e) => { e.preventDefault(); if (fine && !twice) save() }}>
       <div className="box-name"><input ref={input} value={name} maxLength={80} placeholder="Quiz 1, midsem, lab" spellCheck={false} autoComplete="off" aria-label="Its name" onChange={(e) => setName(e.target.value)} /><Close it={it} /></div>
       <p className="says">
-        <span>Got <Dial live value={got} label="What you got" least={-10_000} most={10_000} step={0.5} onSet={setGot} />
-        of <Dial live value={most ?? weight} label="Out of" least={0.5} most={10_000} step={5} onSet={setMost} /></span>
-        <span>Counts <Dial live value={weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={setWeight} /> of 100</span>
+        <span>Got <Dial live focus={!!slot} value={got} label="What you got" least={-10_000} most={10_000} step={0.5} onSet={setGot} />
+        of <Dial live value={out} label="Out of" least={0.5} most={10_000} step={5} onSet={setMost} /></span>
+        {!slot && <span>Counts <Dial live value={weight} label="How much it counts, of 100" least={0} most={100} step={1} onSet={setWeight} />%</span>}
+        <span>The class got <Dial live value={avg} label="The average of the class" least={0} most={10_000} step={0.5} onSet={setAvg} /></span>
       </p>
-      <p>{twice ? 'There is one with that name already.' : got === null ? 'Leave what you got empty while you don’t know it.' : weight !== null && weight > unsaid ? `Only ${own(unsaid)} of 100 are left.` : `${course.name}, ${own(unsaid)} of 100 not said yet.`}</p>
+      <p>{twice ? 'There is one with that name already.' : got === null ? 'Leave empty what you don’t know yet.' : slot ? `One of ${course.subject?.groups?.find((g) => g.id === slot.group)?.name.toLowerCase() ?? 'them'}.` : weight !== null && weight > unsaid ? `Only ${own(unsaid)} of 100 are left.` : `${course.name}, ${own(unsaid)} of 100 not said yet.`}</p>
       <div className="acts"><button type="submit" className="solid" disabled={!fine || twice}>Add</button></div>
     </form>
-  )
-}
-
-function SubjectBox({ it, course: c }: { it: College; course: Course }) {
-  return (
-    <div className="box">
-      <div className="box-name"><Name value={c.name} label="Its name" fixed={c.taught} onSet={(name) => it.rename(c, name)} /><Close it={it} /></div>
-      <p className="says"><span>Has <Dial value={c.credits} label="Credits" least={0} most={LIMITS.credits} step={1} focus={c.credits === null} onSet={(n) => it.setCredits(c, n)} /> credits</span></p>
-      {(c.taught || c.credits === 0) && <p>{c.credits === 0 ? 'Without credits it doesn’t count in an average.' : 'It has the name of its class in the timetable.'}</p>}
-      <div className="acts">
-        {c.own && <button type="button" className="act" {...still} onClick={() => it.changeSubject(c, { cuts: undefined }, `${c.name} has the usual cut-offs again.`, `${c.name} has its own cut-offs again.`)}>Use the usual cut-offs</button>}
-        <button type="button" className="act" {...still} onClick={() => it.dropSubject(c)}>{c.taught ? 'Not a subject' : 'Delete'}</button>
-      </div>
-    </div>
   )
 }
 

@@ -1,7 +1,7 @@
 import { still } from '../calendar/Answers'
 import { join } from '../calendar/say'
 import { Roll } from '../Roll'
-import { gradeWords } from './Beams'
+import { gradeWords } from './outcome'
 import { own } from './read'
 import type { College } from './useCollege'
 
@@ -34,7 +34,7 @@ export function SemesterWords({ it }: { it: College }) {
         {courses.map((c) => (
           <li key={c.key}>
             <span>{c.name}</span>
-            <button type="button" className="quiet" data-bare={c.credits === null || undefined} onClick={() => it.setPicked({ is: 'subject', key: c.key })}>{c.credits === null ? 'Credits?' : `${own(c.credits)} credit${c.credits === 1 ? '' : 's'}`}</button>
+            <button type="button" className="quiet" data-bare={c.credits === null || undefined} onClick={() => { it.setPicked(null); it.setEditing(c.key) }}>{c.credits === null ? 'Credits?' : `${own(c.credits)} credit${c.credits === 1 ? '' : 's'}`}</button>
             <b>{c.marks.length || sums.get(c.key)!.supposed ? gradeWords(sums.get(c.key)!, names) : 'open'}</b>
           </li>
         ))}
@@ -42,7 +42,7 @@ export function SemesterWords({ it }: { it: College }) {
       <p>
         {a.points !== null && a.open.length > 0 && `Settled so far: ${two(a.points)}, from ${join(a.counts.map((c) => c.name))}. `}
         {a.bare.length > 0 && a.bare.length < courses.length && `${join(a.bare.map((c) => c.name))} ${a.bare.length > 1 ? 'have' : 'has'} no credits yet and ${a.bare.length > 1 ? 'aren’t' : 'isn’t'} in it. `}
-        A subject counts once its grade can’t change any more, or once you suppose what is left. Pull a beam to see what if.
+        A subject counts once its grade can’t change any more, or once you suppose what is left. Pull a line to see what if.
       </p>
     </>
   )

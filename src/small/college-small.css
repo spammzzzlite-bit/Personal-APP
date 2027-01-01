@@ -1,4 +1,4 @@
-/* College in a narrow window. What the beams are made of is in college/college.css; here is only how they stand on a page that scrolls. */
+/* College in a narrow window. What a subject is made of is in college/course.css; here is only how it stands on a page that scrolls. */
 .s-college .s-grade small,
 .s-college h1 small {
   color: var(--mute);
@@ -82,10 +82,6 @@
 .s-college .to-next {
   display: none;
 }
-.s-college .front-known {
-  flex-wrap: wrap;
-  gap: 0 14px;
-}
 .s-college .front-acts {
   height: auto;
   flex-wrap: wrap;
@@ -116,46 +112,6 @@
   padding: 6px var(--gap) 18px;
   border-bottom: 1px solid var(--edge);
 }
-.s-next-one .s-beam {
-  height: 60px;
-}
-.s-next-one .s-beam-grip {
-  top: 14px;
-  bottom: 14px;
-}
-.s-college .to-learn {
-  position: static;
-  display: grid;
-  gap: 0;
-  height: auto;
-  margin-top: 16px;
-}
-.s-college .topic-line {
-  max-width: none;
-  height: 44px;
-  text-align: left;
-}
-.s-college .topic-line-all {
-  width: fit-content;
-  height: 44px;
-}
-.s-event {
-  min-width: 0;
-  height: 28px;
-  overflow: hidden;
-  color: inherit;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.s-event b {
-  color: var(--area);
-  font-weight: 600;
-}
-.s-course-says > span:last-child {
-  margin-left: auto;
-  white-space: nowrap;
-}
 .s-loose {
   display: grid;
   width: 100%;
@@ -173,225 +129,6 @@
 .s-courses {
   position: relative;
   margin-top: 8px;
-}
-/* Room for a line more, so that the beams stay where they are when the words change. */
-.s-cuts {
-  position: relative;
-  height: 46px;
-  background: var(--desk);
-  cursor: ew-resize;
-  touch-action: pan-y;
-  user-select: none;
-}
-.s-cuts > span {
-  position: absolute;
-  bottom: 3px;
-  width: 0;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.s-cuts b,
-.s-cuts small {
-  position: absolute;
-  left: 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.s-cuts b {
-  bottom: 15px;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.s-cuts small {
-  bottom: 0;
-  color: var(--mute);
-  font-size: 12px;
-  line-height: 15px;
-}
-.s-cuts > span:focus-visible b,
-.s-cuts > span[data-held] b {
-  color: var(--area);
-}
-.s-cuts > span:focus-visible {
-  outline: none;
-}
-.s-cuts > span:focus-visible b {
-  outline: 2px solid var(--on-desk);
-  outline-offset: 2px;
-  border-radius: 3px;
-}
-.s-cuts .s-hand {
-  bottom: 32px;
-  font-style: normal;
-}
-
-/* A subject */
-.s-course {
-  padding: 8px 0 14px;
-}
-.s-course + .s-course {
-  border-top: 1px solid var(--rule);
-}
-.small-app .s-course-name {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  width: calc(100% + 16px);
-  max-width: none;
-  min-height: 34px;
-  margin: 0;
-  margin-right: -8px;
-  margin-left: -8px;
-  padding: 4px 8px 0;
-  overflow: visible;
-  box-sizing: border-box;
-  text-align: left;
-}
-.s-course-name > b {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font: 650 17.5px/24px 'Bricolage Grotesque Variable', sans-serif;
-}
-.s-grade {
-  display: flex;
-  flex: none;
-  align-items: baseline;
-  white-space: nowrap;
-}
-.s-college .s-grade small {
-  margin-right: 6px;
-}
-.s-grade b + small {
-  margin-left: 6px;
-}
-.s-grade b {
-  font: 650 21px/26px 'Bricolage Grotesque Variable', sans-serif;
-  animation: turned 0.3s cubic-bezier(0.3, 0.9, 0.25, 1);
-}
-.s-college .s-course-name .s-grade small {
-  font-size: 14px;
-}
-.s-grade[data-if] b {
-  color: var(--area);
-}
-.s-grade[data-none] {
-  color: var(--mute);
-  font-size: 14px;
-  font-weight: 500;
-}
-.s-course-says {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  height: 28px;
-  color: var(--mute);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.s-course-says > span {
-  text-align: right;
-}
-.small-app .s-credits {
-  height: 28px;
-  margin: 0 -6px;
-  padding: 0 6px;
-  overflow: hidden;
-  font-size: 14px;
-  line-height: 28px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.s-credits small {
-  margin-left: 9px;
-  color: var(--mute);
-  font-size: inherit;
-  font-weight: 500;
-}
-.s-credits::after {
-  content: '';
-  position: absolute;
-  inset: -6px -10px -8px;
-}
-
-/* The beam. The page scrolls when a finger goes down on it, and it is pulled when the finger goes along. */
-.s-beam {
-  position: relative;
-  height: 32px;
-  cursor: pointer;
-  touch-action: pan-y;
-  user-select: none;
-}
-.s-beam::after {
-  content: '';
-  position: absolute;
-  inset: -7px 0;
-}
-.s-beam[data-pull] {
-  cursor: ew-resize;
-}
-.s-beam .stretch {
-  transition:
-    left 0.3s cubic-bezier(0.3, 0.9, 0.25, 1),
-    width 0.3s cubic-bezier(0.3, 0.9, 0.25, 1);
-}
-.s-beam[data-hand] .stretch,
-.s-beam[data-hand] .s-beam-grip,
-.s-beam[data-hand] .s-beam-end {
-  transition: none;
-}
-.s-beam .stretch span {
-  position: absolute;
-  top: 50%;
-  left: 9px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 20px;
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-.s-beam .stretch span[data-sign] {
-  left: 0;
-  width: calc(100% - 2px);
-  text-align: center;
-}
-.s-cut {
-  position: absolute;
-  top: -5px;
-  bottom: -5px;
-  width: 1px;
-  background: var(--edge);
-}
-.s-beam-end {
-  position: absolute;
-  top: -5px;
-  bottom: -5px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--on-desk);
-  transition: left 0.3s cubic-bezier(0.3, 0.9, 0.25, 1);
-}
-.s-beam-grip {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  bottom: 6px;
-  width: 10px;
-  margin-left: -5px;
-  border-radius: 5px;
-  background: var(--panel);
-  box-shadow: 0 0 0 1.5px var(--area);
-  transition: left 0.3s cubic-bezier(0.3, 0.9, 0.25, 1);
-}
-.s-beam-grip[data-if],
-.s-beam[data-hand] .s-beam-grip[data-if] {
-  background: var(--area);
-}
-.s-beam > .s-hand {
-  bottom: calc(100% + 4px);
 }
 .s-courses-foot {
   margin: 4px 0 0;
@@ -431,237 +168,231 @@
   background: var(--slot);
   color: var(--on-desk);
 }
-.s-grasp {
-  margin-top: 16px;
+/* The line, one stretch under the other, and what belongs to one right under it */
+.s-college .front-note {
+  flex: 0 0 100%;
+  white-space: normal;
 }
-.s-grasp .s-slide {
+.s-college .desk-words .front-when,
+.s-college .front-when {
+  white-space: normal;
+}
+.s-college .front-acts p {
+  flex: 1 1 100%;
+  margin: 0;
+  white-space: normal;
+}
+.s-college .cl-sofar {
+  position: static;
+  margin-top: 12px;
+}
+.cl-line[data-tall] {
+  display: block;
   margin-top: 8px;
 }
-.s-grasp button {
-  display: grid;
-  align-content: center;
-  min-width: 78px;
-  height: 58px;
-  padding: 0 13px;
-  border-radius: 11px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px var(--edge);
-  text-align: left;
+[data-tall] > .cl-block {
+  padding: 0 0 12px;
 }
-.s-grasp button b {
-  font: 650 18px/22px 'Bricolage Grotesque Variable', sans-serif;
-}
-.s-grasp button span {
-  color: var(--mute);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.s-grasp button[aria-pressed='true'] {
-  background: var(--area-tint);
-  box-shadow: inset 0 0 0 1.5px var(--area-line);
-}
-.s-marks {
-  margin-top: 26px;
-}
-.s-marks ul {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.s-marks li {
-  position: relative;
-  padding-bottom: 12px;
-  border-top: 1px solid var(--rule);
-}
-.s-mark-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  align-items: baseline;
-  gap: 0 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 7px 0 5px;
-  text-align: left;
-}
-.s-mark-line b {
-  display: flex;
-  flex: 1;
-  gap: 9px;
-  align-items: center;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 21px;
-}
-.s-mark-line > span {
-  flex: none;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.s-mark-line small {
-  flex: 0 0 100%;
-  color: var(--mute);
-  font-size: 13.5px;
-  font-variant-numeric: tabular-nums;
-  line-height: 18px;
-}
-.s-marks li[data-kind='open'] .s-mark-line > span {
-  color: var(--mute);
-  font-weight: 500;
-}
-.s-marks li[data-kind='if'] .s-mark-line > span {
-  color: var(--area);
-}
-.s-mark-bar {
-  display: block;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--slot);
-}
-.s-mark-bar i {
-  display: block;
-  height: 100%;
-  background: var(--m0);
-  transition: width 0.3s;
-}
-.s-marks li[data-try] .s-mark-bar i {
-  background: var(--area-tint);
-  box-shadow: inset 0 0 0 1.5px var(--area-line);
-}
-.s-mark-slot {
-  position: relative;
+[data-tall] .cl-bar {
   height: 36px;
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--panel) 60%, transparent);
-  box-shadow: inset 0 0 0 1px var(--edge);
-  cursor: ew-resize;
-  touch-action: pan-y;
-  user-select: none;
 }
-.s-mark-slot::after {
-  content: '';
-  position: absolute;
-  inset: -4px 0;
+[data-tall] .cl-grip {
+  width: 7px;
+  top: 9px;
+  bottom: 9px;
 }
-.s-mark-slot > i {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  border: 1.5px dashed var(--area-line);
-  border-radius: 8px;
-  background: var(--area-tint);
+[data-tall] .cl-name {
+  height: auto;
+  min-height: 46px;
+  margin: 0;
+  padding: 5px 0 0;
+  font-size: 16.5px;
+  white-space: normal;
 }
-.s-mark-slot > i[style*='width: 0px'] {
-  display: none;
+[data-tall] .cl-name small {
+  font-size: 14px;
 }
-.s-mark-grip {
-  position: absolute;
-  z-index: 1;
-  top: 6px;
-  bottom: 6px;
-  width: 12px;
-  margin-left: -6px;
-  border-radius: 6px;
-  background: var(--panel);
-  box-shadow: 0 0 0 1.5px var(--area);
-}
-.s-marks li[data-kind='if'] .s-mark-grip {
-  background: var(--area);
-}
-.s-mark-slot em {
-  position: absolute;
-  top: 0;
-  left: 20px;
-  color: var(--mute);
-  font-size: 13.5px;
-  font-style: normal;
-  line-height: 36px;
-  white-space: nowrap;
-}
-.s-mark-slot > .s-hand {
-  bottom: calc(100% + 4px);
-}
-
-/* Topics, one under the other */
-.s-college .topics {
+.s-college .cl-under {
   position: static;
   display: block;
-  margin-top: 26px;
+  margin: 2px 0 10px;
+  padding: 4px 0 8px 14px;
+  border-top: 0;
+  border-left: 2px solid var(--area);
 }
-.s-college .topics-top {
-  flex-wrap: wrap;
-  gap: 4px 10px;
+.s-college .cl-part + .cl-part {
+  margin-top: 20px;
+}
+.s-college :is(.cl-scroll, .cl-marks > ul, .cl-takes ul) {
+  flex: none;
+  overflow: visible;
+}
+.s-college .cl-part h3 {
+  font-size: 16px;
+  line-height: 28px;
+}
+.s-college .cl-mark {
+  min-height: 44px;
+  align-content: center;
+  font-size: 16px;
+}
+.s-college .cl-takes li {
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  font-size: 16px;
+  line-height: 44px;
+}
+.s-college :is(.cl-grade, .cl-need) {
+  height: 44px;
+  line-height: 44px;
+}
+.s-college :is(.cl-topics ul[data-many], .cl-kinds) {
+  columns: 1;
+}
+.s-college .cl-tick {
+  height: 44px;
+  font-size: 16px;
+  line-height: 44px;
+}
+.s-college .cl-tick > span {
+  white-space: normal;
+  line-height: 20px;
+}
+.s-college .cl-whole {
+  line-height: 40px;
+}
+.s-college .cl-kind .cl-link {
+  height: 44px;
+  font-size: 16px;
+  line-height: 44px;
+}
+.s-college .cl-add {
+  height: 46px;
+  border-radius: 11px;
+  font-size: 16px;
+}
+.s-college .cl-adds .quiet {
+  height: 44px;
+}
+.s-college .cl-says .quiet {
+  min-height: 32px;
+}
+.s-college .cl-ahead ul {
+  max-height: none;
+}
+.s-college .cl-ahead h3 {
+  font: 650 17px/26px 'Bricolage Grotesque Variable', sans-serif;
+}
+.s-college .cl-ahead li button {
+  height: 44px;
+  font-size: 16px;
+  line-height: 44px;
+}
+.s-college .cl-other {
+  border-top: 1px solid var(--rule);
+}
+.s-college .cl-other .beam-name {
+  max-width: none;
   height: auto;
-  padding: 0;
-  border: 0;
+  margin: 0;
+  padding: 11px 0 12px;
 }
-.s-college .topics h3 {
-  flex: 0 0 100%;
+.s-college .cl-other .beam-name b {
   font: 650 17px/24px 'Bricolage Grotesque Variable', sans-serif;
 }
-.s-college .topics h3 span {
-  font: 500 14px 'Instrument Sans Variable', sans-serif;
+.s-college .cl-other .cl-outcome {
+  top: 12px;
+  right: 72px;
 }
-.s-college .topics input {
+.s-college .cl-other > .cl-link {
+  top: 1px;
+  right: 0;
   height: 44px;
-  padding: 0 13px;
-  border-radius: 11px;
+  line-height: 44px;
+}
+.s-college .cl-other .cl-mini {
+  margin: 5px 0;
+}
+
+/* Changing a subject, one part under the other */
+.s-college .ce-top .solid {
+  position: static;
+  width: 100%;
+  margin-top: 14px;
+  height: 46px;
+  line-height: 46px;
+  text-align: center;
+}
+.s-college .ce {
+  position: static;
+  display: block;
+  margin-top: 20px;
+}
+.s-college :is(.ce, .ce-two) {
+  display: block;
+}
+.s-college .ce-part {
+  margin-bottom: 28px;
+}
+.s-college .ce-part h3 {
+  font: 650 17px/28px 'Bricolage Grotesque Variable', sans-serif;
+}
+.s-college .ce input:not(.dial, .cl-add),
+.s-college .ce-for {
+  height: 44px;
   font-size: 16px;
 }
-.s-college .topics-top input {
-  flex: 1;
+.s-college .ce-row {
+  min-height: 52px;
+}
+.s-college .ce-head {
+  display: none;
+}
+.s-college .ce-test {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 40px;
+  gap: 4px 8px;
+  padding: 8px 0 10px;
+}
+.s-college .ce-test > input:first-child {
+  grid-column: span 5;
+}
+.s-college .ce-test > span:empty {
+  display: none;
+}
+.s-college .ce-test > .ce-best {
+  grid-column: span 4;
+  justify-content: start;
+}
+.s-college .ce-test > .dial::before {
+  content: '';
+}
+.s-college .ce-day {
+  grid-column: 1 / span 4;
+  justify-self: start;
+  height: 40px;
+}
+.s-college :is(.ce-drop, .ce-sub, .ce-open) {
+  width: 40px;
+  height: 44px;
+}
+.s-college .ce-month {
+  grid-column: span 5;
+  justify-self: stretch;
   width: auto;
-  min-width: 0;
 }
-.s-college .topic-go {
+.s-college .ce-list li {
+  height: auto;
+  min-height: 46px;
+  flex-wrap: wrap;
+}
+.s-college .ce-list li > input:first-child {
+  flex: 1 0 60%;
+}
+.s-college .ce-more {
+  flex-wrap: wrap;
+}
+.s-college .ce-more .act {
   height: 44px;
-  margin: 0;
-  padding: 0 16px;
-  border-radius: 11px;
-  font-size: 15px;
-}
-.s-college .topics ul {
-  max-height: none;
-  margin: 6px 0 0;
-  overflow: visible;
-}
-.s-college .topics li {
-  height: auto;
-  min-height: 46px;
-}
-.s-college .topics li + li {
-  border-top: 1px solid var(--rule);
-  border-radius: 0;
-}
-.s-college .topics li:hover {
-  background: none;
-}
-.s-college .topic-tick {
-  width: 44px;
-  height: 46px;
-  margin-left: -13px;
-}
-.s-college .topic-name {
-  height: auto;
-  min-height: 46px;
-  padding: 12px 0;
-  overflow: visible;
-  font-size: 16px;
-  line-height: 22px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.s-college .topic-drop {
-  width: 44px;
-  height: 46px;
-  margin-right: -14px;
-  opacity: 0.7;
 }
 
 /* From the Calendar */

@@ -150,6 +150,10 @@ describe('lines with real marks', () => {
   it('a mark without a percent goes by the total of its course', () => expect(read('fa viva 10/20').read).toMatchObject({ is: 'mark', weight: 10 }))
   it.each([['300 marks', 300], ['total 300', 300], ['pde total is 250 marks', 250], ['cpt 200 marks in all', 200]])('%s', (line, total) => expect(read(line).read).toMatchObject({ is: 'total', total }))
   it('what the class got is said as how far that is', () => expect(read('midsem 64/90 avg 52').lines).toContain('The class got 52 on average, so you are 12 above it.'))
+  it.each([
+    ['pde compre exam on may 5', 's32-f343-end', 'Compre', '2027-05-05', null], ['midsem on mar 9 at 2pm', 's32-f343-mid', 'Midsem', '2027-03-09', '14:00'], ['fa quiz 1 on friday', 's32-f341-quiz', 'Quiz 1', '2027-01-22', null], ['soil tutorial 2 tomorrow', 's32-f243-tut', 'Tutorial 2', '2027-01-21', null],
+  ])('a day of a test: %s', (line, part, name, date, time) => expect(read(line).read).toEqual(expect.objectContaining({ is: 'day', part, name, date, time })))
+  it.each(['fa exam on may 9', 'submit cpt project on apr 20', 'study pde tomorrow', 'pde doubt session on friday', 'call mom tomorrow'])('no day of a test: %s', (line) => expect(read(line).read.is).toBe('puzzle'))
   it('only the average, of one that is there', () => expect(read('midsem avg 21', [{ ...made.marks.find((m) => m.id === 's32-f343-mid')!, got: 20 }]).read).toMatchObject({ is: 'mark', got: 20, avg: 21 }))
   it.each([
     ['https://drive.google.com/drive/folders/abc', 'PDE', { own: false, name: 'Drive folder' }],

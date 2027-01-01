@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { minutesNow } from '../data/dates'
 import type { Mark, MarkGroup, Material, Subject, Term, Todo, Topic } from '../data/format'
-import { useStore } from '../data/store'
+import { keepFile, useStore } from '../data/store'
 import type { Module } from '../desk/module'
 import { byTab, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
@@ -13,6 +13,7 @@ import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grad
 import { ifText, num, own, readLine, type Read, type Understood } from './read'
 import { aheadOf, minutesFor, noteOf } from './now'
 import { makeSeven, semesterFor, SEVEN, isOf } from './seven'
+import { fileName, folderOf } from './material'
 import { eventsFor, inDays, sessionsOf, topicsAs } from './study'
 import { averageOf, averageText, coursesOf, inOrder, isRest, keyOf, NONE, overall, semesterAt, semesterOf, sumOf, takes, type Course, type Ifs, type Part, type Step as Rung } from './sums'
 
@@ -22,9 +23,9 @@ export type Picked =
   | { is: 'mark'; id: string }
   /** What isn't said yet of a subject, about to become a mark. */
   | { is: 'rest'; key: string; name?: string; part?: string }
-  | { is: 'topics'; key: string }
   | { is: 'semester' }
-  | { is: 'subject'; key: string }
+  /** When something of a subject is. */
+  | { is: 'day'; key: string; part: string }
   | { is: 'grade'; at: number; key: string | null }
   | { is: 'term'; id: string }
   | { is: 'new' }
@@ -77,7 +78,7 @@ export function useCollege() {
   const at = semesters.some((s) => s.id === chosen) ? chosen! : current?.id ?? NONE
   const data = useMemo(() => ({ subjects, marks, topics, materials, classes, semesters }), [subjects, marks, topics, materials, classes, semesters])
   const bare = useMemo(() => coursesOf(data, at, scale), [data, at, scale])
-  const studied = useMemo(() => sessionsOf(store, bare, today), [todos, bare, today])
+  const studied = useMemo(() => sessionsOf(store, bare, today, semesters.find((s) => s.id === at)?.from), [todos, bare, today, semesters, at])
   /** A topic that was studied by its name is done, without being saved a second time. */
   const listed = useMemo(() => bare.map((c) => (c.topics.some((t) => !t.done) ? { ...c, topics: topicsAs(c.topics, studied.filter((s) => s.course?.key === c.key)) } : c)), [bare, studied])
   const courses = useMemo(() => (bent?.key ? listed.map((c) => (c.key === bent.key ? { ...c, cuts: moveCut(c.cuts, bent.at, bent.to), own: true } : c)) : listed), [listed, bent])
@@ -90,7 +91,7 @@ export function useCollege() {
   // What the main page says is only what is so, never what you suppose.
   const hour = Math.floor(minutesNow() / 15) / 4
   const mine = useMemo(() => coursesOf(data, current?.id ?? NONE, saved ?? USUAL), [data, current, saved])
-  const events = useMemo(() => eventsFor(store, mine, today, hour), [store.todos, mine, today, hour])
+  const events = useMemo(() => eventsFor(store, mine, today, hour, current?.from), [store.todos, mine, today, hour, current])
   const coming = useMemo(() => events.filter((e) => !e.over), [events])
   const real = useMemo(() => averageOf(mine, new Map(mine.map((c) => [c.key, sumOf(c, {})])), saved ?? USUAL), [mine, saved])
   const next = coming.find((c) => c.course && c.todo.date >= today && c.days <= NEAR) ?? null
@@ -238,11 +239,12 @@ export function useCollege() {
     if (taken?.subject) return setSaid(`There is a ${taken.name} already.`)
     changeSubject(c, { name }, `${c.name} is called ${name} now.`, `It is called ${c.name} again.`)
     if (open === c.key) setOpen(keyOf(name))
-    setPicked((p) => (p?.is === 'subject' && p.key === c.key ? { is: 'subject', key: keyOf(name) } : p))
+    setEditing((k) => (k === c.key ? keyOf(name) : k))
   }, [changeSubject, courses, open, setSaid])
   /** One you added goes with everything in it. A class only stops being a subject, and keeps what it has. */
   const dropSubject = useCallback((c: Course) => {
     setPicked(null)
+    setEditing(null)
     if (open === c.key) setOpen(null)
     if (c.taught) return changeSubject(c, { out: true }, `${c.name} is no subject here any more. It stays in the timetable.`, `${c.name} is back.`)
     const real = topics.filter((t) => t.subject === c.subject?.id)
@@ -298,7 +300,25 @@ export function useCollege() {
     const made = list.map((m, i): Material => { const t = new Date(now + i).toISOString(); return { id: crypto.randomUUID(), subject: subject.id, ...tidied(m), created: t, changed: t } })
     act([...steps, ...made.map((m) => step('materials', null, m))], `${made.length === 1 ? made[0].name : `${made.length} things`} in ${c.name}.`, made.length === 1 ? 'It is gone again.' : 'They are gone again.')
   }, [act, has])
+  /** What is being kept right now: a large file takes a moment. */
+  const [busyFiles, setBusyFiles] = useState<string | null>(null)
+  /** Files go beside the data as they are. What they are called says which kind they are. */
+  const addFiles = useCallback(async (c: Course, block: string | null, files: File[]) => {
+    const made: Pick<Material, 'name' | 'folder' | 'for' | 'file'>[] = []
+    for (const f of files) {
+      setBusyFiles(f.name)
+      try {
+        made.push({ name: fileName(f.name), folder: folderOf(f.name) ?? undefined, for: block && !isRest({ id: block }) ? block : undefined, file: await keepFile(f) })
+      } catch (e) {
+        setSaid(`${f.name} isn’t kept. ${(e as Error).message}`)
+      }
+    }
+    setBusyFiles(null)
+    adds.current(c, made)
+  }, [setSaid])
   const changeMaterial = useCallback((m: Material, by: Partial<Pick<Material, 'name' | 'folder' | 'for' | 'link'>>) => act([step('materials', m, tidied({ ...m, ...by, changed: stamp() }))], `${by.name ?? m.name} is changed.`, `${m.name} is as it was.`), [act])
+  const adds = useRef(addMaterial)
+  adds.current = addMaterial
   const dropMaterial = useCallback((m: Material) => act([step('materials', m, null)], `${m.name} taken out.`, `${m.name} is back.`), [act])
 
   /** The day of a mark or a group is a to-do, so that the Calendar and Home have it too. null takes it away. */
@@ -313,6 +333,14 @@ export function useCollege() {
       : { id: crypto.randomUUID(), date, time, text, ...sort, done: date < today ? { date, time: time ?? '12:00' } : null, subject: subject.id, mark: b.id, created: now, changed: now }
     act([...steps, step('todos', was, is)], `${name}, ${inDays(Math.max(0, Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000)))}.`, was ? `${name} is on its old day again.` : `${name} has no day again.`)
   }, [act, has, today])
+
+  /** The day of something, wherever it is kept: one that is over and has its mark keeps it there, and everything else is in the Calendar. */
+  const putDay = useCallback((c: Course, b: Pick<Block, 'id' | 'parts'>, name: string, date: string | null) => {
+    const was = dayOf(c, b)
+    const m = b.parts.find((p) => p.id === b.id)?.mark ?? null
+    if (!was && m && (!date || (date < today && m.got !== null))) return changeMark(m, { date })
+    setDay(c, { id: b.id, name, parts: b.parts }, name, date, null, was)
+  }, [dayOf, setDay, changeMark, today])
 
   /* Groups of tests */
   const setGroup = useCallback((c: Course, g: MarkGroup, was: MarkGroup | null) => {
@@ -454,7 +482,15 @@ export function useCollege() {
     } else if (r.is === 'takes') aim(r.course, r.grade)
     else if (r.is === 'credits') setCredits(r.course, r.credits)
     else if (r.is === 'total') changeSubject(r.course, { total: r.total }, `${r.course.name}, ${own(r.total)} marks in all.`, 'Its marks in all are as they were.')
-    else if (r.is === 'material') {
+    else if (r.is === 'day') {
+      setView('now')
+      if (r.course.key !== before?.key) setOpen(r.course.key)
+      setPart({ key: r.course.key, id: r.part })
+      // Two quizzes can have a day at the same time. The same one again is moved.
+      const text = `${r.course.subject?.short ?? r.course.name} ${r.name.toLowerCase()}`
+      const was = r.course.marks.some((m) => m.id === r.part) ? dayOf(r.course, { id: r.part, parts: [] }) : todos.find((t) => t.mark === r.part && t.text === text && !t.done) ?? null
+      setDay(r.course, { id: r.part, name: r.name, parts: [] }, r.name, r.date, r.time, was)
+    } else if (r.is === 'material') {
       setView('now')
       if (r.course.key !== before?.key) setOpen(r.course.key)
       if (r.own) changeSubject(r.course, { link: r.link }, `${r.course.name} opens its folder now.`, 'Its folder is as it was.')
@@ -472,7 +508,7 @@ export function useCollege() {
       openOne(r.course.key)
     }
     return true
-  }, [putMark, suppose, ifs, supposed, aim, setCredits, addTopics, changeSubject, addMaterial, part, openOne, bend, addSubject, show, putTerm, before])
+  }, [putMark, suppose, ifs, supposed, aim, setCredits, addTopics, changeSubject, addMaterial, part, openOne, bend, addSubject, show, putTerm, before, dayOf, setDay, todos])
   const enter = useCallback(() => {
     if (!understood) return
     if (take(understood.read)) write('')
@@ -496,7 +532,7 @@ export function useCollege() {
     write('')
   }, [forgetSteps, leave, write])
   // What was picked may be gone, after an undo or in another tab.
-  const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'subject' || picked?.is === 'rest' || picked?.is === 'topics' ? !courses.some((c) => c.key === picked.key) : false
+  const lost = picked?.is === 'mark' ? !marks.some((m) => m.id === picked.id) : picked?.is === 'term' ? !terms.some((t) => t.id === picked.id) : picked?.is === 'day' || picked?.is === 'rest' ? !courses.some((c) => c.key === picked.key) : false
   useEffect(() => { if (lost) setPicked(null) }, [lost])
 
   const supposing = Object.keys(ifs).length > 0 || wish !== null
@@ -552,6 +588,8 @@ export function useCollege() {
     return typing || !!el.closest('[data-arrows]')
   }, [takeBack, picked, editing, doing, text, write, chosen, into, enter, view, clearIfs])
 
+  /** The subject you are changing. */
+  const edited = useMemo(() => (editing && view === 'now' ? courses.find((c) => c.key === editing) ?? null : null), [courses, editing, view])
   const views = useMemo(() => ({ label: 'In College', at: view, all: VIEWS, go: show }), [view, show])
   const guess = !saved
   const over = at !== (current?.id ?? NONE) ? semesters.find((s) => s.id === at) ?? null : null
@@ -560,12 +598,12 @@ export function useCollege() {
     view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, editing, studiedFor, seven, changeTopic, addMaterial, changeMaterial, dropMaterial, setDay, setGroup, dropGroup, addSeven, setPart, setEditing,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setPart, setEditing, say: setSaid,
   }), [
     store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, editing, studiedFor, seven, changeTopic, addMaterial, changeMaterial, dropMaterial, setDay, setGroup, dropGroup, addSeven,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setSaid,
   ]) satisfies Module & { look: (name: string) => void }
 }
 export type College = ReturnType<typeof useCollege>
