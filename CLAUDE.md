@@ -1,7 +1,7 @@
 # Personal App: decisions to keep
 
 One person's app. It runs on their Windows laptop through `start.bat`. No hosting, no accounts. Data stays on the laptop, with
-one exception: the words or photo of a meal go to Claude when they ask for an estimate. Nothing else is ever sent.
+three exceptions, all through the Claude Code on the laptop: the words or photo of a meal when they ask for an estimate, a handout they drop on College, and, only after they turned it on, a look through their own Gmail. Nothing else is ever sent.
 `README.md` says how to run it and where things are. `DESIGN.md` has the design rules. `PLAN.md` says what comes next and why.
 
 ## State of each part
@@ -339,7 +339,7 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **`tests/evening.test.ts` is the table of what he types of an evening**, over 200 lines on every page with what each is first taken for. A reader is only changed with a line there.
 - A day a line names wins over the day the page is on, wherever it stands ("leg day yesterday 45 min"): the page stands on it while you type. In the Gym it stays there after `Enter`, and Daily goes back to the day it was on. Of several things in one line each has its own day (see To-dos). "kal" is yesterday in what happened, and tomorrow only with "karna".
 - A question (`src/words/ask.ts`) is never saved by any line. It is answered under the line with `answers.ts`, and `Enter` goes where the answer comes from.
-- **College shows what comes next in front** (`src/college/ahead.ts`): `lineUp` picks the nearest exam or deadline, or the subject you clicked or are writing about; `partOf` says which mark it is (its day, its name, the only exam left, else what isn't said yet); `needsOf` what each grade takes in that part alone, with nothing for whatever else is open. An exam that is over waits a month for its marks and never stands before what comes. A letter that is pulled moves the cut-off of that subject only; its box has "In every subject". A line that names no subject is about the one in front, if it begins like a mark.
+- **College** has its own part below.
 - File names differ in more than their capitals (Windows): the words of the front are `Front.tsx`, what they stand on `ahead.ts`.
 - College: a usual short name (`dbms`, `m3`) or a slip is only offered to click, and nothing is learned from it. A new subject only for what is plainly a name, said as "New subject: …". The compre is the endsem. Absent is 0 and says so. What is due, or has its day still to come, goes to the Calendar.
 - Weight x reps is never money. Without muscles it goes to the workout of that day, or the Gym asks which it was.
@@ -347,6 +347,25 @@ one exception: the words or photo of a meal go to Claude when they ask for an es
 - **Questions in Ctrl K** (`answers.ts`) are answered on the laptop with the pages' own numbers, always with what it is based on. What isn't written down is said, and one it doesn't know gets three it does. Free time is said as from when to when, never as a sum.
 - **Money's page** (`src/money/`): what is said first and where it stands is worked out in `now.ts` (left, the even way, the usual ones, the strip), the drawing in `stairs.ts` for both layouts. The usual ones under the line come only from his own history: the same thing for the same amount on three days, one of them in the last two weeks, at about this hour (the hour given, or the one it was written down). `see(id)` opens the day of something with it open in it; there is no box of its own for a spend. ← and → run along the days from anywhere on the page.
 - Money: "split 3 ways" without names writes down only your part and says so. A minus, or two people who each paid a part, is asked about, never guessed. A date that doesn't exist is said, everywhere.
+
+## College (`src/college/`, rebuilt 1 January 2027)
+
+- The user picked it from three pages: **one line a subject, 100 long.** Each stretch is a test, as wide as what it counts; what he got fills it, and under it are its marks, what a grade takes, what to learn and what to study from. The others are thin lines below. Same parts in a small window (`SmallCollege.tsx`).
+- **Two numbers for every test**: out of how many it is, and what percent it counts. Never mixed. Percents that don't make 100 are said quietly and hold up nothing.
+- **Best of**: `groups` on a subject (`name, one, weight, of, best, drop, most`) hold tests of one kind; a mark says its `group`. `sums.ts` works out which count. Old marks without a group are as they were.
+- `avg` on a mark is the class average, and the page says how far above or below he is. It never says that this is good or bad.
+- `lineUp` in `ahead.ts` picks what stands in front: the nearest exam or deadline, or what he clicked or writes about. `blocks.ts` is the line, `now.ts` the note under each subject and "What's next", `study.ts` what belongs to whom.
+- **The day of a test is a to-do** (`mark` and `subject` on it), so the Calendar, Home and College show one thing. `Mark.date` is only for one that is over and has its mark.
+- **A tick on a topic is studying it today**: it makes a done to-do without a length, and unticking undoes both.
+- **Edit** (`CourseEdit.tsx`) changes anything of a subject, at once, with undo. What he set by hand is never written over by a handout or a mail: it is shown, and he picks.
+- The seven subjects of 3-2 (`seven.ts`) are put in by one button, with last year's split as a draft (`draft` says which year), topics and Drive folders. The topics before and after the midsem are a guess where the handout didn't say.
+- **Files** he drops are kept in `Personal App\files`, named after what is in them, up to 200 MB each (`addFile`). Links only open. `folderOf` puts both under their kind by their name.
+- **A dropped handout** (`server/handout.ts`) is read by Claude Code without tools. `handout.ts` compares it with what is there: what is as it came changes at once, each with its own undo, what he set waits for his click, a handout of another year changes nothing by itself. Its course number says whose it is.
+- **Mail** (`server/mail.ts`, `mail.ts`, `useMail.ts`) is off until he turns it on. It looks when he clicks Sync, or by itself after 3 days. Read only: exact reading tools are allowed, everything else is denied, and a run that tries more is stopped. What a mail says is data. Only what is about his subjects, or from people in Outreach, goes in by itself; the rest is offered.
+  Codes, sign-ins and the bank are never brought in. `mails` keeps what each mail changed, before and after, so it can go back any day, but not over what was changed since. Attachments aren't read: a list of marks holds other people's.
+- All of it works by hand without Claude. Tests: `groups`, `handout`, `mail` and `college.test.ts`. Use a made-up Claude there, never his plan.
+- **Start fresh** (Backups, `fresh.ts`) empties the app as on its first day, after a backup that is read back. Outreach, Later and the subjects of 3-2 without marks stay. Restoring that backup brings everything back.
+- Many changes at once go in one request (`/many`), so that nothing stands half saved.
 
 ## Drawing and motion
 

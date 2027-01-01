@@ -93,7 +93,7 @@ function Takes({ it, course: c, block: b }: Props) {
             <li key={g.name} data-had={had || undefined}>
               <button type="button" className="cl-grade" data-grade={i} title={`${g.name} begins at ${own(c.cuts[i])}`} onClick={() => it.setPicked({ is: 'grade', at: i, key: c.key })}>{g.name}<small>{guess && '~'}{own(c.cuts[i])}</small></button>
               {need ? <button type="button" className="cl-need" aria-pressed={lead!.sup === need.got} aria-label={`${g.name} takes ${own(need.got)} of ${own(lead!.most)}. Suppose it`} {...still} onClick={() => { const now = { ...ifs, [lead!.id]: need.got }; it.setIfs(now); it.supposed(c, ifs, now) }}><b>{own(need.got)}</b> of {own(lead!.most)}</button>
-                : t.is === 'takes' && !had ? <button type="button" className="cl-need" {...still} title="Suppose it" onClick={() => it.aim(c, i)}><b>{Math.round(t.share * 100)}%</b> {list.length ? 'of all that is left' : ''}</button>
+                : t.is === 'takes' && !had ? <button type="button" className="cl-need" {...still} title="Suppose it" onClick={() => it.aim(c, i)}><b>{Math.round(t.share * 100)}%</b> {list.length ? 'of the rest' : ''}</button>
                 : <span>{had ? 'yours' : 'out of reach'}</span>}
             </li>
           )

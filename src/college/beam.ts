@@ -53,21 +53,6 @@ export function piecesOf(sum: Sum, ifs: Ifs, held: string | null = null, first: 
   for (const p of [...sup, ...got]) lay(p, 'gone', p.weight - Math.max(0, valueOf(p, (p.got ?? p.sup)!)))
   return out.filter((p) => p.w > 1e-6)
 }
-/** Where something that isn't known ends: the spot to take hold of. */
-export function gripOf(pieces: Piece[], id: string): number | null {
-  const own = pieces.find((p) => p.part.id === id && p.kind === 'if')
-  if (own) return own.x + own.w
-  const rest = pieces.find((p) => p.part.id === id && (p.kind === 'open' || p.kind === 'gone'))
-  if (!rest) return null
-  if (rest.kind === 'open') return rest.x
-  // Supposed to give nothing: it stands where the beam ends.
-  return pieces.filter((p) => p.kind === 'got' || p.kind === 'if').reduce((n, p) => Math.max(n, p.x + p.w), 0)
-}
-/** What something that isn't known begins with when a hand takes it at `x`. By its end it starts from there; taken in the open, its end comes to the hand. */
-export function takenAt(pieces: Piece[], part: Part, x: number, grip: boolean): number {
-  const open = pieces.find((p) => p.part === part && p.kind === 'open')
-  return part.sup ?? (grip || !open ? 0 : ((x - open.x) / part.weight) * part.most)
-}
 /** Pulled that far. `fine` is in tenths. */
 export function pulledTo(part: Part, to: number, fine: boolean): number {
   const by = fine ? 0.1 : stepOf(part.most)

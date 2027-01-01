@@ -9,12 +9,12 @@ Ctrl K opens one line that finds, opens and logs anything, on every page. `?` in
 ## Run it
 
 Double-click `start.bat`. The first run installs what it needs (internet required once); after that it works offline,
-except for asking Claude about a meal.
+except for asking Claude about a meal, a handout or your mail.
 Close the window it opens to stop the app. Needs [Node.js](https://nodejs.org) 20.19+ or 22.12+.
 
 From a terminal: `npm install` once, then `npm start`.
 
-### Claude, for estimating meals
+### Claude, for meals, handouts and mail
 
 The app asks the Claude Code on this laptop, using your own Claude plan. There is no API key and no extra bill; estimates count
 towards your plan's normal limits. It needs Claude Code installed and signed in. To check, open a terminal and run:
@@ -26,6 +26,10 @@ claude auth status
 If you aren't signed in, run `claude` and sign in. If it is old, run `claude update`. Without Claude you can still enter
 numbers yourself and use your saved meals.
 
+**Mail** is off until you turn it on (College, "Sync mail"). Connect Gmail on [claude.ai](https://claude.ai) under Settings, Connectors, with the account Claude
+Code is signed in to, both addresses if you want both. It can only search and read. It never sends, deletes or marks anything, and looks only when you click Sync,
+or by itself when the last time was three days ago or more.
+
 ## Using it
 
 - Home is the whole app at once: nine fields, one for each part. Go over a field and it opens up, click it and you are in it. The red one is what matters now. `Esc`, the browser's Back button or "Home" returns.
@@ -34,6 +38,8 @@ numbers yourself and use your saved meals.
 - **To-dos**: type anywhere on Home or in the Calendar, like `Pay rent 8pm`, `Dentist tomorrow at 10` or just `Pack bag`, then `Enter`. Draw a
   stroke through its name when it is done, or click the circle. Click its name to change or delete it, or pull its block along the hours.
 - A gym to-do ticks itself off when you log a workout.
+- **College**: every subject is one line of 100. Type `quiz 1 15/20 avg 11`, `fa midsem on 9 mar` or `soil tut 1 8/10`, or click a stretch. Paste a link or drop a file and it
+  lies under the exam in front. Drop this year's handout and its split, days and topics go in, each with an undo. Tick a topic when you studied it. "Edit" changes anything.
 - Most things can be logged right in their field: a usual meal, water (pull it up), steps and weight, what you spent, who you wrote to.
 - **Calendar**: the whole day from 6 AM to 6 AM, with your classes on top. Light colour is planned, full colour is done. Day, Week and Timetable are at the top. Use `‹ ›`,
   the arrow keys or two fingers for other days, or click the date to pick one from a month. Click a day in the week to open it.
@@ -85,6 +91,9 @@ Everything is in one file, `Personal App\data.json`, in your Windows user folder
 replacing the app doesn't touch it. The pictures on your wall are beside it in `Personal App\pictures`, and never leave the
 laptop. Photos of meals are sent to Claude for the estimate and not kept.
 
+**Start fresh**, in Backups, empties the app as on its first day. It makes a backup first, and restoring that one brings everything back. Outreach, Later and your
+subjects of 3-2 stay, without marks.
+
 **Backups**, at the top of every page, makes a backup, restores one in a click, and can undo a restore. One is also made
 automatically the first time you open the app each day. They are in `Personal App\backups`. "Also keep a copy in another folder" names one more place, like a stick (`E:\Copies`): one copy a day goes there too, whole, with the pictures. For a copy somewhere else, use "Download a copy":
 it is one file with your pictures inside.
@@ -95,7 +104,7 @@ it is one file with your pictures inside.
 | --- | --- |
 | `server/files.ts` | Reads and writes the data file, the pictures and the backups. |
 | `server/second.ts` | The second place for the copies, one folder you name. |
-| `server/claude.ts` | Asks Claude Code to estimate a meal. |
+| `server/claude.ts`, `handout.ts`, `mail.ts` | Ask Claude Code about a meal, a handout and your mail. `run.ts` starts it. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
 | `src/data/derive.ts` | Every number on Home and in the Calendar, from what you logged, your to-dos, and the time. |

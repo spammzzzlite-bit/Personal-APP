@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sumOf } from '../src/college/sums'
-import { nudged, pulledTo, takenAt, piecesOf } from '../src/college/beam'
+import { nudged, pulledTo } from '../src/college/beam'
 import type { Mark } from '../src/data/format'
 import { daysToSay, roomFor, settling, shortMoney, widths } from '../src/small/narrow'
 
@@ -17,12 +17,6 @@ describe('letters over the beams', () => {
 describe('a hand on a part', () => {
   const sum = sumOf(course([mark('mid', 30, 50, 50), mark('end', null, 40, 50)]), {})
   const end = sum.parts[1]
-  it('starts from nothing at its end, and under the finger in the open', () => {
-    const pieces = piecesOf(sum, {})
-    expect(takenAt(pieces, end, 31, true)).toBe(0)
-    expect(takenAt(pieces, end, 55, false)).toBe(20)
-    expect(takenAt(pieces, { ...end, sup: 12 }, 55, false)).toBe(12)
-  })
   it('goes in whole marks, in tenths when asked, and never out of it', () => {
     expect(pulledTo(end, 20.4, false)).toBe(20)
     expect(pulledTo(end, 20.44, true)).toBeCloseTo(20.4)

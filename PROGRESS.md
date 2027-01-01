@@ -1,8 +1,27 @@
-# Progress: the round of 28 and 29 December 2026
+# Progress
+
+## College, 1 January 2027: start here
+
+All seven steps of the agreed plan are built, on the branch `claude/project-thread-94d36o`. 2,420 tests, the types and the build are clean. The full plan is in the project's folder (`college-plan/subjects-and-folders.md`).
+
+| Part | State |
+| --- | --- |
+| Two numbers a test, best of, class average, old data unchanged | Done, tested |
+| The seven subjects of 3-2 with topics and Drive folders, files of his own | Done, tested |
+| Start fresh, with a backup first | Done, tested, also taking it back |
+| The page: one line a subject, Edit, ticks, notes, what's next, phone layout | Done, looked at in pictures |
+| A dropped handout sorts itself | Done with a made-up Claude. **Not tried with a real handout on his laptop** |
+| Mail sync | Done. With the real Claude Code and a made-up mailbox it read two boxes, and a try to send was denied and stopped. **Not tried with his real Gmail** |
+
+To check on his laptop, in this order: drop one handout; turn on "Sync mail" and see whether both addresses are found and how long it takes; the motion in a real browser.
+
+Open: the topics before and after the midsem are a guess for most subjects, and those of PDE don't come from its handout. All splits are last year's until the new handouts are in. Lists of marks attached to a mail aren't read, because they hold other people's marks. Patterns has no row for marks.
+
+## The round of 28 and 29 December 2026
 
 Goal: from a good personal app to something you would pay for, without rebuilding what works. `PLAN.md` has the plan, this file says where it stands.
 
-## Next (31 December, evening): start here
+## Next (31 December, evening)
 
 Everything is on `main`. This round gave Calendar, Food, Outreach, Money and College a new layout, Daily a headline that asks one thing at a time, and one rule for keys and lines on every page.
 
