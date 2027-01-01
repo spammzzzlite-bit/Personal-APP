@@ -41,7 +41,7 @@ async function page(text) {
 const text = () => page('location.href.replace(/join=.*/, "join") + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 600)')
 let failed = 0
 /** Waits until something is so, and says how long it took or what the page shows instead. */
-async function so(what, is, most = 25_000) {
+async function so(what, is, most = 12_000) {
   const from = Date.now()
   let why = ''
   for (;;) {
@@ -64,7 +64,7 @@ const fits = (what) => so(`${what} lies inside the window`, async () => { const 
 const open = (link) => shell(`am start -a android.intent.action.VIEW -d '${link}'`)
 const again = () => { shell('am force-stop app.personal'); line = null; shell('am start -W -n app.personal/.Main') }
 
-await so('the online copy answers', async () => !!(await ask('GET', '/devices')).devices, 60_000)
+await so('the online copy answers', async () => !!(await ask('GET', '/devices')).devices, 30_000)
 adb('reverse', 'tcp:8799', 'tcp:8799')
 adb('install', '/tmp/signed.apk')
 const day = new Date().toISOString().slice(0, 10)
@@ -75,11 +75,11 @@ if (refused.length) console.log('refused', refused)
 shell('am start -W -n app.personal/.Main')
 await rest(2000)
 open(`personalapp://open?at=${encodeURIComponent('http://localhost:8799')}`)
-await so('the way in asks for the password', () => page('!!document.querySelector(".door-line .solid")'), 60_000)
+await so('the way in asks for the password', () => page('!!document.querySelector(".door-line .solid")'), 30_000)
 await fits('the way in')
 const { code } = await ask('POST', '/pair', {})
 open(`personalapp://open?at=${encodeURIComponent('http://localhost:8799')}&join=${code}`)
-await so('comes in with the code, and Home is there', () => page('!!document.querySelector(".s-hub")'), 60_000)
+if (!(await so('comes in with the code, and Home is there', () => page('!!document.querySelector(".s-hub")'), 40_000))) process.exit(1)
 await so('the device is in the list', async () => (await ask('GET', '/devices')).devices.length === 1)
 console.log('       its name:', (await ask('GET', '/devices')).devices[0]?.name)
 await so('what the laptop wrote is on it', () => page('document.body.textContent.includes("Buy notebooks")'))
@@ -103,7 +103,7 @@ await so('a shared link is in Later', async () => (await online()).slips.some((s
 
 shell('pm grant app.personal android.permission.health.READ_STEPS')
 again()
-await so('it is still in after a start', () => page('!!document.querySelector(".s-hub")'), 60_000)
+await so('it is still in after a start', () => page('!!document.querySelector(".s-hub")'), 30_000)
 await so('it may read the steps', () => page('window.Phone.mayCount()'))
 await so('Android gives an answer about steps', () => page('new Promise((done) => { addEventListener("counted", (e) => done(Array.isArray(e.detail) || typeof e.detail === "object"), { once: true }); window.Phone.count(); setTimeout(() => done(false), 4000) })'))
 console.log('       the answer:', await page('new Promise((done) => { addEventListener("counted", (e) => done(JSON.stringify(e.detail)), { once: true }); window.Phone.count(); setTimeout(() => done("none"), 4000) })').catch((e) => e.message))
@@ -111,7 +111,7 @@ console.log('       the answer:', await page('new Promise((done) => { addEventLi
 shell('svc wifi disable; svc data disable')
 adb('reverse', '--remove-all')
 again()
-await so('without a net it opens with everything in it', () => page('!!document.querySelector(".s-hub") && document.body.textContent.includes("Buy notebooks")'), 60_000)
+await so('without a net it opens with everything in it', () => page('!!document.querySelector(".s-hub") && document.body.textContent.includes("Buy notebooks")'), 30_000)
 open('personalapp://do/spend')
 await so('and the line is there', () => page('document.activeElement?.ariaLabel?.includes("spent")'))
 shell('input text "auto%s80"')
@@ -120,7 +120,7 @@ shell('input keyevent ENTER')
 await rest(1500)
 adb('reverse', 'tcp:8799', 'tcp:8799')
 shell('svc wifi enable; svc data enable')
-await so('what was typed without a net goes up by itself', async () => (await online()).spends.some((s) => s.amount === 80), 60_000)
+await so('what was typed without a net goes up by itself', async () => (await online()).spends.some((s) => s.amount === 80), 30_000)
 
 open(`personalapp://open?at=${encodeURIComponent('https://somebody-else.workers.dev')}&join=${'0'.repeat(32)}`)
 await rest(1500)

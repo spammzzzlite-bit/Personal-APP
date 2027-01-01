@@ -7,10 +7,17 @@ import { shapeOf } from '../front/turn'
 import { canGet } from './shell'
 import { useAway } from './stand'
 
+const codeHere = () => location.hash.match(/^#join=([0-9a-f]{32})$/)?.[1]
 /** Nobody sees anything of the app before they are in. */
 export function Gate({ children }: { children: ReactNode }) {
   const { signedIn } = useAway()
-  const [code] = useState(() => location.hash.match(/^#join=([0-9a-f]{32})$/)?.[1])
+  const [code] = useState(codeHere)
+  // The app is open already when the code comes: only the end of the address changes then, and the page begins anew with it.
+  useEffect(() => {
+    const on = () => { if (codeHere()) location.reload() }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
   // It works once, so it doesn't stay in the address.
   useEffect(() => { if (code) history.replaceState(null, '', '/') }, [code])
   const [inside, setInside] = useState(false)
