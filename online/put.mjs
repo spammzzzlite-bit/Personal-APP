@@ -48,7 +48,7 @@ const now = version()
 if (quiet && (!was || was.version === now)) process.exit(0)
 
 const wrangler = ['--yes', WRANGLER]
-say('1 of 3  Your Cloudflare account')
+say('1 of 3  Your Cloudflare account. The first time this takes a minute.')
 const { heard } = await run([...wrangler, 'whoami'], { hear: true })
 if (!/@|Account ID/i.test(heard) || /not authenticated/i.test(heard)) {
   if (quiet) process.exit(3)
@@ -58,7 +58,9 @@ if (!/@|Account ID/i.test(heard) || /not authenticated/i.test(heard)) {
 }
 
 say('2 of 3  Making the phone’s version')
-if (!(await run(['vite', 'build', '--mode', 'phone', '--logLevel', 'warn'])).fine) stop('The phone’s version couldn’t be made. Open start.bat once, then run online.bat again.')
+const made = await run(['vite', 'build', '--mode', 'phone', '--logLevel', 'error'], { hear: true, env: { VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true' } })
+if (!made.fine) say(made.heard.slice(-2000))
+if (!made.fine) stop('The phone’s version couldn’t be made. Open start.bat once, then run online.bat again.')
 const place = { ...(was ?? {}), key: was?.key ?? randomBytes(32).toString('hex'), signs: was?.signs ?? makeKey() }
 writeFileSync(path.join(app, 'dist-phone', 'personal-app.apk'), sign(readFileSync(path.join(app, 'online', 'phone', 'app.apk')), place.signs))
 
