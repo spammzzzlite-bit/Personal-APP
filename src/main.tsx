@@ -13,11 +13,16 @@ import './outreach/outreach.css'
 import './patterns/patterns.css'
 import './anything/anything.css'
 import './small/small.css'
+import './small/phone.css'
 import { App } from './App'
 import { Catch } from './desk/Catch'
+import { ONLINE } from './data/where'
+import { Gate } from './small/Door'
+import { stand } from './small/stand'
 
+if (ONLINE) stand()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Catch what="app"><App /></Catch>
+    <Catch what="app">{ONLINE ? <Gate><App /></Gate> : <App />}</Catch>
   </StrictMode>,
 )

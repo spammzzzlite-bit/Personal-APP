@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { signIn } from '../data/away'
+import { pageStyle } from '../day/theme'
+import { minutesNow } from '../data/dates'
+import { Engraved } from '../front/Dial'
+import { shapeOf } from '../front/turn'
+import { useAway } from './stand'
+
+/** Nobody sees anything of the app before they are in. */
+export function Gate({ children }: { children: ReactNode }) {
+  const { signedIn } = useAway()
+  const [code] = useState(() => location.hash.match(/^#join=([0-9a-f]{32})$/)?.[1])
+  // It works once, so it doesn't stay in the address.
+  useEffect(() => { if (code) history.replaceState(null, '', '/') }, [code])
+  return signedIn === false || (code && !signedIn) ? <Door code={code} /> : children
+}
+
+/** An hour of the dial for every letter. */
+const NOTCH = 15
+/** The way in: the dial of Home, still without a day on it. Every letter of the password turns it by an hour, and a wrong one lets it run back. */
+function Door({ code }: { code?: string }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(!!code)
+  const [no, setNo] = useState<string | null>(null)
+  const [{ w, h }, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  const come = async (how: Parameters<typeof signIn>[0]) => {
+    setBusy(true)
+    setNo(null)
+    try {
+      await signIn(how)
+      location.replace('/')
+    } catch (e) {
+      setBusy(false)
+      setText('')
+      setNo(e instanceof TypeError ? 'There is no internet right now.' : (e as Error).message)
+      if (!('code' in how)) field.current?.focus()
+    }
+  }
+  const began = useRef(false)
+  useEffect(() => {
+    if (!code || began.current) return
+    began.current = true
+    void come({ code })
+  }, [code])
+  const hour = minutesNow() / 60
+  const tall = window.visualViewport?.height ?? h
+  const shape = shapeOf({ w, h: Math.max(h, 560) }, true)
+  const { cx, cy, edge, zoom, ring, deep } = shape
+  return (
+    <main className="door" style={pageStyle('calendar', hour)}>
+      <svg className="dl-plate" width={w} height={h} aria-hidden="true">
+        <g transform={`translate(${cx} ${cy}) scale(${zoom})`}>
+          <g className="door-turn" style={{ transform: `rotate(${-(hour % 24) * NOTCH - text.length * NOTCH}deg)` }}><Engraved shape={shape} hour={-1} dawn={null} /></g>
+          <circle r={ring} className="dl-well" /><circle r={ring - deep} className="dl-hub" /><circle r={ring} className="dl-edge" />
+        </g>
+        <g className="dl-mark"><path d={`M${cx} ${edge - 46}V${edge - 4}`} /><path className="dl-needle" d={`M${cx - 7} ${edge - 20}H${cx + 7}L${cx} ${edge}Z`} /></g>
+      </svg>
+      <form
+        style={{ bottom: `calc(100% - ${Math.min(edge - 62, tall - 24)}px)` }}
+        onSubmit={(e) => { e.preventDefault(); if (text && !busy) void come({ password: text }) }}
+      >
+        <h1>{busy && code ? 'Coming in' : 'Your day, anywhere'}</h1>
+        <p role={no ? 'alert' : undefined} data-no={no ? true : undefined}>{no ?? (busy && code ? 'Your laptop let this phone in.' : 'Your password, or scan the code your laptop shows under Backups.')}</p>
+        {!(busy && code) && (
+          <div className="door-line">
+            <input type="text" name="username" autoComplete="username" value="Personal App" readOnly hidden />
+            <input ref={field} type="password" name="password" autoComplete="current-password" aria-label="Password" placeholder="Password" value={text} maxLength={200} disabled={busy} onChange={(e) => { setText(e.target.value); setNo(null) }} />
+            <button type="submit" className="solid" disabled={!text || busy}>{busy ? 'One moment' : 'Come in'}</button>
+          </div>
+        )}
+      </form>
+    </main>
+  )
+}

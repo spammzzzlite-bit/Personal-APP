@@ -18,6 +18,7 @@ import { modules } from '../modules'
 import { reducedMotion } from '../motion'
 import { Thumb } from '../Thumb'
 import { DockAt } from './Dock'
+import { Hub } from './Hub'
 import { Sheet } from './Sheet'
 import { SmallCalendar } from './SmallCalendar'
 import { SmallCollege } from './SmallCollege'
@@ -249,6 +250,7 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
           <Front world={world} data={data} stage={stage} here={!there} reduced={reduced} title={null} logged={said.shown ? { said: said.words, undoable: said.undoable, undo: () => said.undo?.() } : null} keys={keys} go={links.go} onAsk={onAsk} onLog={NOTHING} slim={slim} />
         </div>
       )}
+      {!there && !store.problem && <Hub stage={stage} world={world} onAsk={onAsk} />}
       {!there && !store.problem && <TodaySheets world={world} />}
       {said.shown && there && (on !== 'outreach' || store.waiting) && <div className="s-said"><Said store={store} said={said.words} undoable={said.undoable} undo={() => said.undo?.()} /></div>}
       <nav ref={tabs} className="s-tabs" aria-label="Pages">

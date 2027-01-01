@@ -1,3 +1,6 @@
+import { askLater } from '../data/away'
+import { ONLINE } from '../data/where'
+import { PHOTO } from './ask'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Aim, Count, Food, Meal, Target, Usual } from '../data/format'
@@ -268,10 +271,13 @@ export function useFood() {
   const keepNamed = useCallback((name: string, time: string, date: string, rough = true) => {
     const meal = keepWithoutNumbers(name, time, date, rough)
     did(`${short(meal.name)} kept, without numbers.`, `${short(meal.name)} taken back.`, () => removeMeal(meal.id))
+    return meal
   }, [did])
   /** What was typed is kept as it is, and its numbers come later or never. */
   const keepWords = useCallback(() => {
-    const name = (now.current && !now.current.of ? now.current.name : words).trim()
+    const said = (now.current && !now.current.of ? now.current.name : words).trim()
+    const seen = ONLINE ? photo?.data : undefined
+    const name = said || (seen ? PHOTO : '')
     if (!name) return
     const at = blank()
     clear()
@@ -279,8 +285,10 @@ export function useFood() {
     setWords('')
     setBurst({ key: Date.now(), date: at.date })
     setPinned(at.date === today ? null : at.date)
-    keepNamed(name, at.time, at.date, at.rough)
-  }, [words, blank, clear, keepNamed, setPinned, today])
+    const meal = keepNamed(name, at.time, at.date, at.rough)
+    // Claude is on the laptop, and fills it in once that is on.
+    if (ONLINE) void askLater(meal.id, { meal: meal.id, text: said, ...(seen ? { photo: seen } : {}) })
+  }, [words, photo, blank, clear, keepNamed, setPinned, today])
   /** The meals nobody knows the numbers of, the latest first: the day you are on, and all the others. */
   const open = useMemo(() => meals.filter((m) => hasGaps(m.foods)).sort((a, b) => Number(b.date === day) - Number(a.date === day) || b.date.localeCompare(a.date) || a.time.localeCompare(b.time)), [meals, day])
   /** Asks Claude for all of them, one after the other, with nothing but their words. */

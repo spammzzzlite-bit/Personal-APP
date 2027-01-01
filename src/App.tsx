@@ -28,6 +28,7 @@ import { LaterWorld } from './later/LaterWorld'
 import { useLater } from './later/useLater'
 import { Sheet } from './small/Sheet'
 import { isSmall } from './small/narrow'
+import { Arrived } from './small/Hub'
 import { Small } from './small/Small'
 import { derive } from './data/derive'
 import type { AreaId } from './modules'
@@ -44,7 +45,7 @@ import { Broken } from './front/Broken'
 import { BackupPanel } from './BackupPanel'
 import { Unreadable } from './health/Said'
 import { minutesNow } from './data/dates'
-import { words as notYet } from './data/where'
+import { ONLINE, words as notYet } from './data/where'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
 import { DailyWorld } from './daily/DailyWorld'
@@ -495,6 +496,7 @@ export function App() {
         {belongs}
         {catching}
         {line}
+        {ONLINE && <Arrived world={world} />}
       </>
     )
   }

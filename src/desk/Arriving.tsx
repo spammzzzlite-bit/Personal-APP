@@ -1,3 +1,4 @@
+import { ONLINE } from '../data/where'
 import { useEffect, useState } from 'react'
 
 /** The nine fields of Home before anything is in them: the way into the app while your file is being read. It says what to do when nobody answers. */
@@ -16,12 +17,12 @@ export function Arriving() {
         <path pathLength={1} d="M196 14H298M196 72H298M196 134H298M248 72V134" style={{ animationDelay: '0.3s' }} />
       </svg>
       <div className="arriving-words">
-        {long === 1 && <p>Reading your file…</p>}
+        {long === 1 && <p>{ONLINE ? 'Getting your days…' : 'Reading your file…'}</p>}
         {long === 2 && (
           <>
-            <h1>The app isn’t answering</h1>
-            <p>Its window may be closed. Open <b>start.bat</b> again, and this page goes on by itself.</p>
-            <p>Everything you wrote down is safe in your file.</p>
+            <h1>{ONLINE ? 'No internet yet' : 'The app isn’t answering'}</h1>
+            <p>{ONLINE ? 'The first time it needs it once, to bring everything to this phone. After that it opens without.' : <>Its window may be closed. Open <b>start.bat</b> again, and this page goes on by itself.</>}</p>
+            {!ONLINE && <p>Everything you wrote down is safe in your file.</p>}
           </>
         )}
       </div>

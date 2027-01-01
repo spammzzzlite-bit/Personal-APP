@@ -1,3 +1,4 @@
+import { ONLINE } from '../data/where'
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { dayText } from '../data/dates'
 import { LIMITS, type Count, type Food } from '../data/format'
@@ -131,7 +132,7 @@ export function Box({ food }: { food: FoodState }) {
     ...(some ? [{ ...some, key: 'some', note: `${some.note}. “${partly!.rest}” stays in the line`, does: () => { some.does(); food.setWords(partly!.rest); setTimeout(() => document.querySelector<HTMLElement>('[data-box]')?.focus()) } }] : []),
     ...others.filter((n) => n.begins).map((n) => again([n])),
     ...(said || others.some((n) => n.begins) ? [...loose, claude] : [claude, ...loose]),
-    { key: 'keep', name: 'Keep it, numbers later', note: 'or never', does: food.keepWords },
+    { key: 'keep', name: 'Keep it, numbers later', note: ONLINE ? 'from Claude, once your laptop is on' : 'or never', does: food.keepWords },
     { key: 'hand', name: 'Enter the numbers yourself', note: '', quiet: true, does: food.byHand },
   ]
   const now = Math.min(at, ways.length - 1)
@@ -193,7 +194,7 @@ export function Box({ food }: { food: FoodState }) {
         <div className="under-line" role="alert">
           <p>{trouble}</p>
           <div className="acts">
-            {words && <button type="button" className="solid" onClick={food.keepWords}>Keep it, numbers later</button>}
+            {(words || (ONLINE && food.photo)) && <button type="button" className="solid" onClick={food.keepWords}>{ONLINE ? 'Keep it, Claude fills it in later' : 'Keep it, numbers later'}</button>}
             <button type="button" className={words ? 'act' : 'solid'} onClick={food.byHand}>Enter numbers</button>
             {!words && !food.photo && food.open.length > 0 && <button type="button" className="act" onClick={() => void food.fill(food.open.slice(0, 12))}>Try again</button>}
             {(words || food.photo) && <button type="button" className="act" onClick={() => food.ask(words, food.photo)}>Try again</button>}

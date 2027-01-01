@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { countText, differsText, kindText, shortCount, whenText } from './copies'
 import { countsOf, emptyLists } from './data/format'
 import { freshCounts, keptSubjects } from './data/fresh'
-import { backUp, keepAlsoIn, restore, startFresh, useStore } from './data/store'
+import { backUp, keepAlsoIn, lookAtBackups, restore, startFresh, useStore } from './data/store'
+import { ONLINE, words as notYet } from './data/where'
+import { Devices, LaptopLine, YourPhone } from './PhonePanel'
 
 /** Where your data is, and every copy of it. Each is one click away. */
 export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
@@ -16,6 +18,7 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
 
   useEffect(() => {
     box.current?.focus()
+    lookAtBackups()
     const outside = (e: PointerEvent) => {
       const t = e.target as Element
       if (!box.current?.contains(t) && !t.closest('[data-backups]')) onClose()
@@ -64,7 +67,7 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
       <div className="backups-now">
         <div>
           <h2>{store.problem ? 'Your data can’t be read' : store.waiting ? `${store.waiting === 1 ? 'One change isn’t' : `${store.waiting} changes aren’t`} saved yet` : store.refused ? 'The last change isn’t saved' : 'Your data is saved'}</h2>
-          <p>{store.problem ?? (store.waiting ? 'The app was closed. Open start.bat, and it saves by itself. Until then this browser keeps it.' : <>{store.refused && <>{store.refused}<br /></>}{whole === 'now' ? countText(now) : shortCount(now)}. {more('now')}<br />{store.file}</>)}</p>
+          <p>{store.problem ?? (store.waiting ? (ONLINE ? notYet.off : 'The app was closed. Open start.bat, and it saves by itself. Until then this browser keeps it.') : <>{store.refused && <>{store.refused}<br /></>}{whole === 'now' ? countText(now) : shortCount(now)}. {more('now')}<br />{ONLINE ? <LaptopLine /> : store.file}</>)}</p>
         </div>
         {!store.problem && !store.waiting && (
           <button type="button" className="solid" disabled={busy} onClick={() => run(async () => setSaid({ text: (await backUp()) ?? 'Backed up.' }))}>
@@ -90,7 +93,7 @@ export function BackupPanel({ onClose, onRestored }: { onClose: () => void; onRe
       ) : (
         <p className="backups-none">No copies yet. The app also makes one by itself on each day you use it.</p>
       )}
-      {!store.problem && <SecondPlace busy={busy} run={run} />}
+      {ONLINE ? <Devices /> : !store.problem && <><YourPhone /><SecondPlace busy={busy} run={run} /></>}
       {!store.problem && !store.waiting && (
         <StartFresh busy={busy} clear={() => run(async () => {
           const got = await startFresh()
