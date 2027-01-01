@@ -1,11 +1,8 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import type { Count, Food } from '../src/data/format.ts'
-import { MOST_FOODS, type Ask, type Told, type Trouble } from '../src/food/ask.ts'
+import { MOST_FOODS, type Ask, type Told } from '../src/food/ask.ts'
 import { addsUp, fromMacros } from '../src/food/energy.ts'
 import { isKind, kindOf, kinds } from '../src/food/kinds.ts'
+import { runClaude, textOfTrouble } from './run.ts'
 
 /**
  * Asks the Claude Code installed on this laptop to estimate a meal, signed in with your own plan.
@@ -15,7 +12,6 @@ import { isKind, kindOf, kinds } from '../src/food/kinds.ts'
  * - It gets no tools, so nothing written in a meal or on a photo can make it do anything.
  * - The meal goes in through its input, never through the command line.
  */
-const MODEL = 'sonnet'
 /** Gives up after this long without a word, and after this long in all. */
 const QUIET = 20_000
 const LONGEST = 60_000
@@ -52,48 +48,6 @@ const schema = JSON.stringify({
   },
   required: ['name', 'foods'],
 })
-
-const words: Record<Trouble, string> = {
-  missing: 'Claude Code isn’t on this laptop yet. Install it from claude.com/claude-code and sign in with your Pro plan.',
-  old: 'Claude Code on this laptop is too old. Open a terminal and run: claude update',
-  'signed-out': 'Claude Code isn’t signed in. Open a terminal, run: claude, and sign in with your Pro plan.',
-  key: 'Claude Code is set to use an API key, which costs extra, so nothing was asked. Run: claude, then /login, and pick your Pro plan.',
-  limit: 'Your Claude plan has reached its limit for now.',
-  busy: 'Claude is too busy right now.',
-  offline: 'Claude can’t be reached. You seem to be offline.',
-  slow: 'Claude took too long to answer.',
-  nothing: 'Claude found no food in that.',
-  odd: 'Claude’s answer couldn’t be used.',
-}
-
-/** Where Claude Code is. Its own installer and npm put it in different places. */
-function find(): { run: string; first: string[] } | null {
-  const windows = process.platform === 'win32'
-  const start = (at: string) => (/\.[cm]?js$/.test(at) ? { run: process.execPath, first: [at] } : { run: at, first: [] })
-  if (process.env.PERSONAL_APP_CLAUDE) return existsSync(process.env.PERSONAL_APP_CLAUDE) ? start(process.env.PERSONAL_APP_CLAUDE) : null
-  const places = [
-    ...(process.env.PATH ?? '').split(path.delimiter).map((p) => p.replace(/^"|"$/g, '')),
-    path.join(os.homedir(), '.local', 'bin'),
-    process.env.APPDATA ? path.join(process.env.APPDATA, 'npm') : '',
-  ].filter(Boolean)
-  for (const place of places) {
-    // npm leaves a claude.cmd, which can't safely be given arguments, so what it starts is started instead.
-    const packaged = path.join(place, 'node_modules', '@anthropic-ai', 'claude-code')
-    const tries = windows
-      ? [path.join(place, 'claude.exe'), path.join(packaged, 'bin', 'claude.exe'), path.join(packaged, 'cli.js')]
-      : [path.join(place, 'claude')]
-    const at = tries.find((t) => existsSync(t))
-    if (at) return start(at)
-  }
-  return null
-}
-
-/** Its surroundings, without anything that could make it bill an API key or another service. */
-function surroundings() {
-  const env = { ...process.env }
-  for (const name of Object.keys(env)) if (/^(ANTHROPIC_|CLAUDE_CODE_USE_|CLAUDE_CODE_SIMPLE)/i.test(name)) delete env[name]
-  return env
-}
 
 const whole = (x: unknown, most = 2000) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(Math.min(most, Math.max(0, x))) : 0)
 const text = (x: unknown, most: number) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, most) : '')
@@ -148,7 +102,7 @@ export function readAsk(x: unknown): Ask | null {
   return ask.text || ask.photo || (ask.fix && ask.before?.length) ? ask : null
 }
 
-function message(ask: Ask) {
+function contentOf(ask: Ask): object[] {
   const parts: object[] = []
   if (ask.photo) parts.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: ask.photo } })
   const said = [ask.text ? `The meal: ${ask.text}` : 'The meal is on the photo.']
@@ -161,59 +115,17 @@ function message(ask: Ask) {
     said.push('Give the whole list again with that put right. Leave everything else as it is, above all the numbers the person typed.')
   }
   parts.push({ type: 'text', text: said.join('\n\n') })
-  return `${JSON.stringify({ type: 'user', message: { role: 'user', content: parts } })}\n`
+  return parts
 }
 
 /** Starts an estimate and tells what comes in. Returns a way to stop it; the page does that when it asks something else. */
 export function estimate(ask: Ask, tell: (told: Told) => void, over: () => void): () => void {
-  let ended = false
-  let child: ChildProcess | null = null
-  const timers = { quiet: 0 as unknown as NodeJS.Timeout, longest: 0 as unknown as NodeJS.Timeout }
-  const end = (told?: Told) => {
-    if (ended) return
-    ended = true
-    clearTimeout(timers.quiet)
-    clearTimeout(timers.longest)
-    if (child && child.exitCode === null) child.kill()
-    if (told) tell(told)
-    over()
-  }
-  const fail = (trouble: Trouble, more = '') => end({ trouble, text: words[trouble] + more })
-  const heard = () => {
-    clearTimeout(timers.quiet)
-    timers.quiet = setTimeout(() => fail('slow'), QUIET)
-  }
-
-  const claude = find()
-  if (!claude) {
-    fail('missing')
-    return () => undefined
-  }
-  child = spawn(
-    claude.run,
-    [
-      ...claude.first, '-p', '--model', MODEL, '--safe-mode', '--tools', '', '--strict-mcp-config', '--no-session-persistence',
-      '--system-prompt', system, '--json-schema', schema,
-      '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose',
-    ],
-    { cwd: os.tmpdir(), env: surroundings(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
-  )
-  heard()
-  timers.longest = setTimeout(() => fail('slow'), LONGEST)
-
   let json = ''
   let named = false
   let foods = 0
-  const onEvent = (m: any) => {
-    if (m.type === 'system' && m.subtype === 'init' && !['none', 'oauth', undefined].includes(m.apiKeySource)) return fail('key')
-    if (m.type === 'system' && m.subtype === 'api_retry') {
-      if (m.error_status === 401 || m.error_status === 403) return fail('signed-out')
-      // No status at all means nobody answered.
-      if (m.error_status == null && m.attempt >= 3) return fail('offline')
-      if (m.attempt >= 4) return fail('busy')
-    }
-    if (m.type === 'stream_event') {
-      heard()
+  const stop = runClaude({ system, schema, content: contentOf(ask), quiet: QUIET, longest: LONGEST }, {
+    event: (m) => {
+      if (m.type !== 'stream_event') return
       if (m.event?.type === 'content_block_start') json = ''
       if (m.event?.delta?.type !== 'input_json_delta') return
       json += m.event.delta.partial_json
@@ -227,52 +139,13 @@ export function estimate(ask: Ask, tell: (told: Told) => void, over: () => void)
         const food = foodFrom(x, ask.before)
         if (food) tell({ food })
       }
-    }
-    if (m.type === 'result') {
-      if (m.is_error || !m.structured_output) return fail(...reasonFor(String(m.result ?? '')))
-      const list = (Array.isArray(m.structured_output.foods) ? m.structured_output.foods : []).map((x: unknown) => foodFrom(x, ask.before)).filter(Boolean).slice(0, MOST_FOODS) as Food[]
-      if (!list.length) return fail('nothing')
-      end({ done: { name: text(m.structured_output.name, 60) || list.map((f) => f.name).join(', ').slice(0, 60), foods: list } })
-    }
-  }
-
-  let buffer = ''
-  child.stdout!.setEncoding('utf8').on('data', (part: string) => {
-    buffer += part
-    for (let at = buffer.indexOf('\n'); at >= 0 && !ended; at = buffer.indexOf('\n')) {
-      const line = buffer.slice(0, at)
-      buffer = buffer.slice(at + 1)
-      try {
-        if (line.startsWith('{')) onEvent(JSON.parse(line))
-      } catch (e) {
-        console.error(e)
-        fail('odd')
-      }
-    }
+    },
+    done: (answer) => {
+      const list = (Array.isArray(answer.foods) ? answer.foods : []).map((x: unknown) => foodFrom(x, ask.before)).filter(Boolean).slice(0, MOST_FOODS) as Food[]
+      tell(list.length ? { done: { name: text(answer.name, 60) || list.map((f) => f.name).join(', ').slice(0, 60), foods: list } } : { trouble: 'nothing', text: textOfTrouble('nothing') })
+      over()
+    },
+    fail: (trouble, words) => { tell({ trouble, text: words }); over() },
   })
-  let complaint = ''
-  child.stderr!.setEncoding('utf8').on('data', (part: string) => (complaint = (complaint + part).slice(-2000)))
-  child.on('error', (e) => fail((e as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'odd'))
-  child.on('close', () => {
-    if (ended) return
-    if (complaint) console.error(`Claude Code: ${complaint}`)
-    fail(...reasonFor(complaint + buffer))
-  })
-  // It may be gone before it has read everything.
-  child.stdin!.on('error', () => undefined)
-  child.stdin!.end(message(ask))
-  return () => end()
-}
-
-/** What Claude Code's own complaint comes down to. */
-function reasonFor(said: string): [Trouble, string?] {
-  if (/unknown option|unknown argument/i.test(said)) return ['old']
-  if (/limit/i.test(said) && !/rate.?limit.?error/i.test(said)) {
-    const until = said.match(/resets?\s+(?:at\s+)?([^.\n"·|]{2,40})/i)?.[1]?.trim()
-    return ['limit', until ? ` It resets ${until}.` : '']
-  }
-  if (/log ?in|logged|sign(ed)? in|authenticat|credential|oauth|\b40[13]\b/i.test(said)) return ['signed-out']
-  if (/overloaded|busy|rate.?limit|\b(429|5\d\d)\b/i.test(said)) return ['busy']
-  if (/connect|network|ENOTFOUND|ECONN|offline/i.test(said)) return ['offline']
-  return ['odd']
+  return () => { stop(); over() }
 }

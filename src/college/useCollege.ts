@@ -2,13 +2,14 @@ import { behind } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { minutesNow } from '../data/dates'
-import type { Mark, MarkGroup, Material, Subject, Term, Todo, Topic } from '../data/format'
+import type { Lists, Mark, MarkGroup, Material, Subject, Term, Todo, Topic } from '../data/format'
 import { keepFile, useStore } from '../data/store'
 import type { Module } from '../desk/module'
 import { byTab, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { datedOf, lineUp } from './ahead'
 import { blocksOf, type Block } from './blocks'
+import { compare, isTaken, ofCode, readHandout, yearOf, type Change, type Data } from './handout'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
 import { ifText, num, own, readLine, type Read, type Understood } from './read'
 import { aheadOf, minutesFor, noteOf } from './now'
@@ -29,6 +30,8 @@ export type Picked =
   | { is: 'grade'; at: number; key: string | null }
   | { is: 'term'; id: string }
   | { is: 'new' }
+/** A handout while it is read, what was wrong with it, or all in which it differs. `old`: it is the one of that year, and nothing is taken over by itself. */
+export type Reading = { key: string; subject: string; file: string } & ({ is: 'reading' } | { is: 'trouble'; text: string } | { is: 'read'; changes: Change[]; old: string | null })
 const VIEWS = [{ id: 'now', name: 'This semester' }, { id: 'all', name: 'All semesters' }] as const
 /** An exam or a deadline is said on the main page when it is this near. */
 const NEAR = 14
@@ -303,20 +306,100 @@ export function useCollege() {
   /** What is being kept right now: a large file takes a moment. */
   const [busyFiles, setBusyFiles] = useState<string | null>(null)
   /** Files go beside the data as they are. What they are called says which kind they are. */
-  const addFiles = useCallback(async (c: Course, block: string | null, files: File[]) => {
+  const addFiles = useCallback(async (c: Course, block: string | null, files: File[], handout = false) => {
     const made: Pick<Material, 'name' | 'folder' | 'for' | 'file'>[] = []
     for (const f of files) {
       setBusyFiles(f.name)
       try {
-        made.push({ name: fileName(f.name), folder: folderOf(f.name) ?? undefined, for: block && !isRest({ id: block }) ? block : undefined, file: await keepFile(f) })
+        const folder = handout ? 'Handout' : folderOf(f.name) ?? undefined
+        made.push({ name: fileName(f.name), folder, for: folder !== 'Handout' && block && !isRest({ id: block }) ? block : undefined, file: await keepFile(f) })
       } catch (e) {
         setSaid(`${f.name} isn’t kept. ${(e as Error).message}`)
       }
     }
     setBusyFiles(null)
     adds.current(c, made)
+    // A handout is read at once: that is what it was dropped for.
+    for (const m of made) if (m.folder === 'Handout' && /\.(?:pdf|docx)$/.test(m.file ?? '')) await reads.current(c, m.file!)
   }, [setSaid])
+  /* A handout that is read, and what of it differs */
+  const [readings, setReadings] = useState<Reading[]>([])
+  const handoutOf = useCallback((c: Course) => readings.find((h) => h.key === c.key) ?? null, [readings])
+  const say1 = useCallback((h: Reading) => setReadings((all) => [...all.filter((x) => x.key !== h.key), h]), [])
+  /** One at a time, in the order they were dropped. What is stopped is no longer in it. */
+  const waiting = useRef(Promise.resolve())
+  const asking = useRef(new Map<string, AbortController>())
+  const stock = useRef(store)
+  stock.current = store
+  const dataOf = (id: string): Data | null => {
+    const subject = stock.current.subjects.find((s) => s.id === id)
+    return subject ? { subject, marks: stock.current.marks.filter((m) => m.subject === id), topics: stock.current.topics.filter((t) => t.subject === id), todos: stock.current.todos } : null
+  }
+  /** Makes it so, in one step. */
+  const become = useCallback((was: Data, is: Data, words: string, undone: string, more: Step[] = []) => {
+    const changed = stamp()
+    const of = <L extends 'marks' | 'topics' | 'todos'>(list: L): Step[] => [
+      ...(was[list] as Lists[L][]).filter((x) => !(is[list] as Lists[L][]).some((y) => y.id === x.id)).map((x) => step(list, x, null)),
+      ...(is[list] as Lists[L][]).flatMap((y) => { const x = (was[list] as Lists[L][]).find((z) => z.id === y.id) ?? null; return x === y ? [] : [step(list, x, y)] }),
+    ]
+    act([...more, ...(is.subject === was.subject ? [] : [step('subjects', was.subject, { ...is.subject, changed })]), ...of('marks'), ...of('topics'), ...of('todos')], words, undone)
+  }, [act])
+  const stopHandout = useCallback((c: { key: string }) => { asking.current.get(c.key)?.abort(); asking.current.delete(c.key); setReadings((all) => all.filter((h) => h.key !== c.key)) }, [])
+  /** Reads a handout that lies beside the data. What was as it came is changed at once; what you set yourself is only shown. */
+  const openHandout = useCallback((c: Course, file: string) => {
+    asking.current.get(c.key)?.abort()
+    const mine = new AbortController()
+    asking.current.set(c.key, mine)
+    const { subject, steps } = has(c)
+    if (steps.length) act(steps, `${c.name} is one of your subjects.`, '')
+    const base = { key: c.key, subject: subject.id, file }
+    say1({ ...base, is: 'reading' })
+    setEditing(null)
+    setOpen(c.key)
+    const read = async () => {
+      if (mine.signal.aborted) return
+      try {
+        const names = [...(subject.groups ?? []).map((g) => g.name), ...c.marks.filter((m) => !m.group).map((m) => m.name)]
+        const res = await fetch('/api/handout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ file, about: { name: c.name, code: subject.code, parts: names } }) })
+        const got = (await res.json()) as { handout?: unknown; error?: string }
+        if (mine.signal.aborted) return
+        const sheet = readHandout(got.handout)
+        if (!res.ok || !sheet) return say1({ ...base, is: 'trouble', text: got.error ?? 'It couldn’t be read. You can type the split in Edit.' })
+        // Its course number says whose it is, whatever was in front when it was dropped.
+        const to = ofCode(sheet.code, subject, stock.current.subjects)
+        const d = dataOf(to.id)
+        if (!d) return stopHandout(c)
+        const other = to.id !== subject.id
+        const at = other ? { key: keyOf(to.name), subject: to.id, file } : base
+        if (other) { stopHandout(c); setOpen(at.key) }
+        const changes = compare(d, sheet, today, stamp())
+        const old = sheet.year !== null && sheet.year !== yearOf(today)
+        say1({ ...at, is: 'read', changes, old: old ? sheet.year : null })
+        const sheets = other ? stock.current.materials.filter((m) => m.file === file && m.subject === subject.id) : []
+        const moved = sheets.map((m) => { const { for: _, ...rest } = m; return step('materials', m, { ...rest, subject: to.id, changed: stamp() }) })
+        const name = d.subject.short ?? d.subject.name
+        if (old) { if (moved.length) act(moved, `That handout is the one of ${name}, so it went there.`, `It is in ${c.name} again.`); return }
+        const { draft, ...rest } = d.subject
+        const mineNow = changes.filter((x) => !x.hand)
+        const next = mineNow.reduce((x, y) => y.put(x), draft ? { ...d, subject: rest as Subject } : d)
+        if (next !== d || moved.length) become(d, next, mineNow.length ? `${mineNow.length === 1 ? 'One thing' : `${mineNow.length} things`} changed from the handout of ${name}.` : `The split of ${name} is this year’s.`, 'It is as it was before the handout.', moved)
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError' && !mine.signal.aborted) say1({ ...base, is: 'trouble', text: 'The app was closed while it was read. Open start.bat, then try it again.' })
+      }
+    }
+    return (waiting.current = waiting.current.then(read))
+  }, [act, has, become, today, say1, stopHandout])
+  /** Takes one difference over, or leaves it. */
+  const turnChange = useCallback((h: Reading, x: Change) => {
+    const d = dataOf(h.subject)
+    if (!d) return
+    const taken = isTaken(x, d)
+    become(d, taken ? x.back(d) : x.put(d), taken ? 'It is as it was.' : `${x.text}.`, 'It is the other way again.')
+  }, [become])
+  const takenOf = (h: Reading, x: Change) => { const d = dataOf(h.subject); return !!d && isTaken(x, d) }
   const changeMaterial = useCallback((m: Material, by: Partial<Pick<Material, 'name' | 'folder' | 'for' | 'link'>>) => act([step('materials', m, tidied({ ...m, ...by, changed: stamp() }))], `${by.name ?? m.name} is changed.`, `${m.name} is as it was.`), [act])
+  const reads = useRef(openHandout)
+  reads.current = openHandout
   const adds = useRef(addMaterial)
   adds.current = addMaterial
   const dropMaterial = useCallback((m: Material) => act([step('materials', m, null)], `${m.name} taken out.`, `${m.name} is back.`), [act])
@@ -590,6 +673,8 @@ export function useCollege() {
     return typing || !!el.closest('[data-arrows]')
   }, [takeBack, picked, editing, doing, text, write, chosen, into, enter, view, clearIfs])
 
+  // A subject that is gone has no handout to talk about.
+  useEffect(() => { for (const h of readings) if (!subjects.some((s) => s.id === h.subject)) stopHandout(h) }, [readings, subjects, stopHandout])
   /** The subject you are changing. */
   const edited = useMemo(() => (editing && view === 'now' ? courses.find((c) => c.key === editing) ?? null : null), [courses, editing, view])
   const views = useMemo(() => ({ label: 'In College', at: view, all: VIEWS, go: show }), [view, show])
@@ -600,12 +685,12 @@ export function useCollege() {
     view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setPart, setEditing, say: setSaid,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setPart, setEditing, say: setSaid, handoutOf, openHandout, stopHandout, turnChange, takenOf,
   }), [
     store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setSaid,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setSaid, handoutOf, openHandout, stopHandout, turnChange,
   ]) satisfies Module & { look: (name: string) => void }
 }
 export type College = ReturnType<typeof useCollege>

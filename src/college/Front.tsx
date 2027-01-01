@@ -11,6 +11,7 @@ import { isDrive } from './material'
 import { own } from './read'
 import { aheadName, noteOf } from './now'
 import type { Todo } from '../data/format'
+import { DraftTag } from './HandoutBox'
 import { Out } from './Under'
 import { isRest, stepOf, type Course } from './sums'
 import type { College } from './useCollege'
@@ -89,7 +90,7 @@ export function Acts({ it, cal, links }: Props) {
         )}
       {edit}
       {e && <p><Known it={it} event={e} links={links} /></p>}
-      {course?.subject?.draft && <span className="cl-draft" title="Change anything in Edit, or say there that it is right">Last year’s split ({course.subject.draft})</span>}
+      {course && <DraftTag it={it} course={course} />}
     </div>
   )
 }

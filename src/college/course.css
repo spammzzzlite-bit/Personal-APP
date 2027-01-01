@@ -1040,3 +1040,76 @@
   font: 700 42px/50px 'Bricolage Grotesque Variable', sans-serif;
   letter-spacing: -0.02em;
 }
+
+/* What a handout changes */
+.cl-draft:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cl-draft b {
+  color: var(--on-desk);
+  font-weight: 600;
+}
+.cl-handout {
+  display: flex;
+  grid-column: 1 / 5;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--on-desk);
+}
+.cl-handout-top {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cl-handout h3 {
+  margin: 0;
+  font: 650 19px/30px 'Bricolage Grotesque Variable', sans-serif;
+}
+.cl-handout h4 {
+  margin: 12px 0 0;
+  color: var(--mute);
+  font: 500 14px/20px 'Instrument Sans Variable', sans-serif;
+}
+.cl-handout p {
+  margin: 2px 0 0;
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 22px;
+}
+.cl-handout-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cl-handout ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 44px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cl-handout li {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15.5px;
+  line-height: 22px;
+}
+.cl-handout li .act {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 28px;
+}
+.ce-read {
+  margin: 0 6px;
+  font-size: 13.5px;
+}

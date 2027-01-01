@@ -548,3 +548,16 @@
   min-width: 44px;
   text-align: center;
 }
+
+/* What a handout changes, one under the other */
+.s-college .cl-handout ul {
+  display: block;
+}
+.s-college .cl-handout li .act {
+  flex: none;
+  height: 40px;
+  line-height: 40px;
+}
+.s-college .cl-handout {
+  margin-bottom: 22px;
+}

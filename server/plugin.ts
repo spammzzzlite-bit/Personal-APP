@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
 import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
+import { readFile } from './handout.ts'
 import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, putMany, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
 
 const MAX = 50_000_000
@@ -71,6 +72,18 @@ async function answerEstimate(req: IncomingMessage, res: ServerResponse) {
   res.on('close', stop)
 }
 
+/** What a handout says, once it is read. The page compares it, and nothing is saved here. */
+async function answerHandout(req: IncomingMessage, res: ServerResponse, send: (status: number, value: unknown) => void) {
+  const { file, about } = (await body(req)) as { file?: unknown; about?: object }
+  const found = typeof file === 'string' ? await openFile(file) : null
+  if (!found) throw new Refusal('That file is no longer there.')
+  let stop = () => undefined as void
+  let gone = false
+  res.on('close', () => { gone = true; stop() })
+  stop = await readFile(found.at, about ?? {}, (handout) => send(200, { handout }), (trouble, error) => send(400, { trouble, error }))
+  if (gone) stop()
+}
+
 const handle: Connect.NextHandleFunction = async (req, res) => {
   const send = (status: number, value: unknown) => {
     res.statusCode = status
@@ -80,6 +93,7 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
   }
   if (!allowed(req)) return send(403, { error: 'Only this app can use your data.' })
   try {
+    if (req.method === 'POST' && req.url === '/handout') return await answerHandout(req, res, send)
     if (req.method === 'POST' && req.url === '/estimate') return await answerEstimate(req, res)
     if (req.method === 'GET' && req.url?.startsWith('/pictures/')) {
       const found = await readPicture(req.url.slice('/pictures/'.length))

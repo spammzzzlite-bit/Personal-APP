@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import { dayText } from '../data/dates'
+import { HandoutBox } from '../college/HandoutBox'
 import { Outcome } from '../college/outcome'
 import { CourseEdit } from '../college/CourseEdit'
 import { CourseLine, MiniLine, seenBlocks } from '../college/CourseLine'
@@ -139,6 +140,7 @@ function InFront({ it, course: c }: { it: College; course: Course }) {
   const so = soFar(it, c)
   return (
     <section className="college-world s-next-one" aria-label={c.name}>
+      <HandoutBox it={it} course={c} />
       <div className="cl-sofar"><p>{so ? <><b>{so.got}</b> of the {so.of}% so far</> : 'Nothing is marked yet'}{sum.weight > 100 && <span>Its marks count {sum.weight}% together</span>}</p><Outcome sum={sum} names={it.seen.scale.map((g) => g.name)} bare /></div>
       <CourseLine tall it={it} course={c} at={at} under={at && <div className="cl-under"><Under it={it} course={c} block={at} all={blocks} /></div>} grab={(e, does) => along(e, { move: ({ dx }, shift) => does.move(dx, shift), end: does.end, cancel: does.cancel })} />
     </section>

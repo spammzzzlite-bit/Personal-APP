@@ -187,6 +187,7 @@ function MaterialOf({ it, course: c, blocks }: { it: College; course: Course; bl
       <Name value={m.name} label="Its name" onSet={(name) => it.changeMaterial(m, { name })} />
       <select className="ce-for" aria-label={`Which kind ${m.name} is`} value={m.folder ?? ''} onChange={(e) => it.changeMaterial(m, { folder: e.target.value || undefined })}><option value="">More</option>{kinds.map((k) => <option key={k}>{k}</option>)}</select>
       <For value={m.for} blocks={blocks} label={`What ${m.name} is for`} onSet={(id) => it.changeMaterial(m, { for: id })} />
+      {m.folder === 'Handout' && /\.(?:pdf|docx)$/.test(m.file ?? '') && <button type="button" className="quiet ce-read" {...still} onClick={() => void it.openHandout(c, m.file!)}>Read</button>}
       <a className="ce-open" href={hrefOf(m)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${m.name}`}><Out /></a>
       <Drop label={`Take out ${m.name}`} onClick={() => it.dropMaterial(m)} />
     </li>
