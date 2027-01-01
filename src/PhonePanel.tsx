@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { whenText } from './copies'
-import { call, signOut } from './data/away'
+import { call, setPassword, signOut } from './data/away'
 import { qr } from './data/qr'
 import { useStore } from './data/store'
 import type { Device } from './data/sync'
@@ -111,7 +111,7 @@ export function Devices() {
       </div>
       {leaving ? (
         <div className="phone-acts"><small>{store.waiting ? `${store.waiting === 1 ? 'One change isn’t' : `${store.waiting} changes aren’t`} online yet and would be lost. ` : ''}Everything goes from this phone. Your laptop and the copy online keep it.</small><button type="button" className="quiet" onClick={() => setLeaving(false)}>Stay</button><button type="button" className="quiet" onClick={() => void signOut(mine!.id).catch(fail)}>Sign out</button></div>
-      ) : word ? <Password needs={who.password} set={(password, before) => call('POST', '/password', { password, before })} onDone={(s) => { setWord(false); setSaid(s); see() }} /> : (
+      ) : word ? <Password needs={who.password} set={setPassword} onDone={(s) => { setWord(false); setSaid(s); see() }} /> : (
         <div className="phone-acts"><button type="button" className="quiet" onClick={() => setWord(true)}>{who.password ? 'Another password' : 'Set a password'}</button>{mine && <button type="button" className="quiet" onClick={() => setLeaving(true)}>Sign out here</button>}</div>
       )}
     </div>

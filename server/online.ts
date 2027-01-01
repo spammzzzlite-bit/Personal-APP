@@ -4,7 +4,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { lists, problemWith, type Food, type Lists, type Meal, type Saved } from '../src/data/format.ts'
-import { isList, listOf, type Change, type Device, type Item, type SyncAnswer } from '../src/data/sync.ts'
+import { isList, listOf, shaOf, stretch, tooWeak, type Change, type Device, type Item, type SyncAnswer } from '../src/data/sync.ts'
 import type { Online } from '../src/data/format.ts'
 import { withRest } from '../src/food/given.ts'
 import { hasGaps, isOpen } from '../src/food/meals.ts'
@@ -24,7 +24,7 @@ const printOf = (x: Item) => createHash('sha1').update(JSON.stringify(x)).digest
 const mapOf = (saved: Saved) => new Map<string, Item>(lists.flatMap((l) => (saved.health[l] as Item[]).map((x): [string, Item] => [`${l}/${x.id}`, x])))
 const readJson = async <T>(from: string): Promise<T | null> => { try { return JSON.parse(await fs.readFile(from, 'utf8')) } catch { return null } }
 
-const MOST = 800
+const MOST = 150
 const PART = 1_000_000
 const MOST_FILE = 100_000_000
 /** While the app is open it also looks by itself, for when the open line broke without a word. */
@@ -49,7 +49,7 @@ export const told = (): Online | null => place && { url: place.url, last: state.
 async function call<T>(method: string, route: string, body?: unknown): Promise<T> {
   const res = await fetch(`${place!.url}/api${route}`, {
     method, signal: AbortSignal.timeout(60_000),
-    headers: { Authorization: `Bearer ${place!.key}`, 'X-Personal-App': '1', ...(body === undefined ? {} : { 'Content-Type': body instanceof Uint8Array ? 'application/octet-stream' : 'application/json' }) },
+    headers: { Authorization: `Bearer ${place!.key}`, 'X-Personal-App': '1', ...(body === undefined ? {} : { 'Content-Type': body instanceof Uint8Array ? 'application/octet-stream' : 'application/json' }), ...(body instanceof Uint8Array ? { 'X-Print': await shaOf(body) } : {}) },
     body: body === undefined ? undefined : body instanceof Uint8Array ? body as BodyInit : typeof body === 'string' ? body : JSON.stringify(body),
   })
   const value = (await res.json()) as T & { error?: string }
@@ -77,7 +77,7 @@ async function exchange(): Promise<boolean> {
   for (let more = true, first = true; more || changes.length; first = false) {
     let size = 0
     const some: Change[] = []
-    while (changes.length && some.length < MOST && size < 2_000_000) { some.push(changes.shift()!); size += JSON.stringify(some.at(-1)).length }
+    while (changes.length && some.length < MOST && size < 300_000) { some.push(changes.shift()!); size += JSON.stringify(some.at(-1)).length }
     const got = await call<SyncAnswer & { jobs: string[] }>('POST', '/sync', { since: knows.since, changes: some })
     more = got.more
     jobs = got.jobs
@@ -231,13 +231,16 @@ async function relay(id: string, route: string) {
 
 // When.
 
-/** Soon, and not for every letter. */
+let due = Infinity
+/** Soon, and not for every letter. What is due earlier is never put off: a change made while a round was ending goes up right after it. */
 function soon(ms = 250) {
-  if (!place) return
+  if (!place || due <= Date.now() + ms) return
   clearTimeout(timer)
+  due = Date.now() + ms
   timer = setTimeout(round, ms)
 }
 async function round() {
+  due = Infinity
   if (running) return void (wanted = true)
   running = true
   wanted = false
@@ -309,6 +312,7 @@ async function look() {
 }
 export function stop() {
   clearTimeout(timer)
+  due = Infinity
   place = null
   const was = line
   line = null
@@ -321,5 +325,5 @@ export function stop() {
 const need = async () => { await look(); if (!place) throw new Refusal('There is no online copy yet. Run online.bat in the app’s folder first.') }
 export const devices = async () => { await need(); return call<{ devices: Device[]; password: boolean }>('GET', '/devices') }
 export const pair = async () => { await need(); return { url: `${place!.url}/#join=${(await call<{ code: string }>('POST', '/pair', {})).code}`, home: place!.url } }
-export const password = async (text: unknown) => { await need(); await call('POST', '/password', { password: text }); return {} }
+export const password = async (text: unknown) => { await need(); const weak = tooWeak(String(text ?? '')); if (weak) throw new Refusal(weak); await call('POST', '/password', { password: await stretch(String(text), new URL(place!.url).host) }); return {} }
 export const letGo = async (id: unknown) => { await need(); await call('DELETE', `/devices/${encodeURIComponent(String(id))}`, {}); return {} }

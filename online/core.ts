@@ -1,6 +1,6 @@
 import { countsOf, emptyLists, lists, nameOfOne, problemWith, readSaved, type Backup, type List, type Saved } from '../src/data/format.ts'
 import { freshFrom } from '../src/data/fresh.ts'
-import { AT, isList, listOf, ONE_A_DAY, sameItem, stands, type Change, type Device, type Item, type News, type SyncAnswer } from '../src/data/sync.ts'
+import { AT, hexOf, isList, listOf, ONE_A_DAY, sameItem, shaOf, stands, type Change, type Device, type Item, type News, type SyncAnswer } from '../src/data/sync.ts'
 
 /*
  * The online copy: one small database for one person. It knows nothing of where it runs, so the tests give it a plain SQLite.
@@ -18,7 +18,7 @@ export class No extends Error {
 const DAY = 86_400_000
 const KEPT = 60 * DAY
 /** A reply stays small enough for a slow line. */
-const MOST_TOLD = 400_000
+const MOST_TOLD = 250_000
 const MOST_ITEM = 600_000
 export const PART = 1_000_000
 /** The most one file, and all of them, can have online. The free plan ends at 1 GB for one database in the strictest reading. */
@@ -26,13 +26,8 @@ export const MOST_FILE = 100_000_000
 export const MOST_ALL = 900_000_000
 const NAME = /^[0-9a-f]{32}\.[a-z0-9]{1,8}$/
 
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
-const secret = (bytes = 24) => hex(crypto.getRandomValues(new Uint8Array(bytes)).buffer)
-const sha = async (text: string) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
-async function slow(password: string, salt: string) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits'])
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100_000 }, key, 256))
-}
+const secret = (bytes = 24) => hexOf(crypto.getRandomValues(new Uint8Array(bytes)).buffer)
+const sha = (text: string) => shaOf(new TextEncoder().encode(text))
 /** Takes as long for a wrong one as for the right one. */
 export function same(a: string, b: string) {
   let off = a.length ^ b.length
@@ -43,11 +38,8 @@ export function same(a: string, b: string) {
 export class Core {
   private sql: Sql
   private now: () => number
-  private digest: (parts: Iterable<ArrayBuffer>) => Promise<ArrayBuffer>
-  /** `digest` is the SHA-256 of many parts one after the other, so that a large file is never in memory as a whole. */
-  constructor(sql: Sql, digest: (parts: Iterable<ArrayBuffer>) => Promise<ArrayBuffer>, now: () => number = Date.now) {
+  constructor(sql: Sql, now: () => number = Date.now) {
     this.sql = sql
-    this.digest = digest
     this.now = now
     for (const text of [
       'CREATE TABLE IF NOT EXISTS items (at TEXT PRIMARY KEY, rev INTEGER NOT NULL, x TEXT, day TEXT)',
@@ -143,7 +135,7 @@ export class Core {
   private news(since: number): { rev: number; news: News[]; more: boolean } {
     const news: News[] = []
     let size = 0
-    for (const row of this.sql.run<{ at: string; x: string | null; rev: number }>('SELECT at, x, rev FROM items WHERE rev > ? ORDER BY rev LIMIT 3000', since)) {
+    for (const row of this.sql.run<{ at: string; x: string | null; rev: number }>('SELECT at, x, rev FROM items WHERE rev > ? ORDER BY rev LIMIT 800', since)) {
       size += (row.x?.length ?? 0) + 80
       if (news.length && size > MOST_TOLD) break
       news.push([row.at, row.x === null ? null : JSON.parse(row.x), row.rev])
@@ -181,9 +173,10 @@ export class Core {
       .map(({ name, counts, at }) => ({ name, kind: (/^(manual|daily|before-restore)-/.exec(name)?.[1] ?? 'manual') as Backup['kind'], at: this.iso(at)!, counts: JSON.parse(counts) }))
   }
   /** Once a day, and never of nothing. */
+  get due() { return this.get('daily') !== new Date(this.now()).toISOString().slice(0, 10) && this.sql.run('SELECT 1 FROM items WHERE x IS NOT NULL LIMIT 1').length > 0 }
   daily() {
+    if (!this.due) return
     const day = new Date(this.now()).toISOString().slice(0, 10)
-    if (this.get('daily') === day || !this.sql.run('SELECT 1 FROM items WHERE x IS NOT NULL LIMIT 1').length) return
     this.set('daily', day)
     this.backUp('daily', `daily-${day}.json`)
     this.sql.run('DELETE FROM past WHERE gone < ?', this.now() - KEPT)
@@ -223,10 +216,10 @@ export class Core {
   part(name: string, n: number): ArrayBuffer | null {
     return this.sql.run<{ bytes: ArrayBuffer }>('SELECT bytes FROM parts WHERE name = ? AND n = ?', name, n)[0]?.bytes ?? null
   }
-  /** One part of a file. With the last one it is checked and whole. */
-  async putPart(name: string, n: number, size: number, bytes: ArrayBuffer): Promise<{ whole: boolean }> {
+  /** One part of a file, with its own print, so that no single request has to go through a whole large file. With the last one it is whole. */
+  async putPart(name: string, n: number, size: number, bytes: ArrayBuffer, print: string): Promise<{ whole: boolean }> {
     const parts = Math.ceil(size / PART)
-    if (!NAME.test(name) || !(size > 0) || !Number.isInteger(n) || n < 0 || n >= parts || bytes.byteLength !== Math.min(PART, size - n * PART)) throw new No('It didn’t come through whole. Try it again.')
+    if (!NAME.test(name) || !(size > 0) || !Number.isInteger(n) || n < 0 || n >= parts || bytes.byteLength !== Math.min(PART, size - n * PART) || (await shaOf(bytes)) !== print) throw new No('It didn’t come through whole. Try it again.')
     if (this.file(name)) return { whole: true }
     if (size > MOST_FILE) throw new No('That file is over 100 MB, so it stays on the laptop.')
     const held = this.sql.run<{ sum: number }>('SELECT COALESCE(SUM(size), 0) AS sum FROM files WHERE name != ?', name)[0].sum
@@ -234,12 +227,6 @@ export class Core {
     this.sql.run('INSERT INTO files (name, size, parts, whole, at) VALUES (?, ?, ?, 0, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, parts = excluded.parts, at = excluded.at', name, size, parts, this.now())
     this.sql.run('INSERT OR REPLACE INTO parts (name, n, bytes) VALUES (?, ?, ?)', name, n, bytes)
     if (this.sql.run<{ c: number }>('SELECT COUNT(*) AS c FROM parts WHERE name = ?', name)[0].c < parts) return { whole: false }
-    const all = function* (this: Core) { for (let i = 0; i < parts; i++) yield this.part(name, i)! }.call(this)
-    if (hex(await this.digest(all)).slice(0, 32) !== name.slice(0, 32)) {
-      this.sql.run('DELETE FROM parts WHERE name = ?', name)
-      this.sql.run('DELETE FROM files WHERE name = ?', name)
-      throw new No('It didn’t come through whole. Try it again.')
-    }
     this.sql.run('UPDATE files SET whole = 1 WHERE name = ?', name)
     return { whole: true }
   }
@@ -256,11 +243,11 @@ export class Core {
 
   // Who may come in.
 
-  /** Sets the password. It is kept so that it can't be read back. */
+  /** Sets the password, as `stretch` gives it. It is kept so that it can't be read back. */
   async password(text: unknown) {
-    if (typeof text !== 'string' || text.length < 10 || text.length > 200) throw new No('Take at least 10 characters. Four words in a row are easy to remember.')
+    if (typeof text !== 'string' || !/^[0-9a-f]{64}$/.test(text)) throw new No('That wasn’t saved.', 400)
     const salt = secret(16)
-    this.set('password', `${salt} ${await slow(text, salt)}`)
+    this.set('password', `${salt} ${await sha(salt + text)}`)
   }
   get hasPassword() { return this.get('password') !== null }
   async login(text: unknown, name: unknown, from: string): Promise<string> {
@@ -270,7 +257,7 @@ export class Core {
     // It counts before it is checked, so that many at once don't get more tries.
     this.sql.run('INSERT INTO tries (who, at) VALUES (?, ?)', from, this.now())
     const [salt, kept] = (this.get('password') ?? `none ${'0'.repeat(64)}`).split(' ')
-    if (!same(await slow(typeof text === 'string' ? text.slice(0, 200) : '', salt), kept)) throw new No('That isn’t the password.', 401)
+    if (!same(await sha(salt + String(text).slice(0, 200)), kept)) throw new No('That isn’t the password.', 401)
     this.sql.run('DELETE FROM tries WHERE who = ?', from)
     return this.admit(name)
   }

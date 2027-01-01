@@ -2,7 +2,7 @@
 name: Phone app
 on:
   push:
-    paths: ['android/**', 'online/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'online/sign.mjs', '.github/workflows/android.yml']
 permissions:
   contents: write
 jobs:
@@ -29,17 +29,19 @@ jobs:
       - name: The pages, and an online copy to try it with
         run: |
           npm ci --no-audit --no-fund
-          npx vite build --mode phone --logLevel warn
+          npx vite build --mode phone --logLevel error
           (npx --yes wrangler@4.177.0 dev -c online/wrangler.jsonc --port 8799 --var LAPTOP_KEY:testkey > /tmp/copy.log 2>&1 &)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: A phone
         run: |
+          mkdir -p /tmp/pictures "$HOME/.android/avd"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
           PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes | sdkmanager --install 'system-images;android-35;google_apis;x86_64' emulator platform-tools > /dev/null
           echo no | avdmanager create avd -n phone -k 'system-images;android-35;google_apis;x86_64' -d pixel_6
-          ("$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &)
-          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          ("$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/pictures/emulator.txt 2>&1 &)
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -40 /tmp/pictures/emulator.txt; exit 1; }
       - name: Try it
         run: PATH="$ANDROID_HOME/platform-tools:$PATH" bash android/try.sh
       - uses: actions/upload-artifact@v4

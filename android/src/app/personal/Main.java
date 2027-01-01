@@ -2,6 +2,7 @@ package app.personal;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -90,14 +91,24 @@ public class Main extends Activity {
       else if ("open".equals(link.getHost())) {
         String to = link.getQueryParameter("at"), code = link.getQueryParameter("join");
         if (to == null || !Pattern.matches("https://[a-z0-9.-]+\\.workers\\.dev|http://localhost:\\d+", to)) return null;
-        // Another copy than the one it has is only taken with a way in, so that no link can lead it astray for good.
-        if (at != null && !at.equals(to) && code == null) return null;
+        String in = code != null && Pattern.matches("[0-9a-f]{32}", code) ? code : null;
+        if (at != null && !at.equals(to)) { elsewhere(to, in); return null; }
         at = to;
         kept.edit().putString("at", to).apply();
-        return code != null && Pattern.matches("[0-9a-f]{32}", code) ? code : null;
+        return in;
       }
     }
     return null;
+  }
+
+  /** A link of a stranger could lead to a copy that only looks like yours, so another one than it has is only taken on your word. */
+  private void elsewhere(String to, String code) {
+    new AlertDialog.Builder(this).setTitle("Another online copy?").setMessage("This link leads to " + Uri.parse(to).getHost() + ", and your app is at " + Uri.parse(at).getHost() + ". Only go on if you just put it somewhere else yourself.")
+        .setNegativeButton("Stay", null).setPositiveButton("Go there", (d, which) -> {
+          at = to;
+          kept.edit().putString("at", to).apply();
+          show(code);
+        }).show();
   }
 
   /** Before it knows where to go. */

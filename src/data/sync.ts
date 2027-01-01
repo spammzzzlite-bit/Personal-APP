@@ -11,6 +11,20 @@ export type Change = [at: string, x: Item | null, base: number]
 /** The same coming back, with the number it has now. */
 export type News = [at: string, x: Item | null, rev: number]
 
+/**
+ * A password as it goes over the line: worked through so slowly that guessing isn't worth it, and never readable again. The device
+ * does it, because the free plan gives the online copy only moments of work at a time. `host` makes it count at one address only.
+ */
+export async function stretch(password: string, host: string): Promise<string> {
+  const of = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', of.encode(password.normalize('NFKC')), 'PBKDF2', false, ['deriveBits'])
+  return hexOf(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: of.encode(`personal-app ${host}`), iterations: 600_000 }, key, 256))
+}
+export const hexOf = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+export const shaOf = async (b: ArrayBuffer | Uint8Array) => hexOf(await crypto.subtle.digest('SHA-256', b as ArrayBuffer))
+/** Why a password can't be taken, or null. */
+export const tooWeak = (text: string) => (text.length < 10 || text.length > 200 ? 'Take at least 10 characters. Four words in a row are easy to remember.' : null)
+
 export interface SyncAsk {
   since: number
   changes: Change[]

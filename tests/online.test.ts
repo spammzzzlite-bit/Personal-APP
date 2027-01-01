@@ -1,7 +1,7 @@
 /** The online copy: what two devices that were apart end up with, and who may come in. */
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
-import type { Change } from '../src/data/sync'
+import { stretch, tooWeak, type Change } from '../src/data/sync'
 import { core } from './online'
 import { seed } from './seed'
 
@@ -94,15 +94,16 @@ it('keeps a file in parts, only when it is whole, and clears it once nothing nam
   const bytes = new Uint8Array(2_300_000).map((_, i) => i * 7)
   const name = `${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}.pdf`
   const part = (n: number, of = bytes) => of.slice(n * 1_000_000, (n + 1) * 1_000_000).buffer
+  const print = (b: ArrayBuffer) => createHash('sha256').update(new Uint8Array(b)).digest('hex')
   expect(c.missing([name, 'x'])).toEqual([name])
-  expect(await c.putPart(name, 2, bytes.length, part(2))).toEqual({ whole: false })
-  await c.putPart(name, 0, bytes.length, part(0))
+  expect(await c.putPart(name, 2, bytes.length, part(2), print(part(2)))).toEqual({ whole: false })
+  await c.putPart(name, 0, bytes.length, part(0), print(part(0)))
   expect(c.file(name)).toBeNull()
-  await expect(c.putPart(name, 1, bytes.length, part(1).slice(5))).rejects.toThrow('whole')
-  expect(await c.putPart(name, 1, bytes.length, part(1))).toEqual({ whole: true })
+  await expect(c.putPart(name, 1, bytes.length, part(1).slice(5), print(part(1).slice(5)))).rejects.toThrow('whole')
+  expect(await c.putPart(name, 1, bytes.length, part(1), print(part(1)))).toEqual({ whole: true })
   expect(new Uint8Array(c.part(name, 1)!)).toEqual(bytes.slice(1_000_000, 2_000_000))
   const wrong = `${'0'.repeat(32)}.pdf`
-  await expect(c.putPart(wrong, 0, 3, new Uint8Array([1, 2, 3]).buffer)).rejects.toThrow('whole')
+  await expect(c.putPart(wrong, 0, 3, new Uint8Array([1, 2, 3]).buffer, '0'.repeat(64))).rejects.toThrow('whole')
   expect(c.missing([wrong, name])).toEqual([wrong])
   c.sync({ since: 0, changes: [put('water/a', water('a', 1))] })
   now += 5 * 86_400_000
@@ -113,15 +114,18 @@ it('lets in who knows the password, and nobody after five tries', async () => {
   let now = Date.parse('2026-12-17T10:00:00Z')
   const c = core(() => now)
   await expect(c.login('', 'x', '1.1.1.1')).rejects.toThrow('isn’t the password')
-  await expect(c.password('short')).rejects.toThrow('at least 10')
-  await c.password('four words in a row')
-  const key = await c.login('four words in a row', 'Phone', '1.1.1.1')
+  await expect(c.password('short')).rejects.toThrow('wasn’t saved')
+  const mine = await stretch('four words in a row', 'a.workers.dev')
+  expect(mine).not.toBe(await stretch('four words in a row', 'b.workers.dev'))
+  expect([tooWeak('nine char'), tooWeak('four words in a row')]).toEqual([expect.stringContaining('at least 10'), null])
+  await c.password(mine)
+  const key = await c.login(mine, 'Phone', '1.1.1.1')
   const me = await c.who(key)
   expect(c.devices(me)).toMatchObject([{ name: 'Phone', me: true }])
   for (let i = 0; i < 5; i++) await expect(c.login('guess', 'x', '2.2.2.2')).rejects.toThrow('isn’t the password')
-  await expect(c.login('four words in a row', 'x', '2.2.2.2')).rejects.toThrow('Too many tries')
+  await expect(c.login(mine, 'x', '2.2.2.2')).rejects.toThrow('Too many tries')
   now += 16 * 60_000
-  await c.login('four words in a row', 'x', '2.2.2.2')
+  await c.login(mine, 'x', '2.2.2.2')
   c.out(me!)
   expect(await c.who(key)).toBeNull()
   expect(await c.who('')).toBeNull()

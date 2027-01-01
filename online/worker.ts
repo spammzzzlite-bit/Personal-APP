@@ -35,16 +35,7 @@ export class Vault extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     const { sql } = ctx.storage
-    this.core = new Core(
-      { run: <T,>(text: string, ...values: unknown[]) => sql.exec(text, ...values).toArray() as T[] },
-      async (parts) => {
-        const to = new crypto.DigestStream('SHA-256')
-        const writer = to.getWriter()
-        for (const part of parts) await writer.write(part)
-        await writer.close()
-        return to.digest
-      },
-    )
+    this.core = new Core({ run: <T,>(text: string, ...values: unknown[]) => sql.exec(text, ...values).toArray() as T[] })
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
@@ -56,6 +47,8 @@ export class Vault extends DurableObject<Env> {
   webSocketClose(ws: WebSocket) {
     if (this.ctx.getTags(ws).includes('laptop')) { this.core.laptopSeen(); this.nudge({ laptop: false }) }
   }
+
+  alarm() { this.ctx.storage.transactionSync(() => this.core.daily()) }
 
   async fetch(req: Request): Promise<Response> {
     try {
@@ -105,10 +98,9 @@ export class Vault extends DurableObject<Env> {
     if (route === 'POST /sync') {
       const ask = await body()
       const was = core.rev
-      const got = this.ctx.storage.transactionSync(() => {
-        core.daily()
-        return core.sync(ask)
-      })
+      const got = this.ctx.storage.transactionSync(() => core.sync(ask))
+      // The copy of the day is made right after, as a piece of work of its own.
+      if (core.due) await this.ctx.storage.setAlarm(Date.now())
       if (laptop) core.laptopSeen()
       if (core.rev > was) this.nudge({ rev: core.rev })
       return say(200, { ...got, laptop: this.laptop(), ...(laptop ? { jobs: core.jobs() } : {}) }, me ? { 'Set-Cookie': cookie(key!) } : {})
@@ -122,7 +114,7 @@ export class Vault extends DurableObject<Env> {
 
     if (route === 'POST /files/missing') return say(200, { missing: core.missing((await body()).names) })
     const [, kind, name, n] = path.match(/^\/(files|pictures)\/([0-9a-f]{32}\.[a-z0-9]{1,8})(?:\/(\d{1,4}))?$/) ?? []
-    if (name && n !== undefined && req.method === 'PUT') return say(200, await core.putPart(name, Number(n), Number(url.searchParams.get('size')), await req.arrayBuffer()))
+    if (name && n !== undefined && req.method === 'PUT') return say(200, await core.putPart(name, Number(n), Number(url.searchParams.get('size')), await req.arrayBuffer(), req.headers.get('X-Print') ?? ''))
     if (name && req.method === 'GET') return this.file(kind, name, url.searchParams.get('name') ?? '')
 
     if (route === 'POST /pair') return say(200, { code: await core.pair() })

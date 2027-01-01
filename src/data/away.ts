@@ -1,6 +1,6 @@
 import { emptyLists, type Backup, type List, type Lists, type Saved, type Snapshot } from './format'
 import { all, forget, write } from './keep'
-import { isList, listOf, type Change, type Item, type SyncAnswer } from './sync'
+import { isList, listOf, shaOf, stretch, tooWeak, type Change, type Item, type SyncAnswer } from './sync'
 
 /*
  * The store's other half on the phone. The laptop answers with its whole file; out here everything is kept on the phone and
@@ -151,8 +151,13 @@ const nameOfThis = () => {
   const what = a.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1]
   return /Android/.test(a) ? (what && what !== 'K' ? `Android, ${what}` : 'Android phone') : /iPhone|iPad/.test(a) ? 'iPhone' : /Windows/.test(a) ? 'Windows' : /Mac/.test(a) ? 'Mac' : 'A browser'
 }
+export async function setPassword(password: string, before: string) {
+  const weak = tooWeak(password)
+  if (weak) throw new Refused(weak)
+  await call('POST', '/password', { password: await stretch(password, location.host), before: before && await stretch(before, location.host) })
+}
 export async function signIn(how: { password: string } | { code: string }) {
-  await call('POST', 'code' in how ? '/join' : '/login', { ...how, name: nameOfThis() })
+  await call('POST', 'code' in how ? '/join' : '/login', { ...('code' in how ? how : { password: await stretch(how.password, location.host) }), name: nameOfThis() })
   entries++
   tell({ signedIn: true })
 }
@@ -173,9 +178,8 @@ export async function leave() {
 const PART = 1_000_000
 interface Out { kind: 'file'; name: string; bytes: Blob }
 interface Later { kind: 'later'; ask: unknown }
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 export async function keepBytes(bytes: Blob, ending: string, where: 'files' | 'pictures'): Promise<string> {
-  const name = `${hex(await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer())).slice(0, 32)}.${ending}`
+  const name = `${(await shaOf(await bytes.arrayBuffer())).slice(0, 32)}.${ending}`
   if (typeof caches !== 'undefined') await (await caches.open('kept')).put(`/api/${where}/${name}`, new Response(bytes, { headers: bytes.type ? { 'Content-Type': bytes.type } : undefined })).catch(() => undefined)
   // Without room here it has to go up right now, or the person hears that it didn't.
   if (!(await write([['out', name, { kind: 'file', name, bytes } satisfies Out]]))) await upload(name, bytes)
@@ -185,7 +189,8 @@ export async function keepBytes(bytes: Blob, ending: string, where: 'files' | 'p
 async function upload(name: string, bytes: Blob) {
   if (!(await call<{ missing: string[] }>('POST', '/files/missing', { names: [name] })).missing.length) return
   for (let n = 0; n * PART < bytes.size; n++) {
-    const res = await fetch(`/api/files/${name}/${n}?size=${bytes.size}`, { method: 'PUT', headers: { 'X-Personal-App': '1' }, body: bytes.slice(n * PART, (n + 1) * PART) })
+    const part = bytes.slice(n * PART, (n + 1) * PART)
+    const res = await fetch(`/api/files/${name}/${n}?size=${bytes.size}`, { method: 'PUT', headers: { 'X-Personal-App': '1', 'X-Print': await shaOf(await part.arrayBuffer()) }, body: part })
     if (res.status === 409) throw new Refused((await res.json()).error)
     if (!res.ok) throw new Error('It didn’t go up.')
   }
@@ -196,9 +201,12 @@ export async function askLater(key: string, ask: unknown) {
   void flush()
 }
 let flushing = false
+/** Something was put out while the others were on their way. */
+let more = false
 export async function flush() {
-  if (flushing) return
+  if (flushing) { more = true; return }
   flushing = true
+  more = false
   try {
     for (const [key, o] of await all<Out | Later>('out')) {
       try {
@@ -210,9 +218,10 @@ export async function flush() {
       }
       await write([['out', key, undefined]])
     }
-  } catch { /* when there is a net again */ } finally {
+  } catch { more = false /* when there is a net again */ } finally {
     flushing = false
   }
+  if (more) await flush()
 }
 
 /** The open line, over which the phone hears at once that something changed on the laptop. Only while it is looked at. */
