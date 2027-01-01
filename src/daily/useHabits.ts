@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import type { Dose, Food, Meal, Sleep, Steps, Supplement, Target, Unit, Water, Weight, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
 import { addDays, dateKey, dayText, daysBetween, minutesNow, TURN } from '../data/dates'
-import { save, setChoice, useStore } from '../data/store'
+import { save as store1, setChoice, useStore } from '../data/store'
 import { roughly } from '../day/parts'
 import { estimate } from '../food/estimate'
 import { timeFor } from '../food/useFood'
@@ -146,11 +146,11 @@ export function useHabits() {
       if (was && (was.from !== 'phone' || was.count >= count)) continue
       const is: Steps = { ...(was ?? { id: crypto.randomUUID(), created: now }), date, count: Math.min(count, LIMITS.steps), from: 'phone', changed: now }
       all = [...all.filter((s) => s.date !== date), is]
-      save('steps', is)
+      store1('steps', is)
     }
     if (all === steps) return
     const cards = journey(all).done.slice(journey(steps).done.length).filter((w) => !wall.some((p) => p.card === w.id))
-    cards.reduce<typeof wall>((made, w) => { const p = newPiece({ kind: 'postcard', text: w.name, card: w.id }, [...wall, ...made]); save('wall', p); return [...made, p] }, [])
+    cards.reduce<typeof wall>((made, w) => { const p = newPiece({ kind: 'postcard', text: w.name, card: w.id }, [...wall, ...made]); store1('wall', p); return [...made, p] }, [])
   }, [steps, wall])
   /** The walks among some changes. */
   const walked = (changes: Step[]) => changes.flatMap((s) => (s.list === 'wall' && s.is?.kind === 'postcard' ? [s.is.text] : []))

@@ -1,0 +1,3 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`draws a code of the right size, with its three corners, and none for what is too long 1`] = `"9613c66776da2eaef888b6c54c127b3eebeb41ab"`;
