@@ -18,9 +18,10 @@ export default {
   },
 }
 
-const COOKIE = '__Host-key'
+/** On this computer alone, for a try, there is no https, and a browser refuses this name without it. */
+const COOKIE = '__Host-key', TRIED = 'key'
 /** Chrome forgets a cookie after 400 days at the latest. It is given anew each time the app opens. */
-const cookie = (key: string, age = 400 * 86_400) => `${COOKIE}=${key}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`
+const cookieAt = (name: string) => (key: string, age = 400 * 86_400) => `${name}=${key}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`
 const say = (status: number, value: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } })
 
@@ -65,6 +66,10 @@ export class Vault extends DurableObject<Env> {
     const url = new URL(req.url)
     const path = url.pathname.slice('/api'.length)
     const route = `${req.method} ${path}`
+    const near = url.protocol !== 'https:'
+    if (near && !['localhost', '127.0.0.1'].includes(url.hostname)) return say(403, { error: 'Open the address with https.' })
+    const called = near ? TRIED : COOKIE
+    const cookie = cookieAt(called)
     // No other website can send this header, or open the live line from its own address.
     const origin = req.headers.get('Origin')
     if (origin && new URL(origin).host !== url.host) return say(403, { error: 'Only this app can use your data.' })
@@ -77,7 +82,7 @@ export class Vault extends DurableObject<Env> {
 
     const bearer = req.headers.get('Authorization')?.replace(/^Bearer /, '')
     const laptop = !!bearer && !!this.env.LAPTOP_KEY && same(bearer, this.env.LAPTOP_KEY)
-    const key = req.headers.get('Cookie')?.match(new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]+)`))?.[1]
+    const key = req.headers.get('Cookie')?.match(new RegExp(`(?:^|; )${called}=([0-9a-f]+)`))?.[1]
     const me = !laptop && key ? await core.who(key) : null
     if (!laptop && !me) return say(401, { error: 'Sign in first.' })
 

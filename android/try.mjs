@@ -53,6 +53,14 @@ async function so(what, is, most = 25_000) {
   console.log(`NEVER  ${what}. ${why}\n       the page: ${await text().catch((e) => e.message)}`)
   return false
 }
+/** What a thumb can press or read has to lie inside the window, unless it stands in a row that scrolls. */
+const over = () => page(`[...document.querySelectorAll('button, a, input:not([hidden]), h1, p')].filter((e) => {
+  const r = e.getBoundingClientRect()
+  if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('svg, [aria-hidden=true], [inert]')) return false
+  for (let up = e.parentElement; up; up = up.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflowX) && up.clientWidth < innerWidth + 1 && up !== document.body && up !== document.documentElement && !up.matches('main')) return false
+  return r.right > innerWidth + 1 || r.left < -1
+}).slice(0, 6).map((e) => e.tagName + ' ' + (e.ariaLabel || e.textContent || e.placeholder).slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().left) + ' to ' + Math.round(e.getBoundingClientRect().right) + ' of ' + innerWidth).join('; ')`)
+const fits = (what) => so(`${what} lies inside the window`, async () => { const out = await over(); if (out) throw new Error(out); return true }, 3000)
 const open = (link) => shell(`am start -a android.intent.action.VIEW -d '${link}'`)
 const again = () => { shell('am force-stop app.personal'); line = null; shell('am start -W -n app.personal/.Main') }
 
@@ -66,12 +74,22 @@ if (refused.length) console.log('refused', refused)
 
 shell('am start -W -n app.personal/.Main')
 await rest(2000)
+open(`personalapp://open?at=${encodeURIComponent('http://localhost:8799')}`)
+await so('the way in asks for the password', () => page('!!document.querySelector(".door-line .solid")'), 60_000)
+await fits('the way in')
 const { code } = await ask('POST', '/pair', {})
 open(`personalapp://open?at=${encodeURIComponent('http://localhost:8799')}&join=${code}`)
 await so('comes in with the code, and Home is there', () => page('!!document.querySelector(".s-hub")'), 60_000)
 await so('the device is in the list', async () => (await ask('GET', '/devices')).devices.length === 1)
 console.log('       its name:', (await ask('GET', '/devices')).devices[0]?.name)
 await so('what the laptop wrote is on it', () => page('document.body.textContent.includes("Buy notebooks")'))
+
+await fits('Home')
+for (const at of ['health', 'health/food', 'health/daily', 'health/wall', 'calendar', 'college', 'money', 'outreach', 'patterns', 'later']) {
+  await page(`location.hash = '${at}'`)
+  await rest(900)
+  await fits(at)
+}
 
 open('personalapp://do/spend')
 await so('the shortcut has the line of Money open', () => page('document.activeElement?.ariaLabel?.includes("spent")'))

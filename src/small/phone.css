@@ -40,13 +40,13 @@
   font-weight: 650;
 }
 .door-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   gap: 10px;
   margin-top: 18px;
 }
 .door-line input:not([hidden]) {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   height: 50px;
   padding: 0 16px;
   border: 0;
@@ -58,6 +58,7 @@
   user-select: text;
 }
 .door-line .solid {
+  flex: none;
   height: 50px;
   line-height: 50px;
 }
