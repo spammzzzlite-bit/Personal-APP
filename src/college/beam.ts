@@ -19,7 +19,7 @@ export interface Piece {
  * is open: the exam that comes next, so that the grades above it say what it takes.
  */
 export function piecesOf(sum: Sum, ifs: Ifs, held: string | null = null, first: string | null = null): Piece[] {
-  const { parts } = sum
+  const parts = sum.parts.filter((p) => !p.out)
   const turn = Object.keys(ifs)
   const got = parts.filter((p) => p.got !== null)
   const sup = parts.filter((p) => p.sup !== null && p.id !== held).sort((a, b) => turn.indexOf(a.id) - turn.indexOf(b.id))

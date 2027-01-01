@@ -5,7 +5,7 @@ import type { Todo } from '../data/format'
 import { clockText, minutesOf } from '../health/workouts'
 import { canon } from './read'
 import type { Coming } from './study'
-import { stepOf, valueOf, type Course, type Part, type Sum } from './sums'
+import { isRest, lowWith, stepOf, valueOf, type Course, type Part, type Sum } from './sums'
 
 /* Who stands in front: one exam or deadline with its subject, and what it has to bring. Only what is written down, no React. */
 
@@ -26,12 +26,20 @@ export function shortOf({ todo, role }: Pick<Coming, 'todo' | 'role'>, course: P
 /** Which part of its subject an exam or a deadline is: the one of its day, of its name, the only one that is left, or what isn't said yet. null when that isn't plain, `in` when its marks are there. */
 export function partOf({ todo, role }: Pick<Coming, 'todo' | 'role'>, sum: Sum): Part | 'in' | null {
   const marks = sum.parts.filter((p) => p.mark)
+  // It says so itself: that mark, or the next one of that group.
+  if (todo.mark) {
+    const its = sum.parts.find((p) => p.id === todo.mark) ?? sum.parts.find((p) => p.group === todo.mark && p.got === null)
+    if (its) return its.got === null ? its : 'in'
+  }
   const words = canon(todo.text)
   const named = marks.filter((p) => { const c = canon(p.name); return c.length > 1 && words.includes(c) }).sort((a, b) => b.name.length - a.name.length)[0]
   const is = marks.find((p) => p.mark!.date === todo.date) ?? named
   if (is) return is.got === null ? is : 'in'
   const open = marks.filter((p) => p.got === null)
-  const rest = sum.parts.find((p) => !p.mark) ?? null
+  // One of a group that is still to come, by what such a one is called.
+  const slot = sum.parts.find((p) => !p.mark && !isRest(p) && p.got === null && words.includes(canon(p.name).replace(/\d+$/, '')))
+  if (slot) return slot
+  const rest = sum.parts.find(isRest) ?? null
   if (role === 'exam') {
     const like = open.filter((p) => /^(?:end|mid)$|exam|test/.test(canon(p.name)))
     // "Physics exam" is the endsem as long as that is the only one it can be, but "Physics viva" is none that is written down.
@@ -83,12 +91,25 @@ export function lineUp(courses: Course[], events: Dated[], sums: Map<string, Sum
 
 /** What each grade takes in this one part, as long as nothing else comes: where its beginning lies in it. What you suppose elsewhere counts. */
 export function needsOf(sum: Sum, part: Part, cuts: number[]): { at: number; got: number }[] {
+  if (sum.keeps && part.group) return needsIn(sum, part, cuts)
   const base = sum.low - (part.sup === null ? 0 : valueOf(part, part.sup))
   return cuts.flatMap((cut, at) => {
     const need = ((cut - base) / part.weight) * part.most
     const by = stepOf(part.most)
     const got = Math.round(Math.ceil(need / by - 1e-6) * by * 100) / 100
     return need > 1e-6 && got <= part.most + 1e-6 ? [{ at, got }] : []
+  })
+}
+
+/** In one of a group it is tried out, since it may not count at all. */
+function needsIn(sum: Sum, part: Part, cuts: number[]): { at: number; got: number }[] {
+  const by = stepOf(part.most)
+  const least = lowWith(sum, { [part.id]: 0 })
+  return cuts.flatMap((cut, at) => {
+    if (least >= cut - 1e-6 || lowWith(sum, { [part.id]: part.most }) < cut - 1e-6) return []
+    let [a, b] = [0, Math.ceil(part.most / by)]
+    while (b - a > 1) { const m = (a + b) >> 1; if (lowWith(sum, { [part.id]: m * by }) >= cut - 1e-6) b = m; else a = m }
+    return [{ at, got: Math.min(part.most, b * by) }]
   })
 }
 
@@ -125,7 +146,7 @@ export function usualHour(sessions: Pick<Todo, 'time' | 'did'>[]): number {
 
 /** The part the grades above a beam are about: the one of the exam in front, or else the largest that is open. One that no grade begins in says nothing. */
 export function leadOf(sum: Sum, id: string | undefined, cuts: number[]): Part | null {
-  const open = sum.parts.filter((p) => p.got === null)
+  const open = sum.parts.filter((p) => p.got === null && !p.out)
   const its = open.find((p) => p.id === id)
   return its && needsOf(sum, its, cuts).length ? its : open.sort((a, b) => b.weight - a.weight)[0] ?? null
 }

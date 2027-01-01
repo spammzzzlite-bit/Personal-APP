@@ -1,18 +1,23 @@
 import { alike, GENERIC, wordsOf } from '../calendar/days'
 import { join } from '../calendar/say'
 import { addDays, dayText } from '../data/dates'
-import type { Mark, Term } from '../data/format'
+import type { Mark, MarkGroup, Term } from '../data/format'
 import { Rest, takeDate } from '../todos/words'
 import type { Grade } from './grades'
 import { apart } from '../anything/match'
 import { isAsked } from '../words/ask'
 import { readTodo } from '../todos/words'
-import { initials } from './study'
-import { keyOf, sumOf, takes, type Course, type Ifs, type Takes } from './sums'
+import { ADDRESS, folderOf, linkName } from './material'
+import { calledOf, initials } from './study'
+import { isRest, keyOf, sizeOf, sumOf, takes, type Course, type Ifs, type Takes } from './sums'
 
 /** What a line for College means. `lines` say it in words, before anything is saved. */
 export type Read =
-  | { is: 'mark'; course: Course; name: string; got: number | null; most: number; weight: number; date?: string; was: Mark | null }
+  | { is: 'mark'; course: Course; name: string; got: number | null; most: number; weight: number; date?: string; avg?: number; group?: string; was: Mark | null }
+  /** How many marks the whole course has. */
+  | { is: 'total'; course: Course; total: number }
+  /** Something to study from, or the folder of the subject itself. */
+  | { is: 'material'; course: Course; link: string; name: string; folder: string | null; words: string; own: boolean }
   /** Only how much it counts is missing. */
   | { is: 'weigh'; course: Course; name: string; left: number }
   | { is: 'if'; course: Course; id: string; got: number }
@@ -53,15 +58,16 @@ export function takesText(grade: string, t: Takes): string {
   if (t.is === 'never') return `${grade} isn’t possible any more. ${num(t.most)} is the most it can still be`
   if (t.parts.length === 1) {
     const [p] = t.parts
-    return p.mark ? `${grade} takes ${own(t.ifs[p.id])} of ${own(p.most)} in ${within(p.name)}` : `${grade} takes ${own(t.ifs[p.id])} of the ${own(p.most)} not said yet`
+    return !isRest(p) ? `${grade} takes ${own(t.ifs[p.id])} of ${own(p.most)} in ${within(p.name)}` : `${grade} takes ${own(t.ifs[p.id])} of the ${own(p.most)} not said yet`
   }
   return `${grade} takes ${Math.ceil(t.share * 100 - 1e-6)} % of what is left`
 }
 
 /** Whether words are the beginning of a subject's name, or its initials. */
-function fits(words: string[], name: string): boolean {
+function fits(words: string[], name: string, called: string[] = []): boolean {
   const all = wordsOf(name)
   if (words.join(' ') === all.join(' ')) return true
+  if (called.includes(words.join(' '))) return true
   if (words.every((w) => GENERIC.has(w)) || words.join('').length < 2) return false
   if (words.length === 1 && initials(name).includes(words[0])) return true
   return words.length <= all.length && words.every((w, i) => all[i].startsWith(w))
@@ -71,7 +77,7 @@ function lastOf(rest: Rest, courses: Course[]): Course | null {
   const m = rest.text.match(/\d\s*%?\s+(?:in\s+|for\s+|of\s+)?(?:the\s+|my\s+)?(\p{L}{2,})(?=(?:\s+\d+(?:[.,]\d+)?\s*%)?[\s.!]*$)/iu)
   const word = m?.[1].toLowerCase()
   if (!word || /^(?:cr|am|pm|th|st|nd|rd)$/.test(word)) return null
-  const list = courses.filter((c) => initials(c.name).includes(word) || (wordsOf(c.name)[0] === word && !GENERIC.has(word)))
+  const list = courses.filter((c) => initials(c.name).includes(word) || calledOf(c).includes(word) || (wordsOf(c.name)[0] === word && !GENERIC.has(word)))
   if (list.length !== 1) return null
   const from = m!.index! + m![0].search(/\s/)
   rest.text = ` ${rest.text.slice(0, from).trim()}${rest.text.slice(m!.index! + m![0].length).trimEnd()} `
@@ -89,6 +95,8 @@ export function subjectIn(typed: string): { name: string; credits: number | null
 function meant(words: string[], courses: Course[]): Course[] {
   const exact = courses.filter((c) => wordsOf(c.name).join(' ') === words.join(' '))
   if (exact.length) return exact
+  const called = courses.filter((c) => calledOf(c).includes(words.join(' ')))
+  if (called.length) return called
   const list = courses.filter((c) => fits(words, c.name))
   // "data" is Data Structures sooner than Databases.
   const whole = list.filter((c) => words.every((w, i) => wordsOf(c.name)[i] === w))
@@ -141,7 +149,15 @@ const NOISE = /^(?:is|was|were|are|will|be|got|get|getting|scored?|scoring|recei
 export const ABSENT = /\b(?:was\s+)?(?:absent|missed|skipped|bunked|didn['’]?t (?:give|write|attend|go))\b/i
 /** The same mark under another of its names. The compre is the endsem. */
 export const canon = (name: string) => name.toLowerCase().replace(/\b(?:one|first|1st|i)\b/g, '1').replace(/\b(?:two|second|2nd|ii)\b/g, '2').replace(/\b(?:three|third|3rd|iii)\b/g, '3')
-  .replace(/\bq(?=\d)|\bqu?iz+\b/g, 'quiz ').replace(/\b(?:end[\s-]*sem(?:ester)?s?|end|compre(?:hensive)?s?|finals?|endterm)\b(?:\s+(?:exam|test|paper))?/g, 'end').replace(/\b(?:mid[\s-]*sem(?:ester)?s?|mid[\s-]*terms?|mids?)\b(?:\s+(?:exam|test|paper))?/g, 'mid').replace(/\b(?:assgn|asgn|asg|assignments?|assn)\b/g, 'assignment').replace(/\blabs?\b/g, 'lab').replace(/^(\d) (quiz|assignment)$/, '$2 $1').replace(/[^\p{L}\p{N}]/gu, '')
+  .replace(/\bq(?=\d)|\bqu?iz+\b/g, 'quiz ').replace(/\b(?:end[\s-]*sem(?:ester)?s?|end|compre(?:hensive)?s?|finals?|endterm)\b(?:\s+(?:exam|test|paper))?/g, 'end').replace(/\b(?:mid[\s-]*sem(?:ester)?s?|mid[\s-]*terms?|mids?)\b(?:\s+(?:exam|test|paper))?/g, 'mid').replace(/\b(?:assgn|asgn|asg|assignments?|assn)\b/g, 'assignment').replace(/\blabs?\b/g, 'lab').replace(/\btut(?:orial|e)?s?\b/g, 'tut').replace(/\b(?:unannounced|surprise|pop)\b/g, 'surprise').replace(/\bct(?=\s*\d|$)|\bclass tests?\b/g, 'classtest ').replace(/^(\d) (quiz|assignment)$/, '$2 $1').replace(/[^\p{L}\p{N}]/gu, '')
+/** The group of a subject that words are one of: "quiz 2" is one of its quizzes, "tut 3" one of its tutorials. */
+export function groupIn(words: string, groups: MarkGroup[] | undefined): MarkGroup | null {
+  const bare = canon(words).replace(/\d+$/, '')
+  if (bare.length < 3 || !groups?.length) return null
+  const one = (g: MarkGroup) => canon(g.one)
+  const all = (g: MarkGroup) => canon(g.name)
+  return groups.find((g) => one(g) === bare || all(g) === bare) ?? [...groups].sort((a, b) => one(a).length - one(b).length).find((g) => one(g).endsWith(bare) || bare.endsWith(one(g))) ?? null
+}
 /** What is no name of a subject: it is due, it happened, or it is something to do. */
 const NO_NAME = /\b(?:due|deadline|submit(?:ted)?|submission|record|today|tomorrow|tmrw?|tonight|yesterday|kal|by|on|at|for|to|is|was|are|were|got|get|need|have|has|had|did|done|do|go|went|will|finish(?:ed)?|complete[d]?|revise[d]?|stud(?:y|ied|ying)|attend(?:ed)?|bunk(?:ed)?|class(?:es)?|lecture|quiz|quizzes|exams?|tests?|mid-?sems?|end-?sems?|compres?|viva|assignments?|homework|report|marks?|absent|missed|buy|pay|call|read|notes?|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|i|my|me|what|how|when|why|where|who|which|gym|slept|spent|paid|with)\b/i
 
@@ -212,6 +228,19 @@ export function readLine(typed: string, known: Known): Understood | null {
     if (/\b(?:due|deadline|submit|submission)\b/i.test(line) || (ahead && !ABSENT.test(line) && !/\bgot\b|\d\s+(?:today|tonight)\b/i.test(line)) || (todo?.said.time && /\d\s*[ap]\.?m\b|\d:\d\d/i.test(line))) return puzzle(AHEAD)
   }
 
+  // An address is something to study from, or the folder of the subject.
+  const link = typed.match(ADDRESS)?.[0]
+  if (link) {
+    const words = new Rest(` ${typed.replace(link, ' ').replace(/\s+/g, ' ').trim()} `)
+    const course = takeCourse(words, courses) ?? open
+    if (!course || course === 'two') return puzzle('Which subject is that for? Say its name in front.')
+    const left = words.text.replace(/[\s,:;]+/g, ' ').trim()
+    const own = /^(?:its |the |my )?(?:g(?:oogle)? ?)?drive(?: (?:folder|link))?$|^(?:its |the )?folder$/i.test(left)
+    const folder = folderOf(left) ?? folderOf(linkName(link, ''))
+    const name = linkName(link, left)
+    return { read: { is: 'material', course, link, name, folder, words: left, own }, lines: [own ? `${course.name}: this is its folder` : said([course.name, name, folder && folder !== name && `in ${folder}`])] }
+  }
+
   const what = rest.take(/\s(?:what )?if\b/i)
   // What stands behind it is about the open subject, unless its first words are another one's.
   const course = takeCourse(rest, courses) ?? lastOf(rest, courses) ?? open
@@ -249,7 +278,17 @@ export function readLine(typed: string, known: Known): Understood | null {
     return { read: { is: 'credits', course, credits: n }, lines: [said([course.name, `${own(n)} credits`, course.credits !== null && course.credits !== n && `instead of ${own(course.credits)}`])] }
   }
 
+  const whole = left.match(new RegExp(`^(?:(?:course\\s+)?total(?:\\s+(?:is|of))?\\s*:?\\s*${N}(?:\\s*marks?)?|(?:out\\s+of\\s+)?${N}\\s*marks?(?:\\s+(?:in all|in total|total|course))?)$`, 'i'))
+  if (whole) {
+    const total = value(whole[1] ?? whole[2])
+    if (!total || total > 10_000) return puzzle('How many marks does the whole course have?')
+    const was = course.subject?.total
+    return { read: { is: 'total', course, total }, lines: [said([course.name, `${own(total)} marks in all`, was !== undefined && was !== total && `instead of ${own(was)}`])] }
+  }
+
   // A mark: what you got of how many, how much it counts, and when it was.
+  const mean = rest.take(new RegExp(`\\b(?:with\\s+)?(?:the\\s+)?(?:class\\s+)?(?:avg|average|mean)\\s*(?:is\\s+|was\\s+|of\\s+|=\\s*|:\\s*)?${N}(?:\\s*(?:/|out of|of)\\s*\\d+(?:\\.\\d+)?)?`, 'i'))
+  const avg = mean ? value(mean[1]) : null
   const absent = !!rest.take(ABSENT)
   const score = rest.take(new RegExp(`(?<![\\d.,/])(-?\\d+(?:[.,]\\d+)?)\\s*(?:/|\\s(?:out\\s+)?of\\s|\\son\\s)\\s*${N}(?!\\s*%|[\\d/])`, 'i'))
   const full = score ? null : rest.take(new RegExp(`(?:\\b(?:out\\s+)?of\\s+|\\s/\\s*)${N}(?!\\s*%)`, 'i'))
@@ -281,10 +320,15 @@ export function readLine(typed: string, known: Known): Understood | null {
   if ((got === null || (absent && !score)) && !counts && !full && !was && /\b(?:attend(?:ed)?|bunk(?:ed)?|stud(?:y|ied|ying)|revis(?:ed?|ing|ion)|finish(?:ed)?|complete[d]?|learn(?:ed|t)?|read|done|class(?:es)?|lectures?|notes|homework|record)\b/i.test(words)) return puzzle('What you do and did goes into the Calendar.')
   if (!words) return puzzle('What was it? Like “quiz 1” or “midsem”.')
   if (words.length > 80) return puzzle('That is a long name for a mark. Say it shorter.')
-  const name = was?.name ?? upper(words)
-  const weight = counts ? value(counts[1]) : was?.weight ?? null
+  const group = (was ? course.subject?.groups?.find((g) => g.id === was!.group) : counts ? null : groupIn(words, course.subject?.groups)) ?? null
+  const its = group ? course.marks.filter((m) => m.group === group.id) : []
+  const size = group && sizeOf(group, its.length + (was ? 0 : 1))
+  const name = was?.name ?? (group ? `${group.one} ${words.match(/(\d+)\s*$/)?.[1] ?? Math.max(0, ...its.map((m) => Number(m.name.match(/\d+$/)?.[0] ?? 0))) + 1}` : upper(words))
+  const total = course.subject?.total
+  const byTotal = !counts && !was && !group && total && (score || full) ? Math.min(100, Math.round((value((score ?? full)![score ? 2 : 1]) / total) * 1e6) / 1e4) : null
+  const weight = group ? Math.min(100, group.weight / size!.keep) : counts ? value(counts[1]) : was?.weight ?? byTotal
   if (weight !== null && weight > 100) return puzzle('A mark counts 100 of its subject at most.')
-  const most = score ? value(score[2]) : full ? value(full[1]) : share ? 100 : was?.most ?? (weight || null)
+  const most = score ? value(score[2]) : full ? value(full[1]) : share ? 100 : was?.most ?? group?.most ?? (weight || null)
   if (most !== null && (most <= 0 || most > 10_000)) return puzzle('Out of how many?')
   if (got !== null && most !== null && got > most * 2) return puzzle(`${own(got)} of ${own(most)}? That can’t be right.`)
   if (what) {
@@ -296,18 +340,28 @@ export function readLine(typed: string, known: Known): Understood | null {
   const about = [course.name, name, got !== null ? (most === null ? 'absent, so nothing for it' : absent ? `absent, so 0 of ${own(most)}` : `${own(got)} of ${own(most)}`) : most !== null && (full || was) ? `not known yet, out of ${own(most)}` : 'not known yet']
   if (weight === null || most === null) return { read: { is: 'weigh', course, name, left: Math.round(spare * 100) / 100 }, lines: [`${said(about)}.`] }
   if (got === null && !full && !was) about[2] = `not known yet, taken as out of ${own(most)}`
-  if (was && got === null && !counts && !full && !date) return puzzle(`${name} is there already. What did you get, or how much does it count?`)
-  const together = Math.round((course.marks.reduce((n, m) => n + (m === was ? 0 : m.weight), 0) + weight) * 100) / 100
+  if (was && got === null && !counts && !full && !date && avg === null) return puzzle(`${name} is there already. What did you get, or how much does it count?`)
+  if (avg !== null && avg > most * 2) return puzzle(`An average of ${own(avg)} of ${own(most)}? That can’t be right.`)
+  const together = group ? 0 : Math.round((course.marks.reduce((n, m) => n + (m === was ? 0 : m.weight), 0) + weight) * 100) / 100
   return {
-    read: { is: 'mark', course, name, got: got ?? was?.got ?? null, most, weight, ...(date ?? was?.date ? { date: date ?? was!.date } : {}), was },
+    read: { is: 'mark', course, name, got: got ?? was?.got ?? null, most, weight, ...(date ?? was?.date ? { date: date ?? was!.date } : {}), ...(avg !== null || was?.avg !== undefined ? { avg: avg ?? was!.avg } : {}), ...(group ? { group: group.id } : {}), was },
     lines: [
-      said([...about, `counts ${own(weight)} of 100`, date && dayText(date, today)]),
+      said([...about, group ? groupText(group, size!) : `counts ${own(weight)} of 100`, date && dayText(date, today)]),
+      ...(avg !== null ? [avgText(got ?? was?.got ?? null, avg)] : []),
       ...(got !== null && got > most ? [`That is ${own(Math.round((got - most) * 100) / 100)} more than it is out of, counted as a bonus.`] : []),
       ...(was && was.got !== null && got !== null && (was.got !== got || was.most !== most) ? [`Instead of ${own(was.got)} of ${own(was.most)}.`] : []),
       ...(together > 100 ? [`All its marks would then count ${own(together)} of 100.`] : []),
     ],
   }
 }
+
+/** "the best 2 of 3 count 20 together" */
+export function groupText(g: MarkGroup, { all, keep }: { all: number; keep: number }): string {
+  if (keep < all) return `the best ${keep} of ${g.of || g.best ? all : 'all'} count ${own(g.weight)} together`
+  return g.of && g.of === 1 ? `counts ${own(g.weight)}` : `all of them count ${own(g.weight)} together`
+}
+/** How far that is from the class, and nothing more. */
+export const avgText = (got: number | null, avg: number) => (got === null ? `The class got ${own(avg)} on average.` : got === avg ? `The class got as much on average.` : `The class got ${own(avg)} on average, so you are ${own(Math.abs(got - avg))} ${got > avg ? 'above' : 'below'} it.`)
 
 /** The line for a supposition that is already there, in words: "24 of 40 in the endsem". */
 export const ifText = (name: string, got: number, most: number) => (name ? `${own(got)} of ${own(most)} in ${within(name)}` : `${own(got)} of the ${own(most)} not said yet`)

@@ -236,6 +236,11 @@ export interface Todo {
   link?: string
   /** What of Later it is: a slip, or one part of it. Done here, it is done there too. */
   from?: { slip: string; part?: number }
+  /** The subject it is about, and which mark or group of it. Without them its words decide. */
+  subject?: string
+  mark?: string
+  /** It only says that topics were ticked that day, so it has no length and counts for none. */
+  ticked?: boolean
   created: string
   changed: string
 }
@@ -328,9 +333,42 @@ export interface Subject {
   cuts?: number[]
   /** It stands in the timetable but is no subject: a club, or the gym. */
   out?: boolean
+  /** Its code at college, "MATH F343", and what it is called for short, "PDE". Words with one of them are about it. */
+  code?: string
+  short?: string
+  /** How many marks the whole course has. Every mark counts a share of 100 as before; with this, its real marks say which. */
+  total?: number
+  /** Its folder. Only http and https. */
+  link?: string
+  /** Tests of which only the best count, or that count something together. */
+  groups?: MarkGroup[]
+  /** From which year its split is, as long as this year's handout hasn't said it: "2025-26". */
+  draft?: string
+  /** What else there is to know about how it is marked. */
+  note?: string
   created: string
   changed: string
 }
+
+/** Quizzes, class tests, tutorials: one part of the grade made of several. */
+export interface MarkGroup {
+  id: string
+  /** "Quizzes", and what one of them is called: "Quiz". */
+  name: string
+  one: string
+  /** How many of the 100 they are all together. */
+  weight: number
+  /** How many there will be, when that is known. */
+  of?: number
+  /** Only so many of them count, the best ones. */
+  best?: number
+  /** All of them count but so many, the worst ones. */
+  drop?: number
+  /** Out of how many each of them is. */
+  most?: number
+}
+/** As many of them as a subject can have. */
+export const MOST_GROUPS = 20
 
 /** Something that counts towards a grade: a test, a lab, an assignment. */
 export interface Mark {
@@ -343,6 +381,10 @@ export interface Mark {
   most: number
   got: number | null
   date?: string
+  /** The group of its subject it is one of. What it counts is worked out from that then, and `weight` is only kept. */
+  group?: string
+  /** What the class got on average. */
+  avg?: number
   created: string
   changed: string
 }
@@ -354,6 +396,29 @@ export interface Topic {
   text: string
   /** The day you were through with it. */
   done: string | null
+  /** The exam it is for: a mark or a group of its subject. */
+  for?: string
+  /** The topic it is a part of. */
+  under?: string
+  /** It was opened again at this moment: what you studied before no longer ticks it. */
+  again?: string
+  created: string
+  changed: string
+}
+
+/** What you study a subject from: a link, or a file that is kept beside the data. */
+export interface Material {
+  id: string
+  subject: string
+  name: string
+  /** What kind it is, in your words: "PYQs", "Slides". */
+  folder?: string
+  /** The exam it is for: a mark or a group of its subject. Without one it is for all of it. */
+  for?: string
+  /** Only http and https. */
+  link?: string
+  /** The name of the file in the folder "files". */
+  file?: string
   created: string
   changed: string
 }
@@ -530,6 +595,7 @@ export interface Lists {
   subjects: Subject
   marks: Mark
   topics: Topic
+  materials: Material
   terms: Term
   spends: Spend
   settles: Settle
@@ -541,7 +607,7 @@ export interface Lists {
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'slips', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'materials', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'slips', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -641,6 +707,12 @@ const isNumber = (x: unknown, least: number, most: number) => typeof x === 'numb
 /** What a body, a day of steps and one amount can be. */
 export const LIMITS = { weight: { kg: [20, 400], lb: [44, 880] }, steps: 200_000, amount: 100_000, lift: 2000, reps: 1000, calories: 20_000, protein: 1000, water: 20_000, money: 100_000_000, credits: 100, points: 100 } as const
 const isWeight = (value: unknown, unit: unknown) => isUnit(unit) && isNumber(value, LIMITS.weight[unit as Unit][0], LIMITS.weight[unit as Unit][1])
+/** A file to study from, named after what is in it. */
+export const FILE = /^[0-9a-f]{32}\.[a-z0-9]{1,8}$/
+const isCount = (x: unknown) => x === undefined || (Number.isInteger(x) && isNumber(x, 1, 100))
+const isGroup = (x: unknown) =>
+  isObject(x) && isId(x.id) && isText(x.name, 1, 80) && isText(x.one, 1, 60) && isNumber(x.weight, 0, 100) && isCount(x.of) && isCount(x.best) &&
+  (x.drop === undefined || (Number.isInteger(x.drop) && isNumber(x.drop, 0, 100))) && (x.most === undefined || isNumber(x.most, 0.01, 10_000))
 const isLink = (x: unknown) => isText(x, 1, 2000) && /^https?:\/\//i.test(x as string)
 /** As many parts as one thing kept for later can have, and how long its note can be. */
 export const MOST_PARTS = 60
@@ -721,6 +793,8 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [x.since === undefined || isDate(x.since), 'since when it is there is not valid'],
     [x.link === undefined || isLink(x.link), 'its link is not valid'],
     [x.from === undefined || (isObject(x.from) && isId(x.from.slip) && (x.from.part === undefined || (Number.isInteger(x.from.part) && isNumber(x.from.part, 0, MOST_PARTS)))), 'where it is from is not valid'],
+    [x.subject === undefined || isId(x.subject), 'the subject it is about is not valid'],
+    [x.mark === undefined || isId(x.mark), 'the mark it is about is not valid'],
   ]),
   routines: rules('a daily task', (x) => [
     [isText(x.text, 1, 200), 'it has no words'],
@@ -756,6 +830,13 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [isText(x.name, 1, 80), 'it has no name'],
     [x.credits === null || isNumber(x.credits, 0, LIMITS.credits), 'its credits are not valid'],
     [x.cuts === undefined || (Array.isArray(x.cuts) && x.cuts.length > 0 && x.cuts.length <= 12 && x.cuts.every((c, i, all) => isNumber(c, 0, 100) && (!i || (c as number) <= (all[i - 1] as number)))), 'its grades are not valid'],
+    [x.code === undefined || isText(x.code, 1, 40), 'its code is not valid'],
+    [x.short === undefined || isText(x.short, 1, 40), 'its short name is not valid'],
+    [x.total === undefined || isNumber(x.total, 1, 10_000), 'its marks in all are not valid'],
+    [x.link === undefined || isLink(x.link), 'its link is not valid'],
+    [x.groups === undefined || (Array.isArray(x.groups) && x.groups.length <= MOST_GROUPS && x.groups.every(isGroup)), 'one of its groups of tests is not valid'],
+    [x.draft === undefined || isText(x.draft, 1, 40), 'where its split is from is not valid'],
+    [x.note === undefined || isText(x.note, 1, 400), 'its note is not valid'],
   ]),
   marks: rules('a mark', (x) => [
     [isId(x.subject), 'it is in no subject'],
@@ -765,11 +846,25 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     // A bonus can go over the top, but not without end.
     [x.got === null || isNumber(x.got, -10_000, (x.most as number) * 2), 'what you got is not valid'],
     [x.date === undefined || isDate(x.date), 'its date is not valid'],
+    [x.group === undefined || isId(x.group), 'what it is one of is not valid'],
+    [x.avg === undefined || isNumber(x.avg, -10_000, 20_000), 'the average of the class is not valid'],
+  ]),
+  materials: rules('something to study from', (x) => [
+    [isId(x.subject), 'it is in no subject'],
+    [isText(x.name, 1, 200), 'it has no name'],
+    [x.folder === undefined || isText(x.folder, 1, 60), 'its folder is not valid'],
+    [x.for === undefined || isId(x.for), 'what it is for is not valid'],
+    [x.link === undefined || isLink(x.link), 'its link is not valid'],
+    [x.file === undefined || (typeof x.file === 'string' && FILE.test(x.file)), 'its file is not valid'],
+    [x.link !== undefined || x.file !== undefined, 'there is nothing to open'],
   ]),
   topics: rules('a topic', (x) => [
     [isId(x.subject), 'it is in no subject'],
     [isText(x.text, 1, 200), 'it has no words'],
     [x.done === null || isDate(x.done), 'when it was done is not valid'],
+    [x.for === undefined || isId(x.for), 'what it is for is not valid'],
+    [x.under === undefined || isId(x.under), 'what it is a part of is not valid'],
+    [x.again === undefined || isText(x.again, 1, 40), 'when it was opened again is not valid'],
   ]),
   terms: rules('a semester that is over', (x) => [
     [isText(x.name, 1, 60), 'it has no name'],
@@ -839,7 +934,7 @@ export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', sleeps: 'night', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
   routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day',
-  subjects: 'subject', marks: 'mark', topics: 'topic', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', slips: 'thing kept for later', settings: 'setting',
+  subjects: 'subject', marks: 'mark', topics: 'topic', materials: 'material', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', slips: 'thing kept for later', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */
