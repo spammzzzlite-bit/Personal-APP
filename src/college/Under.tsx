@@ -65,7 +65,7 @@ function Marks({ it, course: c, block: b }: Props) {
       </ul>
       <p className="cl-says">
         {isRest({ id: b.id }) ? `${own(b.weight)} of 100 aren’t said yet.` : b.group && keep ? `${keep < b.parts.length || b.group.best ? `The best ${keep === 1 ? 'one counts' : `${keep} count`}` : 'All of them count'}, ${own(b.weight)}% together.` : `Counts ${own(b.weight)}%.`}
-        {!isRest({ id: b.id }) && <> <button type="button" className="quiet" data-day-of={b.id} onClick={() => it.setPicked({ is: 'day', key: c.key, part: b.id })}>{when ? `${b.group ? 'The next ' : ''}${when}` : 'Say its day'}</button></>}
+        {!isRest({ id: b.id }) && <> <button type="button" className="quiet" data-day-of={b.id} onClick={() => it.setPicked({ is: 'day', key: c.key, part: b.id })}>{when ? `${b.group && day.date >= it.today ? 'Next ' : ''}${when}` : 'Say its day'}</button></>}
         {minutes > 0 && <span>{durationText(minutes)} studied for it.</span>}
       </p>
     </section>

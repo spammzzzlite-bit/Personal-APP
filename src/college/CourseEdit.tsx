@@ -78,6 +78,8 @@ function About({ it, course: c }: { it: College; course: Course }) {
   )
 }
 
+/** A number with what it is called, where there is no line of names over them. */
+const Num = ({ is, children }: { is: string; children: React.ReactNode }) => <label className="ce-num"><small>{is}</small>{children}</label>
 const Drop = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" className="ce-drop" aria-label={label} title="Delete" {...still} onClick={onClick}><Cross /></button>
 /** What counts: each test with what it counts, out of how many it is, what you got, the class and its day. */
 function Tests({ it, course: c, blocks }: { it: College; course: Course; blocks: Block[] }) {
@@ -98,9 +100,9 @@ function Tests({ it, course: c, blocks }: { it: College; course: Course; blocks:
       ),
     }
   }
-  const got = (m: Mark) => <Dial value={m.got} label={`What you got in ${m.name}`} least={-10_000} most={m.most * 2} step={stepOf(m.most)} onSet={(n) => it.changeMark(m, { got: n })} />
-  const avg = (m: Mark) => <Dial value={m.avg ?? null} label={`The average of the class in ${m.name}`} least={0} most={m.most * 2} step={stepOf(m.most)} onSet={(n) => it.changeMark(m, { avg: n })} />
-  const most = (m: Mark) => <Dial value={m.most} label={`Out of how many ${m.name} is`} least={0.5} most={10_000} step={5} onSet={(n) => n && it.changeMark(m, { most: n, got: m.got === null ? null : Math.min(m.got, n * 2) })} />
+  const got = (m: Mark) => <Num is="you got"><Dial value={m.got} label={`What you got in ${m.name}`} least={-10_000} most={m.most * 2} step={stepOf(m.most)} onSet={(n) => it.changeMark(m, { got: n })} /></Num>
+  const avg = (m: Mark) => <Num is="class"><Dial value={m.avg ?? null} label={`The average of the class in ${m.name}`} least={0} most={m.most * 2} step={stepOf(m.most)} onSet={(n) => it.changeMark(m, { avg: n })} /></Num>
+  const most = (m: Mark) => <Num is="out of"><Dial value={m.most} label={`Out of how many ${m.name} is`} least={0.5} most={10_000} step={5} onSet={(n) => n && it.changeMark(m, { most: n, got: m.got === null ? null : Math.min(m.got, n * 2) })} /></Num>
   const fresh = (base: string) => { for (let n = 1; ; n++) { const name = n === 1 ? base : `${base} ${n}`; if (![...c.marks.map((m) => m.name), ...(c.subject?.groups ?? []).map((g) => g.name)].some((x) => x.toLowerCase() === name.toLowerCase())) return name } }
   return (
     <section className="ce-part ce-tests" aria-label="What counts">
@@ -114,7 +116,7 @@ function Tests({ it, course: c, blocks }: { it: College; course: Course; blocks:
             return (
               <div key={b.id} className="ce-test">
                 <Name value={m.name} label="Its name" onSet={(name) => it.changeMark(m, { name })} />
-                <Dial value={m.weight} label={`How much ${m.name} counts, of 100`} least={0} most={100} step={1} onSet={(n) => n !== null && it.changeMark(m, { weight: n })} />
+                <Num is="%"><Dial value={m.weight} label={`How much ${m.name} counts, of 100`} least={0} most={100} step={1} onSet={(n) => n !== null && it.changeMark(m, { weight: n })} /></Num>
                 {most(m)}{got(m)}{avg(m)}{d.button}<Drop label={`Delete ${m.name}`} onClick={() => it.dropMark(m)} />{d.month}
               </div>
             )
@@ -139,8 +141,8 @@ function Group({ it, course: c, group: g, block: b, day, row }: { it: College; c
     <div className="ce-group">
       <div className="ce-test">
         <Name value={g.name} label="What they are called" onSet={(name) => set({ name })} />
-        <Dial value={g.weight} label={`How much ${g.name} count together, of 100`} least={0} most={100} step={1} onSet={(n) => n !== null && set({ weight: n })} />
-        <Dial value={g.most ?? null} label={`Out of how many one of ${g.name} is`} least={0.5} most={10_000} step={5} onSet={(n) => set({ most: n ?? undefined })} />
+        <Num is="%"><Dial value={g.weight} label={`How much ${g.name} count together, of 100`} least={0} most={100} step={1} onSet={(n) => n !== null && set({ weight: n })} /></Num>
+        <Num is="out of"><Dial value={g.most ?? null} label={`Out of how many one of ${g.name} is`} least={0.5} most={10_000} step={5} onSet={(n) => set({ most: n ?? undefined })} /></Num>
         <span className="ce-best">best <Dial value={keep} label={`How many of ${g.name} count`} least={1} most={g.of ?? 60} step={1} onSet={(n) => set({ best: n ?? undefined, drop: undefined })} /> of <Dial value={g.of ?? null} label={`How many ${g.name} there are`} least={1} most={60} step={1} onSet={(n) => set({ of: n ?? undefined, ...(n && g.best && g.best > n ? { best: n } : {}) })} /></span>
         {day.button}<Drop label={`Delete ${g.name}`} onClick={() => it.dropGroup(c, g)} />{day.month}
       </div>

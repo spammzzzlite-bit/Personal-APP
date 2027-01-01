@@ -234,8 +234,8 @@
   left: 0;
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: 296px 210px minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 38px;
+  grid-template-columns: 276px 204px minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0 34px;
   padding: 12px 0 8px;
   border-top: 2px solid var(--area);
   pointer-events: auto;
@@ -279,6 +279,7 @@
   list-style: none;
 }
 .cl-scroll {
+  width: 100%;
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden auto;
@@ -435,6 +436,7 @@
   background: color-mix(in oklab, var(--slot) 60%, transparent);
 }
 .cl-tick > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -883,8 +885,13 @@
 .ce-test {
   min-height: 40px;
 }
-.ce-test .dial {
+.ce-num {
   justify-self: center;
+}
+.ce-num small {
+  display: none;
+}
+.ce-test .dial {
   text-align: center;
 }
 .ce-test > input:first-child {

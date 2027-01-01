@@ -55,7 +55,7 @@ export function EditHead({ it, course: c, title }: { it: College; course: Course
   return (
     <div className="ce-top">
       <h1 ref={title} tabIndex={-1}>{c.name}</h1>
-      <p>Change anything. It counts at once, and Ctrl+Z takes it back.</p>
+      <p>Change anything. It counts at once, and Undo takes it back.</p>
       <button type="button" className="solid" onClick={() => { it.setEditing(null); it.openOne(c.key) }}>Done</button>
     </div>
   )

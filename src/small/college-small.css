@@ -363,8 +363,14 @@
   grid-column: span 4;
   justify-content: start;
 }
-.s-college .ce-test > .dial::before {
-  content: '';
+.s-college .ce-num {
+  justify-self: start;
+}
+.s-college .ce-num small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 18px;
 }
 .s-college .ce-day {
   grid-column: 1 / span 4;

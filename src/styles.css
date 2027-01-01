@@ -440,6 +440,9 @@ div.backups-fresh {
   gap: 12px;
   align-items: stretch;
 }
+.backups-fresh > p {
+  flex: none;
+}
 .backups-fresh > span {
   justify-content: flex-end;
   align-items: center;

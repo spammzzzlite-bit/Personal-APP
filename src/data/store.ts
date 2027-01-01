@@ -91,9 +91,24 @@ let retry = 0
 async function send() {
   if (sending) return
   sending = true
+  let apart = false
   clearTimeout(retry)
   try {
     while (waiting.size) {
+      // Many at once go together. If one of them isn't right, each goes by itself, and that one says so.
+      if (waiting.size > 3 && !apart) {
+        const all = [...waiting].slice(0, 500)
+        try {
+          const got = await ask<Snapshot>('POST', '/many', all)
+          for (const [at, x] of all) if (waiting.get(at) === x) release(at)
+          cutOff = false
+          take(got)
+          continue
+        } catch (e) {
+          if (!(e instanceof Refused)) throw e
+          apart = true
+        }
+      }
       const [at, x] = waiting.entries().next().value!
       try {
         const got = await (x ? ask('PUT', `/health/${at}`, x) : ask('DELETE', `/health/${at}`))
@@ -196,6 +211,7 @@ export async function keepFile(file: File): Promise<string> {
 export const fileUrl = (name: string, called: string) => `/api/files/${name}?name=${encodeURIComponent(/\.[a-z0-9]{1,8}$/i.test(called) ? called : `${called}.${name.split('.')[1]}`)}`
 /** Empties the app but for what stays, after a copy of everything. Other windows of it begin anew, so that nothing in them comes back by itself. */
 export async function startFresh(): Promise<{ error: string } | { error: null; undo: string }> {
+  for (let n = 0; waiting.size && !cutOff && n < 100; n++) await new Promise((done) => setTimeout(done, 100))
   if (waiting.size) return { error: 'Some changes aren’t saved yet. Open start.bat and try again.' }
   try {
     const got = await ask<Snapshot & { undo: string }>('POST', '/fresh', {})

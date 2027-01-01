@@ -96,3 +96,12 @@ it('keeps a file you study from, opens it, and carries it in a copy', async () =
   await files.restore({ file: copy })
   expect((await files.openFile(name))!.size).toBe(13)
 })
+it('saves many at once, or none of them', async () => {
+  await files.putMany([['water/m1', water('m1', 100)], ['water/m2', water('m2', 200)], ['water/m1', null]])
+  expect((await files.read()).saved.health.water.map((w) => w.id)).toContain('m2')
+  expect((await files.read()).saved.health.water.map((w) => w.id)).not.toContain('m1')
+  const before = readFileSync(file, 'utf8')
+  await expect(files.putMany([['water/m3', water('m3', 100)], ['water/m4', water('m4', -1)]])).rejects.toThrow('wasn’t saved')
+  await expect(files.putMany([['nothing/m3', water('m3', 100)]])).rejects.toThrow('wasn’t saved')
+  expect(readFileSync(file, 'utf8')).toBe(before)
+})

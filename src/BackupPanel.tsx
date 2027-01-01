@@ -118,6 +118,7 @@ function StartFresh({ busy, clear }: { busy: boolean; clear: () => Promise<void>
   const { goes, stays } = freshCounts(store)
   const text = (x: typeof goes) => countText({ ...countsOf(emptyLists()), ...x })
   const n = keptSubjects(store).subjects.length
+  const { subjects: _s, marks: _m, topics: _t, materials: _f, semesters: _w, ...kept } = stays
   const cleared = store.marks.some((m) => m.got !== null)
   if (!Object.keys(goes).length && !cleared) return null
   if (!open) return <div className="backups-second"><button type="button" className="quiet" onClick={() => setOpen(true)}>Start fresh, as on the first day</button></div>
@@ -126,7 +127,7 @@ function StartFresh({ busy, clear }: { busy: boolean; clear: () => Promise<void>
       <p>
         <b>Start the app fresh?</b>
         <small><b>Goes:</b> {text(goes)}{goes.settings ? ', and your settings' : ''}.</small>
-        <small><b>Stays:</b> {text(stays)}.{n > 0 && ' Your subjects keep their tests, topics and material, without marks and ticks.'}</small>
+        <small><b>Stays:</b> {[n > 0 && `${n === 1 ? 'one subject' : `${n} subjects`} with ${n === 1 ? 'its' : 'their'} tests, topics and material, without marks and ticks`, Object.keys(kept).length > 0 && text(kept)].filter(Boolean).join(', ') || 'nothing'}.</small>
         <small>A copy of everything is made first. Restoring it brings all of it back.</small>
       </p>
       <span><button type="button" className="quiet" autoFocus onClick={() => setOpen(false)}>Keep it all</button><button type="button" className="solid" disabled={busy} onClick={() => void clear().then(() => setOpen(false))}>Start fresh</button></span>

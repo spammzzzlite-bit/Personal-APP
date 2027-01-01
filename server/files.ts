@@ -84,6 +84,8 @@ async function current(): Promise<Current> {
 const kinds = { manual: /^manual-/, daily: /^daily-/, 'before-restore': /^before-restore-/ }
 const kindOf = (name: string) => (Object.keys(kinds) as Backup['kind'][]).find((k) => kinds[k].test(name))
 
+/** What is in a copy never changes, so each is only read once. */
+const read1 = new Map<string, Backup>()
 async function listBackups(): Promise<Backup[]> {
   const names = await fs.readdir(backups).catch(() => [] as string[])
   const found = await Promise.all(
@@ -92,8 +94,13 @@ async function listBackups(): Promise<Backup[]> {
       if (!kind) return null
       try {
         const at = path.join(backups, name)
+        const { mtime, size } = await fs.stat(at)
+        const known = read1.get(`${name} ${size} ${mtime.getTime()}`)
+        if (known) return known
         const saved = readSaved(JSON.parse((await readText(at))!))
-        return { name, kind, at: (await fs.stat(at)).mtime.toISOString(), counts: countsOf(saved.health) }
+        const is = { name, kind, at: mtime.toISOString(), counts: countsOf(saved.health) }
+        read1.set(`${name} ${size} ${mtime.getTime()}`, is)
+        return is
       } catch {
         return null
       }
@@ -248,6 +255,25 @@ export const put = <L extends List>(list: L, id: string, body: unknown) =>
   })
 
 export const remove = (list: List, id: string) => inTurn(() => change(list, (all) => all.filter((x) => x.id !== id)))
+
+/** Several at once, as putting in a whole subject is. They are written together or not at all. */
+export const putMany = (changes: unknown) =>
+  inTurn(async () => {
+    if (!Array.isArray(changes) || changes.length > 1000) throw new Refusal('That wasn’t saved.')
+    const { saved, problem } = await current()
+    if (!saved) throw new Refusal(problem)
+    const next = { ...saved.health } as Record<List, { id: string }[]>
+    for (const [at, x] of changes as [string, { id: string } | null][]) {
+      const [list, id] = [String(at).slice(0, String(at).indexOf('/')) as List, String(at).slice(String(at).indexOf('/') + 1)]
+      if (!lists.includes(list)) throw new Refusal('That wasn’t saved.')
+      const wrong = x && (problemWith[list](x) ?? (x.id === id ? null : 'its id is not valid'))
+      if (wrong) throw new Refusal(`That ${nameOfOne[list]} wasn’t saved: ${wrong}.`)
+      next[list] = !x ? next[list].filter((y) => y.id !== id) : next[list].some((y) => y.id === id) ? next[list].map((y) => (y.id === id ? x : y)) : [...next[list], x]
+    }
+    await daily(saved)
+    await writeWhole(file, textOf({ ...saved, health: next as unknown as Saved['health'] }))
+    return snapshot()
+  })
 
 export const backUp = () =>
   inTurn(async () => {

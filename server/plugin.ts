@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Connect, Plugin } from 'vite'
 import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
-import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
+import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, putMany, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
 
 const MAX = 50_000_000
 /** A downloaded copy holds every picture. */
@@ -53,6 +53,7 @@ async function answer(req: IncomingMessage, res: ServerResponse) {
   if (route === 'POST /backups') return backUp()
   if (route === 'POST /second') return chooseSecond(((await body(req)) as { at?: unknown }).at)
   if (route === 'POST /restore') return restore((await body(req, MAX_COPY)) as object)
+  if (route === 'POST /many') return putMany(await body(req))
   if (route === 'POST /fresh') return startFresh()
   if (route === 'POST /files' && String(req.headers['content-type']) === 'application/octet-stream') return addFile(req, new URL(req.url!, 'http://localhost').searchParams.get('name') ?? '')
   if (route === 'POST /pictures') return addPicture(((await body(req)) as { data?: unknown }).data)

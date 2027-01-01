@@ -9,7 +9,8 @@ import { Dial } from './CollegeBoxes'
 import { headOf, shortOf, spotsFor, usualHour, whenOf, type Dated } from './ahead'
 import { isDrive } from './material'
 import { own } from './read'
-import { noteOf } from './now'
+import { aheadName, noteOf } from './now'
+import type { Todo } from '../data/format'
 import { Out } from './Under'
 import { isRest, stepOf, type Course } from './sums'
 import type { College } from './useCollege'
@@ -27,13 +28,15 @@ export function FrontHead({ it, links, title }: Omit<Props, 'cal'> & { title: Re
   const { today, over } = it
   const { course, event: e, then } = it.line.front
   if (!course && !e) return <><h1 ref={title} tabIndex={-1}>College</h1><p>No subjects yet. They come with your timetable.</p></>
-  const note = course && !over ? frontNote(it, course, e) : null
+  // Without an exam or a deadline, a tutorial or a lab is what comes next.
+  const small = (!e && course && it.ahead.find((a) => a.course.key === course.key)) || null
+  const note = course && !over ? frontNote(it, course, e ?? small) : null
   const from = over ? new Date(`${over.from}T12:00`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : ''
   return (
     <>
       <h1 ref={title} tabIndex={-1} title={e?.todo.text}>{course ? course.name : headOf(e!.todo)}</h1>
       <p className="front-when">
-        {e ? <button type="button" title="Open that day" onClick={() => links.day(e.todo.date < today ? today : e.todo.date)}>{course && `${partName(e) ?? shortOf(e, course)} `}{course ? whenIn(e, today) : whenOf(e, today)}</button> : over ? <>From your semester from {from}</> : it.dated.length ? 'Nothing has a day here yet' : 'No exam has a day yet'}
+        {e ? <button type="button" title="Open that day" onClick={() => links.day(e.todo.date < today ? today : e.todo.date)}>{course && `${partName(e) ?? shortOf(e, course)} `}{course ? whenIn(e, today) : whenOf(e, today)}</button> : over ? <>From your semester from {from}</> : small ? <button type="button" title="Open that day" onClick={() => links.day(small.todo.date)}>{aheadName(small, today).what} {aheadName(small, today).when.replace(/^To/, 'to').replace(/^(?=[A-Z])/, 'on ')}</button> : it.dated.length ? 'Nothing has a day here yet' : 'No exam has a day yet'}
         {over ? <button type="button" className="quiet" onClick={() => it.into(null)}>Back to this one</button> : it.open && it.dated[0] && it.dated[0] !== e && <button type="button" className="quiet to-next" onClick={() => it.openOne(null)}>Back to what is next</button>}
         {note && <span className="front-note">{note}</span>}
         {then.filter((x) => x.waits).slice(0, 1).map((x) => <button key={x.todo.id} type="button" className="quiet" {...still} onClick={() => it.setPicked(x.part!.mark ? { is: 'mark', id: x.part!.id } : { is: 'rest', key: course!.key, name: shortOf(x, course!), part: x.part!.id })}>{shortOf(x, course!)} was {dayText(x.todo.date, today)}, put in the mark</button>)}
@@ -42,7 +45,7 @@ export function FrontHead({ it, links, title }: Omit<Props, 'cal'> & { title: Re
   )
 }
 /** What is so about a subject, beside what its headline says already: what comes before that, when you studied last, and how far you are. */
-function frontNote(it: College, course: Course, e: Dated | null): string | null {
+function frontNote(it: College, course: Course, e: { todo: Todo } | null): string | null {
   const next = it.ahead.find((a) => a.course.key === course.key && a.todo.id !== e?.todo.id && (!e || a.todo.date <= e.todo.date)) ?? null
   return noteOf(course, next, it.studied, it.blocks.get(course.key) ?? [], it.today)
 }

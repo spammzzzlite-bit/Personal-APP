@@ -562,6 +562,8 @@ export function useCollege() {
       else return false
       return true
     }
+    // While a subject is changed there is no line to write in.
+    if (editing && view === 'now') return typing
     // The line and the small boxes send themselves.
     if (e.key === 'Enter' && typing) return false
     if (e.key === 'Enter' && text && (!byTab() || el.tagName !== 'BUTTON')) return enter(), true
