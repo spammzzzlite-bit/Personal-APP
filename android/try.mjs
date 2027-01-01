@@ -68,7 +68,7 @@ await so('the online copy answers', async () => !!(await ask('GET', '/devices'))
 adb('reverse', 'tcp:8799', 'tcp:8799')
 adb('install', '/tmp/signed.apk')
 const day = new Date().toISOString().slice(0, 10)
-const note = { id: 't1', date: day, time: null, minutes: 30, text: 'Buy notebooks', kind: 'other', done: false, created: `${day}T00:00:00.000Z`, changed: `${day}T00:00:00.000Z` }
+const note = { id: 't1', date: day, time: null, minutes: 30, text: 'Buy notebooks', kind: 'other', done: null, created: `${day}T00:00:00.000Z`, changed: `${day}T00:00:00.000Z` }
 const { refused } = await ask('POST', '/sync', { since: 0, changes: [['todos/t1', note, 0]] })
 if (refused.length) console.log('refused', refused)
 
