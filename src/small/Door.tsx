@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { signIn } from '../data/away'
+import { call, signIn } from '../data/away'
 import { pageStyle } from '../day/theme'
 import { minutesNow } from '../data/dates'
 import { Engraved } from '../front/Dial'
 import { shapeOf } from '../front/turn'
+import { canGet } from './shell'
 import { useAway } from './stand'
 
 /** Nobody sees anything of the app before they are in. */
@@ -12,16 +13,20 @@ export function Gate({ children }: { children: ReactNode }) {
   const [code] = useState(() => location.hash.match(/^#join=([0-9a-f]{32})$/)?.[1])
   // It works once, so it doesn't stay in the address.
   useEffect(() => { if (code) history.replaceState(null, '', '/') }, [code])
-  return signedIn === false || (code && !signedIn) ? <Door code={code} /> : children
+  const [inside, setInside] = useState(false)
+  if (inside) return children
+  return signedIn === false || code ? <Door code={code} onIn={() => setInside(true)} /> : children
 }
 
 /** An hour of the dial for every letter. */
 const NOTCH = 15
 /** The way in: the dial of Home, still without a day on it. Every letter of the password turns it by an hour, and a wrong one lets it run back. */
-function Door({ code }: { code?: string }) {
+function Door({ code, onIn }: { code?: string; onIn: () => void }) {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(!!code)
   const [no, setNo] = useState<string | null>(null)
+  /** It came in with the code of the laptop, in a browser: now it can have the app. */
+  const [offered, setOffered] = useState(false)
   const [{ w, h }, setSize] = useState({ w: window.innerWidth, h: window.innerHeight })
   const field = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -34,6 +39,7 @@ function Door({ code }: { code?: string }) {
     setNo(null)
     try {
       await signIn(how)
+      if ('code' in how && canGet()) return setOffered(true)
       location.replace('/')
     } catch (e) {
       setBusy(false)
@@ -65,6 +71,14 @@ function Door({ code }: { code?: string }) {
         style={{ bottom: `calc(100% - ${Math.min(edge - 62, tall - 24)}px)` }}
         onSubmit={(e) => { e.preventDefault(); if (text && !busy) void come({ password: text }) }}
       >
+        {offered ? (
+          <>
+            <h1>You’re in</h1>
+            <p>The app opens without a browser around it, counts your steps and keeps links you share.</p>
+            <GetApp />
+            <button type="button" className="quiet door-stay" onClick={onIn}>Stay in the browser</button>
+          </>
+        ) : <>
         <h1>{busy && code ? 'Coming in' : 'Your day, anywhere'}</h1>
         <p role={no ? 'alert' : undefined} data-no={no ? true : undefined}>{no ?? (busy && code ? 'Your laptop let this phone in.' : 'Your password, or scan the code your laptop shows under Backups.')}</p>
         {!(busy && code) && (
@@ -74,7 +88,28 @@ function Door({ code }: { code?: string }) {
             <button type="submit" className="solid" disabled={!text || busy}>{busy ? 'One moment' : 'Come in'}</button>
           </div>
         )}
+        </>}
       </form>
     </main>
+  )
+}
+
+/** The two steps to the app itself: get it, and hand it the way in. */
+export function GetApp() {
+  const [no, setNo] = useState<string | null>(null)
+  const open = async () => {
+    try {
+      const { code } = await call<{ code: string }>('POST', '/pair', {})
+      location.href = `personalapp://open?at=${encodeURIComponent(location.origin)}&join=${code}`
+    } catch (e) {
+      setNo((e as Error).message)
+    }
+  }
+  return (
+    <div className="get-app">
+      <a className="solid" href="/personal-app.apk" download>1. Get the app</a>
+      <button type="button" className="solid" data-second onClick={() => void open()}>2. Open it in the app</button>
+      <small role={no ? 'alert' : undefined}>{no ?? 'Android asks whether this browser may install apps. Yes once is enough.'}</small>
+    </div>
   )
 }

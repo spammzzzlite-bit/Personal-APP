@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="photo" android:icon="@drawable/do_photo" android:shortcutShortLabel="@string/photo">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.personal" android:targetClass="app.personal.Main" android:data="personalapp://do/photo" />
+  </shortcut>
+  <shortcut android:shortcutId="gym" android:icon="@drawable/do_gym" android:shortcutShortLabel="@string/gym">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.personal" android:targetClass="app.personal.Main" android:data="personalapp://do/gym" />
+  </shortcut>
+  <shortcut android:shortcutId="spend" android:icon="@drawable/do_spend" android:shortcutShortLabel="@string/spend">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.personal" android:targetClass="app.personal.Main" android:data="personalapp://do/spend" />
+  </shortcut>
+  <shortcut android:shortcutId="todo" android:icon="@drawable/do_todo" android:shortcutShortLabel="@string/todo">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.personal" android:targetClass="app.personal.Main" android:data="personalapp://do/todo" />
+  </shortcut>
+</shortcuts>

@@ -19,6 +19,7 @@ import { reducedMotion } from '../motion'
 import { Thumb } from '../Thumb'
 import { DockAt } from './Dock'
 import { Hub } from './Hub'
+import { phone } from './shell'
 import { Sheet } from './Sheet'
 import { SmallCalendar } from './SmallCalendar'
 import { SmallCollege } from './SmallCollege'
@@ -176,7 +177,9 @@ export function Small({ world, page, place, onAsk, keys }: SmallProps) {
   // The bar of the browser takes the ground of the hour.
   useEffect(() => {
     const el = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    if (el) el.content = getComputedStyle(document.body).getPropertyValue(there ? '--field-desk' : '--dial-ground').trim()
+    const ground = getComputedStyle(document.body).getPropertyValue(there ? '--field-desk' : '--dial-ground').trim()
+    if (el) el.content = ground
+    phone?.ground(ground)
   }, [world.hour, there, wears])
 
   const latest = more ? world.history.next() : null

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import type { Dose, Food, Meal, Sleep, Steps, Supplement, Target, Unit, Water, Weight, Workout } from '../data/format'
 import { LIMITS } from '../data/format'
 import { addDays, dateKey, dayText, daysBetween, minutesNow, TURN } from '../data/dates'
-import { setChoice, useStore } from '../data/store'
+import { save, setChoice, useStore } from '../data/store'
 import { roughly } from '../day/parts'
 import { estimate } from '../food/estimate'
 import { timeFor } from '../food/useFood'
@@ -128,7 +128,8 @@ export function useHabits() {
       return was || is ? [step('water', was, is)] : []
     }
     const was = stepsBy.get(date) ?? null
-    const is: Steps | null = value ? { ...(was ?? { id: crypto.randomUUID(), created: now }), date, count: value, changed: now } : null
+    const { from: _from, ...typed } = was ?? { id: crypto.randomUUID(), created: now, from: undefined }
+    const is: Steps | null = value ? { ...typed, date, count: value, changed: now } : null
     if (!was && !is) return []
     // A long walk that is finished hangs a postcard on the wall.
     const after = [...steps.filter((s) => s.date !== date), ...(is ? [is] : [])]
@@ -136,6 +137,21 @@ export function useHabits() {
     const made = cards.reduce<typeof wall>((all, w) => [...all, newPiece({ kind: 'postcard', text: w.name, card: w.id }, [...wall, ...all])], [])
     return [step('steps', was, is), ...made.map((p) => step('wall', null, p))]
   }, [steps, stepsBy, waterBy, wall])
+  /** What the phone counted, for the days nobody typed a number for. It says nothing and is nothing to undo; only a finished walk hangs its postcard. */
+  const counted = useCallback((days: { date: string; count: number }[]) => {
+    const now = stamp()
+    let all = steps
+    for (const { date, count } of days) {
+      const was = all.find((s) => s.date === date)
+      if (was && (was.from !== 'phone' || was.count >= count)) continue
+      const is: Steps = { ...(was ?? { id: crypto.randomUUID(), created: now }), date, count: Math.min(count, LIMITS.steps), from: 'phone', changed: now }
+      all = [...all.filter((s) => s.date !== date), is]
+      save('steps', is)
+    }
+    if (all === steps) return
+    const cards = journey(all).done.slice(journey(steps).done.length).filter((w) => !wall.some((p) => p.card === w.id))
+    cards.reduce<typeof wall>((made, w) => { const p = newPiece({ kind: 'postcard', text: w.name, card: w.id }, [...wall, ...made]); save('wall', p); return [...made, p] }, [])
+  }, [steps, wall])
   /** The walks among some changes. */
   const walked = (changes: Step[]) => changes.flatMap((s) => (s.list === 'wall' && s.is?.kind === 'postcard' ? [s.is.text] : []))
   const carded = (names: string[]) => (names.length ? ` ${names.at(-1)}, walked end to end. The postcard is on your wall.` : '')
@@ -703,13 +719,13 @@ export function useHabits() {
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
-    amount, put, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, counted, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   }), [
     store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
-    amount, put, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
+    amount, put, counted, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   ])
 }

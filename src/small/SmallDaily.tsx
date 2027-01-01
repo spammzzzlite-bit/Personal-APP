@@ -1,3 +1,4 @@
+import { useMayCount } from './shell'
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { World } from '../anything/world'
 import { addDays, daysBetween, dayText } from '../data/dates'
@@ -296,9 +297,10 @@ function Steps({ habits, width }: { habits: Habits; width: number }) {
   const drawn = coil.map((p) => `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')
   const start = useRef<number | null>(null)
   const now = useRef(walked)
+  const askToCount = useMayCount()
   return (
     <Part
-      name="Steps" width={width} height={height} head={<StepsFigure habits={habits} held={stride !== null} walk />} aim={<Target habits={habits} what="steps" />}
+      name="Steps" width={width} height={height} head={<StepsFigure habits={habits} held={stride !== null} walk />} aim={<>{askToCount && <button type="button" className="act" onClick={askToCount}>Let the phone count</button>}<Target habits={habits} what="steps" /></>}
       note={usualText(usuals4.steps, (n) => n.toLocaleString(), true) ?? (walked > 0 ? `About ${kmText(kmOf(walked))} km` : null)}
       over={live && (
         <Knob

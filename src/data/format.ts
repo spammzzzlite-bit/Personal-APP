@@ -106,6 +106,8 @@ export interface Steps {
   id: string
   date: string
   count: number
+  /** The phone counted them by itself. A number you type stands over it. */
+  from?: 'phone'
   created: string
   changed: string
 }

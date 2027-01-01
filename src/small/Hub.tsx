@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import type { World } from '../anything/world'
+import { useCounting } from './shell'
 import { polar, shapeOf } from '../front/turn'
 import type { Stage } from '../layout'
 import { readPhoto } from '../food/photo'
@@ -69,6 +70,7 @@ export function Hub({ stage, world, onAsk }: { stage: Stage; world: World; onAsk
 export function Arrived({ world }: { world: World }) {
   const latest = useRef(world)
   latest.current = world
+  useCounting(world)
   useEffect(() => {
     const take = () => {
       const world = latest.current

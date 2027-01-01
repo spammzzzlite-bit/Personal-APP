@@ -1,0 +1,28 @@
+# Makes the phone's app from android/ and tries it on an emulator with the real online copy. Nothing of yours is in here.
+name: Phone app
+on:
+  push:
+    paths: ['android/**', 'online/sign.mjs', '.github/workflows/android.yml']
+permissions:
+  contents: write
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: android/build.sh
+      - name: The laptop's way of signing is one that Android takes
+        run: |
+          node --input-type=module -e "
+          import { readFileSync, writeFileSync } from 'node:fs'
+          import { makeKey, sign } from './online/sign.mjs'
+          writeFileSync('/tmp/signed.apk', sign(readFileSync('online/phone/app.apk'), makeKey()))"
+          "$(ls $ANDROID_HOME/build-tools/3[5-9].*/apksigner | sort -V | tail -1)" verify --verbose --min-sdk-version 34 /tmp/signed.apk
+      - name: Keep it
+        run: |
+          git config user.name 'Personal App build' && git config user.email 'actions@users.noreply.github.com'
+          git add online/phone/app.apk
+          git diff --cached --quiet || (git commit -qm 'The phone app, built from android/' && git pull -q --rebase && git push -q)

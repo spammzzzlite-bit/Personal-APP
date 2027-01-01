@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything goes encrypted. The one exception is a test on a computer's own emulator. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">localhost</domain></domain-config>
+</network-security-config>

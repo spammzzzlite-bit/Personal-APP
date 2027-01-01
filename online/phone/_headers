@@ -8,3 +8,6 @@
   Cache-Control: no-cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/personal-app.apk
+  Content-Type: application/vnd.android.package-archive
+  Cache-Control: no-cache

@@ -4,6 +4,8 @@ import { call, signOut } from './data/away'
 import { qr } from './data/qr'
 import { useStore } from './data/store'
 import type { Device } from './data/sync'
+import { GetApp } from './small/Door'
+import { canGet } from './small/shell'
 import { useAway } from './small/stand'
 
 const late = (at: string) => whenText(at).replace('Today', 'today').replace('Yesterday', 'yesterday')
@@ -102,6 +104,7 @@ export function Devices() {
   const fail = (e: Error) => setSaid(e.message)
   return (
     <div className="backups-second phone-part">
+      {canGet() && <GetApp />}
       <p><b>Who is in</b>{said && <small>{said}</small>}</p>
       <div className="phone-devices">
         {who.devices.map((d) => <p key={d.id}><span>{d.name} <small>{d.me ? 'this one' : `last here ${late(d.seen)}`}</small></span>{!d.me && <button type="button" className="quiet" onClick={() => void call('DELETE', `/devices/${d.id}`, {}).then(see, fail)}>Sign out</button>}</p>)}

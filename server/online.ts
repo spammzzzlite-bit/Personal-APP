@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
+import { spawn } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { lists, problemWith, type Food, type Lists, type Meal, type Saved } from '../src/data/format.ts'
 import { isList, listOf, type Change, type Device, type Item, type SyncAnswer } from '../src/data/sync.ts'
 import type { Online } from '../src/data/format.ts'
@@ -29,6 +31,7 @@ const MOST_FILE = 100_000_000
 const LOOK = 4 * 60_000
 const QUICK = typeof WebSocket === 'undefined' ? 15_000 : LOOK
 
+let old: string | null = null
 let place: Place | null = null
 let state = { last: null as string | null, trouble: null as string | null, devices: 0 }
 let port = 0
@@ -41,7 +44,7 @@ let tries = 0
 const pages = new Set<() => void>()
 export const listen = (f: () => void) => { pages.add(f); return () => void pages.delete(f) }
 
-export const told = (): Online | null => place && { url: place.url, last: state.last, trouble: state.trouble }
+export const told = (): Online | null => place && { url: place.url, last: state.last, trouble: state.trouble ?? old }
 
 async function call<T>(method: string, route: string, body?: unknown): Promise<T> {
   const res = await fetch(`${place!.url}/api${route}`, {
@@ -284,6 +287,14 @@ export async function start(mine: number) {
   port = mine
   heard.change = () => soon()
   await look()
+  if (place) renew()
+}
+/** After a git pull the phone gets the new version too. It runs beside the app, and only says something when it couldn't. */
+function renew() {
+  if (process.env.PERSONAL_APP_TALK) return
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../online/put.mjs', import.meta.url)), '--update'], { stdio: 'ignore', windowsHide: true })
+  child.on('error', () => undefined)
+  child.on('close', (code) => { if (code) { old = 'Your phone still has an older version of the app. Run online.bat once to renew it.'; pages.forEach((f) => f()) } })
 }
 /** online.bat may have just made it, or put it somewhere else. */
 async function look() {

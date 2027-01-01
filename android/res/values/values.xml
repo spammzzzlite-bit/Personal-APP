@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="App" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:windowSplashScreenBackground">@color/ground</item>
+  </style>
+  <color name="ground">#E3E8EA</color>
+  <string name="photo">Meal photo</string>
+  <string name="gym">Gym set</string>
+  <string name="spend">Spend</string>
+  <string name="todo">To-do</string>
+</resources>
