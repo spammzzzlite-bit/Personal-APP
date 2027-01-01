@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import { useEffect, useMemo, useState } from 'react'
 import { still } from '../calendar/Answers'
 import { addDays, daysBetween, minutesNow } from '../data/dates'
@@ -101,7 +102,7 @@ function Lately({ it }: { it: Outreach }) {
   const did = useKeyDid()
   // Under what you type there is only what a key did before it.
   if (it.reading && it.text) return did && <p className="o-said" role="status"><span>{did.words}</span><button type="button" className="quiet" {...still} onClick={did.undo}>Undo</button></p>
-  const text = store.waiting ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.' : store.refused ?? said
+  const text = store.waiting ? `Not saved yet. ${notYet.off}` : store.refused ?? said
   return (
     <>
       {leads.length > 0 && <p className="o-facts">{factLine(leads, today)}</p>}

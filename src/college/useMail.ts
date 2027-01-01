@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { save, setChoice, type Store } from '../data/store'
 import type { Mail } from '../data/format'
@@ -41,7 +42,7 @@ export function useMail(store: Store, semester: string, today: string, act: (ste
       if (!got.text) setChoice(SYNCED, began)
       setGoing({ is: 'done', fresh: mails.map((m) => m.id), text: got.text ?? null })
     } catch (e) {
-      if ((e as Error).name !== 'AbortError' && !mine.signal.aborted) setGoing({ is: 'trouble', text: 'The app was closed while your mail was read. Open start.bat, then try it again.' })
+      if ((e as Error).name !== 'AbortError' && !mine.signal.aborted) setGoing({ is: 'trouble', text: `It stopped while your mail was read. ${notYet.again}` })
     } finally {
       if (asking.current === mine) asking.current = null
     }

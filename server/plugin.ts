@@ -4,6 +4,7 @@ import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
 import { readFile } from './handout.ts'
 import { readMailAsk, syncMail } from './mail.ts'
+import * as online from './online.ts'
 import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, putMany, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
 
 const MAX = 50_000_000
@@ -43,6 +44,10 @@ const LOG = new RegExp(`^/health/(${lists.join('|')})/([\\w-]{1,64})$`)
 async function answer(req: IncomingMessage, res: ServerResponse) {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost')
   const route = `${req.method} ${pathname}`
+  if (route === 'GET /online') return online.devices()
+  if (route === 'POST /online/pair') return online.pair()
+  if (route === 'POST /online/password') return online.password(((await body(req)) as { password?: unknown }).password)
+  if (route === 'POST /online/out') return online.letGo(((await body(req)) as { id?: unknown }).id)
   const [, list, id] = pathname.match(LOG) ?? []
   if (route === 'GET /data') return read()
   if (route === 'GET /download') {
@@ -126,7 +131,14 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
       res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
       return void found.stream().on('error', () => res.destroy()).pipe(res)
     }
-    const value = await answer(req, res)
+    if (req.method === 'GET' && req.url === '/live') {
+      // The page hears over this that something came in from the phone.
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+      res.write('\n')
+      return void res.on('close', online.listen(() => void res.write('data: new\n\n')))
+    }
+    let value = await answer(req, res)
+    if (value && typeof value === 'object' && 'saved' in value) value = { ...value, online: online.told() }
     if (value === null) send(404, { error: 'There is nothing here.' })
     else send(200, value)
   } catch (e) {
@@ -136,11 +148,16 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
   }
 }
 
+/** Once the pages are there, the file and the online copy are kept the same, if there is one. */
+const begin = (http: { on: (what: 'listening' | 'close', f: () => void) => unknown; address: () => unknown } | null) => {
+  http?.on('listening', () => void online.start((http.address() as { port: number }).port))
+  http?.on('close', () => online.stop())
+}
 /** Reads and writes your data for the page, and passes meals to Claude, inside the same program that serves it. */
 export function localData(): Plugin {
   return {
     name: 'local-data',
-    configureServer: (server) => void server.middlewares.use('/api', handle),
-    configurePreviewServer: (server) => void server.middlewares.use('/api', handle),
+    configureServer: (server) => { server.middlewares.use('/api', handle); begin(server.httpServer) },
+    configurePreviewServer: (server) => { server.middlewares.use('/api', handle); begin(server.httpServer) },
   }
 }

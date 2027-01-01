@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import { behind } from '../words/letters'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -386,7 +387,7 @@ export function useCollege() {
         const next = mineNow.reduce((x, y) => y.put(x), draft ? { ...d, subject: rest as Subject } : d)
         if (next !== d || moved.length) become(d, next, mineNow.length ? `${mineNow.length === 1 ? 'One thing' : `${mineNow.length} things`} changed from the handout of ${name}.` : `The split of ${name} is this year’s.`, 'It is as it was before the handout.', moved)
       } catch (e) {
-        if ((e as Error).name !== 'AbortError' && !mine.signal.aborted) say1({ ...base, is: 'trouble', text: 'The app was closed while it was read. Open start.bat, then try it again.' })
+        if ((e as Error).name !== 'AbortError' && !mine.signal.aborted) say1({ ...base, is: 'trouble', text: `It stopped while it was read. ${notYet.again}` })
       }
     }
     return (waiting.current = waiting.current.then(read))

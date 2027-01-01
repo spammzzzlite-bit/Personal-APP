@@ -68,6 +68,10 @@ async function writeWhole(at: string, text: string | Buffer) {
   }
 }
 
+const writeData = async (saved: Saved) => {
+  await writeWhole(file, textOf(saved))
+  heard.change()
+}
 const textOf = (saved: Saved) => `${JSON.stringify(saved, null, 2)}\n`
 
 type Current = { saved: Saved; problem: null } | { saved: null; problem: string }
@@ -229,6 +233,8 @@ async function snapshot(): Promise<Snapshot> {
 }
 
 /** One change at a time, each on the file as it is now, so two open tabs can't undo each other. */
+/** Told after every change of the file, so that it can go online too (online.ts). */
+export const heard: { change: () => void } = { change: () => undefined }
 let queue: Promise<unknown> = Promise.resolve()
 function inTurn<T>(job: () => Promise<T>): Promise<T> {
   const run = queue.then(job, job)
@@ -240,11 +246,23 @@ async function change<L extends List>(list: L, edit: (items: Lists[L][]) => List
   const { saved, problem } = await current()
   if (!saved) throw new Refusal(problem)
   await daily(saved)
-  await writeWhole(file, textOf({ ...saved, health: { ...saved.health, [list]: edit(saved.health[list]) } }))
+  await writeData({ ...saved, health: { ...saved.health, [list]: edit(saved.health[list]) } })
   return snapshot()
 }
 
 export const read = () => inTurn(snapshot)
+/** Looks at the data as it is now and may write it anew, with nothing else in between. `missing` is when there is no file at all. */
+export const withData = <T>(job: (now: Current & { missing: boolean }, write: (next: Saved) => Promise<void>) => Promise<T>) =>
+  inTurn(async () => {
+    const now = await current()
+    return job({ ...now, missing: (await readText(file)) === null }, async (next) => {
+      if (now.saved) await daily(now.saved)
+      await writeData(next)
+    })
+  })
+/** Where a picture or a file is, or would be. null when that is no name. */
+export const placeOf = (name: string, where: 'files' | 'pictures') => ((where === 'files' ? FILE : PICTURE).test(name) ? path.join(where === 'files' ? files : pictures, name) : null)
+export { folder, writeWhole }
 
 export const put = <L extends List>(list: L, id: string, body: unknown) =>
   inTurn(() => {
@@ -271,7 +289,7 @@ export const putMany = (changes: unknown) =>
       next[list] = !x ? next[list].filter((y) => y.id !== id) : next[list].some((y) => y.id === id) ? next[list].map((y) => (y.id === id ? x : y)) : [...next[list], x]
     }
     await daily(saved)
-    await writeWhole(file, textOf({ ...saved, health: next as unknown as Saved['health'] }))
+    await writeData({ ...saved, health: next as unknown as Saved['health'] })
     return snapshot()
   })
 
@@ -317,7 +335,7 @@ export const restore = (from: { name?: unknown; file?: unknown; empty?: unknown 
       undo = `before-restore-${stamp()}.json`
       await copyTo(undo, now.saved)
     } else await writeWhole(path.join(backups, `damaged-${stamp()}.txt`), (await readText(file)) ?? '')
-    await writeWhole(file, textOf(next))
+    await writeData(next)
     return { ...(await snapshot()), undo }
   })
 
@@ -335,7 +353,7 @@ export const startFresh = () =>
     const back = await readText(path.join(backups, name))
     if (back !== text || countsText(readSaved(JSON.parse(back))) !== countsText(saved)) throw new Refusal('The copy of your data couldn’t be made, so nothing was cleared.')
     await second.write('manual', stamp(), () => wholeOf(saved, false))
-    await writeWhole(file, textOf({ ...saved, health: freshFrom(saved.health) }))
+    await writeData({ ...saved, health: freshFrom(saved.health) })
     return { ...(await snapshot()), undo: name }
   })
 const countsText = (s: Saved) => JSON.stringify(countsOf(s.health))

@@ -1,3 +1,4 @@
+import { words as notYet } from './data/where'
 import { clock } from './data/derive'
 import type { Day } from './day/useDay'
 import { places, type Place } from './health/sides'
@@ -33,7 +34,7 @@ export function Header({ page, place, day, onGo, views, backups, onBackups, wait
         ))}
       </nav>
       <span className="header-room" />
-      {waiting > 0 && <p className="header-waits" role="status" title="The app was closed. Open start.bat again, and they are saved by themselves. Until then they are kept here.">{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for start.bat</p>}
+      {waiting > 0 && <p className="header-waits" role="status" title={`${notYet.off} Until then they are kept here.`}>{waiting === 1 ? 'One change waits' : `${waiting} changes wait`} for {notYet.waits}</p>}
       {page === 'health' && (
         <div className="places" role="group" aria-label="In Health">
           <Thumb at={place} />

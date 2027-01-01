@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import { useState, type Ref } from 'react'
 import { kindText, shortCount, whenText } from '../copies'
 import { restore, type Store } from '../data/store'
@@ -39,7 +40,7 @@ export function Unreadable({ store, title, onBackups }: { store: Store; title: R
 /** What just happened, and the way back. */
 export function Said({ store, said, undoable, undo }: { store: Store; said: string | null; undoable: number; undo: () => void }) {
   const text = store.waiting
-    ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.'
+    ? `Not saved yet. ${notYet.off}`
     : store.refused ?? said
   return (
     <p className="said" role="status">

@@ -22,6 +22,7 @@ const words: Record<Trouble, string> = {
   slow: 'Claude took too long to answer.',
   nothing: 'Claude found no food in that.',
   odd: 'Claude’s answer couldn’t be used.',
+  away: 'Your laptop isn’t there.',
 }
 
 /** Where Claude Code is. Its own installer and npm put it in different places. */

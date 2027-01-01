@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { lists } from '../data/format'
 import { Cross } from '../desk/kit'
@@ -169,7 +170,7 @@ export function Anything({ world, onClose }: { world: World; onClose: () => void
     }
   }
 
-  const trouble = store.waiting ? 'Not saved yet: the app was closed. Open start.bat and it saves by itself.' : store.refused
+  const trouble = store.waiting ? `Not saved yet. ${notYet.off}` : store.refused
   const groups = keys ? shortcutsFor(text) : []
   let n = 0
   return (

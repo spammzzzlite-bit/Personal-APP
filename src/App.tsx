@@ -44,6 +44,7 @@ import { Broken } from './front/Broken'
 import { BackupPanel } from './BackupPanel'
 import { Unreadable } from './health/Said'
 import { minutesNow } from './data/dates'
+import { words as notYet } from './data/where'
 import { isMoment, type Live } from './data/derive'
 import { DailyPanel } from './daily/DailyPanel'
 import { DailyWorld } from './daily/DailyWorld'
@@ -500,7 +501,7 @@ export function App() {
 
   /** What was just done from Home is said beside the mark. */
   const justLogged = page === 'home' && logged?.fresh
-    ? { said: gym.store.waiting ? 'Not saved yet: open start.bat and it saves by itself.' : undoes[logged.place].said, undoable: undoes[logged.place].undoable, undo: () => { undoes[logged.place].undo(); onLog(logged.place) } }
+    ? { said: gym.store.waiting ? `Not saved yet. ${notYet.off}` : undoes[logged.place].said, undoable: undoes[logged.place].undoable, undo: () => { undoes[logged.place].undo(); onLog(logged.place) } }
     : null
   /** The muscle you point at changes nothing in the words. */
   const { near, ...unpointed } = gym

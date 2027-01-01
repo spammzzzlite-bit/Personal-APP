@@ -653,6 +653,14 @@ export interface Snapshot {
   problem: string | null
   /** The second place the copies go to, if you named one. */
   second?: Second | null
+  /** The copy that is online, for your phone, if you made one. */
+  online?: Online | null
+}
+export interface Online {
+  url: string
+  /** When both were last the same. */
+  last: string | null
+  trouble: string | null
 }
 export interface Second {
   at: string

@@ -1,3 +1,4 @@
+import { words as notYet } from '../data/where'
 import type { Ask, Told } from './ask'
 
 /** Asks for an estimate and tells what comes in, line by line. It always ends in `done` or `trouble`, unless stopped. */
@@ -24,7 +25,7 @@ export async function estimate(ask: Ask, signal: AbortSignal, tell: (told: Told)
     }
     read(rest)
   } catch {
-    if (!signal.aborted && !over) return tell({ trouble: 'odd', text: 'The app isn’t running. Open start.bat again.' })
+    if (!signal.aborted && !over) return tell({ trouble: 'odd', text: notYet.again })
   }
   if (!over && !signal.aborted) tell({ trouble: 'odd', text: 'The answer stopped halfway.' })
 }
