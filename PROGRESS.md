@@ -1,5 +1,19 @@
 # Progress
 
+## The phone, 1 January 2027
+
+On the branch `claude/project-thread-i07f8a`, not on `main` yet. How it works stands in `CLAUDE.md` ("The phone and the online copy").
+
+| Part | State |
+| --- | --- |
+| Changes told thing by thing, both ways, and after being offline | Done, tested, also against Cloudflare's own program run locally |
+| Coming in by code or password, devices, backups and files online | Done, tested the same way |
+| Quick add, the phone's Backups, Claude away | Done, used by script on the real pages |
+| The Android app, signed on the laptop | Built by GitHub, and Android's checker takes the signature |
+| `online.bat` | Every path tried with a stand-in for Cloudflare. **Not with a real account** |
+
+Not tried: a real phone, a real Cloudflare account, steps from OxygenOS, motion and touch on glass.
+
 ## College, 1 January 2027: start here
 
 All seven steps of the agreed plan are built and on `main`. 2,420 tests, the types and the build are clean. The full plan is in the project's folder (`college-plan/subjects-and-folders.md`).

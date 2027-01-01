@@ -1,7 +1,7 @@
 # Personal App: decisions to keep
 
-One person's app. It runs on their Windows laptop through `start.bat`. No hosting, no accounts. Data stays on the laptop, with
-three exceptions, all through the Claude Code on the laptop: the words or photo of a meal when they ask for an estimate, a handout they drop on College, and, only after they turned it on, a look through their own Gmail. Nothing else is ever sent.
+One person's app, on their Windows laptop (`start.bat`) and on their Android phone. Data leaves the laptop only for these: what they ask the Claude Code on
+the laptop (a meal's words or photo, a handout dropped on College, their own Gmail once they turned it on), and, only once they ran `online.bat`, **their own online copy** behind a login ("The phone and the online copy"). Nothing else is ever sent.
 `README.md` says how to run it and where things are. `DESIGN.md` has the design rules. `PLAN.md` says what comes next and why.
 
 ## State of each part
@@ -13,6 +13,22 @@ three exceptions, all through the Claude Code on the laptop: the words or photo 
 - **College, Money, Outreach and Patterns** are real since 28 December 2026, and so is the line for everything (Ctrl K, `src/anything/`). The invented samples are gone.
 - **Small windows** have a layout of their own (`src/small/`). It uses the same hooks as the large pages: change what something means there, never twice.
 - What was decided about these parts, and what is still to do, stands in `PROGRESS.md`. The look stands in `DESIGN.md` ("One system: every page stands on the metal of the dial").
+
+## The phone and the online copy (1 January 2027)
+
+- The user asked that everything works on the phone that works on the laptop, anywhere. So **all data goes to one online copy of their own**, files too, and every device also keeps everything itself. Nobody else's service holds it but the free Cloudflare account they made. Never a paid plan, never an AI API: Claude is only on the laptop.
+- **The same pages.** `npm start` serves them on the laptop; `vite build --mode phone` builds them with `ONLINE` (`src/data/where.ts`), and `src/data/away.ts` then answers the store instead of `/api` on the laptop. A new page needs nothing extra, as long as it saves through the store. Anything that says "on this laptop" or "start.bat" goes through `words`.
+- **Changes are told thing by thing** (`src/data/sync.ts`): "meals/id", with the number (`rev`) the online copy gave it. The later `changed` stands, an edit beats a delete that didn't know of it, one entry a day where there is one a day, and a typed number of steps beats a counted one. What was written over is kept 60 days (`past`). So everything saved needs a `changed`, and a new one-a-day list goes into `ONE_A_DAY`.
+- `online/core.ts` is the online copy on a plain SQLite, with tests (`tests/online.test.ts`); `online/worker.ts` only joins it to Cloudflare. **The free plan gives each request only moments**: no request may go through everything a large file holds, or slow-hash a password. The device does that (`stretch`, and a print for every 1 MB part).
+- **The laptop stays as it was**: `data.json` is its truth, and a file that can't be read or is missing never empties the online copy. `server/online.ts` compares, sends, takes in, and answers what the phone asks Claude. In `soon`, what is due earlier is never put off.
+- Claude away: the phone says so and keeps the meal; "Keep it, Claude fills it in later" waits as a job until the laptop is there.
+- **Who comes in**: a code from the laptop (one device, ten minutes, shown as a QR), or the password. Five wrong ones and that address waits. The laptop's own key is in `Personal App\online.json` with the key that signs the phone's app: never in the repository, never in a log.
+- **The app on the phone** (`android/`) is plain Java without libraries: a window for the online copy and nothing else, steps from Health Connect, what other apps share goes to Later, and shortcuts. GitHub builds it (`.github/workflows/android.yml`) and tries it on an emulator; the laptop signs it (`online/sign.mjs`), so an update installs over the old one. Raise `versionCode` when it changes. Another address is only taken after asking.
+- **Steps count by themselves** only after "Let the phone count" in Daily; the day's number has `from: 'phone'` until one is typed.
+- The quick add in the middle of the Dial (`src/small/Hub.tsx`) is the phone's: meal photo, gym set, spend, to-do, a line. It opens the same lines as everywhere.
+- `online.bat` (`online/put.mjs`) makes the address and puts a new version there; after a `git pull` the app does it by itself.
+- Tests: `PERSONAL_APP_TALK=1` keeps a running app from putting anything online. Run the copy with `npx wrangler@4.177.0 dev -c online/wrangler.jsonc --port 8799 --var LAPTOP_KEY:testkey`, and give the laptop's folder an `online.json` of `{"url":"http://127.0.0.1:8799","key":"testkey"}`.
+- Check at least: a phone written on without a net, then back; the same thing changed on both; Start fresh and its undo; a photo with the laptop off; a large file; coming in by code and by password, and a device let go; a damaged `data.json`.
 
 ## The look of all pages
 

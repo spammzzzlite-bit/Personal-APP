@@ -1,6 +1,6 @@
 # Personal App
 
-A personal all-in-one app that runs only on this laptop. Everything in Health is real and saved: Gym, Food, Daily (sleep, weight,
+A personal all-in-one app that runs on this laptop and, if you want, on your phone. Everything in Health is real and saved: Gym, Food, Daily (sleep, weight,
 water, steps, supplements) and your Wall. So are your to-dos and the Calendar. College (marks, grades, topics), Money (what you spend and
 who owes whom), Outreach (who you wrote to and what is next) and Patterns (a square for every day, to ask what the good ones share) are real too, and start empty.
 
@@ -29,6 +29,18 @@ numbers yourself and use your saved meals.
 **Mail** is off until you turn it on (College, "Sync mail"). Connect Gmail on [claude.ai](https://claude.ai) under Settings, Connectors, with the account Claude
 Code is signed in to, both addresses if you want both. It can only search and read. It never sends, deletes or marks anything, and looks only when you click Sync,
 or by itself when the last time was three days ago or more.
+
+## On your phone
+
+Everything works there too, anywhere, also without internet for a while. Once, on the laptop:
+
+1. Double-click `online.bat`. It opens Cloudflare in your browser: make a free account (confirm their mail), then allow it. It may ask for a name for your address; any is fine.
+2. Open the app, press **Backups**, then "Add a phone", and point the phone's camera at the code.
+3. On the phone: "Get the app", install it, then "Open it in the app".
+4. In the app, open Daily and press "Let the phone count", and your steps come in by themselves. Android's Health Connect has to have them; if the number stays away, let your steps app share with Health Connect.
+
+What you write on one shows on the other at once. Claude is on the laptop, so a meal photo taken while it is off is kept and gets its numbers later. Share a link from any app to "Personal App" and it lies in Later.
+Hold the app's icon for its shortcuts. Under Backups you see every device that is in, and can let one go. "Set a password" lets you in from any other browser.
 
 ## Using it
 
@@ -88,8 +100,8 @@ or by itself when the last time was three days ago or more.
 ## Your data
 
 Everything is in one file, `Personal App\data.json`, in your Windows user folder (`C:\Users\<you>`). Clearing the browser or
-replacing the app doesn't touch it. The pictures on your wall are beside it in `Personal App\pictures`, and never leave the
-laptop. Photos of meals are sent to Claude for the estimate and not kept.
+replacing the app doesn't touch it. The pictures on your wall are beside it in `Personal App\pictures`. Nothing of it leaves the
+laptop, unless you ran `online.bat`: then your own online copy has it too, behind your login. Photos of meals are sent to Claude for the estimate and not kept.
 
 **Start fresh**, in Backups, empties the app as on its first day. It makes a backup first, and restoring that one brings everything back. Outreach, Later and your
 subjects of 3-2 stay, without marks.
@@ -107,6 +119,9 @@ it is one file with your pictures inside.
 | `server/claude.ts`, `handout.ts`, `mail.ts` | Ask Claude Code about a meal, a handout and your mail. `run.ts` starts it. |
 | `src/data/format.ts` | What is saved, and the check it has to pass. |
 | `src/data/store.ts` | Your data in the browser: shows a change at once, then saves it. |
+| `server/online.ts`, `src/data/sync.ts` | Keep the laptop, the phone and the online copy the same. |
+| `online/`, `online.bat` | The online copy, and what puts it there. |
+| `android/` | The app on the phone. |
 | `src/data/derive.ts` | Every number on Home and in the Calendar, from what you logged, your to-dos, and the time. |
 | `src/front/` | Home: how the window is divided, what each field says and draws, what moves, and writing the day down. |
 | `src/todos/` | To-dos and daily tasks: reading what you typed, adding, ticking, moving, undoing. |

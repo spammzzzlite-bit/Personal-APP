@@ -1,6 +1,6 @@
 # Design direction
 
-Personal app. Laptop only, runs and stores data locally. Single user.
+Personal app on one laptop and one phone. Single user.
 
 ## The feel
 - Highly interactive and creative in every module, big or small.
