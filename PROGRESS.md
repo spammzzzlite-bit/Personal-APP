@@ -2,7 +2,7 @@
 
 ## Daily as a console, 1 January 2027
 
-He asked for a Daily that feels like a niche product you pay for, and picked "Console" from five clickable drafts. On the branch `claude/project-thread-dbmyrz` until he says yes to `main`.
+He asked for a Daily that feels like a niche product you pay for, and picked "Console" from five clickable drafts. On `main` since 1 January 2027, evening, on his yes.
 
 | Part | State |
 | --- | --- |
