@@ -21,7 +21,8 @@ jobs:
           import { makeKey, sign } from './online/sign.mjs'
           writeFileSync('/tmp/signed.apk', sign(readFileSync('online/phone/app.apk'), makeKey()))"
           "$(ls $ANDROID_HOME/build-tools/3[5-9].*/apksigner | sort -V | tail -1)" verify --verbose --min-sdk-version 34 /tmp/signed.apk
-      - name: Keep it
+      - name: Keep it, though never on main by itself
+        if: github.ref != 'refs/heads/main'
         run: |
           git config user.name 'Personal App build' && git config user.email 'actions@users.noreply.github.com'
           git add online/phone/app.apk
