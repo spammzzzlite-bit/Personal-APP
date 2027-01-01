@@ -23,10 +23,17 @@ const tell = (next: Partial<Away>) => { state = { ...state, ...next }; listeners
 export const away = { get: () => state, listen: (f: () => void) => { listeners.add(f); return () => void listeners.delete(f) } }
 
 const HEADERS = { 'Content-Type': 'application/json', 'X-Personal-App': '1' }
+let entries = 0
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const before = entries
   const res = await fetch(`/api${path}`, { method, headers: method === 'GET' ? undefined : HEADERS, body: body === undefined ? undefined : JSON.stringify(body) })
   const value = await res.json()
-  if (res.status === 401 && path !== '/login' && path !== '/join') { tell({ signedIn: false }); throw new Outside(value.error) }
+  if (res.status === 401 && path !== '/login' && path !== '/join') {
+    // It was asked before this device came in, and answered after.
+    if (entries !== before) throw new Error(value.error)
+    tell({ signedIn: false })
+    throw new Outside(value.error)
+  }
   // A fault over there is no reason to throw away what was written.
   if (res.status >= 500) throw new Error(value.error)
   if (!res.ok) throw new Refused(value.error)
@@ -146,6 +153,7 @@ const nameOfThis = () => {
 }
 export async function signIn(how: { password: string } | { code: string }) {
   await call('POST', 'code' in how ? '/join' : '/login', { ...how, name: nameOfThis() })
+  entries++
   tell({ signedIn: true })
 }
 /** This device forgets everything it holds. */

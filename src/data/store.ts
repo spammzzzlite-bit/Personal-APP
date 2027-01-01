@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { emptyLists, lists, type Backup, type List, type Lists, type Meal, type Online, type Saved, type Second, type Snapshot, type Usual, type Workout } from './format'
-import { askAway, keepBytes, local, Outside, Refused, seeBackups, stayClose } from './away'
+import { askAway, away, keepBytes, local, Outside, Refused, seeBackups, stayClose } from './away'
 import { ONLINE, words } from './where'
 import { wrote } from './writes'
 
@@ -270,4 +270,9 @@ const look = () => void (waiting.size ? send() : load())
 void load()
 // Another tab may have changed the file.
 if (!ONLINE) window.addEventListener('focus', look)
-else stayClose(look)
+else {
+  stayClose(look)
+  // It just came in, and has nothing yet.
+  let was = away.get().signedIn
+  away.listen(() => { const now = away.get().signedIn; if (now && !was && !state.ready) void load(); was = now })
+}
