@@ -165,11 +165,14 @@ export function gather(s: Logs, today: string, nameOf: (w: Lists['workouts']) =>
     add(row, i, x.minutes)
     row.more[i] = row.more[i] ? `${row.more[i]} and ${nameOf(x)}` : nameOf(x)
   }, none(s.workouts, today))
-  put('study', studied, (row, i, x: (typeof studied)[number]) => {
+  // Ticked topics say that you studied, not for how long: they only keep the day from counting as none.
+  const long = studied.filter(({ t }) => !t.ticked || t.minutes || t.did)
+  put('study', long, (row, i, x: (typeof studied)[number]) => {
     const said = x.t.did?.minutes ?? x.t.minutes
     add(row, i, said ?? USUAL)
     if (said === undefined) row.rough[i] = 1
   }, none(studied, today))
+  for (const x of studied) { const row = out.get('study'), i = at(x.date); if (row && x.t.ticked && !row.values[i]) row.values[i] = NaN }
   put('done', ticked, (row, i) => add(row, i, 1), none(ticked, today))
   if (s.classes.length && s.semesters.length) {
     const row = blank('classes')

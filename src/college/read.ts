@@ -156,7 +156,7 @@ export function groupIn(words: string, groups: MarkGroup[] | undefined): MarkGro
   if (bare.length < 3 || !groups?.length) return null
   const one = (g: MarkGroup) => canon(g.one)
   const all = (g: MarkGroup) => canon(g.name)
-  return groups.find((g) => one(g) === bare || all(g) === bare) ?? [...groups].sort((a, b) => one(a).length - one(b).length).find((g) => one(g).endsWith(bare) || bare.endsWith(one(g))) ?? null
+  return groups.find((g) => one(g) === bare || all(g) === bare) ?? [...groups].sort((a, b) => one(a).length - one(b).length).find((g) => one(g).endsWith(bare) || bare.endsWith(one(g))) ?? groups.find((g) => all(g).includes(bare)) ?? null
 }
 /** What is no name of a subject: it is due, it happened, or it is something to do. */
 const NO_NAME = /\b(?:due|deadline|submit(?:ted)?|submission|record|today|tomorrow|tmrw?|tonight|yesterday|kal|by|on|at|for|to|is|was|are|were|got|get|need|have|has|had|did|done|do|go|went|will|finish(?:ed)?|complete[d]?|revise[d]?|stud(?:y|ied|ying)|attend(?:ed)?|bunk(?:ed)?|class(?:es)?|lecture|quiz|quizzes|exams?|tests?|mid-?sems?|end-?sems?|compres?|viva|assignments?|homework|report|marks?|absent|missed|buy|pay|call|read|notes?|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun|(?:mon|tues|wednes|thurs|fri|satur|sun)day|i|my|me|what|how|when|why|where|who|which|gym|slept|spent|paid|with)\b/i
@@ -323,7 +323,7 @@ export function readLine(typed: string, known: Known): Understood | null {
   const group = (was ? course.subject?.groups?.find((g) => g.id === was!.group) : counts ? null : groupIn(words, course.subject?.groups)) ?? null
   const its = group ? course.marks.filter((m) => m.group === group.id) : []
   const size = group && sizeOf(group, its.length + (was ? 0 : 1))
-  const name = was?.name ?? (group ? `${group.one} ${words.match(/(\d+)\s*$/)?.[1] ?? Math.max(0, ...its.map((m) => Number(m.name.match(/\d+$/)?.[0] ?? 0))) + 1}` : upper(words))
+  const name = was?.name ?? (group && canon(group.name).includes(canon(words).replace(/\d+$/, '')) && !canon(group.one).endsWith(canon(words).replace(/\d+$/, '')) ? upper(words) : group ? `${group.one} ${words.match(/(\d+)\s*$/)?.[1] ?? Math.max(0, ...its.map((m) => Number(m.name.match(/\d+$/)?.[0] ?? 0))) + 1}` : upper(words))
   const total = course.subject?.total
   const byTotal = !counts && !was && !group && total && (score || full) ? Math.min(100, Math.round((value((score ?? full)![score ? 2 : 1]) / total) * 1e6) / 1e4) : null
   const weight = group ? Math.min(100, group.weight / size!.keep) : counts ? value(counts[1]) : was?.weight ?? byTotal
