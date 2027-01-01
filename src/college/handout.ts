@@ -170,6 +170,6 @@ const sorted = <T extends { id: string }>(list: T[]) => [...list].sort((a, b) =>
 const plain = (d: Data) => JSON.stringify([{ ...d.subject, changed: '', groups: [...(d.subject.groups ?? [])].sort((a, b) => a.id.localeCompare(b.id)) }, sorted(d.marks), sorted(d.topics), sorted(d.todos)], (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v))
 /** Whether it is like that already, also after an undo somewhere else. */
 export const isTaken = (c: Change, d: Data) => plain(c.put(d)) === plain(d)
-const bareCode = (code: string | null | undefined) => (code ?? '').toUpperCase().replace(/^(?:BITS|COURSE)\b|[^A-Z0-9]/g, '')
+export const bareCode = (code: string | null | undefined) => (code ?? '').toUpperCase().replace(/^(?:BITS|COURSE)\b|[^A-Z0-9]/g, '')
 /** Whose handout it is: the subject with its course number, in the same semester, or the one it was dropped on. */
 export const ofCode = (code: string | null, on: Subject, all: Subject[]): Subject => (code && bareCode(code) !== bareCode(on.code) && all.find((s) => s.code && s.semester === on.semester && bareCode(s.code) === bareCode(code))) || on

@@ -261,9 +261,12 @@
   height: 34px;
   color: var(--on-desk);
 }
-.beams-foot .add-subject {
-  margin-left: auto;
+.beams-foot .add-subject,
+.beams-foot .cl-mail-acts .quiet {
   font-size: 15px;
+}
+.beams-foot .cl-mail-acts {
+  margin-left: auto;
 }
 .semester-line {
   display: flex;

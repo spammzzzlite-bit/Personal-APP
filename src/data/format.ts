@@ -525,6 +525,24 @@ export interface Lead {
   changed: string
 }
 
+/** One thing a mail said: what it was, where the mail is, and what it changed. So nothing comes twice, and it can go back on any later day. */
+export interface Mail {
+  id: string
+  /** The id Gmail gave the mail, and the address it came to. */
+  mail: string
+  account: string
+  /** The day it was sent, and by whom. */
+  date: string
+  from: string
+  /** What it says, in a few words of the app. */
+  text: string
+  /** What it changes, each thing before and after. None when there is nothing to change. */
+  steps?: MailStep[]
+  created: string
+  changed: string
+}
+export type MailStep = { [L in 'todos' | 'marks' | 'classes' | 'leads']: { list: L; was: Lists[L] | null; is: Lists[L] } }['todos' | 'marks' | 'classes' | 'leads']
+
 /** A question to your days that you kept: which of them it lights up. */
 export interface Find {
   id: string
@@ -604,10 +622,11 @@ export interface Lists {
   leads: Lead
   finds: Find
   slips: Slip
+  mails: Mail
   settings: Setting
 }
 export type List = keyof Lists
-export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'materials', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'slips', 'settings']
+export const lists: List[] = ['workouts', 'meals', 'usuals', 'weights', 'steps', 'water', 'sleeps', 'targets', 'supplements', 'doses', 'wall', 'todos', 'routines', 'semesters', 'classes', 'breaks', 'days', 'subjects', 'marks', 'topics', 'materials', 'terms', 'spends', 'settles', 'bills', 'limits', 'leads', 'finds', 'slips', 'mails', 'settings']
 
 export interface Saved {
   app: 'personal-app'
@@ -928,13 +947,20 @@ export const problemWith: Record<List, (x: unknown) => string | null> = {
     [x.minutes === undefined || (Number.isInteger(x.minutes) && isNumber(x.minutes, 1, 6000)), 'how long it takes is not valid'],
     [x.done === null || isDate(x.done), 'when you were done with it is not valid'],
   ]),
+  mails: rules('something from a mail', (x) => [
+    [typeof x.mail === 'string' && /^[0-9a-zA-Z_-]{6,40}$/.test(x.mail), 'which mail it was is not valid'],
+    [isText(x.account, 0, 100) && isText(x.from, 0, 100), 'who wrote it is not valid'],
+    [isDate(x.date), 'its date is not valid'],
+    [isText(x.text, 1, 300), 'there is nothing in it'],
+    [x.steps === undefined || (Array.isArray(x.steps) && x.steps.length <= 6 && x.steps.every((s) => isObject(s) && ['todos', 'marks', 'classes', 'leads'].includes(s.list as string) && problemWith[s.list as List](s.is) === null && (s.was === null || problemWith[s.list as List](s.was) === null))), 'what it changed is not valid'],
+  ]),
   settings: rules('a setting', (x) => [[isText(x.value, 0, 200), 'its value is not valid']]),
 }
 export const nameOfOne: Record<List, string> = {
   workouts: 'workout', meals: 'meal', usuals: 'shelf meal', weights: 'weigh-in', steps: 'day of steps', water: 'day of water', sleeps: 'night', targets: 'target',
   supplements: 'supplement', doses: 'supplement log', wall: 'piece on the wall', todos: 'to-do',
   routines: 'daily task', semesters: 'semester', classes: 'class', breaks: 'break', days: 'day',
-  subjects: 'subject', marks: 'mark', topics: 'topic', materials: 'material', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', slips: 'thing kept for later', settings: 'setting',
+  subjects: 'subject', marks: 'mark', topics: 'topic', materials: 'material', terms: 'earlier semester', spends: 'payment', settles: 'repayment', bills: 'bill', limits: 'limit', leads: 'lead', finds: 'question to your days', slips: 'thing kept for later', mails: 'thing from your mail', settings: 'setting',
 }
 
 /** Reads a saved file, upgrading older versions. Throws a sentence that can be shown as it is. */

@@ -3,6 +3,7 @@ import type { Connect, Plugin } from 'vite'
 import { lists, type List } from '../src/data/format.ts'
 import { estimate, readAsk } from './claude.ts'
 import { readFile } from './handout.ts'
+import { readMailAsk, syncMail } from './mail.ts'
 import { addFile, addPicture, backUp, chooseSecond, download, openFile, put, putMany, read, readPicture, Refusal, remove, restore, startFresh } from './files.ts'
 
 const MAX = 50_000_000
@@ -84,6 +85,14 @@ async function answerHandout(req: IncomingMessage, res: ServerResponse, send: (s
   if (gone) stop()
 }
 
+/** What is new in your mail. It is only read, and nothing is saved here. */
+async function answerMail(req: IncomingMessage, res: ServerResponse, send: (status: number, value: unknown) => void) {
+  const ask = readMailAsk(await body(req))
+  if (!ask) throw new Refusal('There is nothing to look for in that.')
+  const stop = syncMail(ask, (found) => { if (!res.writableEnded) send(200, found) })
+  res.on('close', stop)
+}
+
 const handle: Connect.NextHandleFunction = async (req, res) => {
   const send = (status: number, value: unknown) => {
     res.statusCode = status
@@ -93,6 +102,7 @@ const handle: Connect.NextHandleFunction = async (req, res) => {
   }
   if (!allowed(req)) return send(403, { error: 'Only this app can use your data.' })
   try {
+    if (req.method === 'POST' && req.url === '/mail') return await answerMail(req, res, send)
     if (req.method === 'POST' && req.url === '/handout') return await answerHandout(req, res, send)
     if (req.method === 'POST' && req.url === '/estimate') return await answerEstimate(req, res)
     if (req.method === 'GET' && req.url?.startsWith('/pictures/')) {

@@ -12,7 +12,7 @@ export const kindText: Record<Backup['kind'], string> = { manual: 'yours', daily
 const NAMES: Partial<Record<List, [one: string, more: string]>> = {
   workouts: ['workout', 'workouts'], meals: ['meal', 'meals'], weights: ['weigh-in', 'weigh-ins'], steps: ['day of steps', 'days of steps'], water: ['day of water', 'days of water'], sleeps: ['night', 'nights'], doses: ['supplement', 'supplements'], wall: ['piece on the wall', 'pieces on the wall'],
   todos: ['to-do', 'to-dos'], routines: ['daily task', 'daily tasks'], classes: ['class', 'classes'], breaks: ['break', 'breaks'], days: ['day looked back on', 'days looked back on'], subjects: ['subject', 'subjects'], marks: ['mark', 'marks'], topics: ['topic', 'topics'],
-  spends: ['payment', 'payments'], settles: ['repayment', 'repayments'], bills: ['bill', 'bills'], leads: ['lead', 'leads'], slips: ['thing kept for later', 'things kept for later'],
+  spends: ['payment', 'payments'], settles: ['repayment', 'repayments'], bills: ['bill', 'bills'], leads: ['lead', 'leads'], slips: ['thing kept for later', 'things kept for later'], mails: ['thing from your mail', 'things from your mail'],
 }
 const many = (list: List, n: number) => `${n.toLocaleString()} ${NAMES[list]![n === 1 ? 0 : 1]}`
 const named = lists.filter((l) => NAMES[l])

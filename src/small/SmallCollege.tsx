@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { World } from '../anything/world'
 import { still } from '../calendar/Answers'
 import { dayText } from '../data/dates'
+import { MailBox, MailButton } from '../college/MailBox'
 import { HandoutBox } from '../college/HandoutBox'
 import { Outcome } from '../college/outcome'
 import { CourseEdit } from '../college/CourseEdit'
@@ -119,8 +120,10 @@ function Every({ world }: { world: World }) {
             ))}
             {line.loose.map((e) => <button key={e.todo.id} type="button" className="s-loose" onClick={() => links.day(e.todo.date)}><b>{e.todo.text}</b><span>{dayText(e.todo.date, it.today)}{e.days > 0 && `, ${inDays(e.days)}`}</span></button>)}
           </section>
+          <MailBox it={it} />
           <div className="s-courses-foot">
             <SemesterLine it={it} />
+            <MailButton it={it} className="act" />
             <button type="button" className="act" onClick={() => it.setPicked({ is: 'new' })}>Add a subject</button>
             {it.seven.length > 0 && <button type="button" className="act" onClick={it.addSeven}>{sevenText(it)}</button>}
           </div>

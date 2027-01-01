@@ -9,6 +9,7 @@ import { byTab, useToday } from '../health/useDays'
 import { step, useUndo, type Step } from '../health/useUndo'
 import { datedOf, lineUp } from './ahead'
 import { blocksOf, type Block } from './blocks'
+import { useMail } from './useMail'
 import { compare, isTaken, ofCode, readHandout, yearOf, type Change, type Data } from './handout'
 import { cutsOf, moveCut, readScale, scaleText, USUAL, type Grade } from './grades'
 import { ifText, num, own, readLine, type Read, type Understood } from './read'
@@ -322,6 +323,7 @@ export function useCollege() {
     // A handout is read at once: that is what it was dropped for.
     for (const m of made) if (m.folder === 'Handout' && /\.(?:pdf|docx)$/.test(m.file ?? '')) await reads.current(c, m.file!)
   }, [setSaid])
+  const mail = useMail(store, current?.id ?? NONE, today, act)
   /* A handout that is read, and what of it differs */
   const [readings, setReadings] = useState<Reading[]>([])
   const handoutOf = useCallback((c: Course) => readings.find((h) => h.key === c.key) ?? null, [readings])
@@ -685,12 +687,12 @@ export function useCollege() {
     view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, setPicked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, setIfs, suppose, supposed, aim, clearIfs, real: real1, wish, setWish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setPart, setEditing, say: setSaid, handoutOf, openHandout, stopHandout, turnChange, takenOf,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setPart, setEditing, say: setSaid, mail, handoutOf, openHandout, stopHandout, turnChange, takenOf,
   }), [
     store, today, said, turn, undoable, takeBack, forget, leave, key, views, look, status, view, courses, sums, average, stands, scale, guess, outs, shown, open, openOne, picked, coming, line, dated, doing, setDoing, studied, all, older, over, into,
     text, write, understood, seen, stuck, take, enter, ifs, suppose, supposed, aim, clearIfs, real1, wish, did, bent, bend, setScale, show,
     putMark, changeMark, dropMark, changeSubject, setCredits, addSubject, rename, dropSubject, bringBack, addTopics, tick, nameTopic, dropTopic, putTerm, dropTerm,
-    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setSaid, handoutOf, openHandout, stopHandout, turnChange,
+    blocks, ahead, notes, dayOf, partIn, part, edited, studiedFor, seven, changeTopic, addMaterial, addFiles, busyFiles, changeMaterial, dropMaterial, setDay, putDay, setGroup, dropGroup, addSeven, setSaid, mail, handoutOf, openHandout, stopHandout, turnChange,
   ]) satisfies Module & { look: (name: string) => void }
 }
 export type College = ReturnType<typeof useCollege>

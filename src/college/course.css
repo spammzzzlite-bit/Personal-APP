@@ -1113,3 +1113,49 @@
   margin: 0 6px;
   font-size: 13.5px;
 }
+
+/* What your mail said */
+.cl-mail-acts {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+  gap: 18px;
+  align-items: center;
+}
+.cl-mail p {
+  max-width: 900px;
+}
+.cl-mail li > span {
+  flex: 1;
+  min-width: 0;
+}
+.cl-mail li small {
+  display: block;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 17px;
+}
+.cl-mail li a {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+.cl-mail li a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cl-mail li em {
+  flex: none;
+  color: var(--mute);
+  font-size: 13.5px;
+  font-style: normal;
+}
+.cl-mail-off {
+  margin-top: 12px;
+  color: var(--mute);
+  font-size: 14px;
+}

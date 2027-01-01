@@ -64,7 +64,9 @@ export interface Asked {
   longest: number
   /** What it may do. Left out it has no tools at all. */
   more?: string[]
-  nothing?: string
+  /** The folder it is started in, and what its surroundings have besides. */
+  cwd?: string
+  env?: Record<string, string>
 }
 export interface Hears {
   event?: (m: any, stop: (trouble: Trouble, more?: string) => void) => void
@@ -104,7 +106,7 @@ export function runClaude(asked: Asked, on: Hears): () => void {
       '--system-prompt', asked.system, '--json-schema', asked.schema,
       '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--verbose',
     ],
-    { cwd: os.tmpdir(), env: surroundings(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
+    { cwd: asked.cwd ?? os.tmpdir(), env: { ...surroundings(), ...asked.env }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] },
   )
   heard()
   timers.longest = setTimeout(() => fail('slow'), asked.longest)

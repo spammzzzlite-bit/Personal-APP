@@ -8,6 +8,7 @@ import { CollegeBoxes } from './CollegeBoxes'
 import { CourseEdit } from './CourseEdit'
 import { CourseLine, MiniLine, seenBlocks } from './CourseLine'
 import { HandoutBox } from './HandoutBox'
+import { MailBox, MailButton } from './MailBox'
 import { Outcome } from './outcome'
 import { Out, soFar, Under } from './Under'
 import { SemesterLine } from './Semester'
@@ -29,6 +30,7 @@ export function CollegeWorld({ stage, it, links }: { stage: Stage; it: College; 
           <Others stage={stage} it={it} />
           <div className="beams-foot" style={{ left: SIDE, width: stage.w - 2 * SIDE, top: stage.h - FOOT }}>
             <SemesterLine it={it} />
+            <MailButton it={it} />
             <button type="button" className="quiet add-subject" onClick={() => it.setPicked({ is: 'new' })}>Add a subject</button>
             {it.seven.length > 0 && <button type="button" className="act" onClick={it.addSeven}>{sevenText(it)}</button>}
           </div>
@@ -71,7 +73,7 @@ function Front({ stage, it }: { stage: Stage; it: College }) {
         <Outcome sum={sum} names={it.seen.scale.map((g) => g.name)} />
       </div>
       <div style={{ position: 'absolute', top: LINE, right: 0, left: 0 }}><CourseLine it={it} course={c} at={block} grab={(e, does) => hold(e, stage.k, { cursor: 'ew', move: ({ dx, shift }) => does.move(dx, shift), end: does.end, cancel: does.cancel })} /></div>
-      {block && <div key={`${c.key}${block.id}`} className="cl-under" data-at={at} style={{ top: UNDER, height: bandOf(stage, 'line') - UNDER }}>{it.handoutOf(c) ? <HandoutBox it={it} course={c} /> : <Under it={it} course={c} block={block} all={blocks} />}</div>}
+      {block && <div key={`${c.key}${block.id}`} className="cl-under" data-at={at} style={{ top: UNDER, height: bandOf(stage, 'line') - UNDER }}>{it.mail.open ? <MailBox it={it} /> : it.handoutOf(c) ? <HandoutBox it={it} course={c} /> : <Under it={it} course={c} block={block} all={blocks} />}</div>}
     </div>
   )
 }
