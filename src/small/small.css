@@ -1656,7 +1656,6 @@
 }
 .small-app .lens {
   position: relative;
-  inset: auto !important;
   width: 100% !important;
   height: 280px !important;
   margin-top: 12px;
@@ -1756,97 +1755,99 @@
   font-size: 15px;
 }
 
-/* Daily: the console, one control under the other */
+/* Daily: the same dial, its lines under it. Only the hands hold the page still. */
 .small-app .console {
+  display: flex;
+  flex-direction: column;
   margin: 14px 0 6px;
 }
-.small-app .console .figure-line {
-  display: grid;
-  gap: 0;
-  align-items: baseline;
-  height: 62px;
-  min-height: 0;
+.small-app .console > :is(.ring-foot, .ring-rows, .ring-editor) {
+  position: relative;
 }
-.small-app .console .figure-line h2 {
+.small-app .console > .ring-rows {
+  order: 1;
+  margin-top: 6px;
+}
+.small-app .ring-band circle {
+  touch-action: pan-y;
+}
+.small-app .ring-mid .figure-line .big {
   width: auto;
-  color: var(--mute);
-  font-size: 14px;
-}
-.small-app .console .figure-line .beside {
-  margin: 0;
-}
-.small-app .console .figure-line .big {
-  height: 38px;
-  min-width: 0;
-  background-color: transparent;
-  font-size: 27px;
-  line-height: 38px;
-}
-.small-app .console .figure-line button.big[data-none] {
-  width: auto;
-  margin: 0 0 0 -8px;
-  line-height: 38px;
-  text-align: left;
-}
-.small-app .console .figure-line .typing .quiet {
-  height: 30px;
-}
-.small-app .console .figure-aim .quiet {
-  height: 26px;
-  margin: 0;
-  padding: 0;
-  font-size: 12.5px;
-}
-.small-app .console .times {
-  font-size: 14px;
-}
-.small-app .console .console-sleep .figure-line {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0;
-  align-items: center;
   height: auto;
-}
-.small-app .console .console-sleep .figure-line .big {
+  min-width: 0;
   margin: 0;
+  background-color: transparent;
+  font-size: var(--big);
+  line-height: 1.04;
   text-align: center;
 }
-.small-app .console .console-steps .figure-line {
-  display: block;
-  height: 100%;
+.small-app .ring-mid .figure-line input.big {
+  font-size: calc(var(--big) * 0.62);
+  line-height: 1.3;
 }
-.small-app .console .console-steps .figure-line :is(.big, .typing) {
-  height: var(--odo);
+.small-app .ring-mid .figure-line h2 {
+  width: auto;
 }
-.small-app .console [aria-label='Water'] .pours {
-  top: calc(62px + var(--tank) - 52px);
-  gap: 6px;
+.small-app .ring-mid .figure-line .beside {
+  margin: 0;
 }
-.small-app .console [aria-label='Water'] .pours .pour {
+.small-app .console .pour,
+.small-app .ring-act {
   height: 44px;
-  padding: 0;
+  padding: 0 4px;
 }
-.small-app .console [aria-label='Water'] .aim .drop,
-.small-app .console [aria-label='Weight'] .aim .drop,
-.small-app .console [aria-label='Steps'] .aim .drop {
-  right: 0;
-  left: auto;
-  max-width: calc(100vw - 32px);
+.small-app .ring-pill {
+  align-content: center;
+  min-height: 44px;
+  max-width: 150px;
 }
-.small-app .console [aria-label='Water'] .aim .drop {
-  right: auto;
-  left: -96px;
+.small-app .ring-foot .ring-pills {
+  flex: 1 0 100%;
 }
-.small-app .console .console-note {
-  flex-wrap: wrap;
-  font-size: 13px;
-  white-space: normal;
+.small-app .ring-foot {
+  border-top: 0;
+  justify-content: center;
 }
-.small-app .console .console-note .act {
+.small-app .ring-foot > span:first-child {
+  flex: 1 0 auto;
+  justify-content: center;
+}
+.small-app .ring-foot .aim .quiet {
   height: 36px;
 }
-.s-daily .row-editor {
-  margin-top: 16px;
+.small-app .ring-foot .aim .drop {
+  left: 50%;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+.small-app .ring-foot .act {
+  height: 44px;
+}
+.small-app .ring-row > button {
+  padding-left: 16px;
+}
+.small-app .ring-row b {
+  font-size: 25px;
+  line-height: 30px;
+}
+.small-app .ring-row small {
+  font-size: 13.5px;
+  line-height: 17px;
+}
+.small-app .ring-mid .figure-line {
+  flex-flow: column nowrap;
+  gap: 0;
+  min-height: 0;
+}
+.small-app .ring-mid .figure-line button.big[data-none] {
+  width: auto;
+  margin: 0;
+  background: none;
+  line-height: 1.04;
+}
+.small-app .ring-mid .figure-line .typing {
+  flex: none;
+  height: auto;
 }
 .s-daily .row-editor .room-field {
   height: 46px;

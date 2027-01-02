@@ -1,5 +1,5 @@
 /* Daily: weight, sleep, steps, water and what you take. What it shares with the other places is in health/desk.css and food/food.css. */
-/* The console: one faceplate with a control for each thing. What is drawn is in machine.ts. */
+/* One dial: a ring of strokes, and the five lines it can become. What is drawn in it is in ring.ts. */
 .the-console {
   transition:
     opacity 0.3s,
@@ -18,336 +18,330 @@
   top: 0;
   left: 0;
 }
-.console > section,
-.console > .console-note,
-.console-art,
-.console-arc {
+.console > * {
   position: absolute;
 }
-.console-art,
-.console-arc {
+.ring-band {
   top: 0;
   left: 0;
   overflow: visible;
   pointer-events: none;
 }
-.console > section {
-  z-index: 2;
-}
-.console > section:focus-within,
-.console > section:has([aria-expanded='true']) {
-  z-index: 6;
-}
-.console .figure-line > *,
-.console-note > * {
-  pointer-events: auto;
-}
-.console .figure-line > h2 {
-  pointer-events: none;
-}
-.the-console[data-away] .console * {
-  pointer-events: none;
-}
-.c-plate {
-  fill: url(#console-plate);
-  stroke: var(--edge);
-}
-.c-dish {
-  fill: url(#console-dish);
-}
-.c-edge,
-.c-glass {
-  stroke: var(--edge);
-}
-.c-glass {
-  fill: none;
-  stroke-width: 1.5;
-}
-.c-shadow {
-  fill: #000;
-  opacity: calc(var(--lift) * 0.45);
-  filter: blur(9px);
-}
-.c-well {
-  fill: var(--slot);
-}
-.c-shine {
-  fill: #fff;
-  opacity: 0.16;
-}
-.c-knurl {
-  stroke: var(--edge);
-  stroke-width: 1.2;
-  opacity: 0.8;
-}
-.c-track {
-  fill: none;
-  stroke: var(--slot);
-}
-.c-minor {
-  stroke: var(--mute);
-  stroke-width: 1;
-  opacity: 0.45;
-}
-.c-major {
-  stroke: var(--mute);
-  stroke-width: 1.6;
-  opacity: 0.8;
-}
-.c-word,
-.c-number {
-  fill: var(--mute);
-  font: 600 14px 'Instrument Sans Variable', sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.c-word.c-end {
-  font-size: 12.5px;
-  text-anchor: end;
-}
-.c-number {
-  fill: var(--on-desk);
-  font: 600 21px 'Bricolage Grotesque Variable', sans-serif;
-}
-.c-mid {
-  text-anchor: middle;
-}
-.c-digit {
-  fill: #f4f5f6;
-  font: 600 34px 'Bricolage Grotesque Variable', sans-serif;
-  font-variant-numeric: tabular-nums;
-}
-.c-night {
-  fill: none;
-  stroke: var(--m0);
-  stroke-linecap: round;
-}
-.c-wait {
-  fill: none;
-  stroke: var(--on-desk);
-  stroke-width: 2;
-  stroke-dasharray: 3 7;
-  stroke-linecap: round;
-  opacity: 0.7;
-}
-.c-habit {
-  fill: none;
-  stroke: var(--on-desk);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  opacity: 0.3;
-}
-.c-needle {
-  stroke: var(--m0);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-.c-dot {
-  fill: var(--m0);
-}
-.c-aim {
-  fill: none;
-  stroke: var(--on-desk);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 5;
-  opacity: 0.65;
-}
-.c-jet {
-  fill: var(--water);
-}
-.c-skin {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-opacity: 0.55;
-}
-/* What you take hold of */
-.console-arc path {
+.ring-band circle {
   fill: none;
   stroke: transparent;
-  stroke-linecap: butt;
   cursor: grab;
   pointer-events: stroke;
   touch-action: none;
 }
-.console-hand {
-  position: absolute;
-  top: -22px;
-  left: -22px;
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+.ring-band [data-press] {
+  cursor: pointer;
+}
+.ring-hand {
+  top: 0;
+  left: 0;
   border-radius: 50%;
   cursor: grab;
+  outline-offset: -6px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.the-console[data-away] .console * {
   pointer-events: none;
-  touch-action: none;
 }
-.console[data-live] .console-hand {
-  pointer-events: auto;
-}
-.console-hand::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: var(--panel);
-  box-shadow:
-    inset 0 0 0 1px var(--edge),
-    0 2px 7px rgb(0 0 0 / calc(var(--lift) + 0.08));
-  transition: inset 0.18s var(--ease);
-}
-.console-hand:hover::before,
-.console-hand:active::before {
-  inset: 1px;
-}
-.console-hand[data-waits]::before {
-  box-shadow: none;
-  outline: 1.5px dashed var(--mute);
-  outline-offset: -1px;
-}
-.console-hand svg {
-  position: relative;
-  fill: var(--on-desk);
-  stroke: none;
-}
-.console-hand .rays {
-  fill: none;
-  stroke: var(--on-desk);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.console-drum,
-.console-tank,
-.console-wheel {
-  position: absolute;
-  outline-offset: 4px;
-}
-.console[data-live] :is(.console-drum, .console-tank, .console-wheel) {
-  pointer-events: auto;
-}
-.console-drum {
-  border-radius: 16px;
-  cursor: ew-resize;
-  touch-action: pan-y;
-}
-.console-tank {
-  border-radius: 18px;
-  cursor: ns-resize;
-  touch-action: none;
-}
-.console-wheel {
-  border-radius: 50%;
-  cursor: grab;
-  touch-action: none;
-}
-.widening,
-.widening * {
-  cursor: ew-resize !important;
-}
-.console-note {
+/* In its middle the number, as large as it can be. A click on it types another one. */
+.console > .ring-mid {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  min-height: 18px;
-  margin: 0;
-  color: var(--mute);
-  font-size: 13.5px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-.console-note.mid {
+  flex-direction: column;
   justify-content: center;
-  text-align: center;
+  animation: fade 0.3s;
 }
-.console-note .switch {
-  margin-top: 2px;
-}
-/* The night stands in the middle of its clock */
-.console > .console-sleep {
-  display: grid;
-  align-content: center;
-  height: 92px;
-}
-.console-sleep .figure-line {
+.ring-mid .figure-line {
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: max-content;
   height: auto;
+  margin: 0 auto;
 }
-.console-sleep .figure-line .big {
-  margin: 0;
-  text-align: center;
+.ring-mid .figure-line > * {
+  pointer-events: auto;
 }
-.console-sleep .figure-line .figure-aim {
+.ring-mid .figure-line > h2 {
+  font-size: 15px;
+  pointer-events: none;
+}
+.ring-mid .figure-aim {
   display: none;
 }
-.console-sleep .figure-line .typing {
-  flex-direction: column;
-  gap: 2px;
+.ring-mid .figure-line .big {
+  height: auto;
+  margin: 0;
+  padding: 2px 10px 4px;
+  font-size: var(--big);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  text-align: center;
+}
+.ring-mid .figure-line button.big:not(:disabled) {
+  cursor: text;
+}
+.ring-mid .figure-line button.big[data-shown] {
+  background-position: 10px 100%;
+}
+.ring-mid .figure-line .typing {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: center;
+  width: calc(var(--big) * 4);
   height: auto;
 }
-.console-sleep .figure-line .beside {
-  align-self: center;
-}
-/* What is poured stands at the foot of the tank */
-.console [aria-label='Water'] .pours {
-  position: absolute;
-  top: calc(62px + var(--tank) - 42px);
-  right: 9px;
-  left: 9px;
-}
-.console [aria-label='Water'] .pours .pour {
-  flex: 1;
-  height: 32px;
-  padding: 0;
-  background: color-mix(in oklab, var(--panel) 82%, transparent);
-}
-/* The number of the steps is the counter itself: you click it and type */
-.console-steps .figure-line {
-  display: block;
-  height: 100%;
-}
-.console [aria-label='Water'] .figure-line .figure-aim,
-.console-steps .figure-line .figure-aim {
-  position: absolute;
-  top: 0;
-  right: 0;
-}
-.console-steps .figure-line .big,
-.console-steps .figure-line .typing {
-  position: absolute;
-  top: 62px;
-  left: 0;
-  width: 100%;
-  height: var(--odo);
-}
-.small-app .console .console-steps .figure-line button.big,
-.console-steps .figure-line button.big {
-  margin: 0;
-  border-radius: 11px;
-  background: none;
-  color: transparent;
-}
-.console-steps .figure-line button.big:not(:disabled):hover {
-  background: none;
-  box-shadow: 0 0 0 2px var(--edge);
-}
-.console-steps .figure-line .typing input.big {
-  position: static;
+.ring-mid .figure-line input.big {
+  flex: 1 0 100%;
   width: 100% !important;
+  min-width: 0;
   max-width: none;
-  height: var(--odo);
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 2px 0 var(--m0);
+  font-size: calc(var(--big) * 0.62);
+  line-height: 1.3;
+}
+.ring-mid .figure-line input.big[data-shown] {
+  box-shadow: none;
+  outline: none;
+  background: linear-gradient(90deg, var(--mute) 50%, transparent 0) 0 100% / 9px 2px repeat-x;
+}
+.ring-mid .figure-line input.big[data-puzzled] {
+  box-shadow: 0 2px 0 var(--health-accent);
+}
+.ring-mid .figure-line .typing em {
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 260px;
+  white-space: normal;
+  transform: translateX(-50%);
+}
+.ring-mid .figure-line .beside {
+  align-self: center;
   margin: 0;
-  border-radius: 11px;
 }
-.console-steps .figure-line .typing > .quiet {
+.ring-mid .times {
+  line-height: 34px;
+}
+.console .pour,
+.ring-act {
+  flex: none;
+  height: 34px;
+  padding: 0 3px;
+  border-radius: 0;
+  background: none;
+  box-shadow: 0 1.5px 0 var(--edge);
+  color: var(--on-desk);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: box-shadow 0.15s;
+}
+.console .pour:hover,
+.ring-act:hover,
+.ring-act[aria-pressed='true'] {
+  box-shadow: 0 2px 0 var(--m0);
+}
+.ring-mid .pours {
+  gap: 18px;
+}
+[data-face='water'] .pours .pour:hover {
+  box-shadow: 0 2px 0 var(--water-ink);
+}
+/* What you take: a part of the ring each, with its name */
+.ring-pill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  min-width: 44px;
+  max-width: 124px;
+  padding: 5px 4px;
+  color: var(--mute);
+  line-height: 18px;
+  pointer-events: auto;
+  transition: color 0.2s;
+}
+.ring-pill[data-round] {
+  transform: translate(-50%, -50%);
+  animation: fade 0.3s;
+}
+.ring-pill b {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  padding-bottom: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ring-pill b::after {
+  content: '';
   position: absolute;
-  top: -34px;
   right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--m0);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s var(--ease);
 }
-.figure-line .beside .console-trend {
+.ring-pill small {
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.ring-pill:hover,
+.ring-pill[data-over],
+.ring-pill[aria-pressed='true'] {
+  color: var(--on-desk);
+}
+.ring-pill[aria-pressed='true'] b::after {
+  transform: none;
+}
+.ring-pill:disabled {
+  cursor: default;
+}
+.ring-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: center;
+}
+.ring-mid .ring-pills {
+  width: 236px;
+  max-height: 132px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+/* The five lines */
+.ring-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--row);
+  border-top: 1px solid var(--rule);
+  pointer-events: auto;
+}
+.ring-rail + .ring-row {
+  border-top-color: transparent;
+}
+.ring-row > button {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-width: 0;
+  height: 100%;
+  padding-left: 22px;
+  color: var(--mute);
+  text-align: left;
+  outline-offset: -3px;
+  transition: color 0.2s;
+}
+.ring-row small {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.ring-row b {
+  overflow: hidden;
+  font: 650 31px/38px 'Bricolage Grotesque Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ring-row b[data-shown],
+.ring-row b[data-none] {
+  opacity: 0.6;
+  font-weight: 500;
+}
+.ring-row:hover > button,
+.ring-row[data-now] > button {
+  color: var(--on-desk);
+}
+.ring-row[data-now] b:not([data-shown], [data-none]) {
+  color: var(--m0);
+}
+.ring-row[data-now][data-is='water'] b:not([data-shown], [data-none]) {
+  color: var(--water-ink);
+}
+.ring-weeks {
+  flex: none;
+  cursor: pointer;
+}
+.ring-rail {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  z-index: 1;
+  width: 3px;
+  height: calc(var(--row) - 28px);
+  background: var(--m0);
+  transform: translateY(calc(var(--at) * var(--row)));
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.08),
+    background 0.3s;
+}
+.ring-rail[data-wet] {
+  background: var(--water-ink);
+}
+/* Under them, what there is to say about the one in the ring */
+.ring-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 20px;
+}
+.ring-foot > * {
+  pointer-events: auto;
+}
+.ring-foot > span:first-child {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  align-items: center;
+}
+.ring-foot .aim .quiet {
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  color: var(--on-desk);
+  font-size: 14px;
+  box-shadow: 0 1.5px 0 var(--edge);
+}
+.ring-foot .aim .drop {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.console > .ring-editor {
+  z-index: 8;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 14px 40px rgb(0 0 0 / var(--lift));
+  pointer-events: auto;
+}
+.ring-editor .row-editor {
+  margin: 0;
+}
+.ring-trend {
   display: block;
 }
 [aria-label='Steps'].console-steps > .figure-line .beside {
@@ -356,11 +350,11 @@
   left: 0;
   margin: 0;
 }
-.console-trend {
+.ring-trend {
   border-radius: 9px;
   text-align: right;
 }
-.console-trend small {
+.ring-trend small {
   display: block;
   color: var(--mute);
   font-size: 12.5px;
@@ -368,212 +362,24 @@
   font-variant-numeric: tabular-nums;
   line-height: 15px;
 }
-.console-trend path {
+.ring-trend path {
   fill: none;
   stroke: var(--m0);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.console-trend circle {
+.ring-trend circle {
   fill: var(--desk);
   stroke: var(--on-desk);
   stroke-width: 2;
 }
-.console .console-trend svg {
+.ring-trend svg {
   display: block;
   margin-left: auto;
   overflow: visible;
 }
 
-/* What you take, in the strip it is pressed out of */
-.the-console > .strip {
-  position: absolute;
-  pointer-events: auto;
-}
-.the-console > .strip:not(:has(.row-editor)) {
-  z-index: 1;
-}
-.strip-head {
-  display: grid;
-  align-content: start;
-  height: 62px;
-}
-.strip-head h2 {
-  margin: 0;
-  color: var(--mute);
-  font: 600 14.5px/20px 'Instrument Sans Variable', sans-serif;
-}
-.strip-head b {
-  color: var(--on-desk);
-  font: 650 24px/38px 'Bricolage Grotesque Variable', sans-serif;
-  white-space: nowrap;
-}
-.strip-card {
-  display: grid;
-  grid-auto-rows: minmax(54px, 1fr);
-  overflow: hidden auto;
-  scrollbar-width: none;
-  padding: 4px;
-  border-radius: 16px;
-  background: linear-gradient(115deg, var(--panel), var(--slot) 55%, var(--panel));
-  box-shadow: inset 0 0 0 1px var(--edge);
-}
-.strip-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 2px;
-  border-radius: 12px;
-}
-.strip-card[data-tight] .blister {
-  width: 46px;
-  height: 32px;
-}
-.strip-card[data-tight] .strip-cell {
-  gap: 0;
-}
-.strip-cell:not(:disabled):hover {
-  background: var(--slot);
-}
-.blister {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 54px;
-  height: 42px;
-  border-radius: 21px;
-  background: radial-gradient(ellipse at 35% 25%, color-mix(in oklab, #fff 42%, var(--panel)), var(--slot) 70%);
-  box-shadow:
-    inset 0 -3px 6px rgb(0 0 0 / calc(var(--lift) * 0.5)),
-    0 2px 5px rgb(0 0 0 / calc(var(--lift) * 0.6));
-  transition: box-shadow 0.2s;
-}
-.blister > svg {
-  grid-area: 1 / 1;
-  transition:
-    transform 0.42s cubic-bezier(0.2, 0.7, 0.3, 1),
-    opacity 0.3s 0.1s;
-}
-.strip-cell:not(:disabled):active .blister > svg:last-child {
-  transform: translateY(3px) scale(0.94);
-  transition-duration: 0.08s;
-}
-.blister .foil {
-  fill: var(--desk);
-  stroke: var(--edge);
-  stroke-width: 1.2;
-  opacity: 0;
-  transform: scale(0.3);
-}
-.strip-cell[data-taken] .blister {
-  background: var(--slot);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.strip-cell[data-taken] .foil {
-  opacity: 1;
-  transform: none;
-}
-.strip-cell[data-taken] .blister > svg:last-child {
-  opacity: 0;
-  transform: translate(26px, 46px) rotate(150deg);
-}
-.strip-name {
-  overflow: hidden;
-  max-width: 100%;
-  color: var(--on-desk);
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.strip-cell[data-taken] .strip-name {
-  color: var(--mute);
-}
-.strip[data-changing] .strip-cell:not(:disabled) {
-  outline: 1.5px dashed var(--edge);
-  outline-offset: -3px;
-}
-.strip-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 8px;
-}
-.strip-acts .pour {
-  flex: 1;
-  height: 30px;
-  padding: 0;
-  font-size: 13px;
-}
-.strip-acts [data-took-all] {
-  flex: 1 0 100%;
-}
-.strip-none {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 16px 8px;
-  border-radius: 16px;
-  box-shadow: inset 0 0 0 1.5px var(--edge);
-  color: var(--on-desk);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: center;
-  white-space: normal;
-}
-.strip-none i {
-  font-size: 24px;
-  font-style: normal;
-  font-weight: 500;
-}
-.the-console > .strip .row-editor {
-  position: absolute;
-  top: 62px;
-  right: calc(100% + 12px);
-  width: 384px;
-  margin: 0;
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 14px 40px rgb(0 0 0 / var(--lift));
-}
-.strip[data-small] {
-  padding: 10px 0 12px;
-}
-.strip[data-small] .strip-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-}
-.strip[data-small] .strip-head b {
-  flex: 1;
-  font-size: 19px;
-}
-.strip[data-small] .strip-card {
-  grid-auto-rows: 86px;
-}
-.strip[data-small] .strip-acts .pour {
-  height: 44px;
-  font-size: 14px;
-}
-.strip[data-small] .strip-head .pour {
-  height: 40px;
-}
-.strip[data-small] .strip-none {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
 [aria-label='Sleep'] > .figure-line .big,
 [aria-label='Sleep'] > .figure-line .typing {
@@ -683,7 +489,7 @@
   grid-template-columns: auto 1fr;
 }
 [aria-label='Sleep'] > .figure-line .beside,
-[aria-label='Steps']:not(.console-steps) > .figure-line .beside {
+[aria-label='Steps'] > .figure-line .beside {
   justify-self: start;
   margin-left: 12px;
 }

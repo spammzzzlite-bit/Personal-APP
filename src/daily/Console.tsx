@@ -1,224 +1,327 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { still } from '../calendar/Answers'
 import { addDays, daysBetween, dayText } from '../data/dates'
-import { clamp } from '../motion'
+import { LIMITS } from '../data/format'
+import { clamp, reducedMotion } from '../motion'
+import { Roll } from '../Roll'
 import { kmOf, kmText } from '../steps/walks'
+import { amountText } from '../supplements/kinds'
 import { Thumb } from '../Thumb'
 import { weightText } from '../weight/trend'
-import { usualText } from './asks'
+import { PARTS, usualText, type Ask, type Num } from './asks'
 import { Target } from './Figure'
-import { Machine, minuteAt, ringOf, spotOn, turned, THICK, TURN_STEPS, wideOf, type ConsolePlaces } from './machine'
 import { SleepFigure, StepsFigure, WaterFigure, WeightFigure } from './Numbers'
-import { HEADING, LITRES, roomFor, type Box } from './places'
+import { Editor } from './Pill'
+import type { ConsolePlaces } from './places'
 import { follow } from './pull'
-import { atText, steadyText, type Night } from './sleep'
-import { PillStrip } from './PillStrip'
-import { mlText, spans, type Habits } from './useHabits'
+import { heightsOf, marksOf, pressedOn, Ring, ringOf, shareAt, shareOf, sizeOf, SNAPS, spotOn, Strokes, turned, turnOf, type Said, type Scene, type Tones } from './ring'
+import { atText, longText, steadyText, type Night } from './sleep'
+import { mlText, shows, spans, type Habits } from './useHabits'
 
-const QUARTER = 15
-/** What a hand on the clock snaps to, in minutes. */
-const SNAP = 5
-/** The longest night the clock can show, a little less than once round. */
+/** The longest night the ring can show, a little less than once round. */
 const ROUND = 715
+const DAYS = 28
+const NAMES: Record<Ask, string> = { sleep: 'Sleep', weight: 'Weight', water: 'Water', steps: 'Steps', supplements: 'Supplements' }
+
+/** The colours of the page, for what is drawn on a canvas. They go with the hour. */
+const tonesOf = (el: Element): Tones => {
+  const css = getComputedStyle(el)
+  const [ink, mute, faint, panel, tone, wet] = ['on-desk', 'mute', 'edge', 'panel', 'm0', 'water-ink'].map((n) => css.getPropertyValue(`--${n}`).trim())
+  return { ink, mute, faint, panel, tone, wet }
+}
+/** A canvas of this size that draws by itself, with the colours of the hour. */
+function useDrawn<T extends { resize: (w: number, h: number, dpr: number) => void; wake: () => void; stop: () => void; still: boolean; tones: Tones | null }>(canvas: RefObject<HTMLCanvasElement | null>, make: (c: HTMLCanvasElement) => T, w: number, h: number, k: number) {
+  const it = useRef<T>(null)
+  useLayoutEffect(() => {
+    const drawn = (it.current = make(canvas.current!))
+    drawn.still = reducedMotion()
+    const paint = () => { drawn.tones = tonesOf(canvas.current!); drawn.wake() }
+    paint()
+    const light = new MutationObserver(paint)
+    // The colours of the page stand on whatever wears them: the whole page, or the body of a small window, and that comes after this.
+    for (const el of new Set([document.documentElement, document.body, canvas.current!.closest('[style*="--m0"]')])) if (el) light.observe(el, { attributes: true, attributeFilter: ['style'] })
+    return () => { light.disconnect(); drawn.stop(); it.current = null }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => it.current!.resize(w, h, Math.min(2.5, k * (window.devicePixelRatio || 1))), [w, h, k])
+  return it
+}
 
 /**
- * Daily: one faceplate with a control for each thing. The night is turned on a clock, the weight flicked on a drum, the water pulled up in a tank, the
- * steps wound on with a wheel, and what you take is pressed out of its strip. Large pages and small windows have the same one, only in other places.
+ * Daily: one dial. Five lines stand beside a ring of fine strokes, and the one you pick is what the ring becomes: turn your night, your weight, your water or
+ * your steps on it, or press the parts of what you take. Large pages and small windows have the same one, only in other places.
  */
-export function Console({ habits, places: p, k = 1, small = false, count }: { habits: Habits; places: ConsolePlaces & { strip?: Box }; k?: number; small?: boolean; /** Under the steps, in place of what is usual. */ count?: ReactNode }) {
-  const { day, on, unit, spots, usual, offers, usuals4, dosesBy } = habits
+export function Console({ habits, places: p, k = 1, small = false, count }: { habits: Habits; places: ConsolePlaces; k?: number; small?: boolean; /** Under the ring while it has your steps. */ count?: ReactNode }) {
+  const { day, on, unit, spots, usual, offers, usuals4, dosesBy, list, hand, ask } = habits
   const live = day === on
+  const face: Ask = hand ?? habits.face ?? ask ?? 'sleep'
   const field = useRef<HTMLDivElement>(null)
-  const art = useRef<SVGSVGElement>(null)
-  const machine = useRef<Machine>(null)
-  const [held, setHeld] = useState<'night' | 'weight' | 'water' | 'steps' | null>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const size = p.ring.size
+  const ring = useDrawn(canvas, (c) => new Ring(c), size, size, k)
+  const [held, setHeld] = useState<Ask | null>(null)
+  const [changing, setChanging] = useState(false)
+  const [over, setOver] = useState<string | null>(null)
+  useEffect(() => { setChanging(false); setOver(null) }, [face, on])
 
+  const turn = turnOf(face, unit)
+  const center = { x: p.ring.left + size / 2, y: p.ring.top + size / 2, r: size / 2 }
+  const at = ringOf(size)
+
+  // What the day says, and where a hand waits while it says nothing.
   const night = habits.slept(day)
   const latest = habits.latestOn(on)
-  /** While there is no night the two hands wait at your usual one, or where most nights are. */
   const wait = useMemo((): Night => { if (offers.sleep) return offers.sleep; const to = Math.min(510, latest); return { from: Math.min(60, to - 60), to } }, [offers.sleep, latest])
   const shownNight = night ?? wait
   const heavy = habits.heavy(day)
-  const trend = habits.trendOn(day)
-  const waitWeight = offers.weight ?? trend ?? (unit === 'kg' ? 70 : 154)
-  const ml = habits.amount('water', day)
-  const thirst = habits.aimOn('water', day)
-  const [frozen, setFrozen] = useState<number | null>(null)
-  const holds = frozen ?? roomFor(Math.max(ml * 1.02, offers.water ?? 0, (thirst ?? 0) * 1.02), LITRES)
-  const walked = habits.amount('steps', day)
-  const before = useMemo(() => spots.filter((s) => s.date < day && daysBetween(s.date, day) <= 28).map((s) => s.value), [spots, day])
+  const waitWeight = offers.weight ?? habits.trendOn(day) ?? (unit === 'kg' ? 70 : 154)
+  const before = useMemo(() => spots.filter((s) => s.date < day && daysBetween(s.date, day) <= DAYS).map((s) => s.value), [spots, day])
+  const number = { water: habits.amount('water', day), steps: habits.amount('steps', day) }
+  const taken = dosesBy.get(day)
+  // What is off your list now, but was taken that day, still stands there.
+  const pills = useMemo(() => [...list.map((s) => ({ ...s, own: true })), ...[...(taken?.entries() ?? [])].filter(([id]) => !list.some((s) => s.id === id)).map(([id, d]) => ({ ...d[0], id, own: false }))], [list, taken])
 
-  // Built anew only when there is other room for it, and before it is shown anything.
-  const shape = JSON.stringify(p)
-  useLayoutEffect(() => { const m = (machine.current ??= new Machine(art.current!)); m.build(p) }, [shape]) // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => () => { machine.current?.stop(); machine.current = null }, [])
+  const said: Said =
+    face === 'sleep' ? { what: face, ...shownNight, is: !!night, offered: live && !!offers.sleep }
+      : face === 'weight' ? { what: face, value: heavy ?? waitWeight, before, is: heavy !== null, offered: offers.weight !== null }
+        : face === 'supplements' ? { what: face, taken: pills.map((s) => !!taken?.has(s.id)) }
+          : { what: face, value: number[face] || (live && offers[face]) || 0, is: !!number[face], offered: live && !!offers[face] }
+  const is = said.what === 'supplements' ? false : said.is
+  const hands = said.what === 'supplements' || !(is || live) ? [] : said.what === 'sleep' ? [said.from, said.to] : [said.value]
+  const aim = face === 'sleep' || face === 'supplements' ? null : habits.aimOn(face, day)
   useLayoutEffect(() => {
-    machine.current!.show({
-      night, wait, usual: usual && usual.nights >= 4 ? usual : null, weight: heavy, waitWeight, unit, before, aimWeight: habits.aimOn('weight', day),
-      ml, holds, usualMl: live ? offers.water : null, aimMl: thirst, steps: walked, usualSteps: live ? offers.steps : null,
-    })
+    const scene: Scene = {
+      said, turn, hands: hands.map((h) => shareOf(h, turn)), marks: marksOf(face, said.what === 'weight' ? said.value : 0, unit),
+      aim: aim === null || (said.what === 'weight' && Math.abs(aim - said.value) > turn / 2) ? null : shareOf(aim, turn),
+      usual: face === 'sleep' && night && usual && usual.nights >= 4 ? [shareOf(usual.from, turn), shareOf(usual.to, turn)] : null,
+    }
+    ring.current!.show(scene)
   })
 
-  const grab = (e: React.PointerEvent, what: NonNullable<typeof held>, move: (at: { x: number; y: number }, by: { x: number; y: number }) => void, end: (moved: boolean, off: boolean) => void, look: string) => {
-    if (e.button || !live) return null
+  const fits = (n: Night) => n.to - n.from >= 60 && n.to - n.from <= ROUND && n.to >= 240 && n.to <= latest && n.from >= -360
+  const where = (h: { x: number; y: number }) => shareAt(center, h.x, h.y)
+  /** Takes hold of a hand, or of the whole night, and turns it. Without `part` it is the nearest, and a press alone goes there where a number is only counted. */
+  const grab = (e: React.PointerEvent, part?: 0 | 1) => {
+    if (e.button || !live || face === 'supplements') return
     e.stopPropagation()
+    const what = face
+    habits.setFace(what)
+    let [last, sum] = [0, 0]
+    const step = (h: { x: number; y: number }) => { const a = where(h); sum += turned(last, a); last = a; return sum * turn }
+    const near = (i: number) => Math.abs(turned(shareOf(hands[i], turn), last))
+    let [move, end]: [(by: number) => void, (moved: boolean, off: boolean) => void] = [() => {}, () => {}]
+    let which = part ?? 0
+    const start = () => {
+      if (what === 'sleep') {
+        const inside = part === undefined && night && turned(shareOf(night.from, turn) + (night.to - night.from) / turn / 2, last) ** 2 < ((night.to - night.from) / turn / 2) ** 2 && Math.min(near(0), near(1)) > 0.05
+        which = part ?? (near(1) < near(0) ? 1 : 0)
+        const was = shownNight
+        const long = was.to - was.from
+        let now: Night | null = null
+        move = (by) => {
+          by = Math.round(by / SNAPS.sleep) * SNAPS.sleep
+          const from = inside ? clamp(was.from + by, Math.max(-360, 240 - long), latest - long) : which ? was.from : clamp(was.from + by, Math.max(-360, was.to - ROUND), was.to - 60)
+          const to = inside ? from + long : which ? clamp(was.to + by, Math.max(240, was.from + 60), Math.min(latest, was.from + ROUND)) : was.to
+          if (to <= from || (!now && from === was.from && to === was.to)) return
+          now = { from, to }
+          habits.rest(now, { done: false })
+        }
+        end = (_, off) => { if (now) habits.rest(off ? night : now) }
+        ring.current!.hold(inside ? null : which)
+        return
+      }
+      const was = what === 'weight' ? (heavy ?? waitWeight) : number[what] || offers[what] || 0
+      const [least, most] = what === 'weight' ? LIMITS.weight[unit] : [0, LIMITS[what]]
+      const snap = SNAPS[what]
+      const set = (v: number | null, done: boolean) => (what === 'weight' ? habits.weigh(v, { done }) : habits.put(what, v ?? 0, { done }))
+      let now: number | null = null
+      // Only a number that was turned counts: a press on the ring never makes up a weight.
+      move = (by) => { const v = clamp(Math.round((was + by) / snap) * snap, least, most); if (now === null && Math.abs(v - was) < snap / 2) return; now = v; set(v, false) }
+      end = (moved, off) => {
+        if (now !== null) return set(off ? (what === 'weight' ? heavy : number[what]) : now, true)
+        if (moved || off || part !== undefined || what === 'weight') return
+        const to = pressedOn(last, number[what], turn, snap * 5)
+        if (to) set(Math.min(to, most), true)
+      }
+      ring.current!.hold(0)
+    }
     setHeld(what)
     ;(e.currentTarget as HTMLElement).focus?.({ preventScroll: true })
-    return follow(e, k, field.current!, { move, end: (moved, off) => { setHeld(null); end(moved, off) } }, look)
+    last = where(follow(e, k, field.current!, {
+      move: (h) => move(step(h)),
+      end: (moved, off) => { setHeld(null); ring.current?.hold(null); ring.current?.point(null); end(moved, off) },
+    }))
+    start()
   }
-
-  // The night.
-  const fits = (n: Night) => n.to - n.from >= 60 && n.to - n.from <= ROUND && n.to >= 240 && n.to <= latest && n.from >= -360
-  const turn = (e: React.PointerEvent, part: 'from' | 'to' | 'all') => {
-    const was = shownNight
-    let now: Night | null = null
-    let [last, sum] = [0, 0]
-    const start = grab(e, 'night', (at) => {
-      const m = minuteAt(p.clock, at.x, at.y)
-      sum += turned(last, m, 720)
-      last = m
-      const by = Math.round(sum / SNAP) * SNAP
-      const long = was.to - was.from
-      const next: Night = part === 'all' ? { from: clamp(was.from + by, Math.max(-360, 240 - long), latest - long), to: 0 } : part === 'from' ? { from: clamp(was.from + by, Math.max(-360, was.to - ROUND), was.to - 60), to: was.to } : { from: was.from, to: clamp(was.to + by, Math.max(240, was.from + 60), Math.min(latest, was.from + ROUND)) }
-      if (part === 'all') next.to = next.from + long
-      if (next.to <= next.from) return
-      now = next
-      habits.rest(now, { done: false })
-    }, (_, off) => { if (now) habits.rest(off ? night : now) }, 'grabbing')
-    if (start) last = minuteAt(p.clock, start.x, start.y)
-  }
-  const nudge = (e: React.KeyboardEvent, part: 'from' | 'to') => {
-    const by = { ArrowLeft: -QUARTER, ArrowRight: QUARTER, ArrowDown: -60, ArrowUp: 60 }[e.key]
+  const nudge = (e: React.KeyboardEvent, i: number) => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]
     if (!by || !live) return
     e.preventDefault()
     e.stopPropagation()
-    const next = { from: shownNight.from, to: shownNight.to, [part]: shownNight[part] + by }
-    if (fits(next)) habits.rest(next)
+    habits.setFace(face)
+    const far = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+    if (face === 'sleep') { const n = { ...shownNight }; n[i ? 'to' : 'from'] += by * (far ? 60 : 15); if (fits(n)) habits.rest(n) }
+    else if (face === 'weight') habits.weigh((heavy ?? waitWeight) + by * (far ? 1 : 0.1))
+    else if (face !== 'supplements') habits.put(face, (number[face] || offers[face] || 0) + by * (face === 'water' ? (far ? 250 : 50) : far ? 1000 : 100))
   }
-  const ring = ringOf(p.clock)
-  const arc = (() => {
-    const [x0, y0] = spotOn(p.clock, shownNight.from, ring)
-    const long = Math.min(719, shownNight.to - shownNight.from)
-    const [x1, y1] = spotOn(p.clock, shownNight.from + long, ring)
-    return `M${x0} ${y0}A${ring} ${ring} 0 ${long > 360 ? 1 : 0} 1 ${x1} ${y1}`
-  })()
-
-  // The scale. It runs on a little when you flick it.
-  const spin = (e: React.PointerEvent) => {
-    const was = heavy ?? waitWeight
-    let now = was
-    let turnedIt = false
-    let [speed, x, t] = [0, e.clientX, e.timeStamp]
-    const seen = (ev: PointerEvent) => { const d = Math.max(1, ev.timeStamp - t); speed = speed * 0.5 + ((ev.clientX - x) / k / d) * 0.5; x = ev.clientX; t = ev.timeStamp }
-    window.addEventListener('pointermove', seen)
-    const started = grab(e, 'weight', (_, by) => { if (!(turnedIt ||= Math.abs(by.x) > 4)) return; now = Math.round((was - by.x / wideOf(unit)) * 10) / 10; habits.weigh(now, { done: false }) }, (_, off) => {
-      window.removeEventListener('pointermove', seen)
-      if (!turnedIt) return
-      if (off) return habits.weigh(heavy)
-      const on = performance.now() - t > 80 ? 0 : clamp(speed * (unit === 'kg' ? 0.7 : 1.5), unit === 'kg' ? -2.5 : -5, unit === 'kg' ? 2.5 : 5)
-      habits.weigh(Math.round((now - (Math.abs(on) < 0.25 ? 0 : on)) * 10) / 10)
-    }, 'widening')
-    if (!started) window.removeEventListener('pointermove', seen)
+  const press = (id: string) => {
+    const s = pills.find((x) => x.id === id)
+    if (!live || !s) return
+    habits.setFace('supplements')
+    if (changing) { if (s.own) { setChanging(false); habits.edit(list.find((x) => x.id === id)!) } } else habits.mark([{ id, date: on }], !taken?.has(id))
+  }
+  /** Which part of what you take the pointer is over. */
+  const partAt = (e: React.PointerEvent | React.MouseEvent) => { const r = field.current!.getBoundingClientRect(); return pills[Math.min(pills.length - 1, Math.floor(where({ x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }) * pills.length))] }
+  const hover = (e: React.PointerEvent) => {
+    if (held || e.pointerType === 'touch' || !live) return
+    const r = field.current!.getBoundingClientRect()
+    if (face === 'supplements') return setOver(partAt(e)?.id ?? null)
+    ring.current!.point(where({ x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }))
+  }
+  const turnTo = (what: Ask) => {
+    if (habits.hand) habits.setHand(null)
+    habits.setFace(what)
+    if (shows.some((s) => s.id === what)) habits.setShow(what as (typeof shows)[number]['id'])
   }
 
-  // The water. What you take hold of is the level, wherever you press.
-  const pull = (e: React.PointerEvent) => {
-    const was = ml || (live && offers.water) || 0
-    let now = ml
-    let last = { x: 0, y: 0 }
-    const start = grab(e, 'water', (at, by) => {
-      now = clamp(Math.round((was - (by.y / (p.tank.height * 0.94)) * holds) / 50) * 50, 0, holds)
-      machine.current?.stir((at.x - p.tank.left) / p.tank.width, (at.x - last.x) * 5 + (at.y - last.y) * 2)
-      last = at
-      habits.put('water', now, { done: false })
-    }, (moved, off) => { setFrozen(null); if (moved) habits.put('water', off ? ml : now) }, 'stretching')
-    if (start) { last = start; setFrozen(holds) }
+  const nightWords = (n: Night) => longText(n.to - n.from)
+  const line = (what: Ask): { value: number | null; text: (v: number) => string; shown: string | null } => {
+    if (what === 'sleep') return { value: night ? night.to - night.from : null, text: (v) => longText(Math.round(v)), shown: offers.sleep && nightWords(offers.sleep) }
+    if (what === 'weight') return { value: heavy, text: (v) => `${weightText(v)} ${unit}`, shown: offers.weight === null ? null : `${weightText(offers.weight)} ${unit}` }
+    if (what === 'water') return { value: number.water || null, text: (v) => mlText(held ? v : Math.round(v / 10) * 10), shown: offers.water === null ? null : mlText(offers.water) }
+    if (what === 'steps') return { value: number.steps || null, text: (v) => Math.round(v).toLocaleString(), shown: offers.steps === null ? null : offers.steps.toLocaleString() }
+    return { value: pills.length ? taken?.size ?? 0 : null, text: (v) => `${Math.round(v)} of ${Math.max(taken?.size ?? 0, habits.listed(day))}`, shown: null }
   }
-
-  // The steps.
-  const wind = (e: React.PointerEvent) => {
-    const at = (h: { x: number; y: number }) => (Math.atan2(h.y - p.wheel.y, h.x - p.wheel.x) / (2 * Math.PI)) * TURN_STEPS
-    const was = walked || (live && offers.steps) || 0
-    let now = walked
-    let [last, sum] = [0, 0]
-    const start = grab(e, 'steps', (h) => {
-      const a = at(h)
-      sum += turned(last, a, TURN_STEPS)
-      last = a
-      now = Math.max(0, Math.round((was + sum) / 100) * 100)
-      habits.put('steps', now, { done: false })
-    }, (moved, off) => { if (moved) habits.put('steps', off ? walked : now) }, 'grabbing')
-    if (start) last = at(start)
-  }
-  const keys = (does: (by: 1 | -1, far: boolean) => void) => (e: React.KeyboardEvent) => {
-    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key] as 1 | -1 | undefined
-    if (!by || !live) return
-    e.preventDefault()
-    e.stopPropagation()
-    does(by, e.key === 'ArrowUp' || e.key === 'ArrowDown')
+  const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => addDays(habits.today, i - DAYS + 1 - habits.back)), [habits.today, habits.back])
+  const valueOn = (what: Ask, date: string) => {
+    if (what === 'sleep') { const n = habits.slept(date); return n && n.to - n.from }
+    if (what === 'weight') return habits.weighed.has(date) || date === on ? habits.heavy(date) : null
+    return (what === 'supplements' ? dosesBy.get(date)?.size : habits.amount(what, date)) || null
   }
   const tab = live ? 0 : -1
-  const box = (b: { left: number; top: number; width: number; height?: number }) => ({ left: b.left, top: b.top, width: b.width, height: b.height })
-  const tall = spots.length ? daysBetween(spots[0].date, habits.today) + 1 : 0
-  return (
+  const deg = 360 / Math.max(1, pills.length)
+  const round = !small && pills.length <= 5
+  const open = habits.untaken(on).length
+  const grip = small ? 56 : 46
+  const pillButton = (s: (typeof pills)[number], style?: CSSProperties) => {
+    const had = !!taken?.has(s.id)
+    const amount = amountText(s)
+    return (
+      <button
+        key={s.id} type="button" className="ring-pill" data-pill={s.id} data-round={style ? '' : undefined} data-over={over === s.id || undefined} aria-pressed={changing ? undefined : had} disabled={!live || (changing && !s.own)} style={style}
+        title={amount ? `${s.name}, ${amount}` : s.name} aria-label={changing ? `Change ${s.name}` : `${s.name}${amount ? `, ${amount}` : ''}${had ? ', taken' : ''}`} {...still} onPointerEnter={() => setOver(s.id)} onPointerLeave={() => setOver(null)} onClick={() => press(s.id)}
+      ><b>{s.name}</b>{amount && (round || small) && <small>{amount}</small>}</button>
+    )
+  }
+  const own = live && pills.length > 0 && (
     <>
-    <div ref={field} className="console" data-small={small || undefined} data-held={held ?? undefined} data-live={live || undefined} style={{ width: p.w, height: p.h, '--tank': `${p.tank.height}px`, '--odo': `${p.odo.height}px` } as CSSProperties}>
-      <svg ref={art} className="console-art" width={p.w} height={p.h} viewBox={`0 0 ${p.w} ${p.h}`} aria-hidden="true" />
+      {!small && open > 1 && !changing && <button type="button" className="ring-act" data-took-all {...still} onClick={() => { habits.setFace('supplements'); habits.tookAll() }}>Took all</button>}
+      <button type="button" className="ring-act" aria-pressed={changing} {...still} onClick={() => setChanging(!changing)}>{changing ? 'Done' : 'Change the list'}</button>
+      <button type="button" className="ring-act" {...still} onClick={() => habits.edit(null)}>Add one</button>
+    </>
+  )
+  const figure = (what: Num) => {
+    const props = { habits, held: held === what, walk: true }
+    if (what === 'sleep') return <SleepFigure {...props} />
+    if (what === 'weight') return <WeightFigure {...props}>{live && heavy === null && <span className="times">{spots.length ? 'turn it, or type it' : small ? 'tap and type it' : 'click and type it'}</span>}</WeightFigure>
+    if (what === 'water') return <WaterFigure {...props} />
+    return <StepsFigure {...props}>{number.steps > 0 ? <span className="times">about {kmText(kmOf(number.steps))} km</span> : live && <button type="button" className="pour" aria-label="Add 1,000 steps" {...still} onClick={() => { habits.setFace('steps'); habits.put('steps', 1000) }}>+1,000</button>}</StepsFigure>
+  }
+  const tall = spots.length ? daysBetween(spots[0].date, habits.today) + 1 : 0
+  const nothing = live && !is
+  const foot =
+    face === 'sleep' ? <span>{steadyText(usual) ?? (nothing ? 'Turn the moon and the sun, or type 1 to 9.' : '')}</span>
+      : face === 'weight' ? (
+        <>
+          <span>{usuals4.weight ? `${usualText(usuals4.weight, weightText, true)} ${unit}` : nothing && !spots.length ? 'Once it is there, the next ones are a small turn away.' : ''}<Target habits={habits} what="weight" /></span>
+          <Trend habits={habits} width={small ? 150 : 170} />
+          {tall > 28 && (
+            <span className="switch small" role="group" aria-label="How far back">
+              <Thumb at={String(habits.span)} />
+              {spans.filter((_, i) => !i || tall > spans[i - 1].days).map((s) => <button key={s.days} type="button" aria-pressed={habits.span === s.days} {...still} onClick={() => habits.setSpan(s.days)}>{s.name}</button>)}
+            </span>
+          )}
+        </>
+      )
+        : face === 'supplements' ? (pills.length ? <>{small && <div className="ring-pills">{pills.map((s) => pillButton(s))}</div>}{own}</> : live && <button type="button" className="ring-act" {...still} onClick={() => habits.edit(null)}>What do you take? Add the first one</button>)
+          : <><span>{usualText(usuals4[face], face === 'water' ? mlText : (n) => n.toLocaleString(), true) ?? (nothing ? (face === 'water' ? 'Turn it, or pour.' : 'Turn it, or type what your phone says.') : '')}<Target habits={habits} what={face} /></span>{face === 'steps' && count}</>
 
-      <section aria-label="Sleep" className="console-sleep" style={{ left: p.clock.x - p.clock.r * 0.6, top: p.clock.y - 46, width: p.clock.r * 1.2 }}>
-        <SleepFigure habits={habits} held={held === 'night'} walk />
-      </section>
-      <svg className="console-arc" width={p.w} height={p.h} aria-hidden="true">{live && night && <path d={arc} strokeWidth={p.clock.r * THICK} onPointerDown={(e) => turn(e, 'all')} />}</svg>
-      {live && (['from', 'to'] as const).map((part) => {
-        const [x, y] = spotOn(p.clock, shownNight[part], ring)
+  return (
+    <div ref={field} className="console" data-small={small || undefined} data-face={face} data-held={held ?? undefined} data-live={live || undefined} style={small ? { width: p.w, paddingTop: p.foot.top } : { width: p.w, height: p.h }}>
+      <canvas ref={canvas} className="ring" aria-hidden="true" style={{ left: p.ring.left, top: p.ring.top, width: size, height: size }} />
+      {(live || face !== 'supplements') && (
+        <svg className="ring-band" width={p.w} height={p.h} aria-hidden="true">
+          {live && <circle cx={center.x} cy={center.y} r={at.edge - 14 * sizeOf(size)} strokeWidth={58 * sizeOf(size)} data-press={face === 'supplements' || undefined} onPointerMove={hover} onPointerLeave={() => { if (!held) ring.current?.point(null); setOver(null) }} onPointerDown={(e) => grab(e)} onClick={(e) => { if (face === 'supplements' && pills.length) press(partAt(e).id) }} />}
+        </svg>
+      )}
+      {live && hands.map((h, i) => {
+        const [x, y] = spotOn(center, shareOf(h, turn), at.hand)
+        const [name, least, most, text] = face === 'sleep' ? [i ? 'Up' : 'To bed', -360, latest, atText(h)] : face === 'weight' ? ['Weight', ...LIMITS.weight[unit], `${weightText(h)} ${unit}`] as const : [NAMES[face], 0, LIMITS[face as 'water' | 'steps'], face === 'water' ? mlText(h) : `${h.toLocaleString()} steps`] as const
         return (
           <span
-            key={part} className="console-hand" data-waits={!night || undefined} role="slider" tabIndex={tab} data-arrows aria-label={part === 'from' ? 'To bed' : 'Up'} aria-valuemin={-360} aria-valuemax={latest} aria-valuenow={shownNight[part]} aria-valuetext={`${atText(shownNight[part])}${night ? '' : ', not written down yet'}`}
-            style={{ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }} onPointerDown={(e) => turn(e, part)} onKeyDown={(e) => nudge(e, part)}
-          >{part === 'from' ? <Moon /> : <Sun />}</span>
+            key={`${face}${i}`} className="ring-hand" role="slider" tabIndex={tab} data-arrows aria-label={name} aria-valuemin={least} aria-valuemax={most} aria-valuenow={h} aria-valuetext={is ? text : `${text}, not written down yet`}
+            style={{ width: grip, height: grip, margin: -grip / 2, transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)` }} onPointerEnter={() => { if (!held) ring.current?.point(shareOf(h, turn)) }} onPointerLeave={() => { if (!held) ring.current?.point(null) }} onPointerDown={(e) => grab(e, i as 0 | 1)} onKeyDown={(e) => nudge(e, i)}
+          />
         )
       })}
-      {p.clock.y + p.clock.r + 24 < p.h && <p className="console-note mid" style={{ left: p.clock.x - p.clock.r, top: p.clock.y + p.clock.r + 12, width: p.clock.r * 2 }}>{steadyText(usual) ?? (live && !night ? 'Turn the moon and the sun, or type 1 to 9.' : '')}</p>}
-
-      <section aria-label="Weight" style={{ left: p.drum.left, top: p.drum.top - HEADING, width: p.drum.width }}>
-        <WeightFigure habits={habits} held={held === 'weight'} walk corner={<Target habits={habits} what="weight" />}>
-          {!small && <Trend habits={habits} width={Math.min(250, p.drum.width - 190)} />}
-        </WeightFigure>
-      </section>
-      <div
-        className="console-drum" role="slider" tabIndex={tab} data-arrows aria-label="Weight" aria-valuemin={0} aria-valuemax={unit === 'kg' ? 400 : 880} aria-valuenow={heavy ?? waitWeight} aria-valuetext={heavy === null ? 'not written down yet' : `${weightText(heavy)} ${unit}`}
-        style={box(p.drum)} onPointerDown={spin} onKeyDown={keys((by, far) => habits.weigh((heavy ?? waitWeight) + by * (far ? 1 : 0.1)))}
-      />
-      <p className="console-note" style={{ left: p.drum.left, top: p.drum.top + p.drum.height + 9, width: p.drum.width }}>
-        <span>{usuals4.weight ? `${usualText(usuals4.weight, weightText)} ${unit}` : live && heavy === null ? 'Flick the drum, or click the number and type it.' : ''}</span>
-        {!small && tall > 28 && (
-          <span className="switch small" role="group" aria-label="How far back">
-            <Thumb at={String(habits.span)} />
-            {spans.filter((_, i) => !i || tall > spans[i - 1].days).map((s) => <button key={s.days} type="button" aria-pressed={habits.span === s.days} {...still} onClick={() => habits.setSpan(s.days)}>{s.name}</button>)}
-          </span>
+      <section key={face} className="ring-mid" aria-label={NAMES[face]} style={{ left: center.x - size * 0.26, top: center.y - size * 0.2, width: size * 0.52, height: size * 0.4, '--big': `${Math.round(clamp(size * 0.128, 40, 72))}px` } as CSSProperties}>
+        {face !== 'supplements' ? figure(face) : (
+          <div className="figure-line">
+            <h2>{NAMES.supplements}</h2>
+            <span className="big" data-none={!pills.length || undefined}>{pills.length ? <Roll value={taken?.size ?? 0} text={line('supplements').text} /> : '–'}</span>
+            {small && live && open > 1 && !changing ? <button type="button" className="pour" data-took-all {...still} onClick={() => { habits.setFace('supplements'); habits.tookAll() }}>Took all</button> : changing ? <span className="times">press one to change it</span> : null}
+            {!small && !round && <div className="ring-pills">{pills.map((s) => pillButton(s))}</div>}
+          </div>
         )}
-      </p>
-
-      <section aria-label="Water" style={{ left: p.tank.left, top: p.tank.top - HEADING, width: p.tank.width }}><WaterFigure habits={habits} held={held === 'water'} walk corner={<Target habits={habits} what="water" />} /></section>
-      <div
-        className="console-tank" role="slider" tabIndex={tab} data-arrows aria-label="Water" aria-valuemin={0} aria-valuemax={holds} aria-valuenow={ml} aria-valuetext={mlText(ml)}
-        // On a phone only what is around the level is pulled, so that the page still scrolls under your thumb.
-        style={small ? { ...box(p.tank), top: clamp(p.tank.top + p.tank.height * (1 - 0.94 * ((ml || offers.water || 0) / holds)) - 46, p.tank.top, p.tank.top + p.tank.height - 92), height: 92 } : box(p.tank)}
-        onPointerDown={pull} onKeyDown={keys((by, far) => { machine.current?.stir(0.3, 40); habits.put('water', ml + by * (far ? 250 : 50)) })}
-      />
-      <p className="console-note" style={{ left: p.tank.left, top: p.tank.top + p.tank.height + 9, width: p.tank.width }}><span>{usualText(usuals4.water, mlText, true) ?? (live && !ml ? 'Pull it up, or pour.' : '')}</span></p>
-
-      <section aria-label="Steps" className="console-steps" style={{ left: p.odo.left, top: p.odo.top - HEADING, width: p.odo.width, height: HEADING + p.odo.height }}>
-        <StepsFigure habits={habits} held={held === 'steps'} walk corner={<Target habits={habits} what="steps" />}><span className="times">{walked > 0 ? `about ${kmText(kmOf(walked))} km` : live ? offers.steps ? 'your usual, faint' : 'wind the wheel' : ''}</span></StepsFigure>
       </section>
-      <div
-        className="console-wheel" role="slider" tabIndex={tab} data-arrows aria-label="Steps" aria-valuemin={0} aria-valuemax={200000} aria-valuenow={walked} aria-valuetext={walked ? `${walked.toLocaleString()} steps` : 'nothing yet'}
-        style={{ left: p.wheel.x - p.wheel.r, top: p.wheel.y - p.wheel.r, width: p.wheel.r * 2, height: p.wheel.r * 2 }} onPointerDown={wind} onKeyDown={keys((by, far) => habits.put('steps', (walked || offers.steps || 0) + by * (far ? 1000 : 100)))}
-      />
-      <p className="console-note" style={{ left: p.odo.left, top: p.tank.top + p.tank.height + 9, width: p.odo.width }}>{count ?? <span>{usualText(usuals4.steps, (n) => n.toLocaleString(), true) ?? ''}</span>}</p>
+      {face === 'supplements' && round && pills.map((s, i) => { const [x, y] = spotOn(center, (i + 0.5) * deg / 360, at.edge - size * 0.172); return pillButton(s, { left: x, top: y }) })}
+
+      <div className="ring-rows" role="group" aria-label="What the ring is" data-arrows style={{ ...(small ? {} : { left: p.rows.left, top: p.rows.top }), width: p.rows.width, '--row': `${p.row}px`, '--at': PARTS.indexOf(face) } as CSSProperties}>
+        <i className="ring-rail" data-wet={face === 'water' || undefined} />
+        {PARTS.map((what) => {
+          const { value, text, shown } = line(what)
+          const words = value !== null ? text(value) : live && shown ? `usually ${shown}` : 'nothing yet'
+          return (
+            <div key={what} className="ring-row" data-is={what} data-now={what === face || undefined}>
+              <button
+                type="button" aria-pressed={what === face} aria-label={`${NAMES[what]}: ${words}`} {...still} onClick={() => turnTo(what)}
+                onKeyDown={(e) => {
+                  const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]
+                  const to = by && PARTS[PARTS.indexOf(what) + by]
+                  if (!to) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  turnTo(to)
+                  field.current!.querySelector<HTMLElement>(`[data-is='${to}'] > button`)?.focus({ preventScroll: true })
+                }}
+              >
+                <small>{NAMES[what]}</small>
+                <b data-shown={(value === null && live && !!shown) || undefined} data-none={(value === null && !(live && shown)) || undefined}>{value === null ? live && shown ? `~${shown}` : '–' : held === what ? text(value) : <Roll value={value} text={text} />}</b>
+              </button>
+              <Weeks4 what={what} values={days.map((d) => valueOn(what, d))} day={days.indexOf(day)} width={Math.round(p.rows.width * 0.46)} height={Math.round(p.row * 0.56)} k={k} awake={what === face} onDay={small || what !== face ? null : (i, done) => { if (done && i !== null) { habits.setHovered(null); habits.choose(days[i]) } else habits.setHovered(i === null ? null : days[i]) }} onPick={() => turnTo(what)} />
+            </div>
+          )
+        })}
+      </div>
+      <div className="ring-foot" style={{ ...(small ? {} : { left: p.foot.left, top: p.foot.top }), width: p.foot.width, minHeight: p.foot.height }}>{foot}</div>
+      {live && habits.editing && <div className="ring-editor" style={small ? undefined : { left: p.foot.left, bottom: p.h - p.foot.top + 4, width: p.foot.width }}><Editor habits={habits} /></div>}
     </div>
-    <PillStrip key={on} habits={habits} place={p.strip} taken={dosesBy.get(day)} />
-    </>
+  )
+}
+
+/** The last four weeks of one line. On the line that is in the ring they stand up under your hand, and the whole page shows that day. */
+function Weeks4({ what, values, day, width, height, k, awake, onDay, onPick }: { what: Ask; values: (number | null)[]; day: number; width: number; height: number; k: number; awake: boolean; onDay: ((i: number | null, done: boolean) => void) | null; onPick: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const drawn = useDrawn(canvas, (c) => new Strokes(c), width, height, k)
+  useLayoutEffect(() => drawn.current!.show(heightsOf(values, what), day, what === 'water', awake))
+  const x = (e: React.PointerEvent | React.MouseEvent) => { const r = canvas.current!.getBoundingClientRect(); return ((e.clientX - r.left) / (r.width || 1)) * width }
+  const last = useRef<number | null>(null)
+  const leave = () => { drawn.current?.point(null); if (last.current !== null) { last.current = null; onDay?.(null, false) } }
+  return (
+    <canvas
+      ref={canvas} className="ring-weeks" aria-hidden="true" style={{ width, height }} data-awake={!!onDay || undefined}
+      onPointerMove={(e) => { if (e.pointerType === 'touch') return; drawn.current!.point(x(e)); if (!onDay) return; const i = drawn.current!.at(x(e)); if (i !== last.current) { last.current = i; onDay(i, false) } }}
+      onPointerLeave={leave} onClick={(e) => { if (!onDay) return onPick(); const i = drawn.current!.at(x(e)); last.current = null; onDay(i, true) }}
+    />
   )
 }
 
@@ -240,7 +343,7 @@ function Trend({ habits, width }: { habits: Habits; width: number }) {
   const words = at ? `${dayText(at.date, today)}, ${weightText(at.is)}` : `${Math.abs(change) < 0.05 ? 'As' : `${weightText(Math.abs(change))} ${unit} ${change < 0 ? 'less' : 'more'} than`} ${known[0].i ? 'at your first' : `${Math.round(span / 7)} weeks ago`}`
   const from = (e: React.PointerEvent | React.MouseEvent) => { const r = e.currentTarget.getBoundingClientRect(); return clamp(Math.round(((e.clientX - r.left) / r.width) * 40), 0, 40) }
   return (
-    <button type="button" className="console-trend" aria-label={`Your line: ${words}`} {...still} onPointerMove={(e) => setOver(from(e))} onPointerLeave={() => setOver(null)} onClick={(e) => e.detail && at && habits.look(at.date)}>
+    <button type="button" className="ring-trend" aria-label={`Your line: ${words}`} {...still} onPointerMove={(e) => setOver(from(e))} onPointerLeave={() => setOver(null)} onClick={(e) => e.detail && at && habits.look(at.date)}>
       <small>{words}</small>
       <svg width={width} height={height} aria-hidden="true">
         <path d={known.map((p, n) => `${n ? 'L' : 'M'}${x(p.i).toFixed(1)} ${y(p.is).toFixed(1)}`).join('')} />
@@ -249,5 +352,3 @@ function Trend({ habits, width }: { habits: Habits; width: number }) {
     </button>
   )
 }
-const Moon = () => <svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true"><path d="M3.200 -8.500A9 9 0 1 0 8.500 4.200A7.600 7.600 0 0 1 3.200 -8.500Z" /></svg>
-const Sun = () => <svg width="24" height="24" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="4.400" /><path className="rays" d={Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4; return `M${(Math.cos(a) * 7.4).toFixed(1)} ${(Math.sin(a) * 7.4).toFixed(1)}L${(Math.cos(a) * 10.6).toFixed(1)} ${(Math.sin(a) * 10.6).toFixed(1)}` }).join('')} /></svg>

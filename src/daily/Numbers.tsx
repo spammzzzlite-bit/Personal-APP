@@ -92,9 +92,9 @@ export function StepsFigure({ habits, held = false, walk, corner, children }: Nu
   const say = (n: number) => n.toLocaleString()
   return (
     <Figure
-      name="Steps" value={walked || null} text={(v) => `${Math.round(v).toLocaleString()}${walk ? ' steps' : ''}`} held={held} live={live(habits)} typed={walked ? say(walked) : ''} hint="6,000" keys="numeric"
+      name="Steps" value={walked || null} text={(v) => Math.round(v).toLocaleString()} held={held} live={live(habits)} typed={walked ? say(walked) : ''} hint="6,000" keys="numeric"
       read={read} onSet={(v) => habits.put('steps', v)} onDrop={walked ? () => habits.put('steps', 0) : undefined} corner={corner}
-      {...walking<number>(habits, 'steps', walk, offer, say, (v) => v)} shown={!walked && offer !== null ? `~${say(offer)} steps` : undefined}
+      {...walking<number>(habits, 'steps', walk, offer, say, (v) => v)} shown={!walked && offer !== null ? `~${say(offer)}` : undefined}
       step={(t, way, far) => { const r = read(t); return r && say(Math.max(0, r.is + way * STEPS_BY.steps[far ? 1 : 0])) }}
     >{children}</Figure>
   )

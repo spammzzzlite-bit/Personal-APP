@@ -318,7 +318,7 @@ export function themeAt(hour: number): Record<string, string> {
   out.now = css(isDark(hour) ? METAL.mark[1] : [0.555, 0.205, 32])
   out['on-now'] = css(isDark(hour) ? [0.16, 0.02, 38] : [0.995, 0.004, 60])
   out.water = dailyAt(hour).light
-  out['water-deep'] = dailyAt(hour).deep
+  out['water-ink'] = dailyAt(hour).line
   out['pill-pale'] = dailyAt(hour).pale
   return out
 }

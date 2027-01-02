@@ -1,5 +1,16 @@
 # Progress
 
+## Daily as one dial, 2 January 2027
+
+He found the weight, water, steps and pills of the console "ai slop & clumsy", and picked "One dial" from two redraws. It replaces the console. On a branch until he says yes to `main`.
+
+| Part | State |
+| --- | --- |
+| The ring and its five lines, laptop and phone, day and night, empty and full | Done. Everything turned, pressed, typed and taken back by script on the real pages, looked at in pictures |
+| Going from one thing to the next with `Enter` and `Tab`, a past day, more than five supplements, targets | Done the same way |
+
+Not tried: how it moves under a real finger or mouse.
+
 ## Daily as a console, 1 January 2027
 
 He asked for a Daily that feels like a niche product you pay for, and picked "Console" from five clickable drafts. On `main` since 1 January 2027, evening, on his yes.

@@ -13,11 +13,11 @@ import { useMayCount } from './shell'
 import { Strip } from './Strip'
 import { pageWidth } from './touch'
 
-/** Daily in a narrow window: the same console, its controls one under the other. Only what you turn or pull holds the page still, the rest scrolls. */
+/** Daily in a narrow window: the same dial, its lines under it. Only the hands of the ring hold the page still, the rest scrolls. */
 export function SmallDaily({ world: { daily: habits } }: { world: World }) {
   const bars = useDailyBars(plainStage(), habits)
   const width = pageWidth() - 32
-  const places = useMemo(() => ({ ...slimConsole(width), w: width }), [width])
+  const places = useMemo(() => slimConsole(width), [width])
   const askToCount = useMayCount()
   return (
     <div className="s-page headline desk-words s-daily">

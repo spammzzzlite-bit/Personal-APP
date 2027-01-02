@@ -125,7 +125,7 @@ export function Below({ habits, brief }: { habits: Habits; /** On a small window
   const field = hand === ask
   return (
     <>
-      {!brief && <p>{text ? 'Or everything of today in one line.' : field ? (trying ? 'Enter keeps it.' : 'Type it, or up and down from your usual.') : ask === 'supplements' ? 'Or click the ones you took.' : ask === 'sleep' && !says ? 'Just type the hours.' : ask === 'sleep' ? 'The dashes are your usual night. Turn it, or write 1 to 9.' : ask === 'weight' ? 'Type it, or flick the drum. The dashes are only where your line is.' : 'Type it, or pull it. The dashes are only your usual.'}</p>}
+      {!brief && <p>{text ? 'Or everything of today in one line.' : field ? (trying ? 'Enter keeps it.' : 'Type it, or up and down from your usual.') : ask === 'supplements' ? 'Or press the ones you took.' : ask === 'sleep' && !says ? 'Just type the hours.' : ask === 'sleep' ? 'The dashes are your usual night. Turn the moon and the sun, or write 1 to 9.' : ask === 'weight' ? 'Type it, or turn the ring. It waits where your line is.' : 'Type it, or turn the ring. The dashes are only your usual.'}</p>}
       <div className="acts asked">
         {says && !(field && trying) && <button type="button" className={ask === 'sleep' || ask === 'supplements' ? 'solid' : 'act'} {...still} onClick={habits.keepAsked}>{says}{!text && <kbd>Enter</kbd>}</button>}
         {usual && !field && <button type="button" className="act" {...still} onClick={habits.asUsual}>As usual, {usual}</button>}
@@ -139,7 +139,7 @@ const TRIES = ['slept 1 to 9', '72.4 kg', '6000 steps', '1.5 l water', 'push day
 /** Before anything was written down: lines to begin with. A click writes one, and nothing is saved yet. */
 export const First = ({ habits }: { habits: Habits }) => (
   <div className="daily-first empty-tries">
-    <p>Write one of these, or all of them. Everything beside it can also be turned, pulled and pressed.</p>
+    <p>Write one of these, or all of them. The ring beside it does the same: pick a line, then turn it.</p>
     {TRIES.map((t) => <button key={t} type="button" {...still} onClick={() => { habits.write(habits.text.trim() ? `${habits.text}, ${t}` : t); document.querySelector<HTMLElement>('[data-line]')?.focus({ preventScroll: true }) }}>{t}</button>)}
   </div>
 )

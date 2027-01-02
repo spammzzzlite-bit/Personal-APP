@@ -54,9 +54,9 @@ export const groups: Group[] = [
     [['a to z'], 'The whole day in one line'],
     [['Enter'], 'Does what the first button under the headline says, and goes on. A number you only see in dashes is never saved by it'],
     [['Tab'], 'From one number to the next, ready to type. ↑ ↓ step it'],
-    [['←', '→'], 'On the moon or the sun of the clock: 15 minutes. With ↑ ↓: an hour'],
-    [['↑', '↓'], 'On the drum of your weight: 1, with ← → 0.1. On the tank: 250 ml, with ← → 50 ml'],
-    [['←', '→'], 'On the wheel of your steps: 100. With ↑ ↓: 1,000'],
+    [['↑', '↓'], 'On the five lines: the ring becomes the next one'],
+    [['←', '→'], 'On a hand of the ring, a small step: 15 minutes, 0.1 of your weight, 50 ml, 100 steps'],
+    [['↑', '↓'], 'On a hand of the ring, a large one: an hour, 1, 250 ml, 1,000 steps'],
     [['Tab'], 'In Weeks: the next day. With Shift: the one before'],
   ] },
   { name: 'Wall', keys: [

@@ -85,6 +85,8 @@ export function useHabits() {
   const [editing, setEditing] = useState<Editing | null>(null)
   /** The part whose number is being typed, what its field says before it is saved, and what you said not now to. */
   const [hand, setHand] = useState<Ask | null>(null)
+  /** What the ring was turned to. Without it, it is what the page asks for. */
+  const [face, setFace] = useState<Ask | null>(null)
   const [trying, setTrying] = useState<{ what: Num; date: string; value: number | Night } | null>(null)
   const [later, setLater] = useState<ReadonlySet<string>>(new Set())
   /** The last thing that went in, so that it can answer. */
@@ -587,6 +589,7 @@ export function useHabits() {
     setHovered(null)
     setBack(0)
     setSaid(null)
+    setFace(null)
   }, [reset, setPinned, setHovered, setBack, setSaid])
   const look = useCallback((date: string) => setPinned(date >= today ? null : date), [today, setPinned])
   const choose = useCallback((date: string) => {
@@ -600,7 +603,8 @@ export function useHabits() {
   const goOn = useCallback((from: Ask | null, by: 1 | -1, kept: boolean): boolean => {
     const to = kept ? openFor(new Set([...has, from!])).find((a) => PARTS.indexOf(a) > PARTS.indexOf(from!)) ?? null : from ? PARTS[PARTS.indexOf(from) + by] ?? null : asks[0] ?? 'sleep'
     setHand(to === 'supplements' ? null : to)
-    if (to === 'supplements') setTimeout(() => (document.querySelector<HTMLElement>('[data-took-all]') ?? document.querySelector<HTMLElement>('.pill-take, .s-pill'))?.focus({ preventScroll: true }))
+    setFace(to ?? from)
+    if (to === 'supplements') setTimeout(() => (document.querySelector<HTMLElement>('[data-took-all]') ?? document.querySelector<HTMLElement>('.ring-pill, .s-pill'))?.focus({ preventScroll: true }))
     return !!to
   }, [openFor, has, asks])
   /** There was none of it, when the page asks for it: a bare Enter says that and never a number nobody measured. */
@@ -608,7 +612,7 @@ export function useHabits() {
   /** The answer of Enter, and on to the next question. Your usual night is kept roughly; what is measured or counted has to come from you. */
   const keepAsked = useCallback(() => {
     if (!ask) return
-    if (ask === 'supplements') return tookAll()
+    if (ask === 'supplements') { setFace(ask); return tookAll() }
     if (ask === 'sleep') { if (!offers.sleep) return setHand(ask); rest(offers.sleep) } else noneNow(ask)
     goOn(ask, 1, true)
   }, [ask, offers, rest, noneNow, tookAll, goOn])
@@ -618,7 +622,7 @@ export function useHabits() {
     put(ask, offers[ask]!)
     goOn(ask, 1, true)
   }, [ask, offers, put, goOn])
-  const notNow = useCallback(() => { if (ask) setLater((s) => new Set([...s, `${on} ${ask}`])); setHand(null) }, [ask, on])
+  const notNow = useCallback(() => { if (ask) setLater((s) => new Set([...s, `${on} ${ask}`])); setHand(null); setFace(null) }, [ask, on])
   /** Words typed where a number was asked for. */
   const intoLine = useCallback((words: string) => {
     setHand(null)
@@ -713,16 +717,16 @@ export function useHabits() {
   }, [list, dosesBy])
 
   return useMemo(() => ({
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, face, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     /** Meals Claude hasn't seen yet. */
     open: parts.filter((p) => p.is === 'meal' && !foodsOf(p)?.whole),
     dayName: weeks && !hovered && !pinned ? (back ? `4 weeks to ${dayText(addDays(today, -back), today)}` : 'The last 4 weeks') : day === today ? 'Today' : dayText(day, today),
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit, setWeeks, setSpan,
-    amount, put, counted, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing,
+    amount, put, counted, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setShow, setHovered, setBack, setEditing, setFace,
     choose, look, leave, undo, forget, key, toYesterday, setHand, attempt, goOn, keepAsked, noneNow, asUsual, notNow, intoLine,
   }), [
-    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, trying, has, uses, offers, usuals4,
+    store, today, day, on, pinned, hovered, back, said, undoable, show, pulling, aiming, editing, burst, text, parts, asking, trouble, stuck, list, dosesBy, trip, first, used, blank, morning, early, ask, hand, face, trying, has, uses, offers, usuals4,
     unit, weeks, span, sliding, dreaming, spots, nights, usual, offer, last, stepsBy, waterBy, weighed, sleptBy,
     heavy, trendOn, weigh, slept, rest, latestOn, listed, setUnit,
     amount, put, counted, mark, missing, untaken, noDose, tookAll, edit, adjust, keep, drop, aim, aimOn, foodsOf, knownOn, changesFor, log, noneOf, write, without, instead, enter, cancelAsk, setHovered, setBack,

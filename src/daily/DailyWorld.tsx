@@ -9,11 +9,10 @@ import { consolePlaces } from './places'
 import { shows, type Habits } from './useHabits'
 import { Weeks } from './Weeks'
 
-/** Daily: a console for your night, your weight, your water, your steps and what you take. Or the last four weeks of all of it. */
+/** Daily: one dial for your night, your weight, your water, your steps and what you take. Or the last four weeks of all of it. */
 export function DailyWorld({ stage, habits }: { stage: Stage; habits: Habits }) {
   const { base, top } = deskPlaces(stage)
-  const pills = new Set([...habits.list.map((s) => s.id), ...(habits.dosesBy.get(habits.day)?.keys() ?? [])]).size
-  const places = useMemo(() => ({ ...consolePlaces(stage, pills), w: stage.w, h: stage.h }), [stage, pills])
+  const places = useMemo(() => consolePlaces(stage), [stage])
   if (habits.store.problem) return null
   return (
     <div className="fill on-desk">
